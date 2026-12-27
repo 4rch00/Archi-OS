@@ -111,7 +111,6 @@ import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.player.liveTvHttpFactory
-import com.nuvio.app.livetv.sports.Sport
 import com.nuvio.app.livetv.model.PlaylistGroupOrder
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -179,7 +178,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     var showCalendar by remember { mutableStateOf(false) }
     var sportsDay by rememberSaveable { mutableStateOf(0) }
     var sportsMode by rememberSaveable { mutableStateOf("games") }
-    var sportsSport by rememberSaveable { mutableStateOf<Sport?>(null) }
+    var sportsPick by rememberSaveable { mutableStateOf<String?>(null) }
     var recordFor by remember { mutableStateOf<LiveChannel?>(null) }
     // Drag-to-reorder: enter from a channel's Move action, drag the tiles, then tap Done.
     var movingChannels by remember { mutableStateOf<List<LiveChannel>?>(null) }
@@ -581,8 +580,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                             day = sportsDay,
                             mode = sportsMode,
                             onMode = { sportsMode = it },
-                            sport = sportsSport,
-                            onSport = { sportsSport = it },
+                            pick = sportsPick,
+                            onPick = { sportsPick = it },
                             onWatch = { c -> tapChannel(c) },
                             onRecord = { ev, m ->
                                 android.widget.Toast.makeText(context, vm.recordSportsEvent(ev, m.channel), android.widget.Toast.LENGTH_LONG).show()

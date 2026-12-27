@@ -75,7 +75,9 @@ data class League(
     /** National teams (England, France, USA…): following one covers all their competitions. */
     val national: Boolean = false,
     /** Women's national teams: their own countries list (ESPN's England women aren't England men). */
-    val women: Boolean = false
+    val women: Boolean = false,
+    /** A match day conference: the leagues whose games it shows (see [SportsConference]). */
+    val conferenceOf: Set<String> = emptySet()
 ) {
     /** National leagues that share a countries list: same sport, men's or women's. */
     val nationalGroup: String get() = sport.name + if (women) "|w" else ""
@@ -193,6 +195,8 @@ data class SportsSettings(
     val videoWindow: Boolean = true,
     /** Leagues taken off the Sports page. */
     val hiddenLeagues: Set<String> = emptySet(),
+    /** The well known leagues in the order you put them (see [SportsTab]). */
+    val topLeagues: List<String> = emptyList(),
     /** A network as ESPN names it (lowercase) -> the channel you picked for it. */
     val networkChannels: Map<String, String> = emptyMap(),
     /** Event id -> "channelKey|startMs": the channel you picked for that game. */
@@ -221,6 +225,7 @@ data class SportsSettings(
         put("onlyMyChannels", onlyOnMyChannels)
         put("videoWindow", videoWindow)
         put("hiddenLeagues", buildJsonArray { hiddenLeagues.forEach { add(it) } })
+        put("topLeagues", buildJsonArray { topLeagues.forEach { add(it) } })
         put("networkChannels", buildJsonObject { networkChannels.forEach { (k, v) -> put(k, v) } })
         put("eventChannels", buildJsonObject { eventChannels.forEach { (k, v) -> put(k, v) } })
         put("blocked", buildJsonArray { blocked.forEach { add(it) } })
@@ -250,6 +255,7 @@ data class SportsSettings(
                     onlyOnMyChannels = o.bool("onlyMyChannels", d.onlyOnMyChannels),
                     videoWindow = o.bool("videoWindow", d.videoWindow),
                     hiddenLeagues = o.arr("hiddenLeagues").strs().toSet(),
+                    topLeagues = o.arr("topLeagues").strs(),
                     networkChannels = o.obj("networkChannels").strMap(),
                     eventChannels = o.obj("eventChannels").strMap(),
                     blocked = o.arr("blocked").strs().toSet(),

@@ -6831,4 +6831,12 @@
     <string name="settings_ready_badges_title">Farbige Abzeichen</string>
     <string name="settings_ready_badges_description">Kleine Bilder für 4K, HDR, Ton und Anbieter. Sie kommen von xperience-app.com.</string>
     <string name="settings_ready_badges_failed">Die Abzeichen konnten gerade nicht geladen werden.</string>
+    <string name="sports_tab_football">Fußball</string>
+    <string name="sports_tab_europe">Europapokal</string>
+    <string name="sports_add_club">＋ Verein</string>
+    <string name="sports_leagues_on_off">Ein- und ausblenden</string>
+    <string name="sports_move_hint">Liga gedrückt halten und verschieben</string>
+    <string name="sports_next_match_day">An diesem Tag keine Spiele. Nächster Spieltag: %1$s</string>
+    <string name="sports_yesterday">Gestern</string>
+    <string name="sports_tomorrow">Morgen</string>
 </resources>

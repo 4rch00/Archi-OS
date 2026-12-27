@@ -4481,4 +4481,12 @@
     <string name="settings_ready_badges_title">Colored badges</string>
     <string name="settings_ready_badges_description">Small pictures for 4K, HDR, sound and service. They come from xperience-app.com.</string>
     <string name="settings_ready_badges_failed">The badges could not be loaded right now.</string>
+    <string name="sports_tab_football">Football</string>
+    <string name="sports_tab_europe">European Cups</string>
+    <string name="sports_add_club">＋ Club</string>
+    <string name="sports_leagues_on_off">Show and hide</string>
+    <string name="sports_move_hint">Hold a league and pull it to where you want it</string>
+    <string name="sports_next_match_day">Nothing that day. The next match day: %1$s</string>
+    <string name="sports_yesterday">Yesterday</string>
+    <string name="sports_tomorrow">Tomorrow</string>
 </resources>

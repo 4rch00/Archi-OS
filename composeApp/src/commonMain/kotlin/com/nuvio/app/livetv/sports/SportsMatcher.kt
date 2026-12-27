@@ -391,7 +391,7 @@ internal class SportsMatcher(private val db: EpgStore) {
         val leagueWords = leagues.flatMap { l -> l.guideWords.map { it to l } }
         val hits = ArrayList<Pair<String, EpgProgram>>()
         runCatching {
-            if (leagueWords.isNotEmpty()) hits += db.findByWords(dayStart - shiftMs, dayEnd - shiftMs, dayStart - shiftMs, leagueWords.map { it.first }, inDescription = false)
+            if (leagueWords.isNotEmpty()) hits += db.findByWords(dayStart - shiftMs, dayEnd - shiftMs, dayStart - shiftMs, leagueWords.map { it.first }.distinct(), inDescription = false)
             if (followedWords.isNotEmpty()) hits += db.findByWords(dayStart - shiftMs, dayEnd - shiftMs, dayStart - shiftMs, followedWords, inDescription = true)
         }
         val groups = LinkedHashMap<String, MutableList<Pair<String, EpgProgram>>>()
@@ -404,7 +404,8 @@ internal class SportsMatcher(private val db: EpgStore) {
             val nt = norm(p.title)
             val nd = norm(p.description.orEmpty())
             if (SportsCatalog.NOT_LIVE_WORDS.any { hasWord(nt, it) }) continue
-            val league = leagueWords.firstOrNull { (w, _) -> hasWord(nt, norm(w).trim()) }?.second
+            val conference = SportsConference.of(nt, nd)?.takeIf { c -> !hasWord(nt, "handball") && leagueWords.any { it.second.id == c.id } }
+            val league = conference ?: leagueWords.firstOrNull { (w, l) -> l.conferenceOf.isEmpty() && hasWord(nt, norm(w).trim()) }?.second
             // 24/7 and loop channels ("NETFLIX WWE", a movie channel called "… NXT"): not live sport.
             if (fillerOrLoop(ch, p)) continue
             // Wrestling words turn up in other shows' titles ("RuPaul's Drag Race - Lip Sync
@@ -414,7 +415,7 @@ internal class SportsMatcher(private val db: EpgStore) {
             val saysLive = isLive(nt, nd)
             // Wrestling's weekly shows are live without the guide saying so, but not on a channel
             // named after the show or league (those run old shows all day).
-            if (!saysLive && (league?.liveByDefault != true || league.guideWords.any { hasWord(nameNorm(ch.name), norm(it).trim()) })) continue
+            if (!saysLive && conference == null && (league?.liveByDefault != true || league.guideWords.any { hasWord(nameNorm(ch.name), norm(it).trim()) })) continue
             val word = followedWords.firstOrNull { w -> hasWord(nt, norm(w).trim()) || hasWord(nd, norm(w).trim()) }
             if (league == null && word == null) continue
             val clean = cleanTitle(p.title)

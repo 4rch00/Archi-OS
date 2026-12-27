@@ -61,8 +61,10 @@ import com.nuvio.app.livetv.sports.Side
 import com.nuvio.app.livetv.sports.Sport
 import com.nuvio.app.livetv.sports.SportsCatalog
 import com.nuvio.app.livetv.sports.SportsEvent
+import com.nuvio.app.livetv.sports.SportsPick
 import com.nuvio.app.livetv.sports.SportsRepository
 import com.nuvio.app.livetv.sports.SportsSettings
+import com.nuvio.app.livetv.sports.SportsTab
 import com.nuvio.app.livetv.sports.allowsOnMyChannels
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,8 +85,9 @@ fun SportsPage(
     day: Int,
     mode: String,
     onMode: (String) -> Unit,
-    sport: Sport?,
-    onSport: (Sport?) -> Unit,
+    /** The button that is on (see [SportsPick]). */
+    pick: String?,
+    onPick: (String?) -> Unit,
     onWatch: (LiveChannel) -> Unit,
     onRecord: (SportsEvent, ChannelMatch) -> Unit,
 ) {
@@ -110,20 +113,17 @@ fun SportsPage(
     val sportsLabel = stringResource(Res.string.yt_tab_sports)
     val notifications = rememberLiveTvNotificationPermission()
 
-    val from = remember(day) { repo.dayStart(day) }
-    val to = remember(day) { repo.dayStart(day + 1) }
-    val ofDay = remember(events, from, to) { events.filter { it.startMs in from until to } }
-    val sportsToday = remember(ofDay) {
-        ofDay.mapNotNull { SportsCatalog.league(it.leagueId)?.sport }.distinct().sortedBy { it.ordinal }
+    var league by remember(pick) { mutableStateOf<String?>(null) }
+    var leaguesOpen by remember { mutableStateOf(false) }
+    val picked = remember(events, day, pick, league, settings, follows) { SportsPick.of(events, day, pick, league, settings, follows, repo::dayStart) }
+    val others = remember(events, day, pick) {
+        events.filter { it.startMs in repo.dayStart(day) until repo.dayStart(day + 1) }.mapNotNull { SportsCatalog.league(it.leagueId)?.sport }
+            .filter { sport -> SportsTab.entries.none { it.sport == sport } }.distinct().sortedBy { it.ordinal }
     }
-    val sportChoices = remember(sportsToday, sport) {
-        (sportsToday + listOfNotNull(sport)).distinct().sortedBy { it.ordinal }
+    val shown = remember(picked, settings.onlyOnMyChannels, matches, follows) {
+        picked.games.filter { ev -> settings.allowsOnMyChannels(ev, follows, matches[ev.id]) }
     }
-    val shown = remember(ofDay, sport, settings.onlyOnMyChannels, matches, follows) {
-        ofDay
-            .filter { sport == null || SportsCatalog.league(it.leagueId)?.sport == sport }
-            .filter { ev -> settings.allowsOnMyChannels(ev, follows, matches[ev.id]) }
-    }
+    val dayName = remember { SimpleDateFormat("EEEE, d. MMMM", Locale.getDefault()) }
     fun isFavourite(ev: SportsEvent): Boolean =
         ev.leagueId in follows.leagues || ev.leagueId in follows.pins ||
             ev.sides.any { follows.followsTeam(ev.leagueId, it.team.id) } ||
@@ -133,14 +133,16 @@ fun SportsPage(
         shown.filter { it.state == GameState.LIVE }
             .sortedWith(compareByDescending<SportsEvent> { isFavourite(it) }.thenBy { it.startMs })
     }
-    val groups = remember(shown) {
-        shown.filterNot { it.state == GameState.LIVE }
-            .groupBy { it.leagueId }
-            .toList()
-            .sortedBy { (id, _) -> SportsCatalog.all.indexOfFirst { it.id == id }.let { if (it < 0) Int.MAX_VALUE else it } }
-            .map { (id, list) ->
-                id to list.sortedWith(compareBy<SportsEvent> { if (it.state == GameState.PRE) 0 else 1 }.thenBy { it.startMs })
+    val groups = remember(shown, settings.topLeagues) {
+        val rest = shown.filterNot { it.state == GameState.LIVE }
+        // One club's games come from several days; a day's games stand by league, in your order.
+        if (picked.club != null) rest.groupBy { dayName.format(Date(it.startMs)) }.toList()
+        else {
+            val place = SportsPick.places(settings)
+            rest.groupBy { it.leagueId }.toList().sortedBy { (id, _) -> place(id) }.map { (id, list) ->
+                (SportsCatalog.league(id)?.name ?: id) to list.sortedWith(compareBy<SportsEvent> { if (it.state == GameState.PRE) 0 else 1 }.thenBy { it.startMs })
             }
+        }
     }
     val clock = remember(use24Hour) { SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm a", Locale.getDefault()) }
 
@@ -159,20 +161,18 @@ fun SportsPage(
                 Pill(stringResource(Res.string.collections_editor_tmdb_search), mode == "search") { onMode("search") }
             }
         }
-        if (mode == "games" && (sportChoices.size > 1 || sport != null)) {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Pill(stringResource(Res.string.collections_tab_all), sport == null) { onSport(null) }
-                    sportChoices.forEach { s ->
-                        Pill("${s.icon} ${s.label}", sport == s) { onSport(s) }
-                    }
+        if (mode == "games") {
+            SportsTabs(pick, onPick, follows, others, onAddClub = { pickTeams = true }, onLeagues = { leaguesOpen = true })
+            SportsTab.of(pick)?.takeIf { picked.leagues.size > 1 }?.let { tab ->
+                SportsLeagueRow(tab, picked.leagues, picked.counts, league, { league = it }) { order ->
+                    repo.updateSettings { it.copy(topLeagues = order + it.topLeagues.filter { id -> id !in order }) }
                 }
+            }
+            picked.nextDay?.let { next ->
+                Text(
+                    stringResource(Res.string.sports_next_match_day, dayName.format(Date(repo.dayStart(next) + 12 * 3_600_000L))),
+                    style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
             }
         }
         if (mode == "mine") {
@@ -235,10 +235,10 @@ fun SportsPage(
                             }
                         }
                     }
-                    groups.forEach { (leagueId, games) ->
-                        item(key = "h$leagueId") {
+                    groups.forEach { (heading, games) ->
+                        item(key = "h$heading") {
                             Text(
-                                SportsCatalog.league(leagueId)?.name ?: leagueId,
+                                heading,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 10.dp),
@@ -314,6 +314,7 @@ fun SportsPage(
             onDismiss = { opened = null },
         )
     }
+    if (leaguesOpen) SportsLeaguesDialog(repo, settings) { leaguesOpen = false }
     if (pickTeams) PickTeamsDialog(repo, onFollowed = notifications.ask) { pickTeams = false }
     details?.let { GameDetailsDialog(repo, it) { details = null } }
     fixFor?.let { ev ->
@@ -357,9 +358,9 @@ internal fun SportsDaySwitcher(day: Int, onDay: (Int) -> Unit, repo: SportsRepos
     val button = if (compact) 32.dp else 40.dp
     val dayFmt = remember { SimpleDateFormat("EEE d", Locale.getDefault()) }
     val label = when (day) {
-        -1 -> "Yesterday"
+        -1 -> stringResource(Res.string.sports_yesterday)
         0 -> stringResource(Res.string.library_calendar_today)
-        1 -> "Tomorrow"
+        1 -> stringResource(Res.string.sports_tomorrow)
         else -> dayFmt.format(Date(repo.dayStart(day)))
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
