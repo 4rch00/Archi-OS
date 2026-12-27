@@ -1,99 +1,34 @@
 package com.nuvio.app.features.games
 
-import java.net.DatagramSocket
-import java.net.Inet4Address
-import java.net.InetAddress
-import java.net.NetworkInterface
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.URLDecoder
-import java.util.concurrent.Executors
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * The phones' side of the quiz: one page and three small questions to it, only in the home network
- * and only while the quiz is open. The room's code is part of the address.
- */
-internal class QuizServer(private val game: QuizGame, val code: String = newCode(), private val now: () -> Long = System::currentTimeMillis) {
-    private val socket: ServerSocket = PORTS.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
-    private val workers = Executors.newFixedThreadPool(24) { Thread(it, "quiz").apply { isDaemon = true } }
+/** What the quiz answers its phones. */
+internal class QuizServer(
+    private val game: QuizGame,
+    code: String = GameHttp.newCode(),
+    private val book: PlayerBook = PlayerBook(),
+    private val now: () -> Long = System::currentTimeMillis,
+) : GameHttp(code) {
+    override val page: String get() = QuizPage.html
 
-    val port: Int get() = socket.localPort
-    /** Looked up once: asking for the network adapters takes a while on some computers. */
-    val address: String by lazy { "http://${lanAddress()}:$port/$code" }
-
-    fun start(): QuizServer {
-        Thread({
-            while (!socket.isClosed) {
-                val client = runCatching { socket.accept() }.getOrNull() ?: continue
-                runCatching { workers.execute { runCatching { client.use(::serve) } } }.onFailure { runCatching { client.close() } }
-            }
-        }, "quiz-accept").apply { isDaemon = true }.start()
-        return this
-    }
-
-    fun stop() {
-        runCatching { socket.close() }
-        workers.shutdownNow()
-    }
-
-    private fun serve(client: Socket) {
-        client.soTimeout = 5_000
-        val input = client.getInputStream().buffered()
-        fun line(): String {
-            val out = StringBuilder()
-            while (true) {
-                val c = input.read()
-                if (c < 0 || c == '\n'.code) break
-                if (c != '\r'.code) out.append(c.toChar())
-                if (out.length > 4_000) error("too long")
-            }
-            return out.toString()
-        }
-        val (method, target) = line().split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "/") }
-        var length = 0
-        for (i in 0 until 100) {
-            val header = line()
-            if (header.isEmpty()) break
-            if (header.startsWith("content-length:", ignoreCase = true)) length = header.substringAfter(':').trim().toIntOrNull() ?: 0
-        }
-        val body = if (length in 1..2_000) String(input.readNBytes(length), Charsets.UTF_8) else ""
-        val path = target.substringBefore('?').trim('/').split('/')
-        val fields = form(if (method == "POST") body else target.substringAfter('?', ""))
-        when {
-            path[0] != code -> reply(client, 404, "text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal.")
-            path.size == 1 -> reply(client, 200, "text/html", QuizPage.html)
-            method == "POST" && path[1] == "join" -> {
-                val id = game.join(fields["name"].orEmpty(), fields["key"].orEmpty(), fields["avatar"].orEmpty())
-                reply(client, 200, "application/json", buildJsonObject { put("id", id?.let(::JsonPrimitive) ?: JsonNull) }.toString())
-            }
-            method == "POST" && path[1] == "answer" -> {
-                val ok = game.answer(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1)
-                reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
-            }
-            method == "POST" && path[1] == "guess" -> {
-                val ok = game.guess(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1)
-                reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
-            }
-            method == "POST" && path[1] == "control" -> {
-                val ok = control(fields["id"].orEmpty(), fields["do"].orEmpty(), fields["value"].orEmpty())
-                reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
-            }
+    override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
+        val id = fields["id"].orEmpty()
+        return when {
+            post && what == "join" -> joined(book.enter(fields) { name, key, avatar -> game.join(name, key, avatar) })
+            post && what == "pass" -> json(book.passJson(id))
+            post && what == "answer" -> done(game.answer(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
+            post && what == "guess" -> done(game.guess(id, fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1))
+            post && what == "control" -> done(control(id, fields["do"].orEmpty(), fields["value"].orEmpty()))
             // The page was closed or put away; it says so itself, so the game stops at once.
-            method == "POST" && path[1] == "bye" -> {
-                game.away(fields["id"].orEmpty())
-                reply(client, 200, "text/plain", "")
-            }
-            path[1] == "state" -> {
-                val id = fields["id"].orEmpty()
+            post && what == "bye" -> Reply("text/plain", "").also { game.away(id) }
+            what == "state" -> {
                 if (game.view.players.any { it.id == id }) game.seen(id)
-                reply(client, 200, "application/json", state(id))
+                json(state(id))
             }
-            else -> reply(client, 404, "text/plain", "")
+            else -> null
         }
     }
 
@@ -140,8 +75,11 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
         val v = game.view
         val me = v.players.firstOrNull { it.id == id }
         return buildJsonObject {
+            put("game", QuizPage.TITLE)
             put("phase", v.phase.name)
             put("known", me != null)
+            // Whoever is not here yet can pick up the own profile.
+            if (me == null) put("profiles", JsonArray(book.open(v.players.map { it.id }.toSet()).map { p -> JsonArray(listOf(p.id, p.name, p.avatar).map(::JsonPrimitive)) }))
             put("removed", game.wasRemoved(id))
             put("round", v.round)
             put("rounds", game.rounds)
@@ -192,6 +130,7 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                 }
             }
             if (me != null) {
+                put("record", book.record(id, PlayerBook.QUIZ))
                 put("name", me.name)
                 put("avatar", me.avatar)
                 put("streak", if (v.phase == QuizPhase.QUESTION) 0 else me.streak)
@@ -209,41 +148,8 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
         }.toString()
     }
 
-    private fun form(text: String): Map<String, String> = text.split('&').filter { '=' in it }.associate {
-        it.substringBefore('=') to runCatching { URLDecoder.decode(it.substringAfter('='), "UTF-8") }.getOrDefault("")
-    }
-
-    private fun reply(client: Socket, status: Int, type: String, text: String) {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Not Found"}\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${bytes.size}\r\n" +
-            "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
-        client.getOutputStream().apply {
-            write(head.toByteArray(Charsets.US_ASCII))
-            write(bytes)
-            flush()
-        }
-    }
-
     companion object {
         val ROUNDS = listOf(5, 10, 15, 20)
         val SECONDS = listOf(10, 20, 30)
-        private val PORTS = listOf(8787, 8788, 8789)
-        private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
-        fun newCode(): String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
-        private val Virtual = Regex("virtual|vmware|hyper-v|vethernet|docker|wsl|vpn|tap|tun|wireguard|tailscale|zerotier|loopback", RegexOption.IGNORE_CASE)
-
-        /** This computer's address in the home network, not the one of a VPN or a virtual machine. */
-        fun lanAddress(): String {
-            val home = runCatching {
-                NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isPointToPoint }
-                    .filterNot { Virtual.containsMatchIn(it.name + " " + it.displayName.orEmpty()) }
-                    .flatMap { it.inetAddresses.toList() }.filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { it.hostAddress }
-            }.getOrDefault(emptyList())
-            // With several, the one used for the way out.
-            val out = runCatching {
-                DatagramSocket().use { it.connect(InetAddress.getByName("192.0.2.1"), 9); it.localAddress.hostAddress }
-            }.getOrNull()
-            return home.firstOrNull { it == out } ?: home.firstOrNull() ?: out ?: "127.0.0.1"
-        }
     }
 }

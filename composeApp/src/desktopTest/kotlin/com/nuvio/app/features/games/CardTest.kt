@@ -1,0 +1,211 @@
+package com.nuvio.app.features.games
+
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+class CardTest {
+    private var time = 1_000_000L
+    private fun game(seed: Int = 1) = CardGame({ time }, Random(seed))
+    private fun CardGame.seat(count: Int): List<String> {
+        change(view.settings.copy(bot = false))
+        return (1..count).map { assertNotNull(join("P$it")) }
+    }
+
+    @Test
+    fun theDeckIsCompleteAndEveryoneGetsSevenCards() {
+        val deck = CardGame.fullDeck()
+        assertEquals(106, deck.size)
+        assertEquals(106, deck.map { it.id }.toSet().size)
+        val game = game()
+        val ids = game.seat(3)
+        game.start()
+        assertEquals(CardPhase.PLAY, game.view.phase)
+        ids.forEach { assertEquals(CardGame.HAND, game.hand(it).size) }
+        assertEquals(CardKind.NUMBER, game.view.top?.kind)
+    }
+
+    /** Many whole games by simple rules: they always end, and never lose or double a card on the way. */
+    @Test
+    fun manyGamesRunToTheirEnd() {
+        for (seed in 1..60) {
+            val game = game(seed)
+            val random = Random(seed)
+            val ids = game.seat(2 + seed % 5)
+            game.change(game.view.settings.copy(wins = 1, stack = seed % 2 == 0, talk = seed % 3 == 0))
+            game.start()
+            var moves = 0
+            while (game.view.phase == CardPhase.PLAY && moves < 6_000) {
+                moves++
+                val turn = assertNotNull(game.view.turn)
+                assertTrue(turn in ids)
+                val open = game.hand(turn).filter { game.fits(turn, it) }
+                val others = ids.filter { it != turn }
+                assertTrue(others.none { id -> game.hand(id).any { game.fits(id, it) } }, "somebody may play out of turn")
+                if (open.isNotEmpty()) {
+                    val card = open[random.nextInt(open.size)]
+                    if (random.nextBoolean()) game.call(turn)
+                    if (card.asksForColor && game.hand(turn).size > 1) assertFalse(game.play(turn, card.id), "a colour has to be chosen")
+                    assertTrue(game.play(turn, card.id, CardColor.entries[random.nextInt(4)]))
+                } else if (game.hasDrawn(turn)) {
+                    assertTrue(game.pass(turn))
+                } else {
+                    assertTrue(game.draw(turn))
+                }
+                time += 2_000
+                if (random.nextInt(3) == 0) game.catchOut(others.first())
+                val all = ids.flatMap { game.hand(it) }.map { it.id }
+                assertEquals(all.size, all.toSet().size, "a card exists twice")
+                assertTrue(all.size < 106)
+            }
+            assertEquals(CardPhase.END, game.view.phase, "seed $seed did not end")
+            assertNotNull(game.view.winner)
+            assertTrue(game.view.loser != game.view.winner)
+        }
+    }
+
+    @Test
+    fun alucardPlaysAloneAgainstOnePerson() {
+        val game = game(4)
+        val me = assertNotNull(game.join("Anna"))
+        game.start()
+        var steps = 0
+        while (game.view.phase == CardPhase.PLAY && steps++ < 20_000) {
+            time += 500
+            // Anna only ever waits: her time runs out, and the round goes on without her doing anything.
+            game.tick()
+        }
+        assertEquals(CardPhase.ROUND, game.view.phase)
+        assertEquals(CardGame.BOT.id, game.view.winner)
+        assertEquals(me, game.view.loser)
+        time += CardGame.ROUND_MS
+        game.tick()
+        assertEquals(CardPhase.PLAY, game.view.phase)
+        assertEquals(2, game.view.round)
+    }
+
+    @Test
+    fun aPhoneThatIsGoneStopsTheGameAndNobodyElseSeesItsCards() {
+        val game = game(7)
+        val server = CardServer(game, now = { time })
+        try {
+            val key = "a".repeat(20)
+            val anna = assertNotNull(game.join("Anna", key))
+            val ben = assertNotNull(game.join("Ben", "b".repeat(20)))
+            assertEquals(anna, game.view.leader)
+            assertFalse(server.control(ben, "wins", "5"))
+            assertTrue(server.control(anna, "bot", "0"))
+            assertTrue(server.control(anna, "start", ""))
+            val state = Json.parseToJsonElement(server.state(anna)).jsonObject
+            assertEquals(CardGame.HAND, state.getValue("hand").jsonArray.size)
+            assertEquals("Ben", state.getValue("others").jsonArray[0].jsonArray[0].jsonPrimitive.content.substringAfter(' '))
+            assertFalse(ben in server.state(anna), "another player's id got out")
+            assertFalse("hand" in Json.parseToJsonElement(server.state("nobody")).jsonObject)
+            val cards = game.hand(ben)
+            time += 1_000
+            game.seen(anna)
+            game.away(ben)
+            assertTrue(game.view.paused)
+            assertFalse(game.draw(anna), "the game went on without Ben")
+            game.seen(ben)
+            game.tick()
+            time += QuizGame.COUNTDOWN_MS
+            game.seen(anna)
+            game.seen(ben)
+            game.tick()
+            assertFalse(game.view.paused)
+            assertEquals(cards, game.hand(ben))
+            game.leave(ben)
+            assertEquals(CardPhase.END, game.view.phase)
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun whoForgetsToSayItTakesTwo() {
+        // Looks for a game in which somebody is down to one card without a word.
+        for (seed in 1..40) {
+            val game = game(seed)
+            val (a, b) = game.seat(2)
+            game.start()
+            var moves = 0
+            while (game.view.phase == CardPhase.PLAY && moves++ < 2_000) {
+                val turn = game.view.turn ?: break
+                val card = game.hand(turn).firstOrNull { game.fits(turn, it) }
+                if (card != null) game.play(turn, card.id, CardColor.RED) else if (game.hasDrawn(turn)) game.pass(turn) else game.draw(turn)
+                val silent = listOf(a, b).firstOrNull { game.hand(it).size == 1 } ?: continue
+                val other = if (silent == a) b else a
+                assertFalse(game.catchOut(other), "nobody had time to say it")
+                time += CardGame.CATCH_AFTER_MS
+                assertTrue(game.catchOut(other))
+                assertEquals(3, game.hand(silent).size)
+                return
+            }
+        }
+        error("no such game was found")
+    }
+
+    @Test
+    fun aProfileComesBackOnAnotherPhoneAndAnotherDevice() {
+        var saved = ""
+        val tv = PlayerBook(device = "tv", now = { time }, onSave = { saved = it })
+        val pc = PlayerBook(device = "pc", now = { time })
+        val old = "a".repeat(20)
+        val new = "c".repeat(20)
+        val join = { _: String, key: String, _: String -> key }
+        tv.enter(mapOf("name" to "Anna", "key" to old, "avatar" to QuizFaces.all[1]), join)
+        tv.played(old, PlayerBook.CARDS, won = true)
+        tv.played(old, PlayerBook.CARDS, won = false)
+        assertEquals("1 Sieg in 2 Spielen", tv.record(old, PlayerBook.CARDS))
+        assertEquals("", tv.record(old, PlayerBook.QUIZ))
+
+        // Another device of the same account learns her, plays, and both end up with the same.
+        assertTrue(pc.learn(saved))
+        pc.played(old, PlayerBook.CARDS, won = true)
+        assertTrue(tv.learn(pc.text()))
+        assertFalse(tv.learn(pc.text()), "the same book was counted twice")
+        assertEquals("2 Siege in 3 Spielen", tv.record(old, PlayerBook.CARDS))
+
+        // A phone nobody knows: she picks herself from the list.
+        val anna = tv.open(emptySet()).single()
+        assertEquals("Anna", anna.name)
+        assertTrue(tv.open(setOf(old)).isEmpty(), "somebody who is playing was offered to others")
+        tv.enter(mapOf("profile" to anna.id, "key" to new), join)
+        assertEquals("2 Siege in 3 Spielen", tv.record(new, PlayerBook.CARDS))
+
+        // At a friend's place: the pass brings name, face and record along, and coming home counts nothing twice.
+        val friend = PlayerBook(device = "friend", now = { time })
+        val pass = Json.parseToJsonElement(tv.passJson(new)).jsonObject.getValue("pass").jsonPrimitive.content
+        friend.enter(mapOf("pass" to pass, "key" to new), join)
+        assertEquals("2 Siege in 3 Spielen", friend.record(new, PlayerBook.CARDS))
+        friend.played(new, PlayerBook.CARDS, won = false)
+        val back = Json.parseToJsonElement(friend.passJson(new)).jsonObject.getValue("pass").jsonPrimitive.content
+        tv.enter(mapOf("pass" to back, "key" to new), join)
+        assertEquals("2 Siege in 4 Spielen", tv.record(new, PlayerBook.CARDS))
+        // Nonsense changes nothing.
+        assertFalse(tv.learn("P\tx\nS\t\t\t\t\t\nHallo"))
+    }
+
+    @Test
+    fun alucardAlwaysHasSomethingToSayWhenItMatters() {
+        val talk = CardTalk(Random(1))
+        CardMoment.entries.forEach { assertTrue(CardTalk.Lines.getValue(it).size >= 3, it.name) }
+        repeat(20) { assertTrue('{' !in assertNotNull(talk.line(CardMoment.ARCHI, "Anna", "Ben", 4))) }
+    }
+
+    @Test
+    fun jsonSurvivesStrangeNames() {
+        val text = GameJson.write(mapOf("a" to "x\"\\\n<b>", "b" to listOf(1, true, null)))
+        val back = Json.parseToJsonElement(text).jsonObject
+        assertEquals("x\"\\\n<b>", back.getValue("a").jsonPrimitive.content)
+        assertEquals(3, back.getValue("b").jsonArray.size)
+    }
+}
