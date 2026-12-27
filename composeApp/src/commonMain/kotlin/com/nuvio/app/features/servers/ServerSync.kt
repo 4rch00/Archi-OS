@@ -164,3 +164,12 @@ internal fun SyncedServer.toConnection(id: String, credentialRef: String) = Serv
     useCatalogMetadata = useCatalogMetadata,
     importWatchState = importWatchState ?: false,
 )
+
+/** Whose sign-in works for several profiles at once; the others renew theirs, which would throw the rest out. */
+private val sharedServerTypes = setOf("jellyfin", "emby")
+
+internal fun sharesSignIn(providerId: String): Boolean = providerId in sharedServerTypes
+
+/** What a profile takes over from the main one: every server once, so a removed one does not come back. */
+internal fun serversToTake(main: List<SyncedServer>, ownKeys: Set<String>, taken: Set<String>): List<SyncedServer> =
+    main.filter { sharesSignIn(it.providerId) && it.enabled && it.token.isNotBlank() && it.key !in ownKeys && it.key !in taken }

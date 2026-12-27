@@ -79,6 +79,7 @@ object ServerRepository {
         readConnections(profileId).forEach { deleteCredential(it.credentialRef) }
         runCatching { ServerStorage.write(connectionsKey(profileId), null) }
         runCatching { ServerStorage.write(syncKey(profileId), null) }
+        runCatching { ServerStorage.write(takenKey(profileId), null) }
         if (loadedProfileId == profileId) load(profileId)
     }
 
@@ -278,7 +279,9 @@ object ServerRepository {
         saveConnections(_uiState.value.connections.filterNot { it.id == connectionId }, invalidate = true)
         deleteCredential(connection.credentialRef)
         setFailure(connectionId, null)
-        if (session != null) {
+        // Other profiles may use the same sign-in: signing out on the server would throw them out too.
+        val shared = sharesSignIn(connection.providerId) && ProfileRepository.state.value.profiles.size > 1
+        if (session != null && !shared) {
             scope.launch {
                 withContext(NonCancellable) {
                     withTimeoutOrNull(5_000L) {
@@ -287,6 +290,28 @@ object ServerRepository {
                 }
             }
         }
+    }
+
+    /**
+     * The main profile's servers join [profileId] by themselves, so nobody signs in twice. What was watched stays
+     * apart. Returns true when something new arrived.
+     */
+    fun takeFromMain(profileId: Int, main: List<SyncedServer>): Boolean {
+        ensureLoaded()
+        if (profileId == 1 || loadedProfileId != profileId) return false
+        val own = _uiState.value.connections.associateBy { serverKey(it.providerId, it.remoteServerId, it.remoteUserId) }
+        val fresh = serversToTake(main, own.keys, readTaken(profileId))
+        fresh.forEach { server ->
+            store(server.copy(importWatchState = false).toConnection(newId("c"), newId("k")), server.token)
+        }
+        // The main profile signed in again: a sign-in that ran out here is replaced by the new one.
+        val expired = main.filter { sharesSignIn(it.providerId) && it.token.isNotBlank() }.mapNotNull { server ->
+            own[server.key]?.takeIf { _uiState.value.failures[it.id] == ServerFailure.AUTH_REQUIRED && session(it.id)?.token != server.token }?.let { it to server.token }
+        }
+        expired.forEach { (connection, token) -> store(connection, token) }
+        val known = readTaken(profileId) + main.filter { sharesSignIn(it.providerId) }.map { it.key }
+        runCatching { ServerStorage.write(takenKey(profileId), known.joinToString("\n")) }.onFailure { log.w(it) { "Unable to save taken servers" } }
+        return fresh.isNotEmpty() || expired.isNotEmpty()
     }
 
     fun syncSnapshot(profileId: Int): ServerSyncSnapshot? {
@@ -440,6 +465,11 @@ object ServerRepository {
     private const val MAX_ACCOUNT_TOKEN_LENGTH = 1024
 
     private fun connectionsKey(profileId: Int) = "profile.$profileId.connections"
+
+    private fun takenKey(profileId: Int) = "profile.$profileId.taken"
+
+    private fun readTaken(profileId: Int): Set<String> =
+        runCatching { ServerStorage.read(takenKey(profileId)) }.getOrNull()?.lines()?.filter(String::isNotBlank)?.toSet().orEmpty()
 
     private fun syncKey(profileId: Int) = "profile.$profileId.sync"
 
