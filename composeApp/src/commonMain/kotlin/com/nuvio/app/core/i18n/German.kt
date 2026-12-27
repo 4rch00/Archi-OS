@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1908).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(1914).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -253,22 +253,19 @@ private fun german1() = mapOf(
         "Playlists, guides and catch-up are managed per source." to "Senderlisten, Guides und Nachholen stellst du je Quelle ein.",
         "Manage sources" to "Quellen verwalten",
         "Open Live TV to manage sources" to "Öffne Live TV, um Quellen zu verwalten",
-        "Pick a group on the left, then move channels up or down" to "Wähle links eine Gruppe, dann schieb die Sender nach oben oder unten",
-        "CHANNELS IN {0}" to "SENDER IN {0}",
         "No channels in this group." to "Keine Sender in dieser Gruppe.",
         "Move up" to "Nach oben",
         "Move down" to "Nach unten",
-        "Reset this group" to "Diese Gruppe zurücksetzen",
         "Reset" to "Zurücksetzen",
         "Browsing" to "Stöbern",
         "Default sort order" to "Normale Sortierung",
         "How each movie and series page is sorted unless you pick another order" to "So sind Film- und Serienseiten sortiert, wenn du nichts anderes wählst",
-)
-
-private fun german2() = mapOf(
         "Merge duplicates" to "Doppelte zusammenfassen",
         "Manage VOD groups" to "Film- und Seriengruppen verwalten",
         "Show or hide, rename and reorder your movie and series groups" to "Film- und Seriengruppen ein- und ausblenden, umbenennen und sortieren",
+)
+
+private fun german2() = mapOf(
         "All shown" to "Alle sichtbar",
         "Guide layout" to "Aussehen des Guides",
         "Show program details" to "Infos zur Sendung zeigen",
@@ -516,12 +513,12 @@ private fun german2() = mapOf(
         "Remove folder" to "Ordner entfernen",
         "Scanning your music folders…" to "Musikordner werden durchsucht …",
         "Search local tracks" to "Lokale Lieder suchen",
-)
-
-private fun german3() = mapOf(
         "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
         "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
         "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
+)
+
+private fun german3() = mapOf(
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
         "No results for “{0}”." to "Nichts gefunden zu „{0}“.",
         "Show less" to "Weniger zeigen",
@@ -769,12 +766,12 @@ private fun german3() = mapOf(
         "Copy code" to "Code kopieren",
         "This window updates automatically when you approve the sign-in." to "Sobald du die Anmeldung bestätigst, geht es hier von selbst weiter.",
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
-)
-
-private fun german4() = mapOf(
         "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
         "Search failed." to "Die Suche hat nicht geklappt.",
         "Search YouTube" to "YouTube durchsuchen",
+)
+
+private fun german4() = mapOf(
         "Type: {0}" to "Art: {0}",
         "Date: {0}" to "Datum: {0}",
         "Length: {0}" to "Länge: {0}",
@@ -976,4 +973,10 @@ private fun german4() = mapOf(
         "Other languages" to "Andere Sprachen",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
+        "Pick a group on the left, then drag channels. Mark several with Ctrl or Shift and they move together." to "Links eine Gruppe wählen, dann Sender ziehen. Mehrere mit Strg oder Umschalt markieren, sie wandern zusammen.",
+        "{0} marked" to "{0} markiert",
+        "To the top" to "Nach oben",
+        "To the end" to "Ans Ende",
+        "Unmark" to "Markierung aufheben",
+        "Sort by name" to "Nach Name sortieren",
 )

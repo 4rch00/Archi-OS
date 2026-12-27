@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -599,19 +600,14 @@ private fun ChannelOrderDialog(
     val saved = order[group].orEmpty()
     val rank = remember(saved) { saved.withIndex().associate { it.value to it.index } }
     val ordered = remember(channels, rank) { channels.sortedBy { rank[it.key] ?: Int.MAX_VALUE } }
-    val keys = ordered.map { it.key }
-
-    fun move(index: Int, delta: Int) {
-        val target = index + delta
-        if (index !in keys.indices || target !in keys.indices) return
-        val next = keys.toMutableList()
-        val temp = next[index]
-        next[index] = next[target]
-        next[target] = temp
-        onChange(order + (group to next))
+    // Saved when another group is opened or the window closes, not with every step of a drag.
+    var list by remember(group, channels) { mutableStateOf(ordered) }
+    var marked by remember(group) { mutableStateOf(emptySet<String>()) }
+    fun keep() {
+        if (list.map { it.key } != ordered.map { it.key }) onChange(order + (group to list.map { it.key }))
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { keep(); onDismiss() }) {
         Surface(
             color = IptvPanel,
             contentColor = IptvText,
@@ -622,9 +618,9 @@ private fun ChannelOrderDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("Channel order"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text(tr("Pick a group on the left, then move channels up or down"), fontSize = 11.5.sp, color = IptvDim)
+                        Text(tr("Pick a group on the left, then drag channels. Mark several with Ctrl or Shift and they move together."), fontSize = 11.5.sp, color = IptvDim)
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = { keep(); onDismiss() }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = IptvMuted, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -632,7 +628,7 @@ private fun ChannelOrderDialog(
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.width(240.dp).fillMaxHeight()) {
-                        Text("GROUPS", fontSize = 10.sp, letterSpacing = 1.2.sp, color = IptvDim)
+                        Text(tr("Groups"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             items(groupNames, key = { it }) { name ->
@@ -641,7 +637,7 @@ private fun ChannelOrderDialog(
                                     Modifier.fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (selected) IptvRaised else Color.Transparent)
-                                        .clickable { group = name }
+                                        .clickable { keep(); group = name }
                                         .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -664,81 +660,25 @@ private fun ChannelOrderDialog(
                     }
 
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Text(
-                            if (group.isBlank()) "CHANNELS" else tr("CHANNELS IN {0}", group.uppercase()),
-                            fontSize = 10.sp,
-                            letterSpacing = 1.2.sp,
-                            color = IptvDim,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        if (ordered.isEmpty()) {
-                            Text(tr("No channels in this group."), fontSize = 12.sp, color = IptvMuted)
-                        } else {
-                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                items(ordered, key = { it.key }) { channel ->
-                                    val index = keys.indexOf(channel.key)
-                                    Row(
-                                        Modifier.fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(IptvRaised)
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Text(
-                                            "${index + 1}",
-                                            fontSize = 10.5.sp,
-                                            color = IptvDim,
-                                            modifier = Modifier.width(28.dp),
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                channel.name,
-                                                fontSize = 12.5.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text("${channel.number}", fontSize = 10.sp, color = IptvDim)
-                                        }
-                                        IconButton(
-                                            onClick = { move(index, -1) },
-                                            enabled = index > 0,
-                                            modifier = Modifier.size(30.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.KeyboardArrowUp,
-                                                contentDescription = tr("Move up"),
-                                                tint = if (index > 0) IptvMuted else Color(0xFF3A3A45),
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { move(index, 1) },
-                                            enabled = index < keys.lastIndex,
-                                            modifier = Modifier.size(30.dp),
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.KeyboardArrowDown,
-                                                contentDescription = tr("Move down"),
-                                                tint = if (index < keys.lastIndex) IptvMuted else Color(0xFF3A3A45),
-                                                modifier = Modifier.size(17.dp),
-                                            )
-                                        }
-                                    }
-                                }
+                        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (marked.isEmpty()) group else tr("{0} marked", marked.size),
+                                fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                            )
+                            if (marked.isNotEmpty()) {
+                                SmallAction(tr("To the top")) { list = IptvFavoriteChoice.moveBy(list, marked, -list.size) }
+                                SmallAction(tr("To the end")) { list = IptvFavoriteChoice.moveBy(list, marked, list.size) }
+                                SmallAction(tr("Unmark")) { marked = emptySet() }
+                            } else if (list.size > 1) {
+                                SmallAction(tr("Sort by name")) { list = list.sortedBy { it.name.lowercase() } }
                             }
                         }
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onChange(order - group) }) {
-                        Text(tr("Reset this group"), fontSize = 12.sp, color = IptvMuted)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) {
-                        Text(tr("Done"), color = IptvText, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        if (list.isEmpty()) {
+                            Text(tr("No channels in this group."), fontSize = 12.sp, color = IptvMuted)
+                        } else {
+                            ChosenList(list, marked, rememberLazyListState(), { marked = it }, canRemove = false) { list = it }
+                        }
                     }
                 }
             }

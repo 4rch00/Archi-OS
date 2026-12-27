@@ -228,7 +228,7 @@ internal fun IptvFavoritesDialog(
                             }
                         },
                     ) { state ->
-                        ChosenList(chosen, marked, state, { marked = it }) { chosen = it }
+                        ChosenList(chosen, marked, state, { marked = it }, onChange = { chosen = it })
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -289,11 +289,13 @@ internal object IptvFavoriteChoice {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ChosenList(
+internal fun ChosenList(
     chosen: List<LiveChannel>,
     marked: Set<String>,
     state: LazyListState,
     onMark: (Set<String>) -> Unit,
+    /** Whether a row can be taken out; in a group the channels only change places. */
+    canRemove: Boolean = true,
     onChange: (List<LiveChannel>) -> Unit,
 ) {
     val step = with(LocalDensity.current) { FavoriteRowHeight.toPx() }
@@ -375,7 +377,7 @@ private fun ChosenList(
                 ) {
                     Icon(Icons.Filled.VerticalAlignTop, contentDescription = stringResource(Res.string.favorites_to_top), tint = IptvMuted, modifier = Modifier.size(16.dp))
                 }
-                IconButton(
+                if (canRemove) IconButton(
                     onClick = {
                         onChange(IptvFavoriteChoice.set(chosen, listOf(channel), false))
                         onMark(marked - channel.key)
@@ -490,7 +492,7 @@ private fun PickRow(
 }
 
 @Composable
-private fun SmallAction(label: String, onClick: () -> Unit) {
+internal fun SmallAction(label: String, onClick: () -> Unit) {
     Text(
         label,
         fontSize = 11.5.sp,
