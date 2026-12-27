@@ -49,6 +49,10 @@ Archi OS installs next to Nuvio One, so you can keep both.
 **Archi’s Quiz Time.** The big screen runs the show, your phones are the buzzers.<br>
 Scan the code and play. Nobody installs anything, and iPhones can join too.
 
+**Die Arch-i-Karte.** A mean little card game for up to eight. Your cards are on your phone, and Alucard has an opinion on everything.
+
+**No TV around?** The phone app runs the games by itself, and everyone plays on their own phone. **Alone?** Alucard takes you on.
+
 <img src="docs/brand/quiz-lobby.jpg" width="396" alt="The lobby with the code to scan and four players">
 <img src="docs/brand/quiz-winner.jpg" width="396" alt="The winners' podium with confetti">
 
@@ -59,9 +63,10 @@ Scan the code and play. Nobody installs anything, and iPhones can join too.
 | **Your time** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
 | **Surprises** | Numbers to guess, a bomb that goes round, and a very vain host in a suit |
 | **24 faces** | From Count Alucard to Chicken Norris |
+| **Fair** | Every phone has the question at the same moment, and slow Wi-Fi costs no points |
 | **Forgiving** | If a phone drops out, the game waits and everyone keeps their points |
 
-<sub>The quiz is in German only for now. Next up: **Stadt, Land, Fluss**, film night, cards and board games.</sub>
+<sub>The games are in German only for now. Next up: a card stacking game, minigolf and film night.</sub>
 
 <br>
 

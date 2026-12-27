@@ -1,19 +1,24 @@
-Change something on one device and the others follow, bad sources step aside, and the settings on the TV are easier to read from the sofa.
+A channel hangs in the 85th minute? Hold OK, pick another source, go on watching. This version is about Live TV that reacts the way you expect, sports without the noise, and games you can play anywhere.
 
-### The same on every device
-- **Start page and collections:** your rows, their order and what you hid are picked up whenever you open the app and every few minutes while it is open. Each profile keeps its own.
-- **Live TV:** playlists, favorites and groups now follow just as quickly. Before, the other devices only looked once an hour. For this, Setup Sync has to be on in the Live TV settings and every device signed in to the same account.
-- **Whose favorites are these?** With more than one profile, the list carries the name: "Favorites · Archi".
+### Live TV
+- **SOS plan:** the same station from another source, or a channel with the same programme on. On the TV hold OK, on Windows use the button below the picture, on the phone hold the channel. Your favorites and their order stay as they are.
+- **You land on the channel:** on the TV the highlight is on the channel itself, up and down goes from channel to channel, and OK plays it. Right leads into the guide.
+- **Move and hide:** hold OK, choose Move and shift the channel up and down right in the list. Mark several and move, star or hide them together. Groups work the same way.
+- HD channels no longer show the programme of their UHD edition when they have one of their own.
 
-### Sources
-- **The next one takes over:** if a source doesn't play, the next good one starts, also when you picked the first one yourself. You are told when that happens.
-- **Poor copies step back** on Windows and phones: copies filmed in the cinema are folded into one line at the end, and are only chosen when there is nothing better.
-- **Colored badges:** one switch shows small pictures for 4K, HDR, sound and service. They are loaded from xperience-app.com. You can add your own link too.
+### Sports
+- **Only what matters:** Bundesliga, Premier League, La Liga, Serie A and Ligue 1, the European cups, NFL and NBA, each with its own button. Everything else is off until you switch it on.
+- **Your order:** hold a league and pull it to the front, and its games come first.
+- **Your clubs:** up to four clubs get their own button with all their games. Every profile has its own.
+- **Conferences** on match days are found in your guide and listed with their channels.
 
-### Settings on the TV
-- The row you are on is one solid bright bar, and the line below tells you what the buttons do.
+### Games
+- **Die Arch-i-Karte:** a mean little card game for up to eight people. Your cards are on your phone, and Alucard has an opinion on everything.
+- **Alone? Alucard takes you on,** in the quiz and at the card table.
+- **No TV needed:** the phone app can run a game by itself. Show the code, and everyone plays on their own phone.
+- **Fair for everyone:** a question appears on all phones at the same moment, and your own phone measures your time, so slow Wi-Fi costs no points.
+- **Player profiles:** name, face and wins come back on their own, on every device of the account.
 
-### On Windows
-- Downloads show their speed, the time left and the free space.
+The games are in German for now.
 
 Beta: please [tell me](https://github.com/4rch00/Archi-OS/issues) if something doesn't work.
