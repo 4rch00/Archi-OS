@@ -75,7 +75,6 @@ private fun german1() = mapOf(
         "keeping them all" to "alle bleiben",
         "Scheduled" to "Geplant",
         "Remove this 24/7 channel?" to "Diesen 24/7-Sender entfernen?",
-        "\"{0}\" will be taken out of Live TV. Its recordings stay." to "„{0}“ verschwindet aus Live TV. Die Aufnahmen bleiben.",
         "Extra large" to "Sehr groß",
         "{0}  ({1} free)" to "{0}  ({1} frei)",
         "This phone isn't on Wi-Fi or Ethernet" to "Dieses Handy ist nicht im WLAN",
@@ -89,7 +88,6 @@ private fun german1() = mapOf(
         "good match" to "passt gut",
         "possible match" to "passt vielleicht",
         "In progress" to "Läuft gerade",
-        "\nNo channel found for it yet" to "\nNoch kein Sender dafür gefunden",
         "{0} teams, {1} leagues" to "{0} Teams, {1} Ligen",
         "Pick teams" to "Teams wählen",
         "Pick a league" to "Liga wählen",
@@ -169,4 +167,6 @@ private fun german1() = mapOf(
         "Got it" to "Alles klar",
         "{0} Settings" to "Einstellungen: {0}",
         "{0} min left" to "noch {0} Min.",
+        "‹ The film before" to "‹ Der Film davor",
+        "The sequel ›" to "Die Fortsetzung ›",
 )
