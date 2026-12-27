@@ -1296,14 +1296,9 @@ class LiveTvViewModel @Inject constructor(
     }
 
     fun toggleFavorite(channel: LiveChannel) = viewModelScope.launch { prefs.toggleFavorite(channel) }
-    fun moveFavorite(channel: LiveChannel, delta: Int) = viewModelScope.launch {
-        keepShownOrder(ChannelGroup.FAVORITES)
-        // A search stub favorited under its stub key: move that key, not the pulled-in copy's.
-        val key = com.nuvio.tv.livetv.data.favoriteAliasKey(
-            userState.value.favorites, userState.value.favoriteStubs, channel
-        ) ?: channel.key
-        prefs.moveFavorite(key, delta)
-    }
+    /** Stars or unstars several channels at once. */
+    fun setFavorites(channels: List<LiveChannel>, add: Boolean) =
+        saveFavorites(channels, if (add) channels.mapTo(HashSet()) { it.key } else emptySet())
 
     /** A group's channels as the guide shows them (for Pick favorites from the group menu). */
     fun channelsInGroup(groupId: String): List<LiveChannel> =
@@ -1989,11 +1984,6 @@ class LiveTvViewModel @Inject constructor(
 
     fun addToGroup(groupId: String, channel: LiveChannel) = viewModelScope.launch { prefs.addToCustomGroup(groupId, channel.key) }
     fun removeFromGroup(groupId: String, channel: LiveChannel) = viewModelScope.launch { prefs.removeFromCustomGroup(groupId, channel.key) }
-    fun moveInGroup(groupId: String, channel: LiveChannel, delta: Int) = viewModelScope.launch {
-        keepShownOrder(groupId)
-        prefs.moveInCustomGroup(groupId, channel.key, delta)
-    }
-
     fun deleteGroup(groupId: String) = viewModelScope.launch {
         prefs.deleteCustomGroup(groupId)
         if (session.currentGroupId.value == groupId) selectGroup(uiState.value.defaultGroupId)
@@ -2191,24 +2181,6 @@ class LiveTvViewModel @Inject constructor(
     private fun isOwnList(groupId: String) =
         groupId == ChannelGroup.FAVORITES || groupId.startsWith(ChannelGroup.CUSTOM_PREFIX)
 
-    /**
-     * Before the first hand move in Favorites / your own group while Name or Number sort is on:
-     * save the order on screen as yours, so the move starts from what you see, and keep it from then on.
-     * Shown Favorites keys are translated back to saved favorite keys (search stubs show as their
-     * pulled-in copy), so snapshots never drop them.
-     */
-    private suspend fun keepShownOrder(groupId: String) {
-        if (settings.value.channelSort == ChannelSort.PLAYLIST || groupId in userState.value.ownOrderLists) return
-        val user = userState.value
-        val shown = channelsInGroup(groupId).map { ch ->
-            if (groupId == ChannelGroup.FAVORITES) {
-                com.nuvio.tv.livetv.data.favoriteAliasKey(user.favorites, user.favoriteStubs, ch) ?: ch.key
-            } else ch.key
-        }
-        if (groupId == ChannelGroup.FAVORITES) prefs.setFavoritesOrder(shown) else prefs.setCustomGroupOrder(groupId, shown)
-        prefs.markOwnOrder(groupId)
-    }
-
     /** "Sort by name (A–Z)" on Favorites / your own group: saves that order as the list's own. */
     fun sortListByName(groupId: String) = viewModelScope.launch {
         if (!isOwnList(groupId)) return@launch
@@ -2227,7 +2199,13 @@ class LiveTvViewModel @Inject constructor(
     fun saveOrder(groupId: String, keys: List<String>) = viewModelScope.launch {
         if (isOwnList(groupId) && settings.value.channelSort != ChannelSort.PLAYLIST) prefs.markOwnOrder(groupId)
         when {
-            groupId == ChannelGroup.FAVORITES -> prefs.setFavoritesOrder(keys)
+            groupId == ChannelGroup.FAVORITES -> {
+                // A search stub shows as its pulled-in copy: its place is saved under its own key.
+                val user = userState.value
+                prefs.setFavoritesOrder(if (user.favoriteStubs.isEmpty()) keys else keys.map { key ->
+                    channelByKey(key)?.let { com.nuvio.tv.livetv.data.favoriteAliasKey(user.favorites, user.favoriteStubs, it) } ?: key
+                })
+            }
             groupId.startsWith(ChannelGroup.CUSTOM_PREFIX) -> prefs.setCustomGroupOrder(groupId, keys)
             else -> prefs.setChannelOrder(groupId, keys)
         }
@@ -2425,7 +2403,6 @@ internal fun buildUi(
     val visible = visibility.visible
     // Only favorites, recents and copies need random access. Keep last-duplicate semantics.
     val requested = HashSet<String>().apply {
-        if (!rowOnly || groupIdRaw == ChannelGroup.FAVORITES) addAll(user.favorites)
         if (!rowOnly || groupIdRaw == ChannelGroup.RECENT) addAll(user.recent)
         if (rowOnly) addAll(user.channelCopies[groupIdRaw.orEmpty()].orEmpty())
         else user.channelCopies.values.forEach { addAll(it) }
@@ -2433,6 +2410,14 @@ internal fun buildUi(
     val byKey = HashMap<String, LiveChannel>()
     if (requested.isNotEmpty()) for (channel in visible) {
         if (channel.key in requested) byKey[channel.key] = channel
+    }
+    // A favorite shows even when its group is hidden from the group list (not when it is locked).
+    val favoritePool = HashMap<String, LiveChannel>()
+    if (user.favorites.isNotEmpty() && (!rowOnly || groupIdRaw == ChannelGroup.FAVORITES)) {
+        val wanted = user.favorites.toHashSet()
+        for (channel in notHidden) {
+            if (channel.key in wanted && channel.groupId !in lockedIds) favoritePool[channel.key] = channel
+        }
     }
     // What your own groups can show: also channels whose playlist group is hidden.
     // Built lazily: on huge playlists this lookup is a full extra copy of the channel
@@ -2466,7 +2451,7 @@ internal fun buildUi(
         s
     }
     val favorites = if (rowOnly && groupIdRaw != ChannelGroup.FAVORITES) emptyList() else user.favorites.mapNotNull { key ->
-        byKey[key] ?: user.favoriteStubs[key]?.let { stub ->
+        favoritePool[key] ?: user.favoriteStubs[key]?.let { stub ->
             if (key in user.hiddenChannels) return@let null
             val identity = com.nuvio.tv.livetv.data.AddonChannels.refIdentity(stub.url)
             when {

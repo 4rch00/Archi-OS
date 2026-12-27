@@ -1424,6 +1424,47 @@ class LiveTvRepository @Inject constructor(
         edit.apply()
     }
 
+    /**
+     * A provider in trouble sometimes answers with only part of its channels, and the rest was gone
+     * here too, favorites included. So a list that suddenly lost more than a third is not taken over:
+     * the one we have stays, until the short one has been the answer for a day ([trusted]: at once,
+     * for an update asked for by hand).
+     */
+    private suspend fun guardAgainstLoss(pl: PlaylistSource, file: File, trusted: Boolean, download: suspend () -> Boolean): Boolean {
+        val shortSince = "short/" + pl.id
+        if (trusted || !file.exists()) {
+            playlistRetries.edit().remove(shortSince).apply()
+            return download()
+        }
+        val safe = File(file.parentFile, file.name + ".safe")
+        try {
+            file.copyTo(safe, overwrite = true)
+            if (!download()) return false
+            val before = liveEntries(safe)
+            val now = liveEntries(file)
+            val since = playlistRetries.getLong(shortSince, 0L)
+            if (!PlaylistRetryPolicy.lostTooMuch(before, now) || since > 0 && System.currentTimeMillis() - since > 24 * HOUR) {
+                if (since > 0) playlistRetries.edit().remove(shortSince).apply()
+                return true
+            }
+            if (since == 0L) playlistRetries.edit().putLong(shortSince, System.currentTimeMillis()).apply()
+            safe.copyTo(file, overwrite = true)
+            // Without these the next check would hear "not changed" about the short list.
+            File(file.parentFile, file.name + ".meta").delete()
+            markChanged(file)
+            error(statusText(R.string.playlist_kept_short_answer, now, before))
+        } finally {
+            safe.delete()
+        }
+    }
+
+    /** Live channels in a saved playlist file, without the movies and episodes some lists carry. */
+    private fun liveEntries(file: File): Int = runCatching {
+        openMaybeGzip(file).bufferedReader().useLines { lines ->
+            lines.count { it.isNotBlank() && !it.startsWith("#") && PlaylistLinks.classify(it.trim()) != PlaylistLinks.Kind.VOD }
+        }
+    }.getOrDefault(0)
+
     private suspend fun refreshBody(
         forcePlaylists: Boolean,
         forceEpg: Boolean,
@@ -1493,6 +1534,7 @@ class LiveTvRepository @Inject constructor(
                 }
                 val before = if (file.exists()) file.length() to file.lastModified() else null
                 val result = runCatching {
+                    guardAgainstLoss(pl, file, trusted = pl.isSeries || forcePlaylists || pl.id in forceIds) {
                     if (pl.hasCatalog || pl.isAddon || pl.isSeries) {
                         val old = if (file.exists()) File(file.parentFile, file.name + ".prev").also { file.copyTo(it, overwrite = true) } else null
                         when {
@@ -1508,6 +1550,7 @@ class LiveTvRepository @Inject constructor(
                         LIVE_REPORT.add(if (unchanged) "Playlist \"${pl.name}\": no changes" else "Playlist \"${pl.name}\": new content")
                         file.exists() && !unchanged
                     } else downloadM3u(pl, file, full = forcePlaylists || pl.id in forceIds)
+                    }
                 }
                 result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
                 if (stale()) return
@@ -4446,7 +4489,8 @@ class LiveTvRepository @Inject constructor(
             // With no previous link map (the saved-list path, or a cache rebuilt after an update)
             // still try the identity matches (guide id and guide name) so favorites don't stay
             // orphaned until the first-run migration.
-            val lost = prefs.channelKeysInUse().toMutableSet()
+            val inUse = prefs.channelKeysInUse()
+            val lost = inUse.toMutableSet()
             if (lost.isNotEmpty()) for (channel in now) {
                 lost.remove(channel.key)
                 if (lost.isEmpty()) break
@@ -4455,13 +4499,47 @@ class LiveTvRepository @Inject constructor(
             if (lost.isNotEmpty()) for (channel in before.orEmpty()) {
                 if (channel.key in lost) links[channel.key] = channel.url
             }
-            val moves = RenamedChannels.match(lost, now, links, onlyNew = !firstTime, previous = before)
+            val moves = RenamedChannels.match(
+                lost, now, links, onlyNew = !firstTime, previous = before,
+                homeless = prefs.homelessFavorites(lost), inUse = inUse - lost
+            )
             if (moves.isNotEmpty()) {
                 prefs.moveChannelKeys(moves)
                 LIVE_REPORT.add("Renamed channels: settings moved over for ${moves.size}")
             }
             if (firstTime) prefs.setRenamedChannelsChecked()
+            reportWaitingFavorites(now)
         }.onFailure { Log.w(TAG, "Carrying settings over to renamed channels failed", it) }
+    }
+
+    private var waitingFavoritesShown = false
+
+    /**
+     * Favorites without a channel are not shown, but they stay saved. Says so once, and which
+     * playlist doesn't bring them, so nobody thinks they are lost.
+     */
+    private suspend fun reportWaitingFavorites(now: List<LiveChannel>) {
+        val user = prefs.userState.first()
+        val waiting = user.favorites.filterTo(HashSet()) { it !in user.favoriteStubs }
+        if (waiting.isNotEmpty()) for (channel in now) waiting.remove(channel.key)
+        if (waiting.isEmpty()) return
+        val playlists = prefs.currentPlaylists().associateBy { it.id }
+        val bySource = waiting.groupingBy { it.substringBefore('|') }.eachCount().entries.sortedByDescending { it.value }
+        val where = bySource.joinToString(", ") { (id, count) ->
+            val source = playlists[id]
+            val state = statusText(
+                when {
+                    source == null -> R.string.favorites_waiting_gone
+                    !source.liveEnabled -> R.string.favorites_waiting_off
+                    else -> R.string.favorites_waiting_missing
+                }
+            )
+            "${source?.name ?: "?"}: $count ($state)"
+        }
+        LIVE_REPORT.add("Favorites waiting for their channels: ${waiting.size} of ${user.favorites.size}. $where")
+        if (waitingFavoritesShown) return
+        waitingFavoritesShown = true
+        LiveTvNotice.show(statusText(R.string.favorites_waiting, waiting.size, user.favorites.size, where))
     }
 
     /** "Adding channels from …" for playlists just added, or null when none were. */
@@ -4521,7 +4599,26 @@ class LiveTvRepository @Inject constructor(
         for (pl in playlists) {
             if (activeProfileId() != profileId) return@withContext
             val file = playlistFile(pl.id, profileId)
-            if (!file.exists()) continue
+            val old = oldBySource[pl.id]
+            // Same channels; only numbers (they carry on from the playlists before it) and group
+            // ids (prefixed when there's more than one playlist) follow.
+            fun keep(channels: List<LiveChannel>) {
+                for (c in channels) {
+                    val number = if (c.autoNumber) counter else c.number
+                    counter = maxOf(counter, number) + 1
+                    usedKeys += c.key
+                    val groupId = if (multi) textPool.share("${pl.id}::${c.group}") else c.group
+                    out += if (number == c.number && groupId == c.groupId) c else c.copy(number = number, groupId = groupId)
+                }
+            }
+            // Its file can't be read: what we have stays, and without its stamp it is tried again next time.
+            fun keepUnread() {
+                segments.remove(pl.id)
+                if (old == null) return
+                keep(old)
+                LIVE_REPORT.add("Playlist \"${pl.name}\" can't be read right now: kept its ${old.size} channels")
+            }
+            if (!file.exists()) { keepUnread(); continue }
             if (pl.isStalker) {
                 val expectedIdentity = pl.stalkerConfig?.let { com.nuvio.tv.livetv.stalker.StalkerGateway.configIdentity(it) }
                 val savedIdentity = runCatching { openMaybeGzip(file).bufferedReader().use { reader ->
@@ -4530,17 +4627,8 @@ class LiveTvRepository @Inject constructor(
                 if (expectedIdentity == null || savedIdentity != expectedIdentity) continue
             }
             val segment = segments.getValue(pl.id)
-            val old = oldBySource[pl.id]
             if (reuseSegments[pl.id] == segment && old != null) {
-                // Unchanged: same channels; only numbers (they carry on from the playlists
-                // before it) and group ids (prefixed when there's more than one playlist) follow.
-                for (c in old) {
-                    val number = if (c.autoNumber) counter else c.number
-                    counter = maxOf(counter, number) + 1
-                    usedKeys += c.key
-                    val groupId = if (multi) textPool.share("${pl.id}::${c.group}") else c.group
-                    out += if (number == c.number && groupId == c.groupId) c else c.copy(number = number, groupId = groupId)
-                }
+                keep(old)
                 continue
             }
             read++
@@ -4648,6 +4736,7 @@ class LiveTvRepository @Inject constructor(
             if (parsed.isFailure) {
                 tail.rollback()
                 counter = firstNumber
+                keepUnread()
                 continue
             }
             embeddedEpgUrls[pl.id] = parsed.getOrThrow()

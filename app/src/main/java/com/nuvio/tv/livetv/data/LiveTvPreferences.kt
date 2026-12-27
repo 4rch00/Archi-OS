@@ -1720,18 +1720,6 @@ class LiveTvPreferences @Inject constructor(
         list.map { if (it.id == groupId) it.copy(channelKeys = it.channelKeys - key) else it }
     }
 
-    suspend fun moveInCustomGroup(groupId: String, key: String, delta: Int) = updateCustomGroups { list ->
-        list.map { g ->
-            if (g.id != groupId) return@map g
-            val keys = g.channelKeys.toMutableList()
-            val i = keys.indexOf(key)
-            if (i < 0) return@map g
-            keys.removeAt(i)
-            keys.add((i + delta).coerceIn(0, keys.size), key)
-            g.copy(channelKeys = keys)
-        }
-    }
-
     suspend fun setEpgOverride(key: String, assignment: com.nuvio.tv.livetv.model.EpgAssignment?) {
         store.edit { p ->
             val m = decodeStringMap(p[Keys.epgOverrides]).toMutableMap()
@@ -1995,7 +1983,8 @@ class LiveTvPreferences @Inject constructor(
                 val raw = value as? String ?: continue
                 val strKey = stringPreferencesKey(name)
                 when (base) {
-                    "favorites", "recent" -> {
+                    // Favorites and your own groups stay: they come back when the playlist does.
+                    "recent" -> {
                         val list = decodeStringList(raw)
                         val kept = keep(list, ::deadChannel)
                         if (kept.size != list.size) p[strKey] = encodeStringList(kept)
@@ -2007,12 +1996,6 @@ class LiveTvPreferences @Inject constructor(
                     }
                     "last_channel", "previous_channel" -> if (deadChannel(raw)) { p.remove(strKey); removed++ }
                     "last_group" -> if (deadGroup(raw)) { p.remove(strKey); removed++ }
-                    "custom_groups" -> {
-                        val groups = decodeCustomGroups(raw)
-                        val before = removed
-                        val kept = groups.map { g -> g.copy(channelKeys = keep(g.channelKeys, ::deadChannel)) }
-                        if (removed != before) p[strKey] = encodeCustomGroups(kept)
-                    }
                     "channel_order", "channel_copies" -> {
                         val map = decodeListMap(raw)
                         val before = removed
@@ -2061,15 +2044,14 @@ class LiveTvPreferences @Inject constructor(
     suspend fun setFavoritesOrder(keys: List<String>) {
         store.edit { p ->
             val cur = decodeStringList(p[my(Keys.favorites)])
-            // Keep any favorites that weren't in the list (e.g. hidden ones) at the end.
-            p[my(Keys.favorites)] = encodeStringList(keys.filter { it in cur } + cur.filter { it !in keys })
+            p[my(Keys.favorites)] = encodeStringList(reorderedKeys(cur, keys))
         }
     }
 
     suspend fun setCustomGroupOrder(groupId: String, keys: List<String>) = updateCustomGroups { list ->
         list.map { g ->
             if (g.id != groupId) g
-            else g.copy(channelKeys = keys.filter { it in g.channelKeys } + g.channelKeys.filter { it !in keys })
+            else g.copy(channelKeys = reorderedKeys(g.channelKeys, keys))
         }
     }
 
@@ -2269,18 +2251,6 @@ class LiveTvPreferences @Inject constructor(
         }
     }
 
-    suspend fun moveFavorite(key: String, delta: Int) {
-        store.edit { p ->
-            val cur = decodeStringList(p[my(Keys.favorites)]).toMutableList()
-            val idx = cur.indexOf(key)
-            if (idx < 0) return@edit
-            val target = (idx + delta).coerceIn(0, cur.lastIndex)
-            cur.removeAt(idx)
-            cur.add(target, key)
-            p[my(Keys.favorites)] = encodeStringList(cur)
-        }
-    }
-
     /** Favorites (or one of your own groups) now keeps your hand-made order even with Name / Number sort. */
     suspend fun markOwnOrder(listId: String) {
         store.edit { p ->
@@ -2338,6 +2308,22 @@ class LiveTvPreferences @Inject constructor(
         collect(store.data.first())
         collect(deviceStore.data.first())
         return out
+    }
+
+    /** Of [keys], the favorites and channels of your own groups whose playlist no longer exists. */
+    suspend fun homelessFavorites(keys: Set<String>): Set<String> {
+        val existing = allProfilePlaylists().mapTo(HashSet()) { it.id }
+        val chosen = HashSet<String>()
+        store.data.first().asMap().forEach { (k, v) ->
+            when (k.name.replace(PROFILE_SUFFIX, "")) {
+                "favorites" -> chosen += decodeStringList(v as? String)
+                "custom_groups" -> decodeCustomGroups(v as? String).forEach { chosen += it.channelKeys }
+            }
+        }
+        return chosen.filterTo(HashSet()) { key ->
+            val owner = key.substringBefore('|', "")
+            key in keys && "|addonsearch|" !in key && owner !in existing && PLAYLIST_ID.matches(owner)
+        }
     }
 
     /**
@@ -3210,4 +3196,17 @@ data class HiddenEverywhere(private val views: List<HiddenView>) {
                     v.matchesTag(groupTitle)
                 )
         }
+}
+
+/**
+ * [current] in the order of [shown]. What wasn't on the list (its playlist is off, or the
+ * provider isn't sending the channel right now) stays behind the channel it stood behind.
+ */
+internal fun reorderedKeys(current: List<String>, shown: List<String>): List<String> {
+    val known = current.toHashSet()
+    val order = shown.filterTo(LinkedHashSet()) { it in known }
+    val behind = HashMap<String?, MutableList<String>>()
+    var last: String? = null
+    for (key in current) if (key in order) last = key else behind.getOrPut(last) { ArrayList() } += key
+    return behind[null].orEmpty() + order.flatMap { listOf(it) + behind[it].orEmpty() }
 }

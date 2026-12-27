@@ -47,6 +47,13 @@ class FavoriteStubsTest {
     }
 
     @Test
+    fun `a favorite stays when its group is hidden`() {
+        val user = LiveUserState(favorites = listOf("b", "a"), hiddenGroups = setOf("group"))
+        val channels = listOf(channel("a", "Alpha"), channel("b", "Bravo"))
+        assertEquals(listOf("b", "a"), buildUi(channels, user, LiveTvSettings(), ChannelGroup.FAVORITES, "", true).channels.map { it.key })
+    }
+
+    @Test
     fun `pulled-in copy of the same channel wins over the stub`() {
         val stub = stub()
         val imported = LiveChannel(

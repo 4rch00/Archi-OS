@@ -73,4 +73,18 @@
 
     <string name="iptv_player_provider_stopped">"The provider stopped sending this show. Try again, or skip to another point"</string>
     <string name="iptv_player_recording_failed">"This recording couldn't be played"</string>
+    <string name="favorites_waiting">%1$d of your %2$d favorites have no channel right now. They stay saved and come back by themselves. %3$s</string>
+    <string name="favorites_waiting_gone">list removed</string>
+    <string name="favorites_waiting_off">list is off</string>
+    <string name="favorites_waiting_missing">not in the list</string>
+    <string name="playlist_kept_short_answer">The provider only sent %1$d of %2$d channels. Yours were kept.</string>
+    <string name="channel_bar_hint">OK: switch · Hold OK: favorite, move · ◀ groups · ▶ schedule</string>
+    <string name="channel_bar_moving_hint">▲▼ move · ◀ to the top · ▶ to the end · OK: put it here · Back: cancel</string>
+    <string name="channel_bar_move">Move</string>
+    <string name="channel_bar_star">Add to favorites</string>
+    <string name="channel_bar_unstar">Remove from favorites</string>
+    <string name="channel_bar_record">Record</string>
+    <string name="channel_bar_several">Select several…</string>
+    <string name="channel_bar_chosen">Channels selected: %1$d</string>
+    <string name="channel_bar_picking_hint">Selected: %1$d · OK: select or unselect · ▶ move or favorite · Back: done</string>
 </resources>

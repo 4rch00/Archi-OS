@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.tv.R
 import com.nuvio.tv.livetv.data.CatchupUrlBuilder
 import com.nuvio.tv.livetv.model.ChannelGroup
 import com.nuvio.tv.livetv.model.EpgProgram
@@ -136,7 +137,13 @@ private fun OverlayModeContent(
     val use24h = settings.use24HourClock
 
     val playingRow = ui.rowKey(playback.channelKey)
-    val channels = ui.channels
+    // Moving channels to another place in this list. Put down, the list stays as it was left
+    // until the saved order is back ([settling]: the channel the highlight is on).
+    val arranger = remember { ChannelArranger() }
+    var settling by remember { mutableStateOf<String?>(null) }
+    // Holding OK on a channel: favorite, move, record.
+    var channelMenu by remember { mutableStateOf<LiveChannel?>(null) }
+    val channels = if (arranger.active || settling != null) arranger.list else ui.channels
     val groups = remember(ui.groups) { ui.groups.filter { it.id != ChannelGroup.SEARCH } }
 
     var level by remember { mutableStateOf(OverlayLevel.CHANNELS) }
@@ -202,11 +209,19 @@ private fun OverlayModeContent(
             viewModel.selectGroup(group)
         }
     }
+    LaunchedEffect(ui.channels, settling) {
+        val key = settling ?: return@LaunchedEffect
+        // Not saved yet: wait for the new order, though never for long.
+        if (ui.stations != null || ui.channels.map { it.key } != arranger.list.map { it.key }) delay(1_500)
+        val at = viewModel.uiState.value.let { shown -> shown.channels.indexOfFirst { it.key == shown.rowKey(key) } }
+        if (at >= 0) chIndex = at
+        settling = null
+    }
     LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
     // Closes itself after a while without a key press.
     if (autoClose) LaunchedEffect(activity) {
         delay(15_000)
-        if (futurePrompt == null && recordMenu == null && infoMenu == null) onClose()
+        if (futurePrompt == null && recordMenu == null && infoMenu == null && channelMenu == null && !arranger.active) onClose()
     }
 
     ChannelGuideWindow(viewModel, channels, chIndex, now, settings.epgOffsetMinutes)
@@ -380,13 +395,32 @@ private fun OverlayModeContent(
         } ?: return
         recordMenu = target
     }
-    /** OK is acted on when released, so holding it can open the record menu instead. */
+    fun startMoving(ch: LiveChannel, several: Boolean) {
+        settling = null
+        arranger.start(if (ui.stations == null) ui.channels else ui.ungroupedChannels, ch.key, several)
+        chIndex = arranger.cursor
+    }
+    fun stopMoving(save: Boolean) {
+        val key = arranger.leadKey
+        if (save) {
+            viewModel.saveOrder(ui.selectedGroupId, arranger.list.map { it.key })
+            settling = key
+        } else {
+            chIndex = ui.channels.indexOfFirst { it.key == ui.rowKey(key) }.coerceAtLeast(0)
+        }
+        arranger.stop()
+    }
+
+    /** OK is acted on when released, so holding it can open the menu instead. */
     fun armOk() {
         okPending = true
         okHoldJob?.cancel()
         okHoldJob = okScope.launch {
             delay(LONG_PRESS_MS)
-            if (okPending) { okPending = false; openRecordMenu() }
+            if (okPending) {
+                okPending = false
+                if (level == OverlayLevel.CHANNELS) channelMenu = channels.getOrNull(chIndex) else openRecordMenu()
+            }
         }
     }
 
@@ -395,6 +429,15 @@ private fun OverlayModeContent(
             .fillMaxSize()
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
+                if (arranger.active) {
+                    activity++
+                    when (arranger.onKey(e)) {
+                        ChannelArranger.Result.SAVE -> stopMoving(save = true)
+                        ChannelArranger.Result.CANCEL -> stopMoving(save = false)
+                        else -> chIndex = arranger.cursor
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type != KeyEventType.KeyDown) {
                     val isOk = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                     if (isOk && e.type == KeyEventType.KeyUp) {
@@ -467,11 +510,11 @@ private fun OverlayModeContent(
                 OverlayLevel.GROUPS -> {
                     GroupsPanel(groups, groupRows, groupIndex, headingAt, settings.showGroupCounts, playlistNames, collapsed)
                     ChannelsPanel(ui.groups.firstOrNull { it.id == ui.selectedGroupId }?.title ?: "Channels",
-                        channels, chIndex, focused = false, playingRow, programs, now, user.favorites, settings.showChannelNumbers, settings.showChannelLogos)
+                        channels, chIndex, focused = false, playingRow, programs, now, user.favorites, settings.showChannelNumbers, settings.showChannelLogos, arranger)
                 }
                 OverlayLevel.CHANNELS -> {
                     ChannelsPanel(ui.groups.firstOrNull { it.id == ui.selectedGroupId }?.title ?: "Channels",
-                        channels, chIndex, focused = true, playingRow, programs, now, user.favorites, settings.showChannelNumbers, settings.showChannelLogos)
+                        channels, chIndex, focused = true, playingRow, programs, now, user.favorites, settings.showChannelNumbers, settings.showChannelLogos, arranger)
                     if (settings.overlayShowDetails) settledChannel?.let { SchedulePreview(it, programs[it.key].orEmpty(), now, use24h) }
                 }
                 OverlayLevel.SCHEDULE, OverlayLevel.DATES -> scheduleChannel?.let { ch ->
@@ -587,6 +630,48 @@ private fun OverlayModeContent(
     }
     LaunchedEffect(futurePrompt) {
         if (futurePrompt == null) { delay(60); runCatching { focus.requestFocus() } }
+    }
+    channelMenu?.let { ch ->
+        val first = remember { FocusRequester() }
+        fun done() { channelMenu = null; activity++ }
+        LiveDialog(onDismiss = ::done, width = 460.dp) {
+            LiveText(ch.name, size = osp(20f), weight = FontWeight.Bold, maxLines = 2)
+            Spacer(Modifier.height(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val canMove = viewModel.canReorder(ui.selectedGroupId) && ui.channels.size > 1
+                if (canMove) MenuItem(stringResource(R.string.channel_bar_move), Modifier.focusRequester(first)) {
+                    done()
+                    startMoving(ch, several = false)
+                }
+                if (canMove) MenuItem(stringResource(R.string.channel_bar_several)) {
+                    done()
+                    startMoving(ch, several = true)
+                }
+                MenuItem(
+                    stringResource(if (ch.key in user.favorites) R.string.channel_bar_unstar else R.string.channel_bar_star),
+                    if (canMove) Modifier else Modifier.focusRequester(first)
+                ) {
+                    viewModel.toggleFavorite(ch)
+                    done()
+                }
+                if (programs[ch.key].orEmpty().any { now >= it.startMs && now < it.stopMs }) MenuItem(stringResource(R.string.channel_bar_record)) {
+                    done()
+                    openRecordMenu()
+                }
+                MenuItem(stringResource(R.string.action_close)) { done() }
+            }
+        }
+        LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
+    }
+    ArrangerDialog(arranger) { chosen, add ->
+        viewModel.setFavorites(chosen, add)
+        stopMoving(save = false)
+    }
+    LaunchedEffect(channelMenu, arranger.asking) {
+        if (channelMenu == null && !arranger.asking) {
+            delay(60)
+            if (channelMenu == null && recordMenu == null) runCatching { focus.requestFocus() }
+        }
     }
     recordMenu?.let { (ch, p) ->
         val first = remember { FocusRequester() }
@@ -770,10 +855,12 @@ private fun ChannelsPanel(
     now: Long,
     favorites: List<String>,
     showNumbers: Boolean,
-    showLogos: Boolean
+    showLogos: Boolean,
+    arranger: ChannelArranger
 ) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
     keepVisible(state, index)
+    val starred = remember(favorites) { favorites.toHashSet() }
     // Digits in this list's longest channel number: the number column is just that wide (as in the guide).
     val numberDigits = remember(channels) { channels.maxOfOrNull { it.number.toString().length } ?: 1 }
     var restingIndex by remember { mutableIntStateOf(-1) }
@@ -782,13 +869,17 @@ private fun ChannelsPanel(
         delay(900)
         restingIndex = index
     }
-    Column(modifier = Modifier.width(300.dp).fillMaxHeight().background(PanelDark)) {
+    Column(modifier = Modifier.width(380.dp).fillMaxHeight().background(PanelDark)) {
         PanelHeader { LiveText(title, size = osp(17f), weight = FontWeight.SemiBold) }
-        LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = state, modifier = Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(channels, key = { _, c -> c.key }) { i, ch ->
                 val p = programs[ch.key]?.firstOrNull { now >= it.startMs && now < it.stopMs }
                 val isFocused = i == index
-                val colors = liveCellColors(focused = isFocused && focused, idle = if (isFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                val colors = liveCellColors(focused = isFocused && focused, idle = when {
+                    arranger.active && ch.key in arranger.picked -> Color.White.copy(alpha = 0.16f)
+                    isFocused -> Color.White.copy(alpha = 0.08f)
+                    else -> Color.Transparent
+                })
                 // On a solid highlight the accent-colored bits would disappear: make them white.
                 val onSolid = isFocused && focused && LocalLiveSolidHighlight.current
                 val accent = if (onSolid) Color.White else NuvioTheme.colors.Secondary
@@ -821,7 +912,7 @@ private fun ChannelsPanel(
                                 Spacer(Modifier.width(4.dp))
                                 Icon(androidx.compose.material.icons.Icons.Default.History, contentDescription = "Catch-up", tint = if (onSolid) Color.White else NuvioTheme.colors.TextSecondary, modifier = Modifier.size(odp(13f)))
                             }
-                            if (ch.key in favorites) LiveText("  ★", color = if (onSolid) Color.White else NuvioTheme.colors.Rating, size = osp(12f))
+                            if (ch.key in starred) LiveText("  ★", color = if (onSolid) Color.White else NuvioTheme.colors.Rating, size = osp(12f))
                         }
                         LiveText(
                             p?.title?.let { titleMarks(it).title } ?: "No program information",
@@ -842,12 +933,19 @@ private fun ChannelsPanel(
                             )
                         }
                     }
-                    if (ch.key == playingKey) {
+                    if (arranger.active && ch.key in arranger.picked) {
+                        LiveText(if (arranger.carrying) "▲▼" else "✓", color = colors.text, size = osp(16f), weight = FontWeight.Bold)
+                    } else if (ch.key == playingKey) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Playing", tint = accent, modifier = Modifier.size(odp(20f)))
                     }
                 }
             }
         }
+        if (focused) LiveText(
+            if (arranger.active) arrangerHint(arranger) else stringResource(R.string.channel_bar_hint),
+            modifier = Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 18.dp, vertical = 10.dp),
+            color = NuvioTheme.colors.TextSecondary, size = osp(12f), maxLines = 3
+        )
     }
 }
 

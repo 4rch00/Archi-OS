@@ -337,6 +337,10 @@ fun LiveTvPlayerScreen(
     // OK picked a channel: its release mustn't also open the full panel.
     var swallowOkUp by remember { mutableStateOf(false) }
     LaunchedEffect(bannerVisible) { if (!bannerVisible) browseKey = null }
+    // The info bar was asked for (Right or Info), not just shown by a channel change: OK then
+    // goes on to the controls instead of the channel list.
+    var barAsked by remember { mutableStateOf(false) }
+    LaunchedEffect(bannerVisible, playback.channelKey) { if (!bannerVisible) barAsked = false }
     LaunchedEffect(playback.channelKey) { browseKey = null }
     if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier && !playingRecording) {
         LaunchedEffect(playback.channelKey, browseKey, guideVersion, now, settings.epgOffsetMinutes) {
@@ -1154,7 +1158,13 @@ fun LiveTvPlayerScreen(
                             openGear()
                         } else when {
                             playback.error != null && (playback.reconnectAttempt > 8 || playingRecording) -> viewModel.playback.retry()
-                            // OK: the full panel (timeline, buttons, options), on Play/Pause.
+                            // OK while watching: the channel list over the picture.
+                            current != null && settings.overlayMode && !barAsked && !archive && !playingRecording &&
+                                !playback.userPaused && !viewModel.playback.shiftIsBehind() -> {
+                                bannerVisible = false
+                                channelOverlay = ChannelOverlay.BROWSER
+                            }
+                            // The full panel (timeline, buttons, options), on Play/Pause.
                             current != null -> { panelFull = true; controlFocus = PanelControl.PLAY; showBanner() }
                             else -> showBanner()
                         }
@@ -1219,6 +1229,7 @@ fun LiveTvPlayerScreen(
                                     } else toast = "No backup channels for this channel"
                                 } else {
                                     lastRightTapAt = tapAt
+                                    barAsked = true
                                     showBanner()
                                 }
                             }
@@ -1236,7 +1247,7 @@ fun LiveTvPlayerScreen(
                         }
                         true
                     }
-                    e.key == Key.Info -> { showBanner(); true }
+                    e.key == Key.Info -> { barAsked = true; showBanner(); true }
                     e.key == Key.Menu -> { openGear(); true }
                     e.key == Key.MediaPlayPause || e.key == Key.MediaPlay || e.key == Key.MediaPause -> {
                         viewModel.playback.togglePause(); true

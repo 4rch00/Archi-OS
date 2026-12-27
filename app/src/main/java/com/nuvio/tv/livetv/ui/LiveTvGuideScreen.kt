@@ -1,6 +1,7 @@
 package com.nuvio.tv.livetv.ui
 
 
+import com.nuvio.tv.R
 import com.nuvio.tv.livetv.data.LiveTvRepository
 import com.nuvio.tv.remote.RemoteAction
 import com.nuvio.tv.remote.RemoteScreen
@@ -99,6 +100,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -466,11 +468,9 @@ private fun LiveTvGuideScreenBody(
     var focusGroupsOnOpen by remember { mutableStateOf(false) }
     // Manage visibility (TiviMate style): every channel in the group, hidden ones included.
     var visibilityMode by remember { mutableStateOf(false) }
-    // Reorder channels: on while reordering (several channels can be moved one after another);
-    // the channel picked up (null between moves), and the group's list while you move them.
-    var reorderActive by remember { mutableStateOf(false) }
-    var reorderKey by remember { mutableStateOf<String?>(null) }
-    var reorderList by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    // Moving channels (one or several) up and down in their group's list.
+    val arranger = remember { ChannelArranger() }
+    val reorderActive = arranger.active
     var reorderGroupId by remember { mutableStateOf("") }
     var copyPickerFor by remember { mutableStateOf<LiveChannel?>(null) }
     // After saving a new order, keep showing it until the group reloads in that order
@@ -596,7 +596,7 @@ private fun LiveTvGuideScreenBody(
         visibilityMode -> visibilityChannels
         favoritesMode -> favoritesChannels
         copyPickMode -> copyPickChannels
-        reorderActive -> reorderList
+        reorderActive -> arranger.list
         savedOrder != null -> savedOrder!!
         // Missing from a window does not mean unassigned. Request a complete snapshot
         // below and keep the original list stable while the complete read runs.
@@ -1772,44 +1772,30 @@ private fun LiveTvGuideScreenBody(
                             }
                             .onPreviewKeyEvent { event ->
                                 val isOk = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
-                                if (reorderActive) {
-                                    // A channel picked up: Up/Down moves it, OK puts it down (still
-                                    // reordering, so another can be picked). Nothing picked: Up/Down
-                                    // moves the highlight, OK picks that channel up. Back saves it all.
-                                    fun scrollTo(target: Int) {
-                                        // After the list has been redrawn in its new order: the list
-                                        // keeps its place by channel, so scrolling straight away was
-                                        // undone and a channel moved past the top went off screen.
-                                        scope.launch {
-                                            androidx.compose.runtime.withFrameNanos { }
-                                            androidx.compose.runtime.withFrameNanos { }
-                                            ensureRowVisible(target)
-                                        }
+                                if (arranger.active) {
+                                    fun finish(save: Boolean) {
+                                        val lead = arranger.leadKey
+                                        if (save) {
+                                            viewModel.saveOrder(reorderGroupId, arranger.list.map { it.key })
+                                            savedOrder = ui.stations?.rows(arranger.list)?.channels ?: arranger.list
+                                            savedMovedKey = lead
+                                        } else row = ui.channels.indexOfFirst { it.key == ui.rowKey(lead) }.coerceAtLeast(0)
+                                        arranger.stop()
                                     }
-                                    if (event.type == KeyEventType.KeyDown) {
-                                        val picked = reorderKey
-                                        val from = if (picked != null) reorderList.indexOfFirst { it.key == picked } else row
-                                        fun moveTo(to: Int) {
-                                            if (from < 0 || to !in reorderList.indices || to == from) return
-                                            if (picked != null) reorderList = reorderList.toMutableList().apply { add(to, removeAt(from)) }
-                                            row = to
-                                            if (picked != null) scrollTo(to) else ensureRowVisible(to)
-                                        }
-                                        when {
-                                            event.key == Key.DirectionUp -> moveTo(from - 1)
-                                            event.key == Key.DirectionDown -> moveTo(from + 1)
-                                            event.key == Key.PageUp || event.key == Key.ChannelUp -> moveTo((from - 8).coerceAtLeast(0))
-                                            event.key == Key.PageDown || event.key == Key.ChannelDown -> moveTo((from + 8).coerceAtMost(reorderList.lastIndex))
-                                            event.key == Key.Back && event.nativeKeyEvent.repeatCount == 0 -> {
-                                                viewModel.saveOrder(reorderGroupId, reorderList.map { it.key })
-                                                savedOrder = ui.stations?.rows(reorderList)?.channels ?: reorderList
-                                                savedMovedKey = reorderKey ?: reorderList.getOrNull(row)?.key
-                                                reorderKey = null
-                                                reorderActive = false
+                                    when (arranger.onKey(event)) {
+                                        ChannelArranger.Result.SAVE -> finish(save = true)
+                                        ChannelArranger.Result.CANCEL -> finish(save = false)
+                                        ChannelArranger.Result.MOVED -> {
+                                            row = arranger.cursor
+                                            // After the list has been redrawn in its new order: the list
+                                            // keeps its place by channel, so scrolling straight away was
+                                            // undone and a channel moved past the top went off screen.
+                                            scope.launch {
+                                                if (arranger.carrying) repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                                                ensureRowVisible(arranger.cursor)
                                             }
                                         }
-                                    } else if (isOk && event.type == KeyEventType.KeyUp) {
-                                        reorderKey = if (reorderKey != null) null else reorderList.getOrNull(row)?.key
+                                        ChannelArranger.Result.NONE -> Unit
                                     }
                                     return@onPreviewKeyEvent true
                                 }
@@ -2112,16 +2098,20 @@ private fun LiveTvGuideScreenBody(
                                             focusColumn = if (index == row && (gridFocused || epgPickerFor != null || logoPickerFor != null) && !nameFocus && !reorderActive) column else null,
                                             focusedBlock = if (index == row) focusedBlock else null,
                                             visible = if (visibilityMode) ch.key !in pendingHidden else null,
-                                            picked = if (copyPickMode) ch.key in copyPicked else null,
+                                            picked = when {
+                                                copyPickMode -> ch.key in copyPicked
+                                                reorderActive && !arranger.carrying -> ch.key in arranger.picked
+                                                else -> null
+                                            },
                                             onToggleVisibility = if (visibilityMode) ({
                                                 row = index
                                                 pendingHidden = if (ch.key in pendingHidden) pendingHidden - ch.key else pendingHidden + ch.key
                                                 runCatching { gridFocus.requestFocus() }
                                             }) else null,
-                                            moving = reorderKey == ch.key,
-                                            reorderMode = reorderActive,
+                                            moving = arranger.carrying && ch.key in arranger.picked,
+                                            reorderMode = arranger.carrying,
                                             nameFocused = (index == row && gridFocused && nameFocus) ||
-                                                (reorderActive && reorderKey == null && index == row),
+                                                (reorderActive && !arranger.carrying && index == row),
                                             reminderStarts = reminderStartsByChannel[ch.key].orEmpty(),
                                             recordingSpan = recordingUntil[ch.key],
                                             scheduledStarts = scheduledStarts[ch.key].orEmpty(),
@@ -2350,18 +2340,19 @@ private fun LiveTvGuideScreenBody(
                     .glass(guideInfoGlass(settings.guideInfoBackground), RoundedCornerShape(10.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                LiveText("Reorder channels", size = 15.sp, weight = FontWeight.Bold)
+                LiveText(stringResource(R.string.channel_bar_move), size = 15.sp, weight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                if (reorderKey != null) {
-                    LiveText("Up / Down: move the channel", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
-                    LiveText("CH+ / CH−: move 8 places", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
-                    LiveText("OK: place it here", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
-                } else {
-                    LiveText("Up / Down: choose a channel", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
-                    LiveText("OK: select it to move", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
-                }
-                LiveText("Back: save and finish", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
+                arrangerHint(arranger).split(" · ").forEach { LiveText(it, color = NuvioTheme.colors.TextSecondary, size = 13.sp) }
             }
+        }
+        ArrangerDialog(arranger) { chosen, add ->
+            val lead = arranger.leadKey
+            viewModel.setFavorites(chosen, add)
+            row = ui.channels.indexOfFirst { it.key == ui.rowKey(lead) }.coerceAtLeast(0)
+            arranger.stop()
+        }
+        LaunchedEffect(arranger.asking) {
+            if (!arranger.asking && arranger.list.isNotEmpty()) { delay(60); runCatching { gridFocus.requestFocus() } }
         }
         if (copyPickMode) {
             Column(
@@ -2547,15 +2538,7 @@ private fun LiveTvGuideScreenBody(
                     if (viewModel.playCatchup(target.channel, program)) goFullscreen()
                 },
                 onToggleFavorite = { viewModel.toggleFavorite(target.channel); menuTarget = null },
-                onMoveFavorite = { d ->
-                    viewModel.moveFavorite(target.channel, d)
-                    row = (row + d).coerceIn(0, (channels.size - 1).coerceAtLeast(0))
-                },
                 customGroupId = ui.selectedGroupId.takeIf { it.startsWith(ChannelGroup.CUSTOM_PREFIX) },
-                onMoveInGroup = { gid, d ->
-                    viewModel.moveInGroup(gid, target.channel, d)
-                    row = (row + d).coerceIn(0, (channels.size - 1).coerceAtLeast(0))
-                },
                 onRemoveFromGroup = { gid -> viewModel.removeFromGroup(gid, target.channel); menuTarget = null },
                 onRename = {
                     menuTarget = null
@@ -2583,13 +2566,11 @@ private fun LiveTvGuideScreenBody(
                     menuTarget = null
                 },
                 canReorder = viewModel.canReorder(ui.selectedGroupId),
-                onReorder = {
+                onReorder = { several ->
                     menuTarget = null
                     reorderGroupId = ui.selectedGroupId
-                    reorderList = if (ui.stations == null) channels else ui.ungroupedChannels
-                    reorderActive = true
-                    reorderKey = target.channel.key
-                    row = reorderList.indexOfFirst { it.key == target.channel.key }.coerceAtLeast(0)
+                    arranger.start(if (ui.stations == null) channels else ui.ungroupedChannels, target.channel.key, several)
+                    row = arranger.cursor
                     scope.launch { delay(60); runCatching { gridFocus.requestFocus() } }
                 },
                 onCopy = { menuTarget = null; copyPickerFor = target.channel },
@@ -3409,9 +3390,9 @@ private fun GuideRow(
     /** In Copy channels to a group: true = picked, false = not. Null otherwise. */
     picked: Boolean? = null,
     onToggleVisibility: (() -> Unit)? = null,
-    /** Picked up to be moved with "Reorder channels". */
+    /** In hand, being moved. */
     moving: Boolean = false,
-    /** "Reorder channels" is on: every channel shows the move marker. */
+    /** Channels are being moved: every channel shows the move marker. */
     reorderMode: Boolean = false,
     /** "Browse by channel name": this row's channel name has the highlight. */
     nameFocused: Boolean = false,
@@ -4350,9 +4331,7 @@ private fun ChannelContextMenu(
     onWatch: () -> Unit,
     onCatchup: (EpgProgram) -> Unit,
     onToggleFavorite: () -> Unit,
-    onMoveFavorite: (Int) -> Unit,
     customGroupId: String?,
-    onMoveInGroup: (String, Int) -> Unit,
     onRemoveFromGroup: (String) -> Unit,
     onRename: () -> Unit,
     onChangeEpg: () -> Unit,
@@ -4360,7 +4339,8 @@ private fun ChannelContextMenu(
     onRenumber: () -> Unit,
     onHide: () -> Unit,
     canReorder: Boolean,
-    onReorder: () -> Unit,
+    /** Move this channel in the list, or first choose [several]. */
+    onReorder: (several: Boolean) -> Unit,
     onCopy: () -> Unit,
     /** Copy several channels of this group to another group at once. */
     onCopyMany: () -> Unit,
@@ -4443,16 +4423,14 @@ private fun ChannelContextMenu(
             if (program != null && seriesLabel == "Record series") item { MenuItem("Record new episodes only", onClick = { onSeriesNew(program) }) }
             item { MenuItem("Schedule a recording…", onClick = onScheduleRecording) }
             item { MenuHeader("Favorites & groups") }
+            if (canReorder) {
+                item { MenuItem(stringResource(R.string.channel_bar_move), onClick = { onReorder(false) }) }
+                item { MenuItem(stringResource(R.string.channel_bar_several), onClick = { onReorder(true) }) }
+            }
             if (inRecentGroup) item { MenuItem("Remove from recently watched", onClick = onRemoveRecent) }
             item { MenuItem(if (isFavorite) "Remove from favorites" else "Add to favorites", onClick = onToggleFavorite) }
             if (!inFavoritesGroup) item { MenuItem("Pick favorites in this group…", onClick = onPickFavorites) }
-            if (isFavorite && inFavoritesGroup) {
-                item { MenuItem("Move up in favorites", onClick = { onMoveFavorite(-1) }) }
-                item { MenuItem("Move down in favorites", onClick = { onMoveFavorite(1) }) }
-            }
             if (customGroupId != null) {
-                item { MenuItem("Move up in this group", onClick = { onMoveInGroup(customGroupId, -1) }) }
-                item { MenuItem("Move down in this group", onClick = { onMoveInGroup(customGroupId, 1) }) }
                 item { MenuItem("Remove from this group", onClick = { onRemoveFromGroup(customGroupId) }) }
             }
             item { MenuItem("Copy to group…", onClick = onCopy) }
@@ -4467,7 +4445,6 @@ private fun ChannelContextMenu(
             item { MenuItem("Hide channel", onClick = onHide) }
             item { MenuItem("Hide group \"${ch.group}\"", onClick = onHideGroup) }
             item { MenuItem("Manage visibility…", onClick = onManageVisibility) }
-            if (canReorder) item { MenuItem("Reorder channels…", onClick = onReorder) }
             item { MenuHeader("Guide") }
             item { MenuItem("Update playlists & EPG", onClick = onRefresh) }
             item { MenuItem("Guide display (info panel, preview)…", onClick = onGuideDisplay) }

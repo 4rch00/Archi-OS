@@ -72,4 +72,18 @@
     <string name="iptv_player_recording_failed">"Diese Aufnahme konnte nicht abgespielt werden"</string>
     <string name="iptv_gear_audio_sync">"Audio-Synchronisierung"</string>
     <string name="iptv_gear_audio_sync_reset">"Audio-Synchronisierung zurücksetzen"</string>
+    <string name="favorites_waiting">%1$d von deinen %2$d Favoriten haben gerade keinen Sender. Sie bleiben gespeichert und kommen von selbst zurück. %3$s</string>
+    <string name="favorites_waiting_gone">Liste entfernt</string>
+    <string name="favorites_waiting_off">Liste ist aus</string>
+    <string name="favorites_waiting_missing">nicht in der Liste</string>
+    <string name="playlist_kept_short_answer">Der Anbieter hat nur %1$d von %2$d Sendern geschickt. Deine bleiben erhalten.</string>
+    <string name="channel_bar_hint">OK: umschalten · OK halten: Favorit, verschieben · ◀ Gruppen · ▶ Programm</string>
+    <string name="channel_bar_moving_hint">▲▼ verschieben · ◀ ganz nach oben · ▶ ans Ende · OK: hier ablegen · Zurück: abbrechen</string>
+    <string name="channel_bar_move">Verschieben</string>
+    <string name="channel_bar_star">Zu Favoriten hinzufügen</string>
+    <string name="channel_bar_unstar">Aus Favoriten entfernen</string>
+    <string name="channel_bar_record">Aufnehmen</string>
+    <string name="channel_bar_several">Mehrere auswählen …</string>
+    <string name="channel_bar_chosen">Ausgewählte Sender: %1$d</string>
+    <string name="channel_bar_picking_hint">Ausgewählt: %1$d · OK: an- oder abwählen · ▶ verschieben oder Favorit · Zurück: fertig</string>
 </resources>

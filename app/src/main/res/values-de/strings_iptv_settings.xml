@@ -299,7 +299,7 @@
     <string name="iptv_settings_reverse_channel_up_down">"Sender hoch/runter umkehren"</string>
     <string name="iptv_settings_up_goes_to_the_previous_channel_instead_of">"Hoch geht zum vorherigen statt zum nächsten Sender"</string>
     <string name="iptv_settings_quick_channels">"Schnellsender"</string>
-    <string name="iptv_settings_shortcuts_under_the_play_bar_press_ok_while">"Verknüpfungen unter der Wiedergabeleiste: Drücke beim Zuschauen OK, dann Runter. Wähle ihre Listen: Zuletzt gesehen (Erwachsenensender werden nie aufgeführt), Favoriten und beliebige deiner Gruppen. Auch in der Wiedergabeleiste: Zahnrad › Layout der Wiedergabeleiste."</string>
+    <string name="iptv_settings_shortcuts_under_the_play_bar_press_ok_while">"Verknüpfungen unter der Wiedergabeleiste: Drücke beim Zuschauen Rechts, dann OK und Runter. Wähle ihre Listen: Zuletzt gesehen (Erwachsenensender werden nie aufgeführt), Favoriten und beliebige deiner Gruppen. Auch in der Wiedergabeleiste: Zahnrad › Layout der Wiedergabeleiste."</string>
     <string name="iptv_settings_1_list">"1 Liste"</string>
     <string name="iptv_settings_1_s_lists">"%1$s Listen"</string>
     <string name="iptv_settings_play_bar_background">"Hintergrund der Wiedergabeleiste"</string>
