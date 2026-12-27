@@ -222,3 +222,6 @@ internal const val CanGoHandheld = false
 
 @Composable
 internal fun HandheldPage(@Suppress("UNUSED_PARAMETER") address: String, @Suppress("UNUSED_PARAMETER") modifier: Modifier) = Unit
+
+internal fun decodePicture(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap =
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()

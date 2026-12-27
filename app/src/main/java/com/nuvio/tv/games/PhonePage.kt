@@ -30,6 +30,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 .tip{color:#f4f4f6;font-weight:600}.say{background:#f7f3e8;color:#241a05;font-weight:700;font-size:19px;border-radius:18px;padding:14px 18px;text-wrap:balance}.rules{background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.rules h3{margin:0 0 6px}.rules p{margin:6px 0;font-size:15px}
 .faces{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.faces button{background:#2a251b;font-size:25px;padding:9px 0;border-radius:13px}.faces button.on{background:#ffc857}.faces button:disabled{opacity:.2}.bomb{background:#5a1a1a;color:#ffe3e3;border-radius:14px;padding:11px 14px;font-weight:700;font-size:16px}
 .q{color:#f5f5f7;font-size:22px;font-weight:700;line-height:1.3;text-wrap:balance;margin:0;overflow-wrap:anywhere}.score{display:flex;flex-direction:column;gap:5px}.score div{display:flex;gap:8px;background:#ffffff0d;border-radius:11px;padding:8px 13px;font-weight:600;text-align:left}.score div span{flex:1;overflow-wrap:anywhere}.score .me{background:#ffc857;color:#241a05}.score small{color:#5fd79a;font-size:14px}.score .me small{color:#1d6b3f}
+.logo{display:block;width:min(100%,320px);aspect-ratio:12/7;margin:0 auto}
 .link{background:none;color:#ffc857;font-size:16px}
 .g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:430px}
 .g button{font-size:18px;min-height:110px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
@@ -51,6 +52,8 @@ const own=new URLSearchParams(location.hash.slice(1));if(own.get('me')){id=own.g
 if(!/^[a-z0-9]{16,40}${"$"}/.test(id)){id=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>(b%36).toString(36)).join('');save('id',id)}
 const enter=(n,more)=>post('join',{name:n,key:id,avatar,...more}).then(r=>{if(!r.id)return false;if(!more){name=n;save('name',n)}return true});
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+// The game's logo; if it does not arrive, its name does the job.
+const logo=()=>{const i=el('img',null,'logo pop');i.alt=GAME;i.src=base+'/logo';i.onerror=()=>i.replaceWith(el('div',ICON,'big'),el('h1',GAME,'gold'));return i};
 const show=(...n)=>{m.className='';m.replaceChildren(...n)};
 // No request may hang: after two and a half seconds without an answer the next one goes out.
 const ask1=(u,o)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);return fetch(base+'/'+u,{...o,signal:c.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).finally(()=>clearTimeout(t))};
@@ -71,7 +74,7 @@ function join(gone,profiles){
  const mine=(gone||[]).map(n=>btn('Ich bin '+n,()=>enter(n).then(()=>{shown='';tick()}).catch(()=>{}),'main'));
  // Known from before, but not on this phone: one tap brings the profile back.
  const known=!back&&!mine.length&&(profiles||[]).length?[el('h2','Wer bist du?'),row(...profiles.map(([p,n,a])=>btn((a?a+' ':'')+n,()=>go(n,{profile:p})))),el('p','Oder neu dabei:')]:[];
- show(el('div',ICON,'big pop'),el('h1',GAME,'gold'),...(mine.length?[el('p','Warst du gerade noch dabei?'),...mine,el('p','Oder neu einsteigen:')]:known),...(known.length||mine.length?[]:[say]),i,...picker(),b);
+ show(logo(),...(mine.length?[el('p','Warst du gerade noch dabei?'),...mine,el('p','Oder neu einsteigen:')]:known),...(known.length||mine.length?[]:[say]),i,...picker(),b);
  if(known.length)m.append(say);
  if(back){const c=el('button','Abbrechen','link');c.onclick=()=>{editing=false;shown='';tick()};m.append(c)}
  else{const c=btn('Ich habe einen Spielerpass','','link');c.onclick=()=>{const t=el('input');t.placeholder='Pass hier einfügen';t.autocomplete='off';c.replaceWith(t,btn('Pass übernehmen',()=>t.value.trim()?go(name||'Gast',{pass:t.value.trim()}):t.focus(),'main'));t.focus()};m.append(c)}}

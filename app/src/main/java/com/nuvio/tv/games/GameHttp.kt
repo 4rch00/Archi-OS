@@ -36,7 +36,12 @@ internal abstract class GameHttp(val code: String) {
         while (known == stamp && System.nanoTime() < until) Thread.sleep(8)
     }
 
-    protected class Reply(val type: String, val text: String)
+    protected class Reply(val type: String, val bytes: ByteArray) {
+        constructor(type: String, text: String) : this("$type; charset=utf-8", text.toByteArray(Charsets.UTF_8))
+    }
+
+    /** The game's logo, for the phones too. */
+    protected abstract val logo: GameLogo
 
     protected abstract val page: String
 
@@ -100,23 +105,23 @@ internal abstract class GameHttp(val code: String) {
         val answer = when {
             path[0] != code -> null
             path.size == 1 -> Reply("text/html", page)
+            path[1] == "logo" -> logo.bytes?.let { Reply("image/webp", it) }
             else -> handle(post, path[1], form(if (post) body else target.substringAfter('?', "")))
         }
-        if (answer != null) reply(client, 200, answer.type, answer.text)
-        else reply(client, 404, "text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal.")
+        if (answer != null) reply(client, 200, answer)
+        else reply(client, 404, Reply("text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal."))
     }
 
     private fun form(text: String): Map<String, String> = text.split('&').filter { '=' in it }.associate {
         it.substringBefore('=') to runCatching { URLDecoder.decode(it.substringAfter('='), "UTF-8") }.getOrDefault("")
     }
 
-    private fun reply(client: Socket, status: Int, type: String, text: String) {
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Not Found"}\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${bytes.size}\r\n" +
+    private fun reply(client: Socket, status: Int, answer: Reply) {
+        val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Not Found"}\r\nContent-Type: ${answer.type}\r\nContent-Length: ${answer.bytes.size}\r\n" +
             "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
         client.getOutputStream().apply {
             write(head.toByteArray(Charsets.US_ASCII))
-            write(bytes)
+            write(answer.bytes)
             flush()
         }
     }
