@@ -14,13 +14,13 @@
     <string name="iptv_cal_times_zone">"Zeiten in deiner Zeitzone"</string>
     <string name="iptv_cal_left_off">"Von deinem Kalender entfernt"</string>
     <string name="iptv_cal_empty_connection">"Prüfe deine Verbindung und versuche es erneut."</string>
-    <string name="iptv_cal_empty_none">"Noch nichts hier. Sendungen, die du ansiehst, deine Bibliothek und Sendungen, bei denen du die Glocke aktivierst, erscheinen hier mit ihren neuen Episoden."</string>
+    <string name="iptv_cal_empty_none">"Noch nichts hier. Sendungen, die du ansiehst, deine Bibliothek und Sendungen, bei denen du die Glocke aktivierst, erscheinen hier mit ihren neuen Folgen."</string>
     <string name="iptv_cal_empty_on_tv">"Keine deiner Sendungen sind gerade in deiner Live-TV-Übersicht. Deine Übersicht deckt normalerweise die nächsten Tage ab."</string>
     <string name="iptv_cal_empty_upcoming">"In den nächsten vier Monaten kommt nichts."</string>
     <string name="iptv_cal_empty_recent">"Im letzten Monat lief nichts."</string>
     <string name="iptv_cal_see_today">"Sieh, was heute läuft"</string>
     <string name="iptv_cal_getting_today">"Heutige Sendungen werden geladen."</string>
-    <string name="iptv_cal_no_new_today">"Für heute wurden keine neuen Episoden gefunden."</string>
+    <string name="iptv_cal_no_new_today">"Für heute wurden keine neuen Folgen gefunden."</string>
     <string name="iptv_cal_refresh">"Aktualisieren"</string>
     <string name="iptv_cal_nothing_filter">"Mit diesem Filter ist nichts hier."</string>
     <string name="iptv_cal_no_bells">"Noch keine Glocke aktiviert"</string>

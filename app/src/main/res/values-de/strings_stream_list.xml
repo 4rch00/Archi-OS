@@ -30,7 +30,7 @@
     <string name="stream_list_no_instant">Keine Sofort-Streams für diesen Titel</string>
     <string name="stream_list_on">Ein</string>
     <string name="stream_list_off">Aus</string>
-    <string name="stream_list_filter_any">Alle</string>
+    <string name="stream_list_filter_any">Egal</string>
     <string name="stream_list_filter_source">Quelle</string>
     <string name="stream_list_filter_source_any">Alle Quellen</string>
     <string name="stream_list_filter_source_any_desc">Debrid- und HTTP-Links zusammen</string>

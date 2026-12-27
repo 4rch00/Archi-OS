@@ -61,7 +61,7 @@
     <string name="tv_setup_large_title">"Großen Puffer erlauben"</string>
     <string name="tv_setup_large_small_box">"Diese Box hat %1$s GB Arbeitsspeicher, zu wenig für einen großen Puffer."</string>
     <string name="tv_setup_large_ok">"Diese Box hat %1$s GB Arbeitsspeicher, genug für beides."</string>
-    <string name="tv_setup_tunneling_title">"Tunneled Playback"</string>
+    <string name="tv_setup_tunneling_title">Bild und Ton direkt ausgeben</string>
     <string name="tv_setup_tunneling_reason">"Manche Boxen haben damit Probleme beim Spulen oder mit der Tonsynchronität, und das lässt sich nicht vorab auslesen. Schalte es aus, wenn du sie bemerkst."</string>
     <plurals name="tv_setup_apply_count">
         <item quantity="one">"%d Einstellung zu ändern."</item>

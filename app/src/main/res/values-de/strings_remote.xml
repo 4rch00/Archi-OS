@@ -33,7 +33,7 @@
     <string name="remote_guide_extra_buttons">Deine zusätzlichen Tasten</string>
     <string name="remote_guide_add_button">Weitere Taste hinzufügen</string>
     <string name="remote_guide_add_prompt">Drücke die zusätzliche Taste einmal</string>
-    <string name="remote_action_movie_play_pause_help">Pausiert den Film oder die Episode oder setzt die Wiedergabe fort.</string>
+    <string name="remote_action_movie_play_pause_help">Pausiert den Film oder die Folge oder setzt die Wiedergabe fort.</string>
     <string name="remote_guide_add_back_hint">Drücke Zurück zum Abbrechen.</string>
     <string name="remote_guide_add_still_listening">Warte weiter auf eine Taste. Drücke Zurück zum Abbrechen.</string>
     <string name="remote_guide_add_hint">Drücke sie auf deiner Fernbedienung, nicht auf dem Bild. Zurück bricht ab.</string>

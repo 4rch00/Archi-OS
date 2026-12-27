@@ -23,7 +23,7 @@
     <string name="servers_catalog_metadata">Addon-Metadaten verwenden</string>
     <string name="servers_catalog_metadata_description">Titel werden mit den Details deiner Addons geöffnet und wie jeder andere Katalogtitel synchronisiert, während Wiedergabe und Gesehen-Markierungen weiterhin an %1$s gesendet werden. Einige Titel stimmen möglicherweise nicht überein oder lassen sich nicht abspielen, wenn deine Addons sie anders nummerieren oder identifizieren.</string>
     <string name="servers_import_watch_state">Wiedergabefortschritt importieren</string>
-    <string name="servers_import_watch_state_description">Fügt Titel, die du in %1$s ansiehst, zusammen mit den Gesehen-Markierungen zu „Weiter ansehen“ hinzu. Die Wiedergabe wird unabhängig davon ab %1$s fortgesetzt.</string>
+    <string name="servers_import_watch_state_description">Fügt Titel, die du in %1$s ansiehst, zusammen mit den Gesehen-Markierungen zu „Weiterschauen“ hinzu. Die Wiedergabe wird unabhängig davon ab %1$s fortgesetzt.</string>
     <string name="servers_sign_in_again">Erneut anmelden</string>
     <string name="servers_remove">Server entfernen</string>
     <string name="servers_remove_confirm_title">Diesen Server entfernen?</string>

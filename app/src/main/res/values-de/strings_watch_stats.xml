@@ -14,7 +14,7 @@
     <string name="watch_stats_watched_totals">Gesehene Gesamtwerte</string>
     <string name="watch_stats_watched_detail">Aus dem Gesehen-Verlauf dieses Profils auf diesem TV. Der Trakt- oder Simkl-Verlauf kann hier unvollständig sein.</string>
     <string name="watch_stats_movies">"Filme angeschaut"</string>
-    <string name="watch_stats_episodes">"Gesehene Episoden"</string>
+    <string name="watch_stats_episodes">"Gesehene Folgen"</string>
     <string name="watch_stats_shows">Gesehene Serien</string>
     <string name="watch_stats_activity">Wiedergabeaktivität auf diesem TV</string>
     <string name="watch_stats_paused">Die Verfolgung ist deaktiviert. Zuvor erfasste Aktivität ist weiterhin verfügbar.</string>

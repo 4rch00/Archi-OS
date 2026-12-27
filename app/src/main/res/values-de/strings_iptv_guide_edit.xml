@@ -146,7 +146,7 @@
     <string name="iptv_gg_tags_hint">"Live, Catch-up"</string>
     <string name="iptv_gg_start_end">"Start- und Endzeit"</string>
     <string name="iptv_gg_time_left">"Restzeit"</string>
-    <string name="iptv_gg_episode">"Episodennummer"</string>
+    <string name="iptv_gg_episode">"Folgennummer"</string>
     <string name="iptv_gg_category">"Kategorie"</string>
     <string name="iptv_gg_playlist">"Wiedergabelistenname"</string>
     <string name="iptv_gg_progress">"Fortschrittsbalken"</string>
@@ -156,7 +156,7 @@
     <string name="iptv_gg_smaller_top">"Kleinerer Kopfbereich"</string>
     <string name="iptv_gg_smaller_top_hint">"Mehr Sender passen hinein"</string>
     <string name="iptv_gg_darkness">"Dunkelheit der Übersicht"</string>
-    <string name="iptv_gg_background">"Hintergrundfarbe"</string>
+    <string name="iptv_gg_background">Hintergrund</string>
     <string name="iptv_gg_background_hint">"Hinter Übersicht und Sport"</string>
     <string name="iptv_gg_all_settings">"Alle Live-TV-Einstellungen"</string>
     <string name="iptv_gg_multiview">Mehrfachansicht</string>

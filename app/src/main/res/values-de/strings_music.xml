@@ -223,7 +223,7 @@
     <string name="music_sources_prefer_on_subtitle">"Addons werden bei YouTube-Titeln zuerst geprüft."</string>
     <string name="music_sources_off">"Aus"</string>
     <string name="music_sources_protocol_help">"Das Addon muss /manifest.json, /search?q= und /stream/{id} mit JSON beantworten. Auf diesem Fernseher wird kein Addon-Code ausgeführt."</string>
-    <string name="music_sources_add_subtitle">Füge die Adresse von der Seite des Add-ons ein.</string>
+    <string name="music_sources_add_subtitle">Füge die Adresse von der Seite des Addons ein.</string>
     <string name="music_sources_added_name">"%1$s hinzugefügt."</string>
     <string name="music_sources_none_subtitle">"Die Suche funktioniert weiterhin über YouTube Music."</string>
     <string name="music_sources_add_title">"Addon hinzufügen"</string>
@@ -231,9 +231,9 @@
     <string name="music_sources_is_off">"%1$s ist aus."</string>
     <string name="music_sources_prefer_off_subtitle">"YouTube wird zuerst abgespielt; Addons werden nur in Suchergebnissen verwendet."</string>
     <string name="music_sources_added_count">"%1$d hinzugefügt"</string>
-    <string name="music_sources_prefer_help">Startet ein Lied von YouTube, sucht Nuvio in deinen Add-ons nach demselben Titel, Künstler und derselben Länge. Passt nichts sicher, läuft es normal von YouTube.</string>
+    <string name="music_sources_prefer_help">Startet ein Lied von YouTube, sucht Nuvio in deinen Addons nach demselben Titel, Künstler und derselben Länge. Passt nichts sicher, läuft es normal von YouTube.</string>
     <string name="music_sources_lossless_only">"Diese Quelle wird nur bei einer verlustfreien Ausgabe verwendet."</string>
-    <string name="music_sources_paste_url_first">Füge zuerst die Adresse des Add-ons ein.</string>
+    <string name="music_sources_paste_url_first">Füge zuerst die Adresse des Addons ein.</string>
     <string name="music_sources_substitution_off">"Addon-Ersetzung ist aus."</string>
     <string name="music_sources_skipped">"Diese Quelle wird bei Suche und Wiedergabe übersprungen."</string>
     <string name="music_sources_prefer_title">"Addon-Wiedergabe bevorzugen"</string>
@@ -452,8 +452,8 @@
     <string name="music_integrations_signed_out">"Von Last.fm abgemeldet."</string>
     <string name="music_integrations_signed_in_scrobbling">"Angemeldet als %1$s. Scrobbeln ist angesagt."</string>
     <string name="music_integrations_lastfm_rejected">"Last.fm hat die Anmeldung abgelehnt."</string>
-    <string name="music_integrations_addons_connected">"Verbundene Add-ons: %1$d"</string>
-    <string name="music_integrations_addons_off">"Add-ons deaktiviert: %1$d"</string>
+    <string name="music_integrations_addons_connected">"Verbundene Addons: %1$d"</string>
+    <string name="music_integrations_addons_off">"Addons deaktiviert: %1$d"</string>
     <string name="music_integrations_reading_playlist">"Playlist wird gelesen…"</string>
     <string name="music_integrations_matched_tracks">"Übereinstimmende %1$d von %2$d Titeln…"</string>
     <string name="music_integrations_imported_tracks">"%1$d von %2$d Titeln wurden in „%3$s“ importiert."</string>
@@ -575,7 +575,7 @@
     <string name="music_gemini_liked">"Gefällt-mir-Songs"</string>
     <string name="music_gemini_recents">"Zuletzt gespielt"</string>
     <string name="music_gemini_playlists">"Wiedergabelisten"</string>
-    <string name="music_gemini_note">"Vorschläge werden mit YouTube Music abgeglichen. Die Wiedergabe nutzt weiterhin zuerst deine Add-ons, dann YouTube."</string>
+    <string name="music_gemini_note">"Vorschläge werden mit YouTube Music abgeglichen. Die Wiedergabe nutzt weiterhin zuerst deine Addons, dann YouTube."</string>
     <string name="music_gemini_no_key">"Füge einen Gemini-Schlüssel hinzu, um Vorschläge für dieses Profil zu aktivieren."</string>
     <string name="music_gemini_picks_title">"Von Gemini ausgewählt"</string>
     <string name="music_gemini_picks_subtitle">"Vorschläge passend zum Hörverhalten dieses Profils"</string>

@@ -3,7 +3,7 @@
     <string name="usenet_ranking_title">Sortierprofil</string>
     <string name="usenet_ranking_original">Aktuelle Sortierung</string>
     <string name="usenet_ranking_original_desc">Deine bestehende Sortierreihenfolge und Suchlimits beibehalten.</string>
-    <string name="usenet_ranking_balanced">Ausgewogen</string>
+    <string name="usenet_ranking_balanced">Mittel</string>
     <string name="usenet_ranking_balanced_desc">Qualitätsstufen und vertrauenswürdige Release-Gruppen, mit Bevorzugung von Filmen unter 30 GB und Folgen unter 5 GB. Größere Releases bleiben verfügbar.</string>
     <string name="usenet_ranking_best">Beste Qualität</string>
     <string name="usenet_ranking_best_desc">Remuxes, hochwertige Encodes und vertrauenswürdige Release-Gruppen priorisieren. 1080p-Remuxes stehen über 4K WEB-DL. Keine bevorzugte Größenobergrenze.</string>

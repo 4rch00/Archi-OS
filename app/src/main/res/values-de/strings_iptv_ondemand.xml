@@ -9,7 +9,7 @@
     <string name="iptv_od_fix_poster_hint">"Der Film- oder Serienname und, wenn bekannt, das Jahr, z. B. Dune (2021). Leer lassen, um zur Automatik zurückzukehren."</string>
     <string name="iptv_od_loading_details">"Details werden geladen."</string>
     <string name="iptv_od_choose_version">"Version wählen"</string>
-    <string name="iptv_od_no_episodes">"Der Anbieter hat keine Episoden aufgelistet."</string>
+    <string name="iptv_od_no_episodes">"Der Anbieter hat keine Folgen aufgelistet."</string>
     <string name="iptv_od_multiple_versions">Dein Anbieter hat diesen Titel mehrfach.</string>
     <string name="iptv_od_default_sort">"Standard (%1$s)"</string>
 </resources>

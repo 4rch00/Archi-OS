@@ -30,7 +30,7 @@
     <string name="onetube_settings_tabs">Tabs</string>
     <string name="onetube_settings_sponsorblock">"SponsorBlock"</string>
     <string name="onetube_settings_title">OneTube-Einstellungen</string>
-    <string name="onetube_send_debug_report">Debug-Bericht senden</string>
+    <string name="onetube_send_debug_report">Fehlerbericht senden</string>
     <string name="onetube_pinned">Angepinnt</string>
     <string name="onetube_posters_per_row">Poster pro Reihe</string>
     <string name="onetube_top_live_games">Top Live-Spiele</string>

@@ -37,7 +37,7 @@
     <string name="iptv_sports_tables">"Tabellen"</string>
     <string name="iptv_sports_next_7_days">"%1$s · die nächsten 7 Tage"</string>
     <string name="iptv_sports_replays_highlights">"WIEDERHOLUNGEN &amp; HIGHLIGHTS"</string>
-    <string name="iptv_sports_looking_addons">"Suche in deinen Sport-Add-ons…"</string>
+    <string name="iptv_sports_looking_addons">"Suche in deinen Sport-Addons…"</string>
     <string name="iptv_sports_watch_on_channels">"AUF DEINEN SENDERN"</string>
     <string name="iptv_sports_looking_channels">"Sender werden durchsucht…"</string>
     <string name="iptv_sports_add_playlist_short">"Füge in den Live-TV-Einstellungen eine Wiedergabeliste hinzu, um hier zu schauen."</string>
@@ -113,9 +113,9 @@
     <string name="iptv_sports_other_streams">"Andere Streams"</string>
     <string name="iptv_sports_pane">"Bereich"</string>
     <string name="iptv_sports_start_label">"START"</string>
-    <string name="iptv_sports_replays_none">Wiederholungen und Höhepunkte kommen aus Sport-Add-ons, die sie anbieten. Bei deinen ist noch keines dabei.</string>
+    <string name="iptv_sports_replays_none">Wiederholungen und Höhepunkte kommen aus Sport-Addons, die sie anbieten. Bei deinen ist noch keines dabei.</string>
     <string name="iptv_sports_no_replay_in">Noch keine Wiederholung dieses Spiels bei %1$s. Oft kommt sie ein paar Stunden nach dem Ende.</string>
-    <string name="iptv_sports_no_replay_addons">Noch keine Wiederholung dieses Spiels in deinen Sport-Add-ons. Oft kommt sie ein paar Stunden nach dem Ende.</string>
+    <string name="iptv_sports_no_replay_addons">Noch keine Wiederholung dieses Spiels in deinen Sport-Addons. Oft kommt sie ein paar Stunden nach dem Ende.</string>
     <string name="iptv_sports_checked_from">Deine Sender werden ab %1$s für dieses Spiel geprüft. Weißt du, wo es läuft? Wähle einen Sender, dann wird er gemerkt.</string>
     <string name="iptv_sports_not_in_guides">Steht noch nicht im Guide deiner Sender. Der Guide wird laufend erneuert, schau kurz vor Beginn wieder vorbei. Weißt du, wo es läuft? Wähle einen Sender, dann wird er gemerkt.</string>
     <string name="iptv_sports_last_5">"LETZTE 5"</string>
