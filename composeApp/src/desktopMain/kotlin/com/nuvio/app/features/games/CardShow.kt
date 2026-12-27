@@ -435,7 +435,7 @@ private fun CardPause(view: CardView, address: String?, onResume: () -> Unit, on
 /* ---------------------------------------------------------------- drawings */
 
 @Composable
-private fun Face(seat: Seat, size: Int) {
+internal fun Face(seat: Seat, size: Int) {
     Box(Modifier.size(size.dp).background(Raised, CircleShape).border(2.dp, Gold.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
         if (seat.bot) Alucard("", (size * 0.86f).toInt()) else ShowText(seat.avatar, (size * 0.5f).toInt(), align = TextAlign.Center)
     }
@@ -485,7 +485,7 @@ private fun CardBack(width: Int) {
 }
 
 @Composable
-private fun AlucardSays(line: String, size: Int) {
+internal fun AlucardSays(line: String, size: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Alucard(line, size)
         Bubble(line, if (size > 150) 27 else 23, Modifier.weight(1f, fill = false))

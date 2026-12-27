@@ -165,7 +165,7 @@ class LiveTvPreviewTest {
     @Test fun clocks() = draw("clocks", 820, 360) { com.nuvio.app.core.ui.ClockOverview() }
 
     @Test
-    fun gamesHome() = com.nuvio.app.features.games.GameLogo.entries.forEach { it.load() }.let { draw("games-home") { com.nuvio.app.features.games.GamesHome({}, {}) } }
+    fun gamesHome() = com.nuvio.app.features.games.GameLogo.entries.forEach { it.load() }.let { draw("games-home") { com.nuvio.app.features.games.GamesHome({}, {}, {}) } }
 
     private fun quiz(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name) {
         com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, {}, said = "Ben, die Frage war leicht. Du offenbar auch.")
@@ -250,6 +250,20 @@ class LiveTvPreviewTest {
         quiz("quiz-boxes", show(com.nuvio.app.features.games.FinaleKind.BOXES, com.nuvio.app.features.games.ShowStage.SHOW).let { it.copy(phase = com.nuvio.app.features.games.QuizPhase.SIDE, showdown = it.showdown!!.copy(inside = com.nuvio.app.features.games.BoxFind.entries, picks = mapOf("0" to 0, "1" to 4, "2" to 4, "3" to 2), text = "Alle Kisten sind offen!")) })
         quiz("quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
         quizTall("phone-quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
+    }
+
+    /** Every small game in the middle of it, on the big screen and on a phone held upright. */
+    @Test
+    fun partyPages() = com.nuvio.app.features.games.PartyKinds.all.forEach { kind ->
+        val views = com.nuvio.app.features.games.PartyDemo.views(kind)
+        views.forEachIndexed { i, view ->
+            draw("party-${kind.key}-${i + 1}") {
+                if (view.phase == com.nuvio.app.features.games.PartyPhase.END) com.nuvio.app.features.games.PartyResult(view, {}, {}, {}) else com.nuvio.app.features.games.PartyStage(view, {}, {})
+            }
+        }
+        draw("phone-party-${kind.key}", 640, 1380) {
+            CompositionLocalProvider(com.nuvio.app.features.games.LocalTallStage provides true) { com.nuvio.app.features.games.PartyStage(views.first(), {}, {}) }
+        }
     }
 
     @Test

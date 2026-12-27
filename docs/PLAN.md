@@ -107,3 +107,18 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [ ] Alle automatischen Prüfungen grün
 - [ ] Auf zwei Laptops, Fernseher und Handy benutzt, mit zwei Konten
 - [ ] Update von einer alten Version getestet, nichts verloren
+
+## Nach der 0.4.0: Zauberstab
+
+Das Handy als Zauberstab für Archi OS (Idee vom 27.12.).
+
+- Nur in der Android-App: Browser geben den Bewegungssensor nur auf https-Seiten frei, die QR-Seite läuft ohne.
+- Knopf halten und schwingen: links, rechts, oben, unten springt die Auswahl; kräftig blättert schneller; tippen ist OK; kurze Vibration.
+- PC zusätzlich als leuchtender Zeiger. Am TV nur Springen, weil dort alles über die Auswahl läuft.
+- Sensor nur, solange der Knopf gehalten wird. Nichts im Hintergrund.
+- Einmal koppeln (Geheimnis wie bei PhoneGuard), nur im selben WLAN, steuert nur Archi OS.
+- Für iPhones: Wischfläche auf der QR-Seite.
+- Empfindlichkeit am echten Gerät einstellen.
+- Ablauf: Zauberstab-Symbol am TV und PC, Klick zeigt den magischen QR-Code (Alucard daneben), scannen öffnet unsere App, schwingen.
+- Der Code gilt einmal und nur kurz. Öffnet die Kamera die App nicht direkt, hilft ein Scanner in der App.
+- Am Handy immer sichtbar: „Zauber beenden“. Trennt sofort, Sensor aus; auch beim Schließen der App und nach längerer Ruhe.
