@@ -468,7 +468,7 @@
     <string name="iptv_settings_username">"Benutzername"</string>
     <string name="iptv_settings_password">"Passwort"</string>
     <string name="iptv_settings_include_tv_channels">"TV-Sender einbeziehen"</string>
-    <string name="iptv_settings_include_movies_series_on_demand">"Filme &amp; Serien einbeziehen (On Demand)"</string>
+    <string name="iptv_settings_include_movies_series_on_demand">Auch Filme und Serien zeigen</string>
     <string name="iptv_settings_add_epg_source_2">"EPG-Quelle hinzufügen"</string>
     <string name="iptv_settings_xmltv_url">"XMLTV-URL"</string>
     <string name="iptv_settings_expires_1_s_2">"Läuft ab: %1$s"</string>

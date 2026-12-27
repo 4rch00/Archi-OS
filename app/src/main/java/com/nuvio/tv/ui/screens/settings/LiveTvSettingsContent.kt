@@ -2050,7 +2050,7 @@ internal fun LiveTvSettingsContent(
             onDismiss = close,
             onSave = { v, _ -> if (v[1].isNotBlank()) viewModel.addXtream(v[0], v[1], v[2], v[3], epgUrl = v[4]); close() },
             toggleLive = context.getString(R.string.iptv_settings_include_tv_channels) to true,
-            toggle2 = context.getString(R.string.iptv_settings_include_movies_series_on_demand) to true,
+            toggle2 = context.getString(R.string.iptv_settings_include_movies_series_on_demand) to false,
             onSaveAll = { v, _, vod, live ->
                 if (v[1].isNotBlank()) viewModel.addXtream(v[0], v[1], v[2], v[3], importVod = vod, importLive = live, epgUrl = v[4])
                 close()
@@ -3332,7 +3332,7 @@ private fun StalkerSourceDialog(
         },
         toggle = context.getString(R.string.iptv_settings_load_built_in_guide) to (source?.useEmbeddedEpg ?: true),
         toggleLive = context.getString(R.string.iptv_settings_include_tv_channels) to (source?.importLive ?: true),
-        toggle2 = context.getString(R.string.iptv_settings_include_movies_series_on_demand) to (source?.importVod ?: true),
+        toggle2 = context.getString(R.string.iptv_settings_include_movies_series_on_demand) to (source?.importVod ?: false),
         onDismiss = onDismiss,
         onSave = { _, _ -> },
         onSaveAll = { values, guide, vod, live ->

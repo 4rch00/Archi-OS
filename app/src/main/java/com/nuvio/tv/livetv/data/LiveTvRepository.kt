@@ -286,7 +286,7 @@ class LiveTvRepository @Inject constructor(
 
     // ---------------------------------------------------------------- sources CRUD
 
-    suspend fun addPlaylist(name: String, url: String, userAgent: String = "", epgUrl: String = "", importVod: Boolean = true): String {
+    suspend fun addPlaylist(name: String, url: String, userAgent: String = "", epgUrl: String = "", importVod: Boolean = false): String {
         val id = UUID.randomUUID().toString()
         prefs.updatePlaylists {
             it + PlaylistSource(
@@ -805,7 +805,8 @@ class LiveTvRepository @Inject constructor(
         server: String,
         username: String,
         password: String,
-        importVod: Boolean = true,
+        /** Only when asked for: most people want the channels, and without the rest they are there sooner. */
+        importVod: Boolean = false,
         importLive: Boolean = true,
         epgUrl: String = ""
     ): String {
@@ -828,7 +829,7 @@ class LiveTvRepository @Inject constructor(
         return id
     }
 
-    suspend fun addStalker(name: String, config: com.nuvio.stalker.StalkerConfig, importVod: Boolean = true, importLive: Boolean = true, useEmbeddedEpg: Boolean = true, epgUrl: String = ""): String {
+    suspend fun addStalker(name: String, config: com.nuvio.stalker.StalkerConfig, importVod: Boolean = false, importLive: Boolean = true, useEmbeddedEpg: Boolean = true, epgUrl: String = ""): String {
         val id = UUID.randomUUID().toString()
         prefs.updatePlaylists { it + PlaylistSource(id, name.ifBlank { "Stalker portal" }, "",
             sourceType = "stalker", stalkerConfig = config, importVod = importVod, importLive = importLive, useEmbeddedEpg = useEmbeddedEpg) }
@@ -7086,15 +7087,9 @@ class LiveTvRepository @Inject constructor(
             list.map {
                 if (it.id != pl.id) it
                 else {
-                    // Movies and series found for the first time: switched on, like a new Xtream
-                    // login (playlists saved before On Demand existed had them off, which meant
-                    // nothing for an M3U playlist until now). Not when the user switched them off.
-                    val hadVod = it.vodInPlaylist || it.linkServer.isNotBlank() || it.loginInLink() != null
-                    val hasVod = hasVodEntries || keptNow != null || it.loginInLink() != null
                     it.copy(
                         linkServer = keptNow?.first ?: "", linkUsername = keptNow?.second ?: "", linkPassword = keptNow?.third ?: "",
-                        vodInPlaylist = hasVodEntries,
-                        importVod = if (!hadVod && hasVod && !it.vodSwitchSet) true else it.importVod
+                        vodInPlaylist = hasVodEntries
                     )
                 }
             }

@@ -293,13 +293,13 @@ class LiveTvSettingsViewModel @Inject constructor(
     fun addPlaylist(name: String, url: String, userAgent: String, epgUrl: String = "") =
         viewModelScope.launch { repository.addPlaylist(name, url, userAgent, epgUrl) }
 
-    fun addXtream(name: String, server: String, user: String, pass: String, importVod: Boolean = true, importLive: Boolean = true, epgUrl: String = "") =
+    fun addXtream(name: String, server: String, user: String, pass: String, importVod: Boolean = false, importLive: Boolean = true, epgUrl: String = "") =
         viewModelScope.launch {
             repository.addXtream(name, server, user, pass, importVod, importLive, epgUrl)
             onDemand.refreshSoon()
         }
 
-    fun addStalker(name: String, config: com.nuvio.stalker.StalkerConfig, importVod: Boolean = true, importLive: Boolean = true, useEmbeddedEpg: Boolean = true, epgUrl: String = "") =
+    fun addStalker(name: String, config: com.nuvio.stalker.StalkerConfig, importVod: Boolean = false, importLive: Boolean = true, useEmbeddedEpg: Boolean = true, epgUrl: String = "") =
         viewModelScope.launch {
             repository.addStalker(name, config, importVod, importLive, useEmbeddedEpg, epgUrl)
             onDemand.refreshSoon()
