@@ -104,6 +104,7 @@ internal fun GamesStage(topPadding: Dp? = null) {
             KeepPlayersTogether(book)
             val quiz = QuizRoom.open
             val cards = CardRoom.open
+            val party = PartyRoom.open
             when {
                 quiz != null -> {
                     val close = {
@@ -121,10 +122,19 @@ internal fun GamesStage(topPadding: Dp? = null) {
                     if (cards.handheld) HandheldHost(cards.server, memory, cards.view.phase == CardPhase.LOBBY, cards.game::tick, cards.game::lobby, close) { Logo(GameLogo.CARDS, 400) }
                     else CardHost(cards, memory, close)
                 }
+                party != null -> {
+                    val close = {
+                        party.server?.stop()
+                        PartyRoom.open = null
+                    }
+                    if (party.handheld) HandheldHost(party.server, memory, party.view.phase == PartyPhase.LOBBY, party.game::tick, party.game::lobby, close) { Logo(party.kind.logo, 400) }
+                    else PartyHost(party, close)
+                }
                 else -> {
                     var handheld by remember { mutableStateOf(CanGoHandheld && memory.get("handheld") != "off") }
                     GamesHome(
                         onQuiz = { QuizRoom.open = QuizRoom(memory, book, handheld) }, onCards = { CardRoom.open = CardRoom(memory, book, handheld) },
+                        onParty = { PartyRoom.open = PartyRoom(it, memory, book, handheld) },
                         handheld = handheld,
                         onHandheld = if (!CanGoHandheld) null else ({ on ->
                             handheld = on
@@ -196,7 +206,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
+internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
     Box(Modifier.fillMaxSize()) {
         StageLights(moving = true)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (LocalTallStage.current) 32.dp else 56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
@@ -218,11 +228,7 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, handheld: Boolea
                     "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
                     onClick = onCards,
                 ) { Logo(GameLogo.CARDS, 480) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShowText("Bald dabei:", 20, color = Soft)
-                Logo(GameLogo.STACK, 220, Modifier.alpha(0.6f))
-                Logo(GameLogo.GOLF, 220, Modifier.alpha(0.6f))
+                PartyKinds.all.forEach { kind -> GameTile(kind.text, onClick = { onParty(kind) }) { Logo(kind.logo, 480) } }
             }
         }
     }

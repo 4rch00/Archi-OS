@@ -20,7 +20,13 @@ internal enum class GameLogo(val file: String, val title: String) {
     QUIZ("quiz", QuizPage.TITLE),
     CARDS("karte", CardPage.TITLE),
     STACK("stapel", "Archi stapelt hoch"),
-    GOLF("golf", "Knapp am Archi vorbei");
+    GOLF("golf", "Knapp am Archi vorbei"),
+    DICE("wuerfel", "Alucards Würfelbecher"),
+    TOWN("stadt", "Stadt, Land, Alucard"),
+    LIES("luegen", "Wer lügt, gewinnt"),
+    SKETCH("kritzel", "Kritzel im Dunkeln"),
+    NIGHT("vollmond", "Vollmond über Archidorf"),
+    WORD("wort", "Ein Wort zu viel");
 
     val bytes: ByteArray? get() = runCatching { GameLogo::class.java.getResourceAsStream("/assets/games/$file.webp")?.use { it.readBytes() } }.getOrNull()
 
