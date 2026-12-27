@@ -10,4 +10,16 @@
     <string name="live_tab_series">Serien</string>
     <string name="live_tab_recordings">Aufnahmen</string>
     <string name="live_search_hint">Sender oder Sendung suchen</string>
+    <string name="live_guide_now">Jetzt</string>
+    <string name="live_guide_earlier">Früher</string>
+    <string name="live_guide_later">Später</string>
+    <string name="live_guide_back">Andere Liste</string>
+    <string name="live_guide_nothing">Keine Programmdaten</string>
+    <string name="live_guide_nothing_hint">Diese Quelle liefert kein Programm mit. In den Einstellungen unter „Guide“ kannst du eines für dein Land laden.</string>
+    <string name="live_guide_empty">Hier sind keine Sender.</string>
+    <string name="live_channel_count">%1$d Sender</string>
+    <string name="live_search_results">Suchergebnisse</string>
+    <string name="live_all_channels">Alle Sender</string>
+    <string name="live_favorites">Favoriten</string>
+    <string name="live_recent">Zuletzt gesehen</string>
 </resources>

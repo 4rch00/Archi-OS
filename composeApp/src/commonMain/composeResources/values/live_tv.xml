@@ -10,4 +10,16 @@
     <string name="live_tab_series">Series</string>
     <string name="live_tab_recordings">Recordings</string>
     <string name="live_search_hint">Channel or programme</string>
+    <string name="live_guide_now">Now</string>
+    <string name="live_guide_earlier">Earlier</string>
+    <string name="live_guide_later">Later</string>
+    <string name="live_guide_back">Other list</string>
+    <string name="live_guide_nothing">No programme information</string>
+    <string name="live_guide_nothing_hint">This source sends no programme. Under Settings › Guide you can load one for your country.</string>
+    <string name="live_guide_empty">No channels here.</string>
+    <string name="live_channel_count">%1$d channels</string>
+    <string name="live_search_results">Search results</string>
+    <string name="live_all_channels">All channels</string>
+    <string name="live_favorites">Favorites</string>
+    <string name="live_recent">Recently watched</string>
 </resources>
