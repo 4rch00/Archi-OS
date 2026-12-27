@@ -44,6 +44,10 @@ class LiveTvViewModel(context: Context) : ViewModel() {
     val playlists: StateFlow<List<PlaylistSource>> = prefs.playlists.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val installedAddons = AddonRepository.uiState
 
+    /** While this profile can still choose how its favorites start. */
+    val favoritesOffer: StateFlow<Boolean> = prefs.favoritesOffer.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    fun answerFavoritesOffer(takeOver: Boolean) = viewModelScope.launch { prefs.answerFavoritesOffer(takeOver) }
+
     val epgSources: StateFlow<List<EpgSource>> = prefs.epgSources.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val settings: StateFlow<LiveTvSettings> = prefs.settings.stateIn(viewModelScope, SharingStarted.Eagerly, LiveTvSettings())

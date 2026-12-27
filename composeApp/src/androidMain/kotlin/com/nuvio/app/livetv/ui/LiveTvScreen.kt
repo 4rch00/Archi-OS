@@ -1075,6 +1075,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             onAdd = { name, url -> vm.addEpg(name, url); showAddEpg = false },
         )
     }
+    FavoritesOffer(vm)
     if (showAdd) {
         AddPlaylistDialog(
             onDismiss = { showAdd = false },

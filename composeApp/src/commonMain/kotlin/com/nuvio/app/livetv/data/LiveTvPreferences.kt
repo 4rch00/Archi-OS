@@ -1749,6 +1749,26 @@ class LiveTvPreferences(
         }
     }
 
+    private fun favoritesAskedKey(id: Int) = booleanKey("favorites_asked_p$id")
+
+    /**
+     * Whether this profile can still choose how its favorites start: it has none, was not asked,
+     * and the first profile has some to take over.
+     */
+    val favoritesOffer: Flow<Boolean> = kotlinx.coroutines.flow.combine(store.data, profileManager.activeProfileId) { p, id ->
+        id > 1 && p[favoritesAskedKey(id)] != true && p[seededKey(id)] == true &&
+            decodeStringList(p[my(Keys.favorites, id)]).isEmpty() && decodeStringList(p[Keys.favorites]).isNotEmpty()
+    }
+
+    suspend fun answerFavoritesOffer(takeOver: Boolean) {
+        val id = currentProfile
+        if (id <= 1) return
+        store.edit { p ->
+            p[favoritesAskedKey(id)] = true
+            if (takeOver) p[Keys.favorites]?.let { p[my(Keys.favorites, id)] = it }
+        }
+    }
+
     suspend fun clearFavorites() {
         store.edit { it[my(Keys.favorites)] = encodeStringList(emptyList()) }
     }
