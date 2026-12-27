@@ -2363,13 +2363,16 @@ class LiveTvPlaybackController @Inject constructor(
                     "Stream answered HTTP ${cause.responseCode} from ${cause.dataSpec.uri.host ?: "unknown host"}" +
                         ", redirect to ${locationHost ?: "none"}, DNS setting ${com.nuvio.tv.livetv.data.ForkDns.choice}"
                 )
-                return when (cause.responseCode) {
-                    401, 403 -> "Provider refused the stream (HTTP ${cause.responseCode}): account limit, expired, or blocked"
-                    404 -> "Stream not found (HTTP 404). Try another stream format in the playlist's settings"
-                    429, 456, 458, 509 -> "Too many connections on this account (HTTP ${cause.responseCode})"
-                    in 500..599 -> "Provider's server error (HTTP ${cause.responseCode})"
-                    else -> "Provider answered HTTP ${cause.responseCode}"
-                }
+                return context.getString(
+                    when (cause.responseCode) {
+                        401, 403 -> com.nuvio.tv.R.string.live_trouble_refused
+                        404, 410 -> com.nuvio.tv.R.string.live_trouble_gone
+                        429, 456, 458, 509 -> com.nuvio.tv.R.string.live_trouble_busy
+                        in 500..599 -> com.nuvio.tv.R.string.live_trouble_server
+                        else -> com.nuvio.tv.R.string.live_trouble_code
+                    },
+                    cause.responseCode.toString(),
+                )
             }
             cause = cause.cause
         }
@@ -2380,12 +2383,12 @@ class LiveTvPlaybackController @Inject constructor(
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
             PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ->
-                "The provider isn't sending this channel properly right now"
+                context.getString(com.nuvio.tv.R.string.live_trouble_broken)
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                "Can't reach the provider right now"
+                context.getString(com.nuvio.tv.R.string.live_trouble_unreachable)
             PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
-                "The provider doesn't have this channel's stream right now"
+                context.getString(com.nuvio.tv.R.string.live_trouble_no_stream, currentChannel?.name.orEmpty())
             PlaybackException.ERROR_CODE_DRM_SYSTEM_ERROR,
             PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED,
             PlaybackException.ERROR_CODE_DRM_PROVISIONING_FAILED,
@@ -2402,8 +2405,8 @@ class LiveTvPlaybackController @Inject constructor(
             PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
             PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
             PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ->
-                "This TV couldn't play this channel's picture or sound"
-            else -> "This channel isn't playing right now"
+                context.getString(com.nuvio.tv.R.string.live_trouble_device)
+            else -> context.getString(com.nuvio.tv.R.string.live_trouble_other)
         }
     }
 
@@ -4063,7 +4066,7 @@ class LiveTvPlaybackController @Inject constructor(
                     (currentUrl?.let { " · ${redact(it)}" } ?: "")
             )
         }
-        _state.value = _state.value.copy(error = reason, isBuffering = false, reconnectAttempt = attempt)
+        _state.value = _state.value.copy(error = if (offline) context.getString(com.nuvio.tv.R.string.live_trouble_offline) else reason, isBuffering = false, reconnectAttempt = attempt)
         if (_state.value.catchupTitle == null && attempt == 2 && !offline) {
             currentChannel?.let { if (tryChannelBackup(it, "failed")) return }
         }

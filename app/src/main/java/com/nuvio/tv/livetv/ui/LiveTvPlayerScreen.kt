@@ -1306,7 +1306,7 @@ fun LiveTvPlayerScreen(
             PlayerStatusMessage(
                 title = if (playingRecording) "Couldn't play this recording · press OK to try again"
                     else if (playback.reconnectAttempt > 8) "Stream unavailable · press OK to retry"
-                    else "Reconnecting… (attempt ${playback.reconnectAttempt})",
+                    else stringResource(R.string.live_trouble_again),
                 detail = reason,
                 modifier = Modifier.align(Alignment.Center)
             )
