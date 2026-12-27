@@ -21,8 +21,7 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 ## Noch offen
 ### Quellen und Live TV
 - [x] Live-TV-Quellen am TV: dasselbe eine Feld
-- [x] Mehrere Sender zusammen verschieben am PC (ziehen, mit Strg oder Umschalt markieren)
-- [ ] Dasselbe am Handy
+- [x] Mehrere Sender zusammen verschieben am PC und Handy
 - [x] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite (PC, Handy, TV)
 - [x] Filmreihen in richtiger Reihenfolge (PC, Handy, TV)
 - [x] Seerr: Anfrage-Knopf bei Filmen und Serien, die auf Jellyfin fehlen (PC, Handy, TV)

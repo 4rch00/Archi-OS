@@ -42,7 +42,7 @@ The big screen shows the game, everybody's phone is the controller. On phones al
 - **One field for every Live TV source on the TV, too:** paste a link, and M3U, Xtream or Stalker is recognised.
 - **The clock on the start page has a dark ground,** so it can be read on bright pictures, and the menu has an entry that switches to the next clock.
 - **The menu can sit at the top** as a slim bar instead of on the left (Settings, Menu & Features).
-- **Several channels move together** on the PC: mark them with Ctrl or Shift and drag (Live TV settings, channel order).
+- **Several channels move together:** mark them with Ctrl or Shift on the PC, or tap them after "Move" on the phone, then drag.
 - **Recently watched channels can be hidden** right where they are: hold the group on the TV, or use the small eye on the PC.
 
 ### Films
