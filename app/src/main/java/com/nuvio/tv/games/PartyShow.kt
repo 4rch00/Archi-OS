@@ -214,8 +214,10 @@ internal fun PartyStage(view: PartyView, onPause: () -> Unit, onFinish: () -> Un
                 view.stage.forEach { PartyBlock(it, tall) }
             }
         }
+        // On a phone he gets the whole width, the buttons go below him.
+        if (tall) view.said?.let { AlucardSays(it, 84) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) { view.said?.let { AlucardSays(it, if (tall) 84 else 104) } }
+            Box(Modifier.weight(1f)) { if (!tall) view.said?.let { AlucardSays(it, 104) } }
             Pill("Pause", start = true, onClick = onPause)
             Pill("Beenden", onClick = onFinish)
         }

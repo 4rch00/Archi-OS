@@ -205,7 +205,7 @@ internal class PartyGolf(table: PartyTable) : PartyRules(table), PartyGame.Retur
         showing = false
         balls.clear()
         t.players.forEach { balls[it] = Ball(course.startX, course.startY) }
-        news = "Bahn ${hole + 1}: ${course.name}"
+        news = ""
         // Who is behind begins.
         next(t.active.minBy { t.points[it] ?: 0 })
     }

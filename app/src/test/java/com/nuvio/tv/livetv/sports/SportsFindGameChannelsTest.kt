@@ -129,4 +129,39 @@ class SportsFindGameChannelsTest {
             SportsSettings(), now)).matches.isEmpty())
         assertEquals("c1", find(event, SportsSettings()).getValue(event.id).single().channel.key)
     }
+
+    private fun bundesliga(home: String, away: String): SportsEvent {
+        fun side(name: String, isHome: Boolean) = Side(TeamInfo("soccer/ger.1", name, name, name, name.take(3), name, null, null, null), null, null, false, isHome)
+        return card.copy(id = "bl", leagueId = "soccer/ger.1", title = "$away at $home", away = side(away, false), home = side(home, true))
+    }
+
+    @Test fun `a German guide with a dash between the teams finds the game`() {
+        insert(1, "Fußball Bundesliga: 1. FC Köln - Borussia Mönchengladbach", 0)
+        insert(2, "Fußball Bundesliga: Köln - Gladbach", 0)
+        insert(3, "Fußball Bundesliga: SC Freiburg - FC Augsburg", 0)
+        insert(4, "Bundesliga: 1. FC Köln - Borussia Mönchengladbach, Zusammenfassung", 0)
+        val found = find(bundesliga("FC Cologne", "Borussia Mönchengladbach"), SportsSettings()).getValue("bl")
+        assertEquals(setOf("c1", "c2"), found.map { it.channel.key }.toSet())
+    }
+
+    @Test fun `channels named after the competition come last and only when their guide fits`() {
+        val lineup = listOf(
+            channels[0].copy(name = "DE: Sky Sport Bundesliga 1 HD", group = "DE | SPORT"),
+            channels[1].copy(name = "DE: Sky Sport Bundesliga 2 HD", group = "DE | SPORT"),
+            channels[2].copy(name = "DE: Sky Sport 2. Bundesliga", group = "DE | SPORT"),
+            channels[3].copy(name = "Handball Bundesliga TV", group = "DE | SPORT"),
+            channels[4].copy(name = "DE: Sport Extra", group = "DE | SPORT"),
+        )
+        insert(2, "Bundesliga: SC Freiburg - FC Augsburg", 0)
+        insert(5, "Bundesliga: Köln - Mainz 05", 0)
+        val found = find(bundesliga("FC Cologne", "Mainz"), SportsSettings(), lineup = lineup).getValue("bl").sortedByDescending { it.score }
+        assertEquals(listOf("c5", "c1"), found.map { it.channel.key })
+        assertTrue(found[0].sure && !found[1].sure)
+    }
+
+    @Test fun `a journey between two football cities is no game`() {
+        db.writableDatabase.execSQL("INSERT INTO listings (gid,start,stop,title,descr) VALUES (?,?,?,?,?)",
+            arrayOf<Any>(1, now, now + hour, "Eisenbahn-Romantik", "Von Stuttgart nach Freiburg durch den Schwarzwald"))
+        assertTrue(find(bundesliga("VfB Stuttgart", "SC Freiburg"), SportsSettings()).isEmpty())
+    }
 }

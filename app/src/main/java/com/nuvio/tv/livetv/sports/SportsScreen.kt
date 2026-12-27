@@ -2422,7 +2422,7 @@ private fun GamePage(
                         Column {
                         if (!separateFeeds && (i == 0 || SportsLanguage.heading(displayRows[i - 1][0]) != heading) &&
                             displayRows.any { SportsLanguage.heading(it[0]) != heading }
-                        ) LiveText(heading, color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = if (i == 0) 0.dp else 6.dp, bottom = 5.dp))
+                        ) LiveText(SportsLanguage.title(heading), color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = if (i == 0) 0.dp else 6.dp, bottom = 5.dp))
                         SportsChannelRow(
                             m = m,
                             finished = ev.state == GameState.POST,

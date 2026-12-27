@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.livetv.model.LiveChannel
 
 /** The language of a channel, read from how playlists mark it: "DE| Name", "(GER) Name", group "Germany". */
@@ -92,17 +93,42 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
 
         /** Channels picked by hand stay on top, then the German ones; otherwise the order is kept. */
         fun germanFirst(list: List<ChannelMatch>): List<ChannelMatch> =
-            if (list.size < 2) list else list.sortedBy { if (it.score >= PICKED) 0 else if (of(it.channel) == GERMAN) 1 else 2 }
+            if (list.size < 2) list else list.sortedBy { if (it.score >= PICKED) 0 else if (it.score <= GUESS) 3 else if (of(it.channel) == GERMAN) 1 else 2 }
 
         /** A game's rows by language: picked by hand, German, the others by their best row, unmarked ones last. */
         fun rows(rows: List<List<ChannelMatch>>): List<List<ChannelMatch>> =
             rows.groupBy { heading(it.first()) }.toList()
-                .sortedBy { (heading, _) -> listOf(PICKED_LABEL, GERMAN.label).indexOf(heading).let { if (it >= 0) it else if (heading == OTHER.label) 3 else 2 } }
+                .sortedBy { (heading, _) -> listOf(PICKED_LABEL, GERMAN.label).indexOf(heading).let { if (it >= 0) it else if (heading == GUESS_LABEL) 4 else if (heading == OTHER.label) 3 else 2 } }
                 .flatMap { it.second }
 
-        fun heading(match: ChannelMatch): String = if (match.score >= PICKED) PICKED_LABEL else of(match.channel).label
+        fun heading(match: ChannelMatch): String = when {
+            match.score >= PICKED -> PICKED_LABEL
+            match.score <= GUESS -> GUESS_LABEL
+            else -> of(match.channel).label
+        }
+
+        /** The heading as people read it. */
+        fun title(heading: String): String = when (heading) {
+            "German" -> tr("German")
+            "English" -> tr("English")
+            "Spanish" -> tr("Spanish")
+            "French" -> tr("French")
+            "Italian" -> tr("Italian")
+            "Portuguese" -> tr("Portuguese")
+            "Turkish" -> tr("Turkish")
+            "Arabic" -> tr("Arabic")
+            "Dutch" -> tr("Dutch")
+            "Polish" -> tr("Polish")
+            "Other languages" -> tr("Other languages")
+            "Your pick" -> tr("Your pick")
+            "Maybe" -> tr("Maybe")
+            else -> heading
+        }
 
         private const val PICKED = 150
         private const val PICKED_LABEL = "Your pick"
+        /** Only named after the competition: below everything that really names the game. */
+        private const val GUESS = 40
+        private const val GUESS_LABEL = "Maybe"
     }
 }

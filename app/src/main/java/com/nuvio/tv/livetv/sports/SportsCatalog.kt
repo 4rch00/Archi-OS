@@ -83,9 +83,9 @@ object SportsCatalog {
             regions = US, minutes = 115, color = 0xFF1A7F3C),
         // ---- International (national teams: following one covers all of these)
         League("soccer/fifa.world", Sport.FOOTBALL, "World Cup", "WORLD CUP", "soccer/fifa.world",
-            guideWords = listOf("World Cup", "FIFA World Cup"), regions = EVERYWHERE, minutes = 120, color = 0xFF56042C, national = true),
+            guideWords = listOf("World Cup", "FIFA World Cup", "Fußball-WM", "Fußball-Weltmeisterschaft"), regions = EVERYWHERE, minutes = 120, color = 0xFF56042C, national = true),
         League("soccer/uefa.euro", Sport.FOOTBALL, "European Championship", "EURO", "soccer/uefa.euro",
-            guideWords = listOf("European Championship", "UEFA Euro"), regions = setOf("UK", "IE", "OTHER"), minutes = 120, color = 0xFF143CDB, national = true),
+            guideWords = listOf("European Championship", "UEFA Euro", "Fußball-EM", "Fußball-Europameisterschaft"), regions = setOf("UK", "IE", "OTHER"), minutes = 120, color = 0xFF143CDB, national = true),
         League("soccer/uefa.nations", Sport.FOOTBALL, "Nations League", "UNL", "soccer/uefa.nations",
             guideWords = listOf("Nations League"), regions = setOf("UK", "IE", "OTHER"), minutes = 120, color = 0xFF0E1B4D, national = true),
         League("soccer/fifa.worldq.uefa", Sport.FOOTBALL, "World Cup Qualifying (Europe)", "WCQ", "soccer/fifa.worldq.uefa",
@@ -161,7 +161,7 @@ object SportsCatalog {
         soc("bel.1", "Belgian Pro League", "BEL", listOf("Pro League", "Jupiler Pro League"), color = 0xFF1A1A1A),
         soc("tur.1", "Süper Lig", "TUR", listOf("Super Lig", "Süper Lig"), color = 0xFFE30A17),
         soc("gre.1", "Greek Super League", "GRE", listOf("Greek Super League"), color = 0xFF0D5EAF),
-        soc("aut.1", "Austrian Bundesliga", "AUT", listOf("Austrian Bundesliga"), color = 0xFFED2939),
+        soc("aut.1", "Austrian Bundesliga", "AUT", listOf("Austrian Bundesliga", "Österreichische Bundesliga", "Admiral Bundesliga"), color = 0xFFED2939),
         soc("den.1", "Danish Superliga", "DEN", listOf("Superliga"), color = 0xFFC8102E),
         soc("swe.1", "Allsvenskan", "SWE", listOf("Allsvenskan"), color = 0xFF005293),
         soc("nor.1", "Eliteserien", "NOR", listOf("Eliteserien"), color = 0xFFBA0C2F),
@@ -371,7 +371,7 @@ object SportsCatalog {
             regions = setOf("US", "CA", "UK", "OTHER"), guideOnly = true, kind = LeagueKind.EVENT, color = 0xFF3A3A3A),
         // ---- Racing
         League("racing/f1", Sport.RACING, "Formula 1", "F1", "racing/f1", LeagueKind.EVENT,
-            guideWords = listOf("Formula 1", "F1", "Grand Prix"), regions = EVERYWHERE, minutes = 120, color = 0xFFE10600),
+            guideWords = listOf("Formula 1", "Formel 1", "F1", "Grand Prix"), regions = EVERYWHERE, minutes = 120, color = 0xFFE10600),
         League("racing/nascar-premier", Sport.RACING, "NASCAR Cup", "NASCAR", "racing/nascar-premier", LeagueKind.EVENT,
             guideWords = listOf("NASCAR"), regions = US, minutes = 210, color = 0xFF007AC2),
         League("racing/irl", Sport.RACING, "IndyCar", "INDY", "racing/irl", LeagueKind.EVENT, guideWords = listOf("IndyCar"),
@@ -755,7 +755,9 @@ object SportsCatalog {
         "magazine", "preview show", "goals", "match of the day", "motd", "uncut", "repeat",
         "this week in", "bottom line", "untold", "vault", "biography",
         // UK guides shorten highlights ("PL: Brighton v Leeds Hlts"); re-runs of a game shown "as live".
-        "hlts", "highlight", "rerun", "re run", "as live"
+        "hlts", "highlight", "rerun", "re run", "as live",
+        // German guides.
+        "wiederholung", "wdh", "zusammenfassung", "aufzeichnung", "relive", "re live", "ruckblick", "vorschau", "magazin", "doku", "dokumentation"
     )
 
     /** Other names guides use for teams (and the start of names that need them). */
@@ -781,7 +783,7 @@ object SportsCatalog {
         "crystal palace" to listOf("palace"),
         "paris saint germain" to listOf("psg", "paris sg", "paris st germain"),
         "internazionale" to listOf("inter milan", "internazionale milano"),
-                "bayern munich" to listOf("bayern", "fc bayern", "bayern munchen"),
+        "bayern munich" to listOf("bayern", "fc bayern", "bayern munchen"),
         "borussia dortmund" to listOf("dortmund", "bvb"),
         "bayer leverkusen" to listOf("leverkusen"),
         "atletico madrid" to listOf("atletico", "atleti"),
@@ -834,6 +836,10 @@ object SportsCatalog {
             loc?.let { weak += it }
         }
         listOfNotNull(full, nick).forEach { k -> ALIASES[k]?.let { strong += it } }
+        if (league.sport == Sport.FOOTBALL) germanTeamNames(full, nick, full?.replace(CLUB_BITS, "")?.trim()).let { (own, cities) ->
+            own.mapNotNullTo(strong) { n(it) }
+            cities.mapNotNullTo(weak) { n(it) }
+        }
         strong.removeAll { it.length < 3 }
         weak.removeAll(strong)
         return strong.toList() to weak.toList()
