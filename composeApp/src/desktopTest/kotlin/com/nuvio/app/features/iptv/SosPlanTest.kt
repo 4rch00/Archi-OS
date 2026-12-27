@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 
 class SosPlanTest {
     private fun channel(key: String, source: String, name: String) =
-        LiveChannel(key, source, source, name, null, name, null, "Sport", 1, "https://example.test/$key")
+        LiveChannel(key, source, source, name, null, name, null, "Sport", 1, "https://example.test/$key", emptyMap(), null, null)
 
     @Test
     fun sameStationFromAnotherSourceFirstThenTheSameProgramme() {
