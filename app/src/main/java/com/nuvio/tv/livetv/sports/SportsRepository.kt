@@ -1565,7 +1565,6 @@ class SportsRepository @Inject constructor(
         val s = settings.value
         val f = follows.value
         val viewing = viewers.value > 0
-        val showingAll = viewAll
         val roundKick = kick.value
         val required = requiredDuringPlayback()
         val mine = followedLeagueIds(f) + alertLeagueIds(f)
