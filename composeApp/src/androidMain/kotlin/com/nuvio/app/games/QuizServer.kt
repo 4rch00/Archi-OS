@@ -21,6 +21,8 @@ internal class QuizServer(
             post && what == "pass" -> json(book.passJson(id))
             post && what == "answer" -> done(game.answer(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1, fields["took"]?.toLongOrNull()))
             post && what == "guess" -> done(game.guess(id, fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1, fields["took"]?.toLongOrNull()))
+            post && what == "hot" -> done(game.hot(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
+            post && what == "castle" -> done(game.castle(id, fields["room"]?.toIntOrNull() ?: -1, fields["go"] == "1"))
             post && what == "control" -> done(control(id, fields["do"].orEmpty(), fields["value"].orEmpty()))
             // The page was closed or put away; it says so itself, so the game stops at once.
             post && what == "bye" -> Reply("text/plain", "").also { game.away(id) }
@@ -57,6 +59,7 @@ internal class QuizServer(
             "estimates" -> game.change(s.copy(estimates = value == "1"))
             "bot" -> game.change(s.copy(bot = value == "1"))
             "surprises" -> game.change(s.copy(surprises = value == "1"))
+            "finale" -> game.change(s.copy(finale = value == "1"))
             "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
@@ -84,7 +87,7 @@ internal class QuizServer(
             put("handy", handheld)
             if (handheld) {
                 if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) put("question", v.question)
-                if (v.phase == QuizPhase.REVEAL || v.phase == QuizPhase.END) {
+                if (v.phase == QuizPhase.REVEAL || v.phase == QuizPhase.FINALE || v.phase == QuizPhase.END) {
                     put("table", JSONArray(v.ranking.map { p -> JSONArray(listOf(p.avatar + " " + p.name, "${p.score}", if (v.phase == QuizPhase.END) "" else "${p.lastPoints}", if (p.id == id) "1" else "")) }))
                 }
             }
@@ -97,23 +100,46 @@ internal class QuizServer(
             put("rounds", game.rounds)
             put("teams", v.settings.teams)
             put("players", v.players.size)
-            put("left", v.left(now()))
+            // How long the fuse still burns stays a secret.
+            put("left", if (v.phase == QuizPhase.BOMB) 0L else v.left(now()))
             put("paused", v.paused)
             put("goesOn", v.countdown(now()) ?: 0)
             put("pausedBy", v.players.firstOrNull { it.id == v.pausedBy }?.name.orEmpty())
-            put("mine", v.pausedBy != null && v.pausedBy == id)
+            put("stopped", v.pausedBy != null && v.pausedBy == id)
             put("missing", JSONArray(v.missing.map { it.name }))
             put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
-            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.millis)
+            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("choices", JSONArray(v.choices))
             }
             put("estimate", v.estimate != null)
             put("minutesLeft", if (v.settings.minutes > 0) (v.playLeft(now()) + 59_999) / 60_000 else -1L)
-            put("bomb", v.bomb != null && v.bomb == id)
-            put("bombName", v.players.firstOrNull { it.id == v.bomb }?.name.orEmpty())
-            put("boom", v.players.firstOrNull { it.id == v.boom }?.name.orEmpty())
+            v.hot?.let { hot ->
+                val mine = hot.holder == id
+                put("stage", hot.stage.name)
+                put("turn", hot.turn)
+                put("mine", mine)
+                put("holder", v.players.firstOrNull { it.id == hot.holder }?.let { it.avatar + " " + it.name }.orEmpty())
+                if (mine && hot.stage == HotStage.RUN && !v.paused) {
+                    put("throwing", hot.solved)
+                    put("task", if (hot.solved) "Wem wirfst du sie zu?" else hot.task.text)
+                    put("wait", (hot.lockedUntil - now()).coerceAtLeast(0))
+                    put("buttons", JSONArray((if (hot.solved) hot.targets(v.players).map { it.avatar + " " + it.name } else hot.task.choices)))
+                }
+            }
+            v.castle?.let { castle ->
+                put("stage", castle.stage.name)
+                put("room", castle.room)
+                put("inside", id in castle.inside)
+                put("loot", castle.loot[id] ?: 0)
+                put("deeper", if (castle.choice[id] == null) -1 else if (castle.choice[id] == true) 1 else 0)
+                put("found", castle.text)
+                put("icon", castle.found.lastOrNull()?.icon.orEmpty())
+                put("worth", castle.worth(castle.room + 1))
+                put("gain", castle.gain[id] ?: 0)
+                if (castle.stage == CastleStage.INTRO) put("rules", JSONArray(game.castleRules))
+            }
             if (v.phase == QuizPhase.LOBBY) {
                 put("faces", JSONArray(QuizFaces.all.map { f -> JSONArray(listOf(f, QuizFaces.title(f), if (v.players.any { it.avatar == f && it.id != id }) "1" else "")) }))
             }
@@ -136,6 +162,7 @@ internal class QuizServer(
                     put("minutes", v.settings.minutes)
                     put("estimates", v.settings.estimates)
                     put("bombs", v.settings.bomb)
+                    put("finale", v.settings.finale)
                     put("surprises", v.settings.surprises)
                     put("bot", v.players.any { it.bot })
                     put("level", v.settings.level)
