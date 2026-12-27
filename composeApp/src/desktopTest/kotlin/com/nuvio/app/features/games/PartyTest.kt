@@ -122,6 +122,7 @@ class PartyTest {
     @Test
     fun smallSlipsAreForgiven() {
         assertTrue(alike("Donnau", "Donau"))
+        assertTrue(alike("Salzbrug", "Salzburg"))
         assertTrue(alike("straße", "Strasse"))
         assertFalse(alike("Wal", "Wahl"))
         assertFalse(alike("Haus", "Maus"))

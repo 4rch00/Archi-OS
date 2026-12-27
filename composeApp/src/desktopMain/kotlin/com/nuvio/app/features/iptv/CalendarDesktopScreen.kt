@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,25 +62,25 @@ import java.util.Locale
 
 /** The Calendar's top-level tabs, matching the TV app. */
 internal enum class CalendarTab(val label: String) {
-    UPCOMING("Upcoming"),
-    RECENT("Recently aired"),
-    ON_TV("Airing today"),
-    FOLLOWING("Following"),
+    UPCOMING(tr("Upcoming")),
+    RECENT(tr("Recently aired")),
+    ON_TV(tr("Airing today")),
+    FOLLOWING(tr("Following")),
 }
 
 /** What the Upcoming/Recently aired rows are filtered to. */
 internal enum class CalendarFilter(val label: String) {
     ALL("All"),
-    SHOWS("Shows"),
-    MOVIES("Movies"),
+    SHOWS(tr("Shows")),
+    MOVIES(tr("Movies")),
     AIRING("On my TV"),
 }
 
 /** The layout of the rows. */
 internal enum class CalendarViewMode(val label: String) {
-    LIST("List"),
-    WEEK("Week"),
-    MONTH("Month"),
+    LIST(tr("List")),
+    WEEK(tr("Week")),
+    MONTH(tr("Month")),
 }
 
 /** TV's measurements, so the two screens read the same. */
@@ -182,7 +183,7 @@ internal fun CalendarDesktopScreen(
                     Text(
                         when (tab) {
                             CalendarTab.FOLLOWING -> "Following"
-                            CalendarTab.ON_TV -> "Airing today"
+                            CalendarTab.ON_TV -> tr("Airing today")
                             else -> "Calendar"
                         },
                         fontSize = 28.sp,
@@ -193,8 +194,8 @@ internal fun CalendarDesktopScreen(
                         when {
                             tab == CalendarTab.FOLLOWING ->
                                 "${IptvCalendarFollows.follows.distinctBy { it.key }.size} with the bell on"
-                            isLoading -> "Looking up release dates\u2026"
-                            else -> "Programs from your Live TV guide"
+                            isLoading -> tr("Looking up release dates…")
+                            else -> tr("Programs from your Live TV guide")
                         },
                         fontSize = 13.sp,
                         color = IptvMuted,
@@ -260,7 +261,7 @@ internal fun CalendarDesktopScreen(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = tr("Back"),
                 tint = IptvMuted,
                 modifier = Modifier.size(18.dp),
             )
@@ -337,9 +338,9 @@ private fun CalendarHero(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (item == null) {
-            Text("Calendar", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            Text(tr("Calendar"), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                if (loading) "Looking up release dates\u2026" else "Nothing to show yet.",
+                if (loading) tr("Looking up release dates…") else tr("Nothing to show yet."),
                 fontSize = 15.sp,
                 color = IptvMuted,
             )
@@ -540,7 +541,7 @@ private fun RefreshButton(isLoading: Boolean, onClick: () -> Unit) {
         } else {
             Icon(
                 Icons.Filled.Refresh,
-                contentDescription = "Refresh",
+                contentDescription = tr("Refresh"),
                 tint = IptvMuted,
                 modifier = Modifier.size(16.dp),
             )
@@ -740,7 +741,7 @@ private fun OnTvRows(
     onToggleRecord: (IptvCalendarEntry) -> Unit,
 ) {
     if (days.isEmpty()) {
-        CalendarEmpty("Nothing upcoming in your guide.")
+        CalendarEmpty(tr("Nothing upcoming in your guide."))
         return
     }
     val today = LocalDate.now()
@@ -840,7 +841,7 @@ private fun AiringCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${entry.channelName} \u00B7 ${entry.durationMs / 60_000} min",
+                tr("{0} · {1} min", entry.channelName, entry.durationMs / 60_000),
                 fontSize = 12.sp,
                 color = IptvMuted,
                 maxLines = 1,
@@ -866,7 +867,7 @@ private fun FollowingRow(
         buildFollowingRows(follows, releases, System.currentTimeMillis())
     }
     if (rows.isEmpty()) {
-        CalendarEmpty("You are not following anything yet. Use Follow on a title to add it here.")
+        CalendarEmpty(tr("You are not following anything yet. Use Follow on a title to add it here."))
         return
     }
     val today = LocalDate.now()
@@ -909,7 +910,7 @@ private fun FollowingRow(
                         )
                         Box(Modifier.align(Alignment.TopEnd).padding(7.dp)) {
                             if (row.state == CalendarFollowingState.ON_NOW) {
-                                CalendarChip("ON NOW", IptvLive, Color.White)
+                                CalendarChip(tr("ON NOW"), IptvLive, Color.White)
                             }
                         }
                         Text(
@@ -972,7 +973,7 @@ private fun MonthGrid(
             Spacer(Modifier.weight(1f))
             if (month != java.time.YearMonth.now()) {
                 TextButton(onClick = { month = java.time.YearMonth.now() }) {
-                    Text("This month", fontSize = 11.5.sp, color = IptvMuted)
+                    Text(tr("This month"), fontSize = 11.5.sp, color = IptvMuted)
                 }
             }
         }
@@ -1084,7 +1085,7 @@ private fun WeekGrid(
             Spacer(Modifier.weight(1f))
             if (anchor != today) {
                 TextButton(onClick = { anchor = today }) {
-                    Text("This week", fontSize = 11.5.sp, color = IptvMuted)
+                    Text(tr("This week"), fontSize = 11.5.sp, color = IptvMuted)
                 }
             }
         }
@@ -1167,7 +1168,7 @@ private fun BellIcon(active: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             if (active) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
-            contentDescription = if (active) "Remove reminder" else "Set reminder",
+            contentDescription = if (active) tr("Remove reminder") else tr("Set reminder"),
             tint = if (active) IptvStar else IptvMuted,
             modifier = Modifier.size(15.dp),
         )
@@ -1186,7 +1187,7 @@ private fun RecordIcon(active: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             Icons.Filled.DateRange,
-            contentDescription = if (active) "Cancel recording" else "Record",
+            contentDescription = if (active) tr("Cancel recording") else "Record",
             tint = if (active) IptvLive else IptvMuted,
             modifier = Modifier.size(15.dp),
         )
@@ -1229,7 +1230,7 @@ internal fun CalendarItem.cardTimeLabel(use24Hour: Boolean = false): String? = w
         .toLocalTime()
         .format(DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a", Locale.getDefault()))
     kind == CalendarItemKind.GAME -> null
-    kind == CalendarItemKind.MOVIE -> "At home"
+    kind == CalendarItemKind.MOVIE -> tr("At home")
     else -> "Streaming"
 }
 
@@ -1254,9 +1255,9 @@ internal fun calendarSoonText(item: CalendarItem, today: LocalDate): String {
     return when {
         days == 0L -> "Today"
         days == 1L -> "Tomorrow"
-        days > 1L -> "In $days days"
+        days > 1L -> tr("In {0} days", days)
         days == -1L -> "Yesterday"
-        else -> "${-days} days ago"
+        else -> tr("{0} days ago", -days)
     }
 }
 

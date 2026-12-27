@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,7 +155,7 @@ internal fun IptvPlayerSurface(
         Spacer(Modifier.height(14.dp))
         Text(
             selected?.name
-                ?: if (onDemand) "Choose a title to play" else "Choose a channel to play",
+                ?: if (onDemand) tr("Choose a title to play") else tr("Choose a channel to play"),
             color = IptvMuted,
             fontSize = 13.sp,
         )

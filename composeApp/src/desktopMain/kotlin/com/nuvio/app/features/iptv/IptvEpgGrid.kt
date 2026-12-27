@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -183,7 +184,7 @@ internal fun EpgChannelRow(
                                 EpgProgram(
                                     startMs = at,
                                     stopMs = nowMs,
-                                    title = "Replay from ${currentTimeFormat(at)}",
+                                    title = tr("Replay from {0}", currentTimeFormat(at)),
                                 ),
                             )
                         }
@@ -321,7 +322,7 @@ private fun EpgChannelCell(
             ) {
                 Icon(
                     if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = if (favorite) "Remove favorite" else "Add favorite",
+                    contentDescription = if (favorite) tr("Remove favorite") else tr("Add favorite"),
                     tint = if (favorite) IptvStar else IptvMuted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -408,7 +409,7 @@ private fun EpgProgramBlock(
                 // the block still selects the channel. Seeking within it is done in the player.
                 ReplayIconButton(
                     onClick = { onReplay(program) },
-                    description = "Replay",
+                    description = tr("Replay"),
                     diameter = 18.dp,
                     iconSize = 11.dp,
                     modifier = Modifier.padding(start = 5.dp),
@@ -487,7 +488,7 @@ internal fun EpgTimeRuler(
             IconButton(onClick = { onNudge(-60) }, modifier = Modifier.size(26.dp)) {
                 Icon(
                     Icons.Filled.ChevronLeft,
-                    contentDescription = "Earlier",
+                    contentDescription = tr("Earlier"),
                     tint = IptvMuted,
                     modifier = Modifier.size(17.dp),
                 )
@@ -497,12 +498,12 @@ internal fun EpgTimeRuler(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp),
                 modifier = Modifier.height(26.dp),
             ) {
-                Text("Now", fontSize = 11.sp, color = IptvMuted)
+                Text(tr("Now"), fontSize = 11.sp, color = IptvMuted)
             }
             IconButton(onClick = { onNudge(60) }, modifier = Modifier.size(26.dp)) {
                 Icon(
                     Icons.Filled.ChevronRight,
-                    contentDescription = "Later",
+                    contentDescription = tr("Later"),
                     tint = IptvMuted,
                     modifier = Modifier.size(17.dp),
                 )

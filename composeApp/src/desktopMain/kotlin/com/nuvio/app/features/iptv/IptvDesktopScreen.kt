@@ -1,4 +1,5 @@
 package com.nuvio.app.features.iptv
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.material.icons.filled.History
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -273,7 +274,7 @@ fun runRecordingJob(title: String, block: suspend ((IptvRecordingExport.Progress
     if (exportProgress != null) return
     exportTitle = title
     scope.launch {
-        exportProgress = IptvRecordingExport.Progress("Starting", 0L, 0L)
+        exportProgress = IptvRecordingExport.Progress(tr("Starting"), 0L, 0L)
         val result = block {
             exportProgress = it }
         exportProgress = null
@@ -974,7 +975,7 @@ Surface(Modifier.fillMaxSize().graphiteBackdrop(), color = Color.Transparent, co
         onClick = {
             IptvCalendarScheduler.dismissNotice() },
         ) {
-            Text("Dismiss", fontSize = 11.5.sp, color = IptvMuted)
+            Text(tr("Dismiss"), fontSize = 11.5.sp, color = IptvMuted)
         }
 }
 HorizontalDivider(color = IptvBorderSoft)
@@ -1109,8 +1110,8 @@ else if (selected != null) {
         )
     } else {
         IptvVodHomePane(
-            title = "Movies",
-            subtitle = "On-demand titles from your playlists",
+            title = tr("Movies"),
+            subtitle = tr("On-demand titles from your playlists"),
             kind = VodKind.MOVIE,
             items = vodItems,
             settings = settings,
@@ -1155,8 +1156,8 @@ else if (selected != null) {
 }
 else {
     IptvVodHomePane(
-        title = "Series",
-        subtitle = "Shows from your provider's series catalogue",
+        title = tr("Series"),
+        subtitle = tr("Shows from your provider's series catalogue"),
         kind = VodKind.SERIES,
         items = vodItems,
         settings = settings,
@@ -1414,7 +1415,7 @@ else -> {
                 } else {
                     val on = IptvRecordScheduling.toggleOnce(channel, program)
                     val conflict = IptvCalendarScheduler.notice
-                    val text = if (on) "Scheduled \"${program.title}\"" else "Cancelled \"${program.title}\""
+                    val text = if (on) tr("Scheduled \"{0}\"", program.title) else tr("Cancelled \"{0}\"", program.title)
                     IptvCalendarScheduler.showNotice(listOfNotNull(text, conflict).joinToString(" "))
                 }
             }
@@ -1793,7 +1794,7 @@ onSettings: () -> Unit,) {
                 HeaderIconButton(onClick = onEditFavorites) {
     Icon(
     Icons.Filled.Star,
-    contentDescription = "Edit favorites",
+    contentDescription = tr("Edit favorites"),
     tint = IptvStar,
     modifier = Modifier.size(19.dp),
     )
@@ -1801,7 +1802,7 @@ onSettings: () -> Unit,) {
 HeaderIconButton(onClick = onSettings) {
                     Icon(
                     Icons.Filled.Settings,
-                    contentDescription = "Live TV settings",
+                    contentDescription = tr("Live TV settings"),
                     tint = IptvMuted,
                     modifier = Modifier.size(18.dp),
                     )
@@ -1853,7 +1854,7 @@ Spacer(Modifier.width(6.dp))
 HeaderIconButton(onClick = onEditFavorites) {
     Icon(
     Icons.Filled.Star,
-    contentDescription = "Edit favorites",
+    contentDescription = tr("Edit favorites"),
     tint = IptvStar,
     modifier = Modifier.size(19.dp),
     )
@@ -1861,7 +1862,7 @@ HeaderIconButton(onClick = onEditFavorites) {
 HeaderIconButton(onClick = onSettings) {
     Icon(
     Icons.Filled.Settings,
-    contentDescription = "Live TV settings",
+    contentDescription = tr("Live TV settings"),
     tint = IptvMuted,
     modifier = Modifier.size(18.dp),
     )
@@ -2047,7 +2048,7 @@ private fun HeaderSearch(
                 ) {
                     Icon(
                         Icons.Filled.Close,
-                        contentDescription = "Clear search",
+                        contentDescription = tr("Clear search"),
                         tint = IptvMuted,
                         modifier = Modifier.size(14.dp),
                     )
@@ -2065,7 +2066,7 @@ private fun HeaderSearch(
         ) {
             Icon(
                 Icons.Filled.Search,
-                contentDescription = "Search channels",
+                contentDescription = tr("Search channels"),
                 tint = if (expanded) IptvDim else IptvMuted,
                 modifier = Modifier.size(18.dp),
             )
@@ -2210,7 +2211,7 @@ Box(Modifier.fillMaxWidth()) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Text("Group", fontSize = 11.sp, color = IptvDim)
+        Text(tr("Group"), fontSize = 11.sp, color = IptvDim)
         Text(
         groupLabel(selected),
         fontSize = 13.sp,
@@ -2225,7 +2226,7 @@ Box(Modifier.fillMaxWidth()) {
         }
     Icon(
     Icons.Filled.ArrowDropDown,
-    contentDescription = "Choose group",
+    contentDescription = tr("Choose group"),
     tint = IptvMuted,
     modifier = Modifier.size(19.dp),
     )
@@ -2263,7 +2264,7 @@ if (open) {
                         listState.animateScrollToItem(0) } },
                 enabled = listState.firstVisibleItemIndex > 0,
                 ) {
-                    Text("Top", fontSize = 11.sp, color = IptvMuted)
+                    Text(tr("Top"), fontSize = 11.sp, color = IptvMuted)
                 }
         }
     HorizontalDivider(color = IptvBorderSoft)
@@ -2530,7 +2531,7 @@ program?.let {
 IconButton(onClick = onToggleFavorite, modifier = Modifier.size(30.dp)) {
     Icon(
     Icons.Filled.Star,
-    contentDescription = if (favorite) "Remove favorite" else "Add favorite",
+    contentDescription = if (favorite) tr("Remove favorite") else tr("Add favorite"),
     tint = if (favorite) IptvStar else IptvDim,
     modifier = Modifier.size(16.dp),
     )
@@ -2617,7 +2618,7 @@ player: @Composable (Modifier) -> Unit,) {
         }
     if (canWatchFromStart) {
         TextButton(onClick = onWatchFromStart) {
-            Text("Watch from start", fontSize = 12.sp, color = IptvMuted)
+            Text(tr("Watch from start"), fontSize = 12.sp, color = IptvMuted)
         }
 }
 }
@@ -2777,10 +2778,10 @@ internal fun RecordStrip(recording: Boolean, seconds: Long, channelName: String?
         Column(Modifier.weight(1f)) {
             Text(
             when {
-                recording && isHls -> "Recording HLS ${formatDuration(seconds)}"
-                recording -> "Recording ${formatDuration(seconds)}"
-                error != null -> "Recording stopped"
-                else -> "Ready to record"
+                recording && isHls -> tr("Recording HLS {0}", formatDuration(seconds))
+                recording -> tr("Recording {0}", formatDuration(seconds))
+                error != null -> tr("Recording stopped")
+                else -> tr("Ready to record")
             },
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
@@ -2795,7 +2796,7 @@ internal fun RecordStrip(recording: Boolean, seconds: Long, channelName: String?
     }
 else channelName?.let {
     Text(
-    if (isHls) "$it \u00B7 following the playlist" else it,
+    if (isHls) tr("{0} · following the playlist", it) else it,
     fontSize = 11.sp,
     color = IptvDim,
     maxLines = 1,
@@ -2805,7 +2806,7 @@ else channelName?.let {
 }
 if (recording) {
     TextButton(onClick = onStop) {
-        Text("Stop", fontSize = 12.sp, color = IptvMuted) }
+        Text(tr("Stop"), fontSize = 12.sp, color = IptvMuted) }
 }
 }}
 @Composable
@@ -2824,17 +2825,17 @@ onDelete: (Path) -> Unit,) {
     .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Recordings", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(tr("Recordings"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButton(onClick = onRefresh) {
-                Text("Refresh", fontSize = 12.sp, color = IptvMuted) }
+                Text(tr("Refresh"), fontSize = 12.sp, color = IptvMuted) }
             TextButton(onClick = onChangeFolder) {
-                Text("Change folder", fontSize = 12.sp, color = IptvMuted) }
+                Text(tr("Change folder"), fontSize = 12.sp, color = IptvMuted) }
             TextButton(onClick = onOpenFolder) {
-                Text("Open folder", fontSize = 12.sp, color = IptvMuted) }
+                Text(tr("Open folder"), fontSize = 12.sp, color = IptvMuted) }
         }
     if (recordings.isEmpty()) {
         Text(
-        "No recordings yet.",
+        tr("No recordings yet."),
         fontSize = 12.sp,
         color = IptvDim,
         modifier = Modifier.padding(vertical = 6.dp),
@@ -2916,7 +2917,7 @@ onPlayFromArchive: (EpgProgram) -> Unit,) {
     }
 }
 if (showNowLine && program.isLive(now)) StatusBadge("Live", IptvLive)
-if (archiveUrl != null) Text("Replay", fontSize = 10.5.sp, color = IptvMuted)
+if (archiveUrl != null) Text(tr("Replay"), fontSize = 10.5.sp, color = IptvMuted)
 }
 HorizontalDivider(color = IptvBorderSoft)
 }
@@ -2933,9 +2934,9 @@ private fun RecordingRow(path: Path, onPlay: () -> Unit, onDelete: () -> Unit) {
             )
         }
     TextButton(onClick = onPlay) {
-        Text("Play", fontSize = 12.sp) }
+        Text(tr("Play"), fontSize = 12.sp) }
     TextButton(onClick = onDelete) {
-        Text("Delete", fontSize = 12.sp, color = IptvMuted) }
+        Text(tr("Delete"), fontSize = 12.sp, color = IptvMuted) }
 }}
 
 /** Turn installed addons' live catalogs on or off as Live TV sources. */
@@ -2948,20 +2949,20 @@ private fun AddonChannelsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Addon channels") },
+        title = { Text(tr("Addon channels")) },
         text = {
             Column(
                 Modifier.width(470.dp).height(420.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    "Live TV catalogs from your installed addons. Turn one on to add its channels to the guide.",
+                    tr("Live TV catalogs from your installed addons. Turn one on to add its channels to the guide."),
                     color = IptvMuted,
                     fontSize = 12.sp,
                 )
                 if (catalogs.isEmpty()) {
                     Text(
-                        "No live catalogs found. Install an addon with a TV, sports or events catalog, then reopen this list.",
+                        tr("No live catalogs found. Install an addon with a TV, sports or events catalog, then reopen this list."),
                         color = IptvDim,
                         fontSize = 12.sp,
                     )
@@ -2992,7 +2993,7 @@ private fun AddonChannelsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } },
     )
 }
 

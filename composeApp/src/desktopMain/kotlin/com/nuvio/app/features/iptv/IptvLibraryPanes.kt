@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,7 +75,7 @@ internal fun IptvSeriesEpisodesPane(
     val shown = IptvVodMetadata.enriched(series, meta)
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("Back", fontSize = 12.sp, color = IptvDim) }
+            TextButton(onClick = onBack) { Text(tr("Back"), fontSize = 12.sp, color = IptvDim) }
             Spacer(Modifier.width(4.dp))
             Box(
                 Modifier.width(46.dp).aspectRatio(2f / 3f)
@@ -102,8 +103,8 @@ internal fun IptvSeriesEpisodesPane(
                 Text(shown.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
                 Text(
                     when {
-                        loading -> "Loading episodes…"
-                        series.episodes.isEmpty() -> "No episodes listed for this series"
+                        loading -> tr("Loading episodes…")
+                        series.episodes.isEmpty() -> tr("No episodes listed for this series")
                         else -> listOfNotNull(vodMetaLine(shown).ifBlank { null }, shown.group)
                             .joinToString(" · ")
                     },
@@ -138,8 +139,8 @@ internal fun IptvSeriesEpisodesPane(
                 Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = IptvDim, modifier = Modifier.size(34.dp))
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (loading) "Fetching the episode list from your provider…"
-                    else "This series has no episode list. Movies in your playlist open directly.",
+                    if (loading) tr("Fetching the episode list from your provider…")
+                    else tr("This series has no episode list. Movies in your playlist open directly."),
                     fontSize = 12.5.sp,
                     color = IptvMuted,
                 )
@@ -153,7 +154,7 @@ internal fun IptvSeriesEpisodesPane(
                 seasons.forEach { (season, episodes) ->
                     item(key = "season-$season") {
                         Text(
-                            "Season $season",
+                            tr("Season {0}", season),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = IptvMuted,
@@ -367,7 +368,7 @@ internal fun IptvVodHomePane(
             Box {
                 TextButton(onClick = { sortMenuOpen = true }) {
                     Text(
-                        "Sort: ${IptvVodOrder.label(settings.vodDefaultSort)}",
+                        tr("Sort: {0}", IptvVodOrder.label(settings.vodDefaultSort)),
                         fontSize = 12.sp,
                         color = IptvMuted,
                     )
@@ -393,7 +394,7 @@ internal fun IptvVodHomePane(
             TextButton(onClick = { showManage = true }) {
                 val hiddenGroups = entries.count { !it.visible }
                 Text(
-                    if (hiddenGroups > 0) "Manage groups ($hiddenGroups hidden)" else "Manage groups",
+                    if (hiddenGroups > 0) tr("Manage groups ({0} hidden)", hiddenGroups) else tr("Manage groups"),
                     fontSize = 12.sp,
                     color = IptvMuted,
                 )
@@ -404,7 +405,7 @@ internal fun IptvVodHomePane(
         if (kindItems.isEmpty()) {
             VodEmptyPanel(
                 if (entries.isEmpty()) emptyMessage
-                else "Every group is hidden. Open Manage groups to show one again.",
+                else tr("Every group is hidden. Open Manage groups to show one again."),
             )
         } else {
             LazyColumn(
@@ -425,7 +426,7 @@ internal fun IptvVodHomePane(
                             )
                             Text("${entry.count}", fontSize = 11.5.sp, color = IptvDim)
                             TextButton(onClick = { seeAllUid = entry.uid }) {
-                                Text("See all", fontSize = 12.sp, color = IptvMuted)
+                                Text(tr("See all"), fontSize = 12.sp, color = IptvMuted)
                             }
                         }
                     }
@@ -490,7 +491,7 @@ internal fun IptvVodGridPane(
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
-                TextButton(onClick = onBack) { Text("Back", fontSize = 12.sp, color = IptvDim) }
+                TextButton(onClick = onBack) { Text(tr("Back"), fontSize = 12.sp, color = IptvDim) }
                 Spacer(Modifier.width(4.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -502,7 +503,7 @@ internal fun IptvVodGridPane(
         Spacer(Modifier.height(14.dp))
 
         if (shown.isEmpty()) {
-            VodEmptyPanel("No titles in this group.")
+            VodEmptyPanel(tr("No titles in this group."))
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(168.dp),
@@ -746,9 +747,9 @@ internal fun IptvVodDetailPane(
             .padding(horizontal = 24.dp, vertical = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("Back", fontSize = 12.sp, color = IptvDim) }
+            TextButton(onClick = onBack) { Text(tr("Back"), fontSize = 12.sp, color = IptvDim) }
             Spacer(Modifier.width(4.dp))
-            Text("Movies", fontSize = 11.5.sp, color = IptvDim)
+            Text(tr("Movies"), fontSize = 11.5.sp, color = IptvDim)
         }
         Spacer(Modifier.height(10.dp))
 
@@ -832,7 +833,7 @@ internal fun IptvVodDetailPane(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Play", fontSize = 13.sp)
+                    Text(tr("Play"), fontSize = 13.sp)
                 }
             }
         }
@@ -852,7 +853,7 @@ internal fun IptvVodDetailPane(
         if (hasVersions) {
             Spacer(Modifier.height(20.dp))
             Text(
-                "Versions · ${orderedCopies.size}",
+                tr("Versions · {0}", orderedCopies.size),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,29 +61,29 @@ internal fun IptvRecordingSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Recordings settings") },
+        title = { Text(tr("Recordings settings")) },
         text = {
             Column(
                 Modifier.width(480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("SMB share", style = MaterialTheme.typography.titleSmall)
+                Text(tr("SMB share"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Recordings made by the TV and phone appear here, and combines and exports are saved back to it.",
+                    tr("Recordings made by the TV and phone appear here, and combines and exports are saved back to it."),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedTextField(host, { host = it }, label = { Text("Server") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(port, { port = it.filter(Char::isDigit) }, label = { Text("Port") }, singleLine = true, modifier = Modifier.width(110.dp))
-                    OutlinedTextField(share, { share = it }, label = { Text("Share") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(share, { share = it }, label = { Text(tr("Share")) }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(folder, { folder = it }, label = { Text("Folder (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(domain, { domain = it }, label = { Text("Domain (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(folder, { folder = it }, label = { Text(tr("Folder (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(domain, { domain = it }, label = { Text(tr("Domain (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(username, { username = it }, label = { Text(tr("Username")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     password,
                     { password = it },
-                    label = { Text("Password") },
+                    label = { Text(tr("Password")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
@@ -98,7 +99,7 @@ internal fun IptvRecordingSettingsDialog(
                                 val result = withContext(Dispatchers.IO) { IptvSmbClient.test(target) }
                                 testResult = result.fold(
                                     onSuccess = { free ->
-                                        "Connected" + if (free > 0) " - ${sizeLabel(free)} free" else ""
+                                        "Connected" + if (free > 0) tr(" - {0} free", sizeLabel(free)) else ""
                                     },
                                     onFailure = { "Could not connect: ${it.message ?: it.javaClass.simpleName}" },
                                 )
@@ -110,24 +111,24 @@ internal fun IptvRecordingSettingsDialog(
                         IptvSmbStore.clear()
                         onSaved(null)
                         onDismiss()
-                    }) { Text("Remove share") }
+                    }) { Text(tr("Remove share")) }
                 }
                 testResult?.let { result ->
                     Text(result, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Text("MP4 export", style = MaterialTheme.typography.titleSmall)
+                Text(tr("MP4 export"), style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     ffmpeg,
                     { ffmpeg = it },
-                    label = { Text("ffmpeg path (optional)") },
-                    placeholder = { Text("Leave empty to use ffmpeg from PATH") },
+                    label = { Text(tr("ffmpeg path (optional)")) },
+                    placeholder = { Text(tr("Leave empty to use ffmpeg from PATH")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     IptvExportSettings.findFfmpeg()?.let { "Found: $it" }
-                        ?: "ffmpeg wasn't found. Install it or point to the ffmpeg executable above.",
+                        ?: tr("ffmpeg wasn't found. Install it or point to the ffmpeg executable above."),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -139,9 +140,9 @@ internal fun IptvRecordingSettingsDialog(
                 IptvExportSettings.setFfmpegPath(ffmpeg)
                 onSaved(target)
                 onDismiss()
-            }) { Text("Save") }
+            }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 

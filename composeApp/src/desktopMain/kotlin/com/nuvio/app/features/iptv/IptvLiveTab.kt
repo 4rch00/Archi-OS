@@ -1,5 +1,6 @@
 ﻿package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -213,7 +214,7 @@ internal fun IptvLiveTab(
                                 IconButton(onClick = onExitFullscreen, modifier = Modifier.padding(end = 8.dp)) {
                                     Icon(
                                         Icons.Filled.Close,
-                                        contentDescription = "Exit full screen",
+                                        contentDescription = tr("Exit full screen"),
                                         tint = Color.White,
                                         modifier = Modifier.size(22.dp),
                                     )
@@ -344,13 +345,13 @@ private fun NowBar(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    name ?: "Choose a channel on the left",
+                    name ?: tr("Choose a channel on the left"),
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, color = IptvText,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
                 if (!onDemand && program != null) {
                     Text(
-                        (if (replay) "Replay · " else "") + "${timeFormat(program.startMs)} – ${timeFormat(program.stopMs)}",
+                        (if (replay) tr("Replay · ") else "") + "${timeFormat(program.startMs)} – ${timeFormat(program.stopMs)}",
                         fontSize = 11.5.sp, color = IptvDim, maxLines = 1,
                     )
                 }
@@ -358,7 +359,7 @@ private fun NowBar(
             when {
                 error != null -> Text(error, fontSize = 12.sp, color = Color(0xFFFF8A9B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 onDemand || name == null -> Unit
-                program == null -> Text("No program details", fontSize = 12.5.sp, color = IptvDim)
+                program == null -> Text(tr("No program details"), fontSize = 12.5.sp, color = IptvDim)
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         program.title, fontSize = 13.sp, color = IptvText,
@@ -366,7 +367,7 @@ private fun NowBar(
                     )
                     if (nextProgram != null && !replay) {
                         Text(
-                            "   Next ${timeFormat(nextProgram.startMs)}  ${nextProgram.title}", fontSize = 12.sp, color = IptvDim,
+                            tr("   Next {0}  {1}", timeFormat(nextProgram.startMs), nextProgram.title), fontSize = 12.sp, color = IptvDim,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                         )
                     }
@@ -377,10 +378,10 @@ private fun NowBar(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onStop != null) BarButton("■  Stop", false, onClick = onStop)
+            if (onStop != null) BarButton(tr("■  Stop"), false, onClick = onStop)
             if (!onDemand && channel != null) {
                 BarButton(stringResource(Res.string.sos_plan), false) { sosFor = channel }
-                BarButton(if (recording) "Stop recording" else "Record", active = recording, dot = true, onClick = onRecord)
+                BarButton(if (recording) tr("Stop recording") else "Record", active = recording, dot = true, onClick = onRecord)
             }
             BarButton("Info", settings.showLiveInfo) { onSettings(settings.copy(showLiveInfo = !settings.showLiveInfo)) }
             if (!onDemand) {
@@ -388,7 +389,7 @@ private fun NowBar(
             }
             // Steps through the sizes: a menu would open under the video window.
             val size = ChannelListSize.of(settings.channelListSize)
-            BarButton("Size ${size.label}", false) { onSettings(settings.copy(channelListSize = size.next().id)) }
+            BarButton(tr("Size {0}", size.label), false) { onSettings(settings.copy(channelListSize = size.next().id)) }
         }
     }
 }
@@ -521,7 +522,7 @@ private fun ChannelInfoPanel(
             ChannelLogo(title ?: "", logo, 44.dp)
             Column(Modifier.weight(1f)) {
                 Text(
-                    title ?: "No channel selected",
+                    title ?: tr("No channel selected"),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -549,7 +550,7 @@ private fun ChannelInfoPanel(
             val shown = replaying ?: currentProgram
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
-                    if (replaying != null) "REPLAYING" else "ON NOW",
+                    if (replaying != null) "REPLAYING" else tr("ON NOW"),
                     fontSize = 9.5.sp,
                     letterSpacing = 1.2.sp,
                     color = IptvDim,
@@ -569,7 +570,7 @@ private fun ChannelInfoPanel(
                 }
             }
             Text(
-                shown?.title ?: "Program details unavailable",
+                shown?.title ?: tr("Program details unavailable"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
@@ -604,21 +605,21 @@ private fun ChannelInfoPanel(
             ) {
                 ReplayIconButton(
                     onClick = onWatchFromStart,
-                    description = "Watch from start",
+                    description = tr("Watch from start"),
                     diameter = 30.dp,
                     iconSize = 16.dp,
                 )
             }
 
             HorizontalDivider(color = IptvBorderSoft)
-            Text("COMING UP", fontSize = 9.5.sp, letterSpacing = 1.2.sp, color = IptvDim)
+            Text(tr("COMING UP"), fontSize = 9.5.sp, letterSpacing = 1.2.sp, color = IptvDim)
 
             val upcoming = remember(programs, now) {
                 programs.filter { it.startMs > now }.sortedBy { it.startMs }.take(4)
             }
             if (upcoming.isEmpty()) {
                 Text(
-                    nextProgram?.title?.let { "Next: $it" } ?: "No upcoming program",
+                    nextProgram?.title?.let { "Next: $it" } ?: tr("No upcoming program"),
                     fontSize = 11.5.sp,
                     color = IptvDim,
                     maxLines = 2,
@@ -666,7 +667,7 @@ private fun ChannelInfoPanel(
                                     onDismissRequest = { menuOpen = false },
                                 ) {
                                     ScheduleMenuItem(
-                                        title = if (scheduled) "Cancel recording" else "Record once",
+                                        title = if (scheduled) tr("Cancel recording") else tr("Record once"),
                                         subtitle = if (scheduled) {
                                             "Remove this scheduled recording"
                                         } else {
@@ -679,8 +680,8 @@ private fun ChannelInfoPanel(
                                     )
                                     if (!scheduled) {
                                         ScheduleMenuItem(
-                                            title = "Record series",
-                                            subtitle = "Every showing of this program",
+                                            title = tr("Record series"),
+                                            subtitle = tr("Every showing of this program"),
                                             onClick = {
                                                 menuOpen = false
                                                 onScheduleProgram(program, true)
@@ -699,7 +700,7 @@ private fun ChannelInfoPanel(
             Text(it, color = Color(0xFFFF8A9B), fontSize = 10.5.sp, maxLines = 2)
         }
         if (favorite && !onDemand) {
-            Text("Favorite", fontSize = 10.sp, color = IptvStar)
+            Text(tr("Favorite"), fontSize = 10.sp, color = IptvStar)
         }
         if (!onDemand && channel != null) {
             RecordButton(
@@ -754,7 +755,7 @@ private fun RecordButton(
             Box(Modifier.size(9.dp).clip(RoundedCornerShape(999.dp)).background(IptvLive))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Stop recording",
+                tr("Stop recording"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFFF8A9B),
@@ -779,7 +780,7 @@ private fun RecordButton(
         ) {
             Box(Modifier.size(9.dp).clip(RoundedCornerShape(999.dp)).background(Color.White))
             Spacer(Modifier.width(8.dp))
-            Text("Record", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(tr("Record"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
         if (canSchedule) {
             Box(Modifier.width(1.dp).height(18.dp).background(Color(0x40FFFFFF)))
@@ -791,16 +792,16 @@ private fun RecordButton(
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 ScheduleMenuItem(
-                    title = "Record once",
-                    subtitle = "This showing only",
+                    title = tr("Record once"),
+                    subtitle = tr("This showing only"),
                     onClick = {
                         menuOpen = false
                         onRecordOnce()
                     },
                 )
                 ScheduleMenuItem(
-                    title = "Record series",
-                    subtitle = "Every showing of this program on this channel",
+                    title = tr("Record series"),
+                    subtitle = tr("Every showing of this program on this channel"),
                     onClick = {
                         menuOpen = false
                         onRecordSeries()
@@ -1018,13 +1019,13 @@ private fun IptvEpgPane(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "No guide data for these channels",
+                    tr("No guide data for these channels"),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = IptvText.copy(alpha = 0.75f),
                 )
                 Text(
-                    "  ·  Your provider publishes no schedule here",
+                    tr("  ·  Your provider publishes no schedule here"),
                     fontSize = 11.sp,
                     color = IptvDim,
                 )
@@ -1072,7 +1073,7 @@ private fun IptvEpgPane(
                 if (channels.isEmpty()) {
                     item {
                         Text(
-                            "No channels match this filter.",
+                            tr("No channels match this filter."),
                             color = IptvDim,
                             fontSize = 12.5.sp,
                             modifier = Modifier.padding(24.dp),
@@ -1128,7 +1129,7 @@ private fun EpgToolbar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text("Hours", fontSize = 11.sp, color = IptvMuted)
+                    Text(tr("Hours"), fontSize = 11.sp, color = IptvMuted)
                     Text(
                         "$hoursToShow",
                         fontSize = 11.sp,
@@ -1198,7 +1199,7 @@ private fun EpgToolbar(
 
             GuideNavButton("‹", onEarlier)
             Text(
-                "Now",
+                tr("Now"),
                 fontSize = 11.5.sp,
                 color = IptvMuted,
                 modifier = Modifier

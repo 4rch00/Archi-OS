@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,7 @@ internal fun IptvLoadingPill(modifier: Modifier = Modifier) {
         )
         Column(Modifier.widthIn(max = 360.dp)) {
             Text(
-                progress?.title ?: "Loading playlist",
+                progress?.title ?: tr("Loading playlist"),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
@@ -54,7 +55,7 @@ internal fun IptvLoadingPill(modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                progress?.detail ?: "Reading your Live TV sources",
+                progress?.detail ?: tr("Reading your Live TV sources"),
                 fontSize = 11.5.sp,
                 color = Color(0xFFB6BCCB),
                 maxLines = 1,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.sports
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.layout.requiredSize
@@ -152,7 +153,7 @@ internal fun SportsDesktopScreen(
         val language = SportsLanguage.of(channel)
         val next = offeredChannels.filter { it.key !in broken && IptvStreamCheck.known(it.key)?.level != IptvStreamCheck.Level.DEAD }
             .let { open -> open.firstOrNull { SportsLanguage.of(it) == language } ?: open.firstOrNull() }
-        switchNotice = if (next == null) "${channel.name} keeps hanging, and there is no other working channel." else "${channel.name} kept hanging. Now on ${next.name}."
+        switchNotice = if (next == null) tr("{0} keeps hanging, and there is no other working channel.", channel.name) else tr("{0} kept hanging. Now on {1}.", channel.name, next.name)
         if (next != null) inlineChannel = next
     }
     // Multiview: four tiles, one per slot; an empty slot is a tile still waiting for a channel.
@@ -694,21 +695,21 @@ internal fun SportsDesktopScreen(
         val event = (dayEvents + listOfNotNull(eventData?.event)).firstOrNull { it.id == reminder.eventId }
         AlertDialog(
             onDismissRequest = { dueReminder = null },
-            title = { Text("Game reminder") },
-            text = { Text("${reminder.title} is starting soon.") },
+            title = { Text(tr("Game reminder")) },
+            text = { Text(tr("{0} is starting soon.", reminder.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     dueReminder = null
                     if (event != null) openEvent(event.id)
-                }) { Text("Open game") }
+                }) { Text(tr("Open game")) }
             },
             dismissButton = {
                 Row {
                     if (event != null) TextButton(onClick = {
                         matchSportsChannels(event, gameChannels, iptvPrograms).firstOrNull()?.let { inlineChannel = it }
                         dueReminder = null
-                    }) { Text("Watch") }
-                    TextButton(onClick = { dueReminder = null }) { Text("Dismiss") }
+                    }) { Text(tr("Watch")) }
+                    TextButton(onClick = { dueReminder = null }) { Text(tr("Dismiss")) }
                 }
             },
         )
@@ -721,8 +722,8 @@ internal fun SportsDesktopScreen(
                 switchCountdown = null
                 armedSwitch = null
             },
-            title = { Text("Switching to the game") },
-            text = { Text("${event.title} starts soon. Switching to ${channel.name} in a few seconds.") },
+            title = { Text(tr("Switching to the game")) },
+            text = { Text(tr("{0} starts soon. Switching to {1} in a few seconds.", event.title, channel.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     inlineChannel = channel
@@ -730,7 +731,7 @@ internal fun SportsDesktopScreen(
                     SportsSettings.saveReminders(reminders)
                     switchCountdown = null
                     armedSwitch = null
-                }) { Text("Switch now") }
+                }) { Text(tr("Switch now")) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -738,7 +739,7 @@ internal fun SportsDesktopScreen(
                     SportsSettings.saveReminders(reminders)
                     switchCountdown = null
                     armedSwitch = null
-                }) { Text("Cancel") }
+                }) { Text(tr("Cancel")) }
             },
         )
     }
@@ -1139,7 +1140,7 @@ private fun TeamPane(
             IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = tr("Back"),
                     tint = SportsMuted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -1184,7 +1185,7 @@ private fun TeamPane(
                         modifier = Modifier.size(15.dp),
                     )
                     Text(
-                        "Watch",
+                        tr("Watch"),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF0B0B0C),
@@ -1221,18 +1222,18 @@ private fun TeamPane(
 
         if (data != null) {
             if (data.next.isNotEmpty()) {
-                SectionHeader("Next matches", "${data.next.size}")
+                SectionHeader(tr("Next matches"), "${data.next.size}")
                 data.next.forEach { event -> MatchRow(event, hideScores) { onOpenEvent(event.id) } }
             }
             if (data.last.isNotEmpty()) {
-                SectionHeader("Recent results", "${data.last.size}")
+                SectionHeader(tr("Recent results"), "${data.last.size}")
                 data.last.forEach { event -> MatchRow(event, hideScores) { onOpenEvent(event.id) } }
             }
             if (!loading && data.next.isEmpty() && data.last.isEmpty()) {
-                EmptyPanel("No fixtures listed for this team right now.")
+                EmptyPanel(tr("No fixtures listed for this team right now."))
             }
         } else if (!loading) {
-            EmptyPanel("Team details are not available.")
+            EmptyPanel(tr("Team details are not available."))
         }
     }
 }
@@ -1260,12 +1261,12 @@ private fun EventGameActions(
     ) {
         if (!current.isLive && !current.isFinished && current.startEpochMs != null) {
             TextButton(onClick = { onToggleReminder(current) }) {
-                Text(if (reminder != null) "🔔 Reminder set" else "🔔 Remind me")
+                Text(if (reminder != null) tr("🔔 Reminder set") else tr("🔔 Remind me"))
             }
             if (reminder != null) {
                 val auto = reminder.autoSwitch ?: remindersAutoSwitch
                 TextButton(onClick = { onToggleAutoSwitch(current, !auto) }) {
-                    Text(if (auto) "⏩ Auto-switch on" else "⏩ Auto-switch")
+                    Text(if (auto) tr("⏩ Auto-switch on") else tr("⏩ Auto-switch"))
                 }
             }
         }
@@ -1273,7 +1274,7 @@ private fun EventGameActions(
             TextButton(onClick = {
                 if (recordingRequest != null || isRecording) onCancelRecord(current) else onRecord(current)
             }) {
-                Text(if (recordingRequest != null || isRecording) "● Recording set" else "● Record")
+                Text(if (recordingRequest != null || isRecording) tr("● Recording set") else tr("● Record"))
             }
         }
     }
@@ -1305,10 +1306,10 @@ private fun SportsRecordDialog(
     val hls = selected?.url?.substringBefore('?')?.endsWith(".m3u8", ignoreCase = true) == true
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record ${event.title}") },
+        title = { Text(tr("Record {0}", event.title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Choose a channel and recording length. The app must stay open at the scheduled time; desktop recording needs a direct stream URL (not HLS).", color = SportsMuted)
+                Text(tr("Choose a channel and recording length. The app must stay open at the scheduled time; desktop recording needs a direct stream URL (not HLS)."), color = SportsMuted)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp)) {
                     items(choices, key = { it.key }) { channel ->
                         TextButton(onClick = { selectedKey = channel.key }, modifier = Modifier.fillMaxWidth()) {
@@ -1321,14 +1322,14 @@ private fun SportsRecordDialog(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { minutes = (minutes - 30).coerceAtLeast(60) }) { Text("− 30 min") }
+                    TextButton(onClick = { minutes = (minutes - 30).coerceAtLeast(60) }) { Text(tr("− 30 min")) }
                     Text("${minutes / 60}h ${minutes % 60}m")
-                    TextButton(onClick = { minutes = (minutes + 30).coerceAtMost(360) }) { Text("+ 30 min") }
+                    TextButton(onClick = { minutes = (minutes + 30).coerceAtMost(360) }) { Text(tr("+ 30 min")) }
                 }
                 Text(
-                    if (hls) "This channel uses HLS and can't be recorded by the desktop DVR."
-                    else if (event.isLive) "Starts now · stops after the selected length (plus Live TV padding)."
-                    else "Starts at ${eventTimeFormatter.format(Instant.ofEpochMilli(startsAt).atZone(ZoneId.systemDefault()))} · stops after the selected length (plus Live TV padding).",
+                    if (hls) tr("This channel uses HLS and can't be recorded by the desktop DVR.")
+                    else if (event.isLive) tr("Starts now · stops after the selected length (plus Live TV padding).")
+                    else tr("Starts at {0} · stops after the selected length (plus Live TV padding).", eventTimeFormatter.format(Instant.ofEpochMilli(startsAt).atZone(ZoneId.systemDefault()))),
                     color = if (hls) SportsLive else SportsMuted,
                     fontSize = 11.sp,
                 )
@@ -1338,9 +1339,9 @@ private fun SportsRecordDialog(
             TextButton(
                 onClick = { selected?.let { onSchedule(it, minutes) }; onDismiss() },
                 enabled = selected != null && !hls,
-            ) { Text(if (event.isLive) "Record" else "Schedule recording") }
+            ) { Text(if (event.isLive) "Record" else tr("Schedule recording")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -1375,20 +1376,20 @@ private fun FixSportsChannelDialog(
     val selected = visible.firstOrNull { it.key == selectedKey } ?: channels.firstOrNull { it.key == selectedKey }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fix channel") },
+        title = { Text(tr("Fix channel")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Choose the right channel, or block a wrong match for this game.", color = SportsMuted)
+                Text(tr("Choose the right channel, or block a wrong match for this game."), color = SportsMuted)
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    label = { Text("Search channels") },
+                    label = { Text(tr("Search channels")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (query.isBlank() && matches.isEmpty()) {
                     Text(
-                        "No channels were found for this game. Search above to pick one.",
+                        tr("No channels were found for this game. Search above to pick one."),
                         color = SportsMuted,
                         fontSize = 12.sp,
                     )
@@ -1408,19 +1409,19 @@ private fun FixSportsChannelDialog(
                                 channel.key in blockedKeys -> TextButton(onClick = {
                                     onUnblock(channel.key)
                                     blockedKeys.remove(channel.key)
-                                }) { Text("Allow again") }
+                                }) { Text(tr("Allow again")) }
                                 channel in matches -> TextButton(onClick = {
                                     onBlock(channel.key)
                                     blockedKeys.add(channel.key)
-                                }) { Text("Not this") }
+                                }) { Text(tr("Not this")) }
                             }
                         }
                     }
                 }
                 selected?.let { channel ->
-                    Text("Use ${channel.name} for:", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Use {0} for:", channel.name), fontWeight = FontWeight.SemiBold)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { onPickForGame(channel.key) }) { Text("This game") }
+                        TextButton(onClick = { onPickForGame(channel.key) }) { Text(tr("This game")) }
                         event.homeTeamId?.let { id ->
                             TextButton(onClick = { onPickForTeam(id, channel.key) }) { Text("${event.homeTeam ?: "Home"} games") }
                         }
@@ -1428,13 +1429,13 @@ private fun FixSportsChannelDialog(
                             TextButton(onClick = { onPickForTeam(id, channel.key) }) { Text("${event.awayTeam ?: "Away"} games") }
                         }
                         event.leagueId?.let { id ->
-                            TextButton(onClick = { onPickForLeague(id, channel.key) }) { Text("League") }
+                            TextButton(onClick = { onPickForLeague(id, channel.key) }) { Text(tr("League")) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } },
     )
 }
 
@@ -1594,7 +1595,7 @@ private fun EventTopRow(
         IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = tr("Back"),
                 tint = SportsMuted,
                 modifier = Modifier.size(18.dp),
             )
@@ -1678,13 +1679,13 @@ private fun EventChannelsPanel(
             .border(1.dp, SportsBorder, RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Watch on", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Watch on"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
             matched?.size?.takeIf { it > 0 }?.let { Text("$it", fontSize = 12.sp, color = SportsMuted) }
             Spacer(Modifier.weight(1f))
             if (event != null && hasChannels) {
                 Text(
-                    if (matched.isNullOrEmpty()) "Pick a channel" else "Wrong channel?",
+                    if (matched.isNullOrEmpty()) tr("Pick a channel") else tr("Wrong channel?"),
                     fontSize = 11.5.sp,
                     color = SportsMuted,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onFix(event) }
@@ -1699,16 +1700,16 @@ private fun EventChannelsPanel(
             ) {
                 Text(
                     when {
-                        loading || (matched == null && hasChannels) -> "Looking through your channels…"
-                        !hasChannels -> "Add a source in Live TV to watch from here."
-                        else -> "None of your channels seems to show this game."
+                        loading || (matched == null && hasChannels) -> tr("Looking through your channels…")
+                        !hasChannels -> tr("Add a source in Live TV to watch from here.")
+                        else -> tr("None of your channels seems to show this game.")
                     },
                     fontSize = 12.5.sp,
                     color = SportsMuted,
                 )
                 if (event != null && hasChannels && matched != null && !loading) {
                     Text(
-                        "Search in Live TV",
+                        tr("Search in Live TV"),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onSearch(event) }.padding(vertical = 4.dp),
@@ -1768,7 +1769,7 @@ private fun EventChannelsPanel(
                         (channel.quality ?: com.nuvio.app.features.iptv.qualityOf(channel.name))?.let {
                             SportsBadge(it, Color(0x1FFFFFFF), SportsMuted)
                         }
-                        if (on) Text("Playing", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White) else StreamSign(channel.key)
+                        if (on) Text(tr("Playing"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White) else StreamSign(channel.key)
                     }
                 }
             }
@@ -1804,7 +1805,7 @@ private fun EventScoreCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (event?.isLive == true) SportsBadge("Live", SportsLive)
-            else if (event?.isFinished == true) SportsBadge("Full time", Color(0x22FFFFFF), SportsMuted)
+            else if (event?.isFinished == true) SportsBadge(tr("Full time"), Color(0x22FFFFFF), SportsMuted)
             event?.status?.takeIf { it.isNotBlank() }?.let {
                 Text(it, fontSize = 11.sp, color = SportsMuted)
             }
@@ -1911,7 +1912,7 @@ private fun EventVideoPanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF0B0B0C), modifier = Modifier.size(15.dp))
-                    Text("Watch live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B0B0C))
+                    Text(tr("Watch live"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B0B0C))
                 }
             }
         }
@@ -1940,10 +1941,10 @@ private fun HighlightsPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), color = SportsAccent, strokeWidth = 2.dp)
-                Text("Loading highlights…", fontSize = 11.5.sp, color = SportsMuted)
+                Text(tr("Loading highlights…"), fontSize = 11.5.sp, color = SportsMuted)
             }
         } else if (videos.isEmpty()) {
-            Text("No highlights found for this game.", fontSize = 11.5.sp, color = SportsMuted, modifier = Modifier.padding(6.dp))
+            Text(tr("No highlights found for this game."), fontSize = 11.5.sp, color = SportsMuted, modifier = Modifier.padding(6.dp))
         } else {
             videos.forEach { video ->
                 Row(
@@ -1985,7 +1986,7 @@ private fun HighlightsPanel(
                             .clickable { onPlay(video) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Text("Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B0B0C))
+                        Text(tr("Play"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B0B0C))
                     }
                 }
             }
@@ -2025,7 +2026,7 @@ private fun SportsSettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sports settings") },
+        title = { Text(tr("Sports settings")) },
         text = {
             SportsSettingsBody(
                 hideScores = hideScores,
@@ -2039,7 +2040,7 @@ private fun SportsSettingsDialog(
                 modifier = Modifier.width(470.dp).heightIn(max = 560.dp),
             )
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } },
     )
 }
 
@@ -2120,10 +2121,10 @@ private fun SportsSettingsBody(
                 modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                SettingSwitch("Hide scores", "Spoiler-free browsing: scores only appear on the match page", hideScores, onHideScores)
+                SettingSwitch(tr("Hide scores"), "Spoiler-free browsing: scores only appear on the match page", hideScores, onHideScores)
                 var nextWhenHanging by remember { mutableStateOf(SportsSettings.nextWhenHanging()) }
                 SettingSwitch(
-                    "Next channel when one hangs",
+                    tr("Next channel when one hangs"),
                     "Stands still for 10 seconds or three times in a minute: the next channel of the game takes over, the same language first",
                     nextWhenHanging,
                 ) {
@@ -2132,9 +2133,9 @@ private fun SportsSettingsBody(
                 }
 
                 Column {
-                    Text("Auto refresh", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(tr("Auto refresh"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "How often the hub reloads today's matches",
+                        tr("How often the hub reloads today's matches"),
                         fontSize = 11.sp,
                         color = SportsDim,
                     )
@@ -2160,8 +2161,8 @@ private fun SportsSettingsBody(
                 }
 
                 SportsSettingChips(
-                    title = "Score delay",
-                    description = "IPTV runs behind the live game. Scores, clocks and results wait this long so they don't show before you see them.",
+                    title = tr("Score delay"),
+                    description = tr("IPTV runs behind the live game. Scores, clocks and results wait this long so they don't show before you see them."),
                     options = listOf(0, 1, 2, 3, 5, 10).map { (if (it == 0) "Off" else "$it min") to it },
                     selected = scoreDelay,
                     onSelect = {
@@ -2171,8 +2172,8 @@ private fun SportsSettingsBody(
                 )
 
                 SportsSettingChips(
-                    title = "Channels from",
-                    description = "Each game lists this region's (or language's) channels first.",
+                    title = tr("Channels from"),
+                    description = tr("Each game lists this region's (or language's) channels first."),
                     options = listOf("Any" to "") + SportsChannelRegions.map { it.first to it.first },
                     selected = region,
                     onSelect = {
@@ -2182,9 +2183,9 @@ private fun SportsSettingsBody(
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Preferred channel groups", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(tr("Preferred channel groups"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        "Channels in these Live TV groups go to the top of every game's list (your UK sports channels, say).",
+                        tr("Channels in these Live TV groups go to the top of every game's list (your UK sports channels, say)."),
                         fontSize = 11.sp,
                         color = SportsDim,
                     )
@@ -2209,12 +2210,12 @@ private fun SportsSettingsBody(
                         }
                     }
                     if (channelGroups.isEmpty()) {
-                        Text("Add a Live TV playlist to pick its groups here.", fontSize = 11.sp, color = SportsDim)
+                        Text(tr("Add a Live TV playlist to pick its groups here."), fontSize = 11.sp, color = SportsDim)
                     } else {
                         androidx.compose.material3.OutlinedTextField(
                             value = groupQuery,
                             onValueChange = { groupQuery = it },
-                            placeholder = { Text("Find a group to add", fontSize = 12.sp) },
+                            placeholder = { Text(tr("Find a group to add"), fontSize = 12.sp) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -2243,8 +2244,8 @@ private fun SportsSettingsBody(
 
                 if (pins.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Arrange My Sports", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text("The order of your teams' rows on My Sports", fontSize = 11.sp, color = SportsDim)
+                        Text(tr("Arrange My Sports"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(tr("The order of your teams' rows on My Sports"), fontSize = 11.sp, color = SportsDim)
                         pins.forEachIndexed { index, team ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(team.name, fontSize = 12.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
@@ -2270,7 +2271,7 @@ private fun SportsSettingsBody(
                 }
 
                 TextButton(onClick = onClearCache) {
-                    Text("Clear cached sports data", fontSize = 12.sp, color = SportsMuted)
+                    Text(tr("Clear cached sports data"), fontSize = 12.sp, color = SportsMuted)
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2282,13 +2283,13 @@ private fun SportsSettingsBody(
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        "Schedules, scores, tables and results come from " +
+                        tr("Schedules, scores, tables and results come from ") +
                             SportsDataClient.credits.joinToString(", ") + ".",
                         fontSize = 10.5.sp,
                         color = SportsDim,
                     )
                     Text(
-                        "Data is unofficial and may be delayed or incomplete.",
+                        tr("Data is unofficial and may be delayed or incomplete."),
                         fontSize = 10.5.sp,
                         color = SportsDim,
                     )

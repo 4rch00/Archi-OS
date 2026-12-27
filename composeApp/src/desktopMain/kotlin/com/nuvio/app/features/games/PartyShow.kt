@@ -222,14 +222,15 @@ internal fun PartyStage(view: PartyView, onPause: () -> Unit, onFinish: () -> Un
     }
 }
 
-/** Shows everything there is: what would be too high gets smaller instead of being cut off. */
+/** Shows everything there is: a little is shown large, and what would be too high gets smaller instead of being cut off. */
 @Composable
 private fun Fitted(modifier: Modifier, content: @Composable () -> Unit) {
     Layout({ Box { content() } }, modifier) { measurables, constraints ->
-        val placeable = measurables.single().measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
-        val factor = if (placeable.height > constraints.maxHeight) constraints.maxHeight.toFloat() / placeable.height else 1f
+        val width = (constraints.maxWidth / LARGE).toInt()
+        val placeable = measurables.single().measure(Constraints(minWidth = width, maxWidth = width))
+        val factor = minOf(LARGE, constraints.maxHeight.toFloat() / placeable.height.coerceAtLeast(1))
         layout(constraints.maxWidth, constraints.maxHeight) {
-            placeable.placeWithLayer(0, ((constraints.maxHeight - placeable.height * factor) / 2).toInt().coerceAtLeast(0)) {
+            placeable.placeWithLayer((constraints.maxWidth - width) / 2, ((constraints.maxHeight - placeable.height * factor) / 2).toInt().coerceAtLeast(0)) {
                 scaleX = factor
                 scaleY = factor
                 transformOrigin = TransformOrigin(0.5f, 0f)
@@ -237,6 +238,8 @@ private fun Fitted(modifier: Modifier, content: @Composable () -> Unit) {
         }
     }
 }
+
+private const val LARGE = 1.3f
 
 @Composable
 private fun PartyClock(view: PartyView) {
@@ -276,8 +279,8 @@ private fun PartyBlock(block: Block, tall: Boolean) {
             block.rows.forEach { row ->
                 val shape = RoundedCornerShape(16.dp)
                 Column(Modifier.alpha(if (row.out) 0.45f else 1f).widthIn(max = 560.dp).background(Raised, shape).border(2.dp, if (row.on) Gold else Color.Transparent, shape).padding(horizontal = 18.dp, vertical = 9.dp)) {
-                    ShowText(row.name, 21, weight = FontWeight.Bold)
-                    ShowText(row.text, 19, color = if (row.on) Gold else Soft)
+                    ShowText(row.name, 23, weight = FontWeight.Bold)
+                    ShowText(row.text, 21, color = if (row.on) Gold else Soft)
                 }
             }
         }

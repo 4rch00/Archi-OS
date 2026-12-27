@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +115,7 @@ internal fun IptvRecordingsPane(
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Recordings", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+                Text(tr("Recordings"), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
                 Text(
                     buildString {
                         append("${recordings.size} on this computer")
@@ -136,10 +137,10 @@ internal fun IptvRecordingsPane(
             TextButton(onClick = onRecordingSettings) {
                 Icon(Icons.Filled.Folder, contentDescription = null, tint = IptvMuted, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Share & export", fontSize = 12.sp, color = IptvMuted)
+                Text(tr("Share & export"), fontSize = 12.sp, color = IptvMuted)
             }
-            TextButton(onClick = onChangeFolder) { Text("Change folder", fontSize = 12.sp, color = IptvMuted) }
-            TextButton(onClick = onOpenFolder) { Text("Open folder", fontSize = 12.sp, color = IptvMuted) }
+            TextButton(onClick = onChangeFolder) { Text(tr("Change folder"), fontSize = 12.sp, color = IptvMuted) }
+            TextButton(onClick = onOpenFolder) { Text(tr("Open folder"), fontSize = 12.sp, color = IptvMuted) }
         }
         Spacer(Modifier.height(14.dp))
 
@@ -181,7 +182,7 @@ internal fun IptvRecordingsPane(
 
         SearchBox(
             value = query,
-            placeholder = "Search recordings and schedule",
+            placeholder = tr("Search recordings and schedule"),
             onValueChange = { query = it },
         )
         Spacer(Modifier.height(12.dp))
@@ -197,10 +198,10 @@ internal fun IptvRecordingsPane(
             ) {
                 Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = IptvDim, modifier = Modifier.size(34.dp))
                 Spacer(Modifier.height(10.dp))
-                Text("No recordings yet.", fontSize = 12.5.sp, color = IptvMuted)
+                Text(tr("No recordings yet."), fontSize = 12.5.sp, color = IptvMuted)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Use Record while watching a channel, schedule one from the Calendar, or connect the TV's SMB share in Share & export.",
+                    tr("Use Record while watching a channel, schedule one from the Calendar, or connect the TV's SMB share in Share & export."),
                     fontSize = 11.sp,
                     color = IptvDim,
                 )
@@ -226,7 +227,7 @@ internal fun IptvRecordingsPane(
                             badgeColor = RecordingLiveRed,
                         ) {
                             TextButton(onClick = onStopRecording) {
-                                Text("Stop", fontSize = 12.sp, color = IptvMuted)
+                                Text(tr("Stop"), fontSize = 12.sp, color = IptvMuted)
                             }
                         }
                     }
@@ -237,8 +238,8 @@ internal fun IptvRecordingsPane(
                 if (shownUpcoming.isEmpty()) {
                     item(key = "sched-empty") {
                         Text(
-                            if (searching) "No scheduled recordings match your search."
-                            else "Nothing is scheduled. Use Record once or Record series in the Live TV guide.",
+                            if (searching) tr("No scheduled recordings match your search.")
+                            else tr("Nothing is scheduled. Use Record once or Record series in the Live TV guide."),
                             fontSize = 11.5.sp,
                             color = IptvDim,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
@@ -247,7 +248,7 @@ internal fun IptvRecordingsPane(
                 } else {
                     item(key = "sched-note") {
                         Text(
-                            "Scheduled recordings only start while Archi OS is open.",
+                            tr("Scheduled recordings only start while Archi OS is open."),
                             fontSize = 11.sp,
                             color = IptvDim,
                             modifier = Modifier.padding(horizontal = 4.dp),
@@ -268,7 +269,7 @@ internal fun IptvRecordingsPane(
                             item(key = "sched-series:$groupKey") {
                                 RecordingRowCard(
                                     title = first.title,
-                                    subtitle = "${plans.size} airings · ${first.channelName} · next ${formatWhen(first.startMs)}",
+                                    subtitle = tr("{0} airings · {1} · next {2}", plans.size, first.channelName, formatWhen(first.startMs)),
                                     badge = "Series",
                                     badgeColor = IptvAccent,
                                 ) {
@@ -283,7 +284,7 @@ internal fun IptvRecordingsPane(
                                         )
                                     }
                                     TextButton(onClick = { plans.forEach { onCancelScheduled(it.id) } }) {
-                                        Text("Cancel all", fontSize = 12.sp, color = IptvMuted)
+                                        Text(tr("Cancel all"), fontSize = 12.sp, color = IptvMuted)
                                     }
                                 }
                             }
@@ -364,14 +365,14 @@ internal fun IptvRecordingsPane(
                 if (smbConfigured) {
                     item(key = "share-header") {
                         SectionHeader(
-                            if (shared.isEmpty()) "On the SMB share - scanning $smbLabel"
+                            if (shared.isEmpty()) tr("On the SMB share - scanning {0}", smbLabel)
                             else "On the SMB share - ${shared.size} recording${if (shared.size == 1) "" else "s"}",
                         )
                     }
                     if (shared.isEmpty()) {
                         item(key = "share-empty") {
                             Text(
-                                if (scanning) "Reading the share..." else "No other recordings on the share yet.",
+                                if (scanning) tr("Reading the share...") else tr("No other recordings on the share yet."),
                                 fontSize = 11.5.sp,
                                 color = IptvDim,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
@@ -390,11 +391,11 @@ internal fun IptvRecordingsPane(
                             badge = null,
                             badgeColor = IptvDim,
                         ) {
-                            TextButton(onClick = { onPlayShared(rec) }) { Text("Play", fontSize = 12.sp) }
+                            TextButton(onClick = { onPlayShared(rec) }) { Text(tr("Play"), fontSize = 12.sp) }
                             if (!rec.isRecording) {
-                                TextButton(onClick = { action = rec to "combine" }) { Text("Combine", fontSize = 12.sp) }
-                                TextButton(onClick = { action = rec to "export" }) { Text("Export MP4", fontSize = 12.sp) }
-                                TextButton(onClick = { deleteShared = rec }) { Text("Delete", fontSize = 12.sp, color = IptvMuted) }
+                                TextButton(onClick = { action = rec to "combine" }) { Text(tr("Combine"), fontSize = 12.sp) }
+                                TextButton(onClick = { action = rec to "export" }) { Text(tr("Export MP4"), fontSize = 12.sp) }
+                                TextButton(onClick = { deleteShared = rec }) { Text(tr("Delete"), fontSize = 12.sp, color = IptvMuted) }
                             }
                         }
                     }
@@ -406,57 +407,57 @@ internal fun IptvRecordingsPane(
     deleteLocal?.let { path ->
         AlertDialog(
             onDismissRequest = { deleteLocal = null },
-            title = { Text("Delete this recording?") },
-            text = { Text("\"${titleOf(path)}\" will be deleted from this computer. This can't be undone.") },
+            title = { Text(tr("Delete this recording?")) },
+            text = { Text(tr("\"{0}\" will be deleted from this computer. This can't be undone.", titleOf(path))) },
             confirmButton = {
                 TextButton(onClick = {
                     deleteLocal = null
                     onDelete(path)
-                }) { Text("Delete") }
+                }) { Text(tr("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { deleteLocal = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleteLocal = null }) { Text(tr("Cancel")) } },
         )
     }
 
     action?.let { (rec, kind) ->
         AlertDialog(
             onDismissRequest = { action = null },
-            title = { Text(if (kind == "combine") "Combine recording" else "Export recording") },
+            title = { Text(if (kind == "combine") tr("Combine recording") else tr("Export recording")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(rec.title, fontSize = 12.5.sp)
                     Text(
-                        if (kind == "combine") "One MPEG-TS file, joined without re-encoding."
-                        else "Remux to MP4 with ffmpeg. No re-encoding, so the same quality.",
+                        if (kind == "combine") tr("One MPEG-TS file, joined without re-encoding.")
+                        else tr("Remux to MP4 with ffmpeg. No re-encoding, so the same quality."),
                         fontSize = 11.5.sp,
                         color = IptvDim,
                     )
                     TextButton(onClick = {
                         action = null
                         if (kind == "combine") onCombineShared(rec, true) else onExportShared(rec, true)
-                    }) { Text("Save to SMB share (Exports)") }
+                    }) { Text(tr("Save to SMB share (Exports)")) }
                     TextButton(onClick = {
                         action = null
                         if (kind == "combine") onCombineShared(rec, false) else onExportShared(rec, false)
-                    }) { Text("Save on this computer") }
+                    }) { Text(tr("Save on this computer")) }
                 }
             },
-            confirmButton = { TextButton(onClick = { action = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { action = null }) { Text(tr("Cancel")) } },
         )
     }
 
     deleteShared?.let { rec ->
         AlertDialog(
             onDismissRequest = { deleteShared = null },
-            title = { Text("Delete this recording?") },
-            text = { Text("\"${rec.title}\" will be removed from the share, for every device.") },
+            title = { Text(tr("Delete this recording?")) },
+            text = { Text(tr("\"{0}\" will be removed from the share, for every device.", rec.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     deleteShared = null
                     onDeleteShared(rec)
-                }) { Text("Delete") }
+                }) { Text(tr("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { deleteShared = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleteShared = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -476,13 +477,13 @@ private fun ScheduledRowCard(
             plan.channelName.ifBlank { null },
             "${formatWhen(plan.startMs)} to ${formatClock(plan.stopMs)}",
             formatVodDuration(((plan.stopMs - plan.startMs) / 1000).coerceAtLeast(0L)),
-            if (onAir) "on air now" else formatUntil(plan.startMs, nowMs),
+            if (onAir) tr("on air now") else formatUntil(plan.startMs, nowMs),
         ).filterNotNull().joinToString(" · "),
-        badge = if (onAir) "On air" else "Scheduled",
+        badge = if (onAir) tr("On air") else "Scheduled",
         badgeColor = if (onAir) RecordingLiveRed else IptvAccent,
         indent = indent,
     ) {
-        TextButton(onClick = onCancel) { Text("Cancel", fontSize = 12.sp, color = IptvMuted) }
+        TextButton(onClick = onCancel) { Text(tr("Cancel"), fontSize = 12.sp, color = IptvMuted) }
     }
 }
 
@@ -522,10 +523,10 @@ private fun LocalRecordingRow(
         badgeColor = if (meta?.status == IptvRecordingMeta.FAILED) RecordingFailedRed else RecordingWarnAmber,
         indent = indent,
     ) {
-        TextButton(onClick = onPlay) { Text("Play", fontSize = 12.sp) }
-        TextButton(onClick = onExport) { Text("Export MP4", fontSize = 12.sp) }
-        TextButton(onClick = { revealInFolder(path) }) { Text("Show file", fontSize = 12.sp) }
-        TextButton(onClick = onDelete) { Text("Delete", fontSize = 12.sp, color = IptvMuted) }
+        TextButton(onClick = onPlay) { Text(tr("Play"), fontSize = 12.sp) }
+        TextButton(onClick = onExport) { Text(tr("Export MP4"), fontSize = 12.sp) }
+        TextButton(onClick = { revealInFolder(path) }) { Text(tr("Show file"), fontSize = 12.sp) }
+        TextButton(onClick = onDelete) { Text(tr("Delete"), fontSize = 12.sp, color = IptvMuted) }
     }
 }
 
@@ -619,7 +620,7 @@ private fun OverlapWarning(overlaps: List<Pair<IptvCalendarPlan, IptvCalendarPla
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = RecordingWarnAmber, modifier = Modifier.size(16.dp))
             Text(
-                "These overlap, and only one can record at a time.",
+                tr("These overlap, and only one can record at a time."),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -655,9 +656,9 @@ private fun formatClock(ms: Long): String = SimpleDateFormat("HH:mm", Locale.get
 private fun formatUntil(startMs: Long, nowMs: Long): String {
     val minutes = ((startMs - nowMs) / 60_000L).coerceAtLeast(0L)
     return when {
-        minutes < 1 -> "starts now"
-        minutes < 60 -> "starts in $minutes min"
-        minutes < 24 * 60 -> "starts in ${minutes / 60} h ${minutes % 60} min"
+        minutes < 1 -> tr("starts now")
+        minutes < 60 -> tr("starts in {0} min", minutes)
+        minutes < 24 * 60 -> tr("starts in {0} h {1} min", minutes / 60, minutes % 60)
         else -> "starts ${formatWhen(startMs)}"
     }
 }

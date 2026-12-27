@@ -1,5 +1,6 @@
 ﻿package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.live_vod_show
 import nuvio.composeapp.generated.resources.live_vod_show_text
@@ -98,9 +99,9 @@ internal fun IptvSettingsDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Live TV settings", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Live TV settings"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Channel rows, guide and playback",
+                            tr("Channel rows, guide and playback"),
                             fontSize = 11.5.sp,
                             color = IptvDim,
                         )
@@ -108,7 +109,7 @@ internal fun IptvSettingsDialog(
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                         Icon(
                             Icons.Filled.Close,
-                            contentDescription = "Close",
+                            contentDescription = tr("Close"),
                             tint = IptvMuted,
                             modifier = Modifier.size(18.dp),
                         )
@@ -131,7 +132,7 @@ internal fun IptvSettingsDialog(
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) {
-                        Text("Done", color = IptvText, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Done"), color = IptvText, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -350,49 +351,49 @@ private fun SetupTab(
 ) {
     var editingChannels by remember { mutableStateOf(false) }
     var editingGroups by remember { mutableStateOf(false) }
-    SectionTitle("Channel rows")
+    SectionTitle(tr("Channel rows"))
     ToggleRow(
-        "Show channel names",
+        tr("Show channel names"),
         "Off: just numbers and logos, which leaves more room for the list",
         settings.showChannelNames,
     ) { onChange(settings.copy(showChannelNames = it)) }
     ToggleRow(
-        "Show channel numbers",
+        tr("Show channel numbers"),
         "The number in front of each channel",
         settings.showChannelNumbers,
     ) { onChange(settings.copy(showChannelNumbers = it)) }
     ToggleRow(
-        "Show channel logos",
+        tr("Show channel logos"),
         "The logo in front of each channel name",
         settings.showChannelLogos,
     ) { onChange(settings.copy(showChannelLogos = it)) }
     ToggleRow(
-        "Quality badges",
+        tr("Quality badges"),
         "4K, FHD, HD or SD next to channels that name it",
         settings.showQualityBadges,
     ) { onChange(settings.copy(showQualityBadges = it)) }
     ToggleRow(
-        "Outline the playing channel",
+        tr("Outline the playing channel"),
         "A red outline around the channel you're watching",
         settings.outlinePlayingChannel,
     ) { onChange(settings.copy(outlinePlayingChannel = it)) }
     ToggleRow(
-        "Compact rows",
+        tr("Compact rows"),
         "Slimmer rows and smaller text, so more channels fit",
         settings.compactRows,
     ) { onChange(settings.copy(compactRows = it)) }
     ToggleRow(
-        "Show Favorites",
+        tr("Show Favorites"),
         "A Favorites shortcut above the channels and group, with the channels you starred",
         settings.showFavoritesGroup,
     ) { onChange(settings.copy(showFavoritesGroup = it)) }
     ToggleRow(
-        "Show group counts",
+        tr("Show group counts"),
         "How many channels each group holds, beside its name",
         settings.showGroupCounts,
     ) { onChange(settings.copy(showGroupCounts = it)) }
     ToggleRow(
-        "Show Recently watched",
+        tr("Show Recently watched"),
         "A Recently watched shortcut above the channels and group, with the channels you watched last, newest first",
         settings.showRecentGroup,
     ) { onChange(settings.copy(showRecentGroup = it)) }
@@ -408,30 +409,30 @@ private fun SetupTab(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { onChange(settings.copy(recentChannelKeys = emptyList())) }) {
-                Text("Clear Recently watched", color = Color(0xFFFF8A9B), fontSize = 12.sp)
+                Text(tr("Clear Recently watched"), color = Color(0xFFFF8A9B), fontSize = 12.sp)
             }
         }
     }
     ToggleRow(
-        "Show the All group",
+        tr("Show the All group"),
         "A group listing every channel",
         settings.showAllGroup,
     ) { onChange(settings.copy(showAllGroup = it)) }
     ToggleRow(
-        "Sequential numbers",
+        tr("Sequential numbers"),
         "Number channels 1, 2, 3… in list order instead of the provider's numbers",
         settings.sequentialNumbers,
     ) { onChange(settings.copy(sequentialNumbers = it)) }
 
-    SectionTitle("Channels")
+    SectionTitle(tr("Channels"))
     ToggleRow(
-        "Clean group names",
+        tr("Clean group names"),
         "Take country tags like \"US|\" or \"[UK]\" off the front of group names",
         settings.cleanGroupNames,
     ) { onChange(settings.copy(cleanGroupNames = it)) }
     IptvWordListRow(
-        title = "Channel name cleanup",
-        subtitle = "Words to take off the start or end of channel names, like USA, 24/7 or FHD",
+        title = tr("Channel name cleanup"),
+        subtitle = tr("Words to take off the start or end of channel names, like USA, 24/7 or FHD"),
         values = settings.nameRemovals,
         onChange = { onChange(settings.copy(nameRemovals = it)) },
     )
@@ -441,14 +442,14 @@ private fun SetupTab(
         onChange = { onChange(settings.copy(hiddenGroups = it)) },
     )
 
-    SectionTitle("Updates")
+    SectionTitle(tr("Updates"))
     ChoiceRow(
-        title = "Update channels and guide",
-        subtitle = "How often playlists and listings refresh by themselves",
+        title = tr("Update channels and guide"),
+        subtitle = tr("How often playlists and listings refresh by themselves"),
         value = when (settings.playlistRefreshHours) {
-            0 -> "Only when I ask"
-            1 -> "Every hour"
-            else -> "Every ${settings.playlistRefreshHours} hours"
+            0 -> tr("Only when I ask")
+            1 -> tr("Every hour")
+            else -> tr("Every {0} hours", settings.playlistRefreshHours)
         },
         choices = listOf(
             "1" to "Every hour",
@@ -466,26 +467,26 @@ private fun SetupTab(
         ) {
             if (onRefreshPlaylists != null) {
                 TextButton(onClick = onRefreshPlaylists) {
-                    Text("Refresh playlists", fontSize = 12.sp, color = IptvMuted)
+                    Text(tr("Refresh playlists"), fontSize = 12.sp, color = IptvMuted)
                 }
             }
             if (onRefreshGuide != null) {
                 TextButton(onClick = onRefreshGuide) {
-                    Text("Refresh guide", fontSize = 12.sp, color = IptvMuted)
+                    Text(tr("Refresh guide"), fontSize = 12.sp, color = IptvMuted)
                 }
             }
         }
     }
 
-    SectionTitle("Groups")
+    SectionTitle(tr("Groups"))
     ChoiceRow(
-        title = "Channel order",
-        subtitle = "How the channel list is sorted, or set your own order",
+        title = tr("Channel order"),
+        subtitle = tr("How the channel list is sorted, or set your own order"),
         value = when (settings.channelSort) {
             "az" -> "Name"
-            "provider" -> "Provider order"
-            "custom" -> "Your order"
-            else -> "Channel number"
+            "provider" -> tr("Provider order")
+            "custom" -> tr("Your order")
+            else -> tr("Channel number")
         },
         choices = listOf(
             "number" to "Channel number",
@@ -503,23 +504,23 @@ private fun SetupTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Edit channel order",
+                tr("Edit channel order"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
-            Text("Move channels up or down, per group", fontSize = 11.sp, color = IptvDim)
+            Text(tr("Move channels up or down, per group"), fontSize = 11.sp, color = IptvDim)
             Spacer(Modifier.width(10.dp))
-            Text("Edit", fontSize = 12.sp, color = IptvMuted)
+            Text(tr("Edit"), fontSize = 12.sp, color = IptvMuted)
         }
     }
     ChoiceRow(
-        title = "Group order",
-        subtitle = "How the group list is sorted, or set your own order",
+        title = tr("Group order"),
+        subtitle = tr("How the group list is sorted, or set your own order"),
         value = when (settings.groupSort) {
             "az" -> "A-Z"
-            "custom" -> "Your order"
-            else -> "Provider order"
+            "custom" -> tr("Your order")
+            else -> tr("Provider order")
         },
         choices = listOf(
             "provider" to "Provider order",
@@ -536,34 +537,34 @@ private fun SetupTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Edit group order",
+                tr("Edit group order"),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
-            Text("Move groups up or down", fontSize = 11.sp, color = IptvDim)
+            Text(tr("Move groups up or down"), fontSize = 11.sp, color = IptvDim)
             Spacer(Modifier.width(10.dp))
-            Text("Edit", fontSize = 12.sp, color = IptvMuted)
+            Text(tr("Edit"), fontSize = 12.sp, color = IptvMuted)
         }
     }
 
-    SectionTitle("Playlists & guides")
+    SectionTitle(tr("Playlists & guides"))
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Playlists, guides and catch-up are managed per source.",
+            tr("Playlists, guides and catch-up are managed per source."),
             fontSize = 11.sp,
             color = IptvDim,
             modifier = Modifier.weight(1f),
         )
         if (onManageSources != null) {
             TextButton(onClick = onManageSources) {
-                Text("Manage sources", fontSize = 12.sp, color = IptvMuted)
+                Text(tr("Manage sources"), fontSize = 12.sp, color = IptvMuted)
             }
         } else {
-            Text("Open Live TV to manage sources", fontSize = 11.sp, color = IptvDim)
+            Text(tr("Open Live TV to manage sources"), fontSize = 11.sp, color = IptvDim)
         }
     }
 
@@ -620,11 +621,11 @@ private fun ChannelOrderDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Channel order", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Pick a group on the left, then move channels up or down", fontSize = 11.5.sp, color = IptvDim)
+                        Text(tr("Channel order"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Pick a group on the left, then move channels up or down"), fontSize = 11.5.sp, color = IptvDim)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = IptvMuted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = IptvMuted, modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -664,14 +665,14 @@ private fun ChannelOrderDialog(
 
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Text(
-                            if (group.isBlank()) "CHANNELS" else "CHANNELS IN ${group.uppercase()}",
+                            if (group.isBlank()) "CHANNELS" else tr("CHANNELS IN {0}", group.uppercase()),
                             fontSize = 10.sp,
                             letterSpacing = 1.2.sp,
                             color = IptvDim,
                         )
                         Spacer(Modifier.height(6.dp))
                         if (ordered.isEmpty()) {
-                            Text("No channels in this group.", fontSize = 12.sp, color = IptvMuted)
+                            Text(tr("No channels in this group."), fontSize = 12.sp, color = IptvMuted)
                         } else {
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 items(ordered, key = { it.key }) { channel ->
@@ -706,7 +707,7 @@ private fun ChannelOrderDialog(
                                         ) {
                                             Icon(
                                                 Icons.Filled.KeyboardArrowUp,
-                                                contentDescription = "Move up",
+                                                contentDescription = tr("Move up"),
                                                 tint = if (index > 0) IptvMuted else Color(0xFF3A3A45),
                                                 modifier = Modifier.size(17.dp),
                                             )
@@ -718,7 +719,7 @@ private fun ChannelOrderDialog(
                                         ) {
                                             Icon(
                                                 Icons.Filled.KeyboardArrowDown,
-                                                contentDescription = "Move down",
+                                                contentDescription = tr("Move down"),
                                                 tint = if (index < keys.lastIndex) IptvMuted else Color(0xFF3A3A45),
                                                 modifier = Modifier.size(17.dp),
                                             )
@@ -733,11 +734,11 @@ private fun ChannelOrderDialog(
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { onChange(order - group) }) {
-                        Text("Reset this group", fontSize = 12.sp, color = IptvMuted)
+                        Text(tr("Reset this group"), fontSize = 12.sp, color = IptvMuted)
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onDismiss) {
-                        Text("Done", color = IptvText, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Done"), color = IptvText, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -775,11 +776,11 @@ private fun GroupOrderDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Group order", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Move groups up or down", fontSize = 11.5.sp, color = IptvDim)
+                        Text(tr("Group order"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Move groups up or down"), fontSize = 11.5.sp, color = IptvDim)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = IptvMuted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = IptvMuted, modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -815,7 +816,7 @@ private fun GroupOrderDialog(
                             ) {
                                 Icon(
                                     Icons.Filled.KeyboardArrowUp,
-                                    contentDescription = "Move up",
+                                    contentDescription = tr("Move up"),
                                     tint = if (index > 0) IptvMuted else Color(0xFF3A3A45),
                                     modifier = Modifier.size(17.dp),
                                 )
@@ -827,7 +828,7 @@ private fun GroupOrderDialog(
                             ) {
                                 Icon(
                                     Icons.Filled.KeyboardArrowDown,
-                                    contentDescription = "Move down",
+                                    contentDescription = tr("Move down"),
                                     tint = if (index < ordered.lastIndex) IptvMuted else Color(0xFF3A3A45),
                                     modifier = Modifier.size(17.dp),
                                 )
@@ -839,11 +840,11 @@ private fun GroupOrderDialog(
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { onChange(emptyList()) }) {
-                        Text("Reset", fontSize = 12.sp, color = IptvMuted)
+                        Text(tr("Reset"), fontSize = 12.sp, color = IptvMuted)
                     }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onDismiss) {
-                        Text("Done", color = IptvText, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Done"), color = IptvText, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -860,19 +861,19 @@ private fun OnDemandTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
     ) { onChange(settings.copy(vodShown = it)) }
     // Nothing to sort or group while they are off.
     if (settings.vodShown != true) return
-    SectionTitle("Browsing")
+    SectionTitle(tr("Browsing"))
     ChoiceRow(
-        title = "Default sort order",
-        subtitle = "How each movie and series page is sorted unless you pick another order",
+        title = tr("Default sort order"),
+        subtitle = tr("How each movie and series page is sorted unless you pick another order"),
         value = IptvVodOrder.label(settings.vodDefaultSort),
         choices = IptvVodOrder.sortChoices,
     ) { onChange(settings.copy(vodDefaultSort = IptvVodOrder.encode(it))) }
     ToggleRow(
-        "Merge duplicates",
+        tr("Merge duplicates"),
         "Shows each movie or series once, even when several playlists have it",
         settings.vodMergeDuplicates,
     ) { onChange(settings.copy(vodMergeDuplicates = it)) }
-    SectionTitle("Groups")
+    SectionTitle(tr("Groups"))
     VodGroupsRow(settings = settings, onChange = onChange)
     SyncNote(
         "Not on desktop yet: per-provider movie and series switches, posters from add-ons, " +
@@ -893,20 +894,20 @@ private fun VodGroupsRow(settings: IptvSettings, onChange: (IptvSettings) -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Manage VOD groups", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Manage VOD groups"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(
-                "Show or hide, rename and reorder your movie and series groups",
+                tr("Show or hide, rename and reorder your movie and series groups"),
                 fontSize = 11.sp,
                 color = IptvDim,
             )
         }
         Text(
-            if (hiddenCount == 0) "All shown" else "$hiddenCount hidden",
+            if (hiddenCount == 0) tr("All shown") else "$hiddenCount hidden",
             fontSize = 12.sp,
             color = IptvMuted,
         )
         Spacer(Modifier.width(6.dp))
-        Text("Edit", fontSize = 12.sp, color = IptvMuted)
+        Text(tr("Edit"), fontSize = 12.sp, color = IptvMuted)
     }
     if (open) {
         IptvVodGroupsDialog(
@@ -923,59 +924,59 @@ private fun VodGroupsRow(settings: IptvSettings, onChange: (IptvSettings) -> Uni
 
 @Composable
 private fun GuideTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit) {
-    SectionTitle("Guide layout")
+    SectionTitle(tr("Guide layout"))
     ToggleRow(
-        "Show program details",
+        tr("Show program details"),
         "The description under each program in the guide",
         settings.showProgramDetails,
     ) { onChange(settings.copy(showProgramDetails = it)) }
     ToggleRow(
-        "Show times in the guide",
+        tr("Show times in the guide"),
         "Each program's start and end time under its title",
         settings.showProgramTimes,
     ) { onChange(settings.copy(showProgramTimes = it)) }
     ToggleRow(
-        "Show the \"now\" line",
+        tr("Show the \"now\" line"),
         "The progress line marking where you are in the current program",
         settings.showNowLine,
     ) { onChange(settings.copy(showNowLine = it)) }
     ToggleRow(
-        "24-hour clock",
+        tr("24-hour clock"),
         "Times like 20:30 instead of 8:30 PM",
         settings.use24HourClock,
     ) { onChange(settings.copy(use24HourClock = it)) }
 
-    SectionTitle("Catch-up")
+    SectionTitle(tr("Catch-up"))
     ToggleRow(
-        "Catch-up",
+        tr("Catch-up"),
         "Replay finished programmes from the provider's archive",
         settings.catchupEnabled,
     ) { onChange(settings.copy(catchupEnabled = it)) }
     ChoiceRow(
-        title = "Catch-up history",
-        subtitle = "How far back replays are offered",
+        title = tr("Catch-up history"),
+        subtitle = tr("How far back replays are offered"),
         value = IptvCatchup.historyChoices.firstOrNull { it.first == settings.catchupHistoryHours }?.second
             ?: "${settings.catchupHistoryHours} h",
         choices = IptvCatchup.historyChoices.map { it.first.toString() to it.second },
     ) { onChange(settings.copy(catchupHistoryHours = it.toIntOrNull() ?: 0)) }
 
-    SectionTitle("Guide listings")
+    SectionTitle(tr("Guide listings"))
     GuideSourcesSection()
     ChoiceRow(
-        title = "EPG offset",
-        subtitle = "Shift guide times when your provider's clock is off",
+        title = tr("EPG offset"),
+        subtitle = tr("Shift guide times when your provider's clock is off"),
         value = if (settings.epgOffsetMinutes == 0) "Off" else "${settings.epgOffsetMinutes} min",
         choices = offsetChoices.map { it.toString() to (if (it == 0) "Off" else "$it min") },
     ) { onChange(settings.copy(epgOffsetMinutes = it.toIntOrNull() ?: 0)) }
     ChoiceRow(
-        title = "Past hours",
-        subtitle = "How far back the guide keeps programs",
+        title = tr("Past hours"),
+        subtitle = tr("How far back the guide keeps programs"),
         value = "${settings.epgPastHours} h",
         choices = pastHourChoices.map { it.toString() to "$it hours" },
     ) { onChange(settings.copy(epgPastHours = it.toIntOrNull() ?: 24)) }
     ChoiceRow(
-        title = "Future days",
-        subtitle = "How far ahead the guide lists programs",
+        title = tr("Future days"),
+        subtitle = tr("How far ahead the guide lists programs"),
         value = "${settings.epgFutureDays} d",
         choices = futureDayChoices.map { it.toString() to "$it days" },
     ) { onChange(settings.copy(epgFutureDays = it.toIntOrNull() ?: 1)) }
@@ -993,16 +994,16 @@ private fun CountryGuidesSection(settings: IptvSettings, onChange: (IptvSettings
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    SectionTitle("Country guides")
+    SectionTitle(tr("Country guides"))
     Text(
-        "Fills in the guide for channels that have none of their own, from channels in the same country. Desktop only.",
+        tr("Fills in the guide for channels that have none of their own, from channels in the same country. Desktop only."),
         fontSize = 11.sp,
         color = IptvDim,
         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
     )
     if (countries.isEmpty()) {
         Text(
-            "No country list yet. Press Check for guides.",
+            tr("No country list yet. Press Check for guides."),
             fontSize = 11.sp,
             color = IptvDim,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1024,8 +1025,8 @@ private fun CountryGuidesSection(settings: IptvSettings, onChange: (IptvSettings
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            status ?: if (settings.countryGuideCountries.isEmpty()) "No countries selected." else
-                "${settings.countryGuideCountries.size} selected. Downloads when Live TV loads.",
+            status ?: if (settings.countryGuideCountries.isEmpty()) tr("No countries selected.") else
+                tr("{0} selected. Downloads when Live TV loads.", settings.countryGuideCountries.size),
             fontSize = 11.sp,
             color = IptvDim,
             maxLines = 2,
@@ -1040,12 +1041,12 @@ private fun CountryGuidesSection(settings: IptvSettings, onChange: (IptvSettings
                 scope.launch {
                     val problem = IptvCountryGuideSync.sync(settings.countryGuideCountries.toSet(), refreshList = true)
                     countries = IptvCountryGuideSync.cachedIndex()
-                    status = problem?.let { "Could not update: $it" } ?: "Guides are up to date."
+                    status = problem?.let { "Could not update: $it" } ?: tr("Guides are up to date.")
                     busy = false
                 }
             },
         ) {
-            Text("Check for guides", fontSize = 12.sp, color = IptvMuted)
+            Text(tr("Check for guides"), fontSize = 12.sp, color = IptvMuted)
         }
     }
 }
@@ -1063,7 +1064,7 @@ private fun GuideSourcesSection() {
 
     if (guides.isEmpty()) {
         Text(
-            "No extra guides. Playlists with a guide link bring their own.",
+            tr("No extra guides. Playlists with a guide link bring their own."),
             fontSize = 11.sp,
             color = IptvDim,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1113,14 +1114,14 @@ private fun GuideSourcesSection() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Add a guide", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Add a guide"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(
-                "An XMLTV link ending in .xml or .xml.gz",
+                tr("An XMLTV link ending in .xml or .xml.gz"),
                 fontSize = 11.sp,
                 color = IptvDim,
             )
         }
-        Text("Add", fontSize = 12.sp, color = IptvAccent)
+        Text(tr("Add"), fontSize = 12.sp, color = IptvAccent)
     }
 
     if (adding || editing != null) {
@@ -1150,16 +1151,16 @@ private fun GuideSourcesSection() {
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Remove ${guide.name}?", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Remove {0}?", guide.name), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Channels using this guide go back to their playlist's own guide.",
+                    tr("Channels using this guide go back to their playlist's own guide."),
                     fontSize = 12.sp,
                     color = IptvMuted,
                 )
                 Row {
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { removing = null }) {
-                        Text("Cancel", fontSize = 12.sp, color = IptvMuted)
+                        Text(tr("Cancel"), fontSize = 12.sp, color = IptvMuted)
                     }
                     TextButton(
                         onClick = {
@@ -1167,7 +1168,7 @@ private fun GuideSourcesSection() {
                             guides = IptvGuideSourceStore.load()
                             removing = null
                         },
-                    ) { Text("Remove", fontSize = 12.sp, color = IptvLive) }
+                    ) { Text(tr("Remove"), fontSize = 12.sp, color = IptvLive) }
                 }
             }
         }
@@ -1196,21 +1197,21 @@ private fun GuideEditorDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                if (guide == null) "Add a guide" else "Edit guide",
+                if (guide == null) tr("Add a guide") else tr("Edit guide"),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Name", fontSize = 11.sp) },
+                label = { Text(tr("Name"), fontSize = 11.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = url,
                 onValueChange = { url = it; error = null },
-                label = { Text("XMLTV link", fontSize = 11.sp) },
+                label = { Text(tr("XMLTV link"), fontSize = 11.sp) },
                 placeholder = { Text("http://…/epg.xml.gz", fontSize = 11.sp) },
                 singleLine = true,
                 isError = error != null,
@@ -1221,11 +1222,11 @@ private fun GuideEditorDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onDelete != null) {
                     TextButton(onClick = onDelete) {
-                        Text("Remove", fontSize = 12.sp, color = IptvLive)
+                        Text(tr("Remove"), fontSize = 12.sp, color = IptvLive)
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Cancel", fontSize = 12.sp, color = IptvMuted) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel"), fontSize = 12.sp, color = IptvMuted) }
                 TextButton(
                     onClick = {
                         if (url.isBlank()) {
@@ -1236,7 +1237,7 @@ private fun GuideEditorDialog(
                             onSave(name, url, guide)
                         }
                     },
-                ) { Text("Save", fontSize = 12.sp, color = IptvAccent) }
+                ) { Text(tr("Save"), fontSize = 12.sp, color = IptvAccent) }
             }
         }
     }
@@ -1244,46 +1245,46 @@ private fun GuideEditorDialog(
 
 @Composable
 private fun PlaybackTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit) {
-    SectionTitle("Picture")
+    SectionTitle(tr("Picture"))
     ChoiceRow(
-        title = "Aspect",
-        subtitle = "How the picture fills the player",
+        title = tr("Aspect"),
+        subtitle = tr("How the picture fills the player"),
         value = aspectChoices.firstOrNull { it.first == settings.aspectMode }?.second ?: "Fit",
         choices = aspectChoices,
     ) { onChange(settings.copy(aspectMode = it)) }
     ToggleRow(
-        "Open channels full screen",
+        tr("Open channels full screen"),
         "Go full screen when a channel starts playing",
         settings.openChannelsFullScreen,
     ) { onChange(settings.copy(openChannelsFullScreen = it)) }
 
     SectionTitle("Streaming")
     ToggleRow(
-        "Auto reconnect",
+        tr("Auto reconnect"),
         "Retry the stream once if it drops",
         settings.autoReconnect,
     ) { onChange(settings.copy(autoReconnect = it)) }
     ToggleRow(
-        "Play the last channel",
+        tr("Play the last channel"),
         "Start the channel you watched last as soon as Live TV opens",
         settings.autoPlayLastChannel,
     ) { onChange(settings.copy(autoPlayLastChannel = it)) }
     ToggleRow(
-        "Remember last channel",
+        tr("Remember last channel"),
         "Keep the channel you watched last selected",
         settings.rememberLastChannel,
     ) { onChange(settings.copy(rememberLastChannel = it)) }
 
-    SectionTitle("Recordings")
+    SectionTitle(tr("Recordings"))
     ChoiceRow(
-        title = "Start before",
-        subtitle = "Padding added before a scheduled recording",
+        title = tr("Start before"),
+        subtitle = tr("Padding added before a scheduled recording"),
         value = padLabel(settings.recordPreMinutes),
         choices = padChoices.map { it.toString() to padLabel(it) },
     ) { onChange(settings.copy(recordPreMinutes = it.toIntOrNull() ?: 0)) }
     ChoiceRow(
-        title = "Stop after",
-        subtitle = "Padding added after a scheduled recording",
+        title = tr("Stop after"),
+        subtitle = tr("Padding added after a scheduled recording"),
         value = padLabel(settings.recordPostMinutes),
         choices = padChoices.map { it.toString() to padLabel(it) },
     ) { onChange(settings.copy(recordPostMinutes = it.toIntOrNull() ?: 0)) }
@@ -1291,9 +1292,9 @@ private fun PlaybackTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
 
 @Composable
 private fun ParentalTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit) {
-    SectionTitle("Parental controls")
+    SectionTitle(tr("Parental controls"))
     ToggleRow(
-        "Hide adult groups",
+        tr("Hide adult groups"),
         "Groups marked ADULT, XXX or 18+ are removed from the list, search and guide",
         settings.hideAdultGroups,
     ) { onChange(settings.copy(hideAdultGroups = it)) }
@@ -1331,7 +1332,7 @@ private fun IptvWordListRow(
         val parsed = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         if (parsed != values) {
             Text(
-                "Apply",
+                tr("Apply"),
                 fontSize = 12.sp,
                 color = IptvAccent,
                 fontWeight = FontWeight.SemiBold,
@@ -1358,16 +1359,16 @@ private fun IptvHiddenGroupsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Show & hide groups", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text("Choose which groups appear in the list and guide", fontSize = 11.sp, color = IptvDim)
+            Text(tr("Show & hide groups"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(tr("Choose which groups appear in the list and guide"), fontSize = 11.sp, color = IptvDim)
         }
         Text(
-            if (hidden.isEmpty()) "All shown" else "${all.size - hidden.size} of ${all.size} shown",
+            if (hidden.isEmpty()) tr("All shown") else tr("{0} of {1} shown", all.size - hidden.size, all.size),
             fontSize = 12.sp,
             color = IptvMuted,
         )
         Spacer(Modifier.width(6.dp))
-        Text("Edit", fontSize = 12.sp, color = IptvMuted)
+        Text(tr("Edit"), fontSize = 12.sp, color = IptvMuted)
     }
     if (open) {
         HiddenGroupsDialog(groups = all, hidden = hidden, onChange = onChange, onDismiss = { open = false })
@@ -1403,11 +1404,11 @@ private fun HiddenGroupsDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Show & hide groups", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("$shownCount of ${groups.size} groups shown", fontSize = 11.5.sp, color = IptvDim)
+                        Text(tr("Show & hide groups"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("{0} of {1} groups shown", shownCount, groups.size), fontSize = 11.5.sp, color = IptvDim)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = IptvMuted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = IptvMuted, modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -1416,16 +1417,16 @@ private fun HiddenGroupsDialog(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    placeholder = { Text("Search groups", fontSize = 12.5.sp) },
+                    placeholder = { Text(tr("Search groups"), fontSize = 12.5.sp) },
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HiddenGroupsButton(if (query.isBlank()) "Show all" else "Show these ${listed.size}") {
+                    HiddenGroupsButton(if (query.isBlank()) tr("Show all") else tr("Show these {0}", listed.size)) {
                         onChange(hidden.filter { it !in listed })
                     }
-                    HiddenGroupsButton(if (query.isBlank()) "Hide all" else "Hide these ${listed.size}") {
+                    HiddenGroupsButton(if (query.isBlank()) tr("Hide all") else tr("Hide these {0}", listed.size)) {
                         onChange((hidden + listed).distinct())
                     }
                     Spacer(Modifier.weight(1f))
@@ -1440,7 +1441,7 @@ private fun HiddenGroupsDialog(
                 if (listed.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
-                            if (groups.isEmpty()) "No groups yet. Add a playlist first." else "No groups match \"$query\".",
+                            if (groups.isEmpty()) tr("No groups yet. Add a playlist first.") else tr("No groups match \"{0}\".", query),
                             fontSize = 12.5.sp,
                             color = IptvDim,
                         )
@@ -1474,7 +1475,7 @@ private fun HiddenGroupsDialog(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                if (!shown) Text("Hidden", fontSize = 11.sp, color = IptvDim, modifier = Modifier.padding(end = 8.dp))
+                                if (!shown) Text(tr("Hidden"), fontSize = 11.sp, color = IptvDim, modifier = Modifier.padding(end = 8.dp))
                             }
                         }
                     }
@@ -1483,7 +1484,7 @@ private fun HiddenGroupsDialog(
                 Spacer(Modifier.height(12.dp))
                 Row {
                     Spacer(Modifier.weight(1f))
-                    HiddenGroupsButton("Done", primary = true, onClick = onDismiss)
+                    HiddenGroupsButton(tr("Done"), primary = true, onClick = onDismiss)
                 }
             }
         }
@@ -1526,14 +1527,14 @@ private fun SyncTab() {
     // The same playlist added on two devices arrives twice after combining (different ids).
     var duplicateCount by remember { mutableStateOf(IptvSourceStore.load().let { it.size - IptvLoader.distinctSources(it).size }) }
     if (duplicateCount > 0) {
-        SectionTitle("Duplicates")
+        SectionTitle(tr("Duplicates"))
         SyncNote(
             "$duplicateCount playlist${if (duplicateCount == 1) " is" else "s are"} here more than once (same address and login), " +
                 "usually from combining two devices' setups. Each loads only once either way. Removing the extra " +
                 "entries also removes them from your other devices.",
         )
         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-            SyncButton("Remove duplicate playlists", primary = true) {
+            SyncButton(tr("Remove duplicate playlists"), primary = true) {
                 val all = IptvSourceStore.load()
                 IptvSourceStore.save(IptvLoader.distinctSources(all))
                 duplicateCount = 0
@@ -1541,25 +1542,25 @@ private fun SyncTab() {
         }
     }
 
-    SectionTitle("Nuvio account")
+    SectionTitle(tr("Nuvio account"))
     when {
-        !cloud.available -> SyncNote("Only available with the official Nuvio server.")
-        !cloud.signedIn -> SyncNote("Sign in to your Nuvio account (Settings → Account) to sync through it.")
+        !cloud.available -> SyncNote(tr("Only available with the official Nuvio server."))
+        !cloud.signedIn -> SyncNote(tr("Sign in to your Nuvio account (Settings → Account) to sync through it."))
         else -> {
             ToggleRow(
-                title = "Sync through your Nuvio account",
+                title = tr("Sync through your Nuvio account"),
                 subtitle = (cloud.email?.let { "Signed in as $it. " } ?: "") +
-                    if (cloud.enabled) "Synced ${syncAgo(cloud.lastSyncMs)}." else "Off on this computer.",
+                    if (cloud.enabled) tr("Synced {0}.", syncAgo(cloud.lastSyncMs)) else tr("Off on this computer."),
                 checked = cloud.enabled,
             ) { on -> if (on) cloudSync.turnOn() else cloudSync.turnOff() }
             SyncButtonRow {
                 if (cloud.enabled) {
-                    SyncButton("Sync now", primary = true, enabled = !cloud.busy) { cloudSync.syncNow() }
-                    SyncButton("Restore earlier copy", enabled = !cloud.busy) { cloudSync.restorePrevious() }
+                    SyncButton(tr("Sync now"), primary = true, enabled = !cloud.busy) { cloudSync.syncNow() }
+                    SyncButton(tr("Restore earlier copy"), enabled = !cloud.busy) { cloudSync.restorePrevious() }
                 }
-                SyncButton("Import from Google Drive", enabled = !cloud.busy && drive.available) { cloudSync.importFromDrive() }
+                SyncButton(tr("Import from Google Drive"), enabled = !cloud.busy && drive.available) { cloudSync.importFromDrive() }
                 if (cloud.enabled) {
-                    SyncButton("Delete cloud copy", danger = true, enabled = !cloud.busy) { cloudSync.deleteCloudCopy() }
+                    SyncButton(tr("Delete cloud copy"), danger = true, enabled = !cloud.busy) { cloudSync.deleteCloudCopy() }
                 }
             }
             SyncStatus(cloud.busy, cloud.message)
@@ -1568,7 +1569,7 @@ private fun SyncTab() {
 
     SectionTitle("Google Drive")
     when {
-        !drive.available -> SyncNote("This build has no Google Drive sign-in set up.")
+        !drive.available -> SyncNote(tr("This build has no Google Drive sign-in set up."))
         drive.signIn != null -> {
             val prompt = drive.signIn!!
             Column(
@@ -1578,36 +1579,36 @@ private fun SyncTab() {
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text("On your phone or in a browser, go to", fontSize = 12.sp, color = IptvMuted)
+                Text(tr("On your phone or in a browser, go to"), fontSize = 12.sp, color = IptvMuted)
                 Text(prompt.url, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("and enter this code:", fontSize = 12.sp, color = IptvMuted)
+                Text(tr("and enter this code:"), fontSize = 12.sp, color = IptvMuted)
                 Text(prompt.userCode, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SyncButton("Open in browser", primary = true) {
+                    SyncButton(tr("Open in browser"), primary = true) {
                         runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(prompt.qrUrl)) }
                     }
-                    SyncButton("Cancel") { driveSync.cancelSignIn() }
+                    SyncButton(tr("Cancel")) { driveSync.cancelSignIn() }
                 }
             }
         }
         !drive.connected -> {
             SyncNote("Back up to your own Google Drive, as a file Nuvio creates (\"Nuvio Live TV backup.json\"); Nuvio can only see the files it made. It's the same backup your TVs use.")
             Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-                SyncButton("Connect Google Drive", primary = true, enabled = !drive.busy) { driveSync.beginSignIn() }
+                SyncButton(tr("Connect Google Drive"), primary = true, enabled = !drive.busy) { driveSync.beginSignIn() }
             }
             SyncStatus(drive.busy, drive.message)
         }
         else -> {
             ToggleRow(
-                title = "Sync automatically",
+                title = tr("Sync automatically"),
                 subtitle = (drive.email?.let { "Connected as $it. " } ?: "Connected. ") +
                     "Last synced ${syncAgo(drive.lastSyncMs)}.",
                 checked = drive.autoSync,
             ) { driveSync.setAutoSync(it) }
             SyncButtonRow {
-                SyncButton("Back up now", primary = true, enabled = !drive.busy) { driveSync.backUpNow() }
-                SyncButton("Restore from Drive", enabled = !drive.busy) { driveSync.restoreNow() }
-                SyncButton("Disconnect", danger = true, enabled = !drive.busy) { driveSync.disconnect() }
+                SyncButton(tr("Back up now"), primary = true, enabled = !drive.busy) { driveSync.backUpNow() }
+                SyncButton(tr("Restore from Drive"), enabled = !drive.busy) { driveSync.restoreNow() }
+                SyncButton(tr("Disconnect"), danger = true, enabled = !drive.busy) { driveSync.disconnect() }
             }
             SyncStatus(drive.busy, drive.message)
         }
@@ -1694,10 +1695,10 @@ private fun syncAgo(ms: Long): String {
     if (ms <= 0L) return "never"
     val minutes = (System.currentTimeMillis() - ms) / 60_000
     return when {
-        minutes < 1 -> "just now"
-        minutes < 60 -> "$minutes min ago"
-        minutes < 48 * 60 -> "${minutes / 60} h ago"
-        else -> "${minutes / (24 * 60)} days ago"
+        minutes < 1 -> tr("just now")
+        minutes < 60 -> tr("{0} min ago", minutes)
+        minutes < 48 * 60 -> tr("{0} h ago", minutes / 60)
+        else -> tr("{0} days ago", minutes / (24 * 60))
     }
 }
 
@@ -1712,7 +1713,7 @@ internal fun LiveTvCloudPromptHost() {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (prompt) {
                     com.nuvio.app.features.iptv.sync.CloudPrompt.BackUp -> {
-                        Text("Save your Live TV setup to your Nuvio account?", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Save your Live TV setup to your Nuvio account?"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "Your playlists (including their logins), guides and Live TV settings are saved to your Nuvio " +
                                 "account, so your TVs and computers signed in to it have the same setup. You can turn it " +
@@ -1720,21 +1721,21 @@ internal fun LiveTvCloudPromptHost() {
                             fontSize = 12.5.sp, color = IptvMuted,
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                            SyncButton("Not now") { cloudSync.answerBackUp(false) }
-                            SyncButton("Save and sync", primary = true) { cloudSync.answerBackUp(true) }
+                            SyncButton(tr("Not now")) { cloudSync.answerBackUp(false) }
+                            SyncButton(tr("Save and sync"), primary = true) { cloudSync.answerBackUp(true) }
                         }
                     }
                     com.nuvio.app.features.iptv.sync.CloudPrompt.Choose -> {
-                        Text("Your Nuvio account has a Live TV setup", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Your Nuvio account has a Live TV setup"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
                             "This computer has its own setup too. Combine keeps the playlists and guides from both. " +
                                 "Use TV setup replaces what is on this computer.",
                             fontSize = 12.5.sp, color = IptvMuted,
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                            SyncButton("Later") { cloudSync.answerChoose(com.nuvio.app.features.iptv.sync.CloudChoice.Later) }
-                            SyncButton("Use TV setup") { cloudSync.answerChoose(com.nuvio.app.features.iptv.sync.CloudChoice.UseSaved) }
-                            SyncButton("Combine", primary = true) { cloudSync.answerChoose(com.nuvio.app.features.iptv.sync.CloudChoice.Combine) }
+                            SyncButton(tr("Later")) { cloudSync.answerChoose(com.nuvio.app.features.iptv.sync.CloudChoice.Later) }
+                            SyncButton(tr("Use TV setup")) { cloudSync.answerChoose(com.nuvio.app.features.iptv.sync.CloudChoice.UseSaved) }
+                            SyncButton(tr("Combine"), primary = true) { cloudSync.answerChoose(com.nuvio.app.features.iptv.sync.CloudChoice.Combine) }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -81,12 +82,12 @@ internal fun IptvSourcesDialog(
             Column(Modifier.fillMaxSize().padding(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Sources", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Click an add-on to see its lists.", fontSize = 11.5.sp, color = IptvMuted)
+                        Text(tr("Sources"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Click an add-on to see its lists."), fontSize = 11.5.sp, color = IptvMuted)
                     }
-                    Pill("Choose add-on channels", false, onAddonChannels)
+                    Pill(tr("Choose add-on channels"), false, onAddonChannels)
                     Spacer(Modifier.width(8.dp))
-                    Pill("Add source", true, onAdd)
+                    Pill(tr("Add source"), true, onAdd)
                 }
                 val state = rememberLazyListState()
                 Box(
@@ -102,7 +103,7 @@ internal fun IptvSourcesDialog(
                                 detail = kindLabel(source.kind) + " · " + IptvSourceFolders.site(source.url),
                             ) {
                                 SourceRefreshButton(setOf(source.id), source.name) { onRefresh(setOf(source.id)) }
-                                TextAction("Edit") { onEdit(source) }
+                                TextAction(tr("Edit")) { onEdit(source) }
                                 RemoveAction(asking == source.id, { asking = source.id }) { asking = null; onRemove(listOf(source)) }
                             }
                         }
@@ -141,7 +142,7 @@ internal fun IptvSourcesDialog(
                     }
                     NuvioDesktopVerticalScrollbar(state = state, modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Pill("Close", false, onDismiss) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { Pill(tr("Close"), false, onDismiss) }
             }
         }
     }
@@ -149,8 +150,8 @@ internal fun IptvSourcesDialog(
 
 private fun kindLabel(kind: String) = when (kind) {
     "xtream" -> "Xtream Codes"
-    "stalker" -> "Stalker portal"
-    else -> "M3U playlist"
+    "stalker" -> tr("Stalker portal")
+    else -> tr("M3U playlist")
 }
 
 @Composable
@@ -190,7 +191,7 @@ private fun EntryRow(
         if (expanded != null) {
             Icon(
                 if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
-                contentDescription = if (expanded) "Hide the lists" else "Show the lists",
+                contentDescription = if (expanded) tr("Hide the lists") else tr("Show the lists"),
                 tint = IptvMuted,
                 modifier = Modifier.size(22.dp),
             )
@@ -228,7 +229,7 @@ private fun OnOff(on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun RemoveAction(sure: Boolean, onAsk: () -> Unit, onRemove: () -> Unit) {
-    TextAction(if (sure) "Really remove?" else "Remove", if (sure) Color(0xFFFF8A9B) else IptvMuted, if (sure) onRemove else onAsk)
+    TextAction(if (sure) tr("Really remove?") else "Remove", if (sure) Color(0xFFFF8A9B) else IptvMuted, if (sure) onRemove else onAsk)
 }
 
 @Composable

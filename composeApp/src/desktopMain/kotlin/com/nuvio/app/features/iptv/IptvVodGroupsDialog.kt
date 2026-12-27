@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,7 +108,7 @@ internal fun IptvVodGroupsDialog(
             modifier = Modifier.width(660.dp).height(640.dp),
         ) {
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                Text("Manage VOD groups", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Manage VOD groups"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Choose which movie and series groups show, their names and order. " +
@@ -120,7 +121,7 @@ internal fun IptvVodGroupsDialog(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    placeholder = { Text("Search groups", fontSize = 12.5.sp, color = IptvDim) },
+                    placeholder = { Text(tr("Search groups"), fontSize = 12.5.sp, color = IptvDim) },
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = IptvText),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -128,7 +129,7 @@ internal fun IptvVodGroupsDialog(
 
                 if (entries.isEmpty()) {
                     Text(
-                        "No movie or series groups yet — they appear here once a playlist with on-demand titles loads.",
+                        tr("No movie or series groups yet — they appear here once a playlist with on-demand titles loads."),
                         fontSize = 12.5.sp,
                         color = IptvMuted,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -161,7 +162,7 @@ internal fun IptvVodGroupsDialog(
                                 ) {
                                     Icon(
                                         if (entry.visible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                        contentDescription = if (entry.visible) "Hide group" else "Show group",
+                                        contentDescription = if (entry.visible) tr("Hide group") else tr("Show group"),
                                         tint = if (entry.visible) IptvText else IptvDim,
                                         modifier = Modifier.size(19.dp),
                                     )
@@ -218,7 +219,7 @@ internal fun IptvVodGroupsDialog(
                                     IconButton(onClick = { commitRename(entry.uid) }, modifier = Modifier.size(32.dp)) {
                                         Icon(
                                             Icons.Filled.Check,
-                                            contentDescription = "Save name",
+                                            contentDescription = tr("Save name"),
                                             tint = IptvText,
                                             modifier = Modifier.size(17.dp),
                                         )
@@ -233,7 +234,7 @@ internal fun IptvVodGroupsDialog(
                                     ) {
                                         Icon(
                                             Icons.Filled.Edit,
-                                            contentDescription = "Rename group",
+                                            contentDescription = tr("Rename group"),
                                             tint = IptvMuted,
                                             modifier = Modifier.size(16.dp),
                                         )
@@ -246,7 +247,7 @@ internal fun IptvVodGroupsDialog(
                                 ) {
                                     Icon(
                                         Icons.Filled.KeyboardArrowUp,
-                                        contentDescription = "Move up",
+                                        contentDescription = tr("Move up"),
                                         tint = if (index > 0) IptvMuted else IptvDim,
                                         modifier = Modifier.size(17.dp),
                                     )
@@ -258,7 +259,7 @@ internal fun IptvVodGroupsDialog(
                                 ) {
                                     Icon(
                                         Icons.Filled.KeyboardArrowDown,
-                                        contentDescription = "Move down",
+                                        contentDescription = tr("Move down"),
                                         tint = if (index < entries.lastIndex) IptvMuted else IptvDim,
                                         modifier = Modifier.size(17.dp),
                                     )
@@ -272,26 +273,26 @@ internal fun IptvVodGroupsDialog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
                         onClick = { entries = entries.map { it.copy(visible = true) } },
-                    ) { Text("Show all", fontSize = 12.sp, color = IptvMuted) }
+                    ) { Text(tr("Show all"), fontSize = 12.sp, color = IptvMuted) }
                     TextButton(
                         onClick = { entries = entries.map { it.copy(visible = false) } },
-                    ) { Text("Hide all", fontSize = 12.sp, color = IptvMuted) }
+                    ) { Text(tr("Hide all"), fontSize = 12.sp, color = IptvMuted) }
                     TextButton(
                         onClick = {
                             entries = IptvVodGroups.entries(items, IptvVodGroups.reset(settings))
                             editingUid = null
                         },
-                    ) { Text("Reset", fontSize = 12.sp, color = IptvMuted) }
+                    ) { Text(tr("Reset"), fontSize = 12.sp, color = IptvMuted) }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel", color = IptvMuted)
+                        Text(tr("Cancel"), color = IptvMuted)
                     }
                     TextButton(
                         onClick = {
                             onSave(IptvVodGroups.applyTo(settings, IptvVodGroups.savedFrom(entries)))
                         },
                     ) {
-                        Text("Done", color = IptvText, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Done"), color = IptvText, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,8 +78,8 @@ internal fun DesktopMenuDialog(entries: List<MenuEntry>, onChange: (List<MenuEnt
     Dialog(onDismissRequest = onDismiss) {
         Surface(color = Color(0xFF1A1A1D), contentColor = Color(0xFFF5F5F7), shape = RoundedCornerShape(16.dp), modifier = Modifier.width(420.dp)) {
             Column(Modifier.padding(20.dp)) {
-                Text("Edit menu", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Sort the sections and hide what you don't use. Hidden ones come back here: Settings, Layout, Menu items.", fontSize = 12.sp, color = Color(0xFF9A9AA2))
+                Text(tr("Edit menu"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Sort the sections and hide what you don't use. Hidden ones come back here: Settings, Layout, Menu items."), fontSize = 12.sp, color = Color(0xFF9A9AA2))
                 Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     entries.forEachIndexed { index, entry ->
@@ -110,7 +111,7 @@ internal fun DesktopMenuDialog(entries: List<MenuEntry>, onChange: (List<MenuEnt
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Text(
-                        "Done", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF101012),
+                        tr("Done"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF101012),
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0xFFF5F5F7)).clickable(onClick = onDismiss)
                             .padding(horizontal = 20.dp, vertical = 9.dp),
                     )

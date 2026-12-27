@@ -40,11 +40,12 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Abgleich: Änderungen während des Abgleichs gehen gleich mit, Gelöschtes bleibt gelöscht
 - [x] TV: Handy-Seiten nur mit dem Code vom Bildschirm
 - [x] Hinweis auf Add-ons, die sich überschneiden
-- [ ] Fehlermeldungen, die sagen, was los ist: Sender tot, Zugang läuft woanders, kein Netz
+- [x] Fehlermeldungen, die sagen, was los ist: Sender tot, Zugang läuft woanders, kein Netz
 - [ ] Zapp-Leiste: sehen, was nebenan läuft, ohne umzuschalten
 - [ ] Knopf „Alles prüfen“ mit kurzem Ergebnis (keine eigene Seite)
 - [ ] Sicherung: eine verschlüsselte Datei mit allem, dazu je Profil und Gerät
-- [ ] Bau auf GitHub: Bausteine fest anpinnen, Herkunftsnachweis für jede Version
+- [x] Bau auf GitHub: Bausteine fest angepinnt
+- [ ] Herkunftsnachweis für jede Version
 
 ### Filme und Bibliothek
 - [x] Eigene Playlists am PC und Handy: anlegen, „Zur Playlist“, mehrere markieren und verschieben, nächster oder zufälliger Titel, pro Profil, Zufallsrad füllt eine Liste
@@ -91,8 +92,9 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Quiz: Finale für alle, kleiner Vorsprung für den Führenden
 - [ ] Quiz: Fragenliste aus Wikidata (einmal pro Woche): nach dem Hochladen den ersten Lauf prüfen
 - [ ] Quiz: Bilderrätsel mit freien Fotos (keine Logos, keine Videos, keine echte Musik)
-- [ ] Archi stapelt hoch
-- [ ] Knapp am Archi vorbei
+- [x] Archi stapelt hoch
+- [x] Knapp am Archi vorbei
+- [x] Alucards Würfelbecher, Stadt Land Alucard (mit Wikipedia, Jokern, Rechtfertigung), Wer lügt gewinnt, Kritzel im Dunkeln, Vollmond über Archidorf, Ein Wort zu viel
 - [ ] Optional: kleine Alucard-KI mit eigenem Schlüssel, normal aus
 
 ### Geräte zusammen
@@ -100,7 +102,8 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 
 ### Feinschliff
 - [ ] Einstellungen: alles ohne Nutzen raus
-- [ ] Restliche englische Texte
+- [x] Live TV, Sport, Kalender und Menü: 1100 Texte auf Deutsch (PC, TV)
+- [ ] Restliche englische Texte (Musik, OneTube)
 - [ ] Eigene Spiele-Reihe als getrennte App: erst nach 1.0
 
 ### Prüfung vor 1.0

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,9 +77,9 @@ internal fun LiveMultiview(
             Text("Multiview", color = IptvMuted, fontSize = 13.sp)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onToggleFullscreen) {
-                Text(if (fullscreen) "Exit full screen" else "Full screen", color = IptvMuted, fontSize = 13.sp)
+                Text(if (fullscreen) tr("Exit full screen") else tr("Full screen"), color = IptvMuted, fontSize = 13.sp)
             }
-            TextButton(onClick = onClose) { Text("Close multiview", color = IptvMuted, fontSize = 13.sp) }
+            TextButton(onClick = onClose) { Text(tr("Close multiview"), color = IptvMuted, fontSize = 13.sp) }
         }
         tiles.indices.chunked(2).forEach { pair ->
             Row(
@@ -151,14 +152,14 @@ private fun ChannelSearch(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Choose a channel", color = IptvMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            TextButton(onClick = onCancel) { Text("Cancel") }
+            Text(tr("Choose a channel"), color = IptvMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onCancel) { Text(tr("Cancel")) }
         }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            label = { Text("Search channels") },
+            label = { Text(tr("Search channels")) },
             modifier = Modifier.fillMaxWidth(),
         )
         LazyColumn(Modifier.fillMaxSize()) {
@@ -256,7 +257,7 @@ internal fun MultiviewTile(
             IconButton(onClick = onSound, modifier = Modifier.size(34.dp)) {
                 Icon(
                     imageVector = if (hasSound) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                    contentDescription = if (hasSound) "Sound on" else "Sound off",
+                    contentDescription = if (hasSound) tr("Sound on") else tr("Sound off"),
                     tint = if (hasSound) Color.White else IptvMuted,
                     modifier = Modifier.size(20.dp),
                 )

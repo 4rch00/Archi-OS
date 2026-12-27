@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,12 +75,12 @@ internal fun IptvGuidePickerDialog(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Guide for $channelName", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr("Guide for {0}", channelName), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when {
-                    current == null -> "Matched automatically"
-                    current == IptvGuideAssignmentStore.NONE -> "No guide, set by hand"
-                    else -> "Set by hand: $current"
+                    current == null -> tr("Matched automatically")
+                    current == IptvGuideAssignmentStore.NONE -> tr("No guide, set by hand")
+                    else -> tr("Set by hand: {0}", current)
                 },
                 fontSize = 11.5.sp,
                 color = IptvDim,
@@ -88,17 +89,17 @@ internal fun IptvGuidePickerDialog(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search the guide", fontSize = 11.sp) },
+                label = { Text(tr("Search the guide"), fontSize = 11.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            PickerRow("Automatic (match it for me)") {
+            PickerRow(tr("Automatic (match it for me)")) {
                 IptvGuideAssignmentStore.set(channelKey, null)
                 applied = true
                 onDismiss()
             }
-            PickerRow("No guide for this channel") {
+            PickerRow(tr("No guide for this channel")) {
                 IptvGuideAssignmentStore.set(channelKey, IptvGuideAssignmentStore.NONE)
                 applied = true
                 onDismiss()
@@ -106,14 +107,14 @@ internal fun IptvGuidePickerDialog(
 
             if (names.isEmpty()) {
                 Text(
-                    "No guide listings are loaded yet. Add a guide under Settings › Guide, then refresh.",
+                    tr("No guide listings are loaded yet. Add a guide under Settings › Guide, then refresh."),
                     fontSize = 11.5.sp,
                     color = IptvDim,
                 )
             } else if (matches.isEmpty()) {
                 Text(
-                    if (query.trim().length < 2) "Type at least two letters to search the guide."
-                    else "No guide channel matches \"${query.trim()}\".",
+                    if (query.trim().length < 2) tr("Type at least two letters to search the guide.")
+                    else tr("No guide channel matches \"{0}\".", query.trim()),
                     fontSize = 11.5.sp,
                     color = IptvDim,
                 )
@@ -132,7 +133,7 @@ internal fun IptvGuidePickerDialog(
             Spacer(Modifier.height(2.dp))
             Row {
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Close", fontSize = 12.sp, color = IptvAccent) }
+                TextButton(onClick = onDismiss) { Text(tr("Close"), fontSize = 12.sp, color = IptvAccent) }
             }
         }
     }

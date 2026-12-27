@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -36,25 +37,25 @@ internal fun registerSectionSettings() {
         SectionSettingsEntry(
             id = "onetube",
             title = "OneTube",
-            description = "Playback, layout, tabs, feeds, SponsorBlock and DeArrow",
+            description = tr("Playback, layout, tabs, feeds, SponsorBlock and DeArrow"),
             icon = Icons.Filled.SmartDisplay,
         ) { modifier -> SectionPage(modifier, panel = true) { OneTubeSettingsPage(it) } },
         SectionSettingsEntry(
             id = "livetv",
             title = "Live TV",
-            description = "Channel rows, guide, playback, parental controls and sync",
+            description = tr("Channel rows, guide, playback, parental controls and sync"),
             icon = Icons.Filled.Tv,
         ) { modifier -> SectionPage(modifier, panel = true) { IptvSettingsPage(it) } },
         SectionSettingsEntry(
             id = "music",
-            title = "Music",
-            description = "Account, playback, recommendations, lyrics and downloads",
+            title = tr("Music"),
+            description = tr("Account, playback, recommendations, lyrics and downloads"),
             icon = Icons.Filled.MusicNote,
         ) { modifier -> SectionPage(modifier) { Box(it) { MusicSettingsPane(onOpenParty = null) } } },
         SectionSettingsEntry(
             id = "sports",
-            title = "Sports",
-            description = "Scores, auto refresh, my teams and channels",
+            title = tr("Sports"),
+            description = tr("Scores, auto refresh, my teams and channels"),
             icon = Icons.Filled.SportsSoccer,
         ) { modifier -> SectionPage(modifier, panel = true) { SportsSettingsPage(it) } },
     )
