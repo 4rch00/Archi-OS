@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="seerr_title">Seerr</string>
+    <string name="seerr_hint">Filme und Serien wünschen, die auf Jellyfin fehlen</string>
+    <string name="seerr_connected">Angemeldet als %1$s</string>
+    <string name="seerr_sign_in_hint">Die Adresse von Seerr bekommst du vom Betreiber deines Jellyfin. Du meldest dich mit deinem Jellyfin-Konto an.</string>
+    <string name="seerr_address">Adresse von Seerr</string>
+    <string name="seerr_user">Jellyfin-Benutzername</string>
+    <string name="seerr_password">Passwort</string>
+    <string name="seerr_connect">Verbinden</string>
+    <string name="seerr_connecting">Wird verbunden …</string>
+    <string name="seerr_sign_out">Trennen</string>
+    <string name="seerr_no_server">Unter dieser Adresse läuft kein Seerr.</string>
+    <string name="seerr_wrong_login">Benutzername oder Passwort stimmt nicht, oder das Konto darf Seerr nicht benutzen.</string>
+    <string name="seerr_failed">Das hat nicht geklappt. Probier es gleich noch einmal.</string>
+    <string name="seerr_not_allowed">Dein Konto darf das nicht anfragen, oder das Limit ist aufgebraucht.</string>
+    <string name="seerr_signed_out">Bitte melde dich bei Seerr neu an.</string>
+    <string name="seerr_missing">Noch nicht auf Jellyfin</string>
+    <string name="seerr_request">Anfragen</string>
+    <string name="seerr_requested">Angefragt, ist unterwegs</string>
+    <string name="seerr_done">Anfrage ist raus</string>
+    <string name="seerr_missing_seasons">Auf Jellyfin fehlen noch Staffeln</string>
+    <string name="seerr_which_seasons">Welche Staffeln?</string>
+    <string name="seerr_season">Staffel %1$d</string>
+    <string name="seerr_all_seasons">Alle fehlenden</string>
+</resources>

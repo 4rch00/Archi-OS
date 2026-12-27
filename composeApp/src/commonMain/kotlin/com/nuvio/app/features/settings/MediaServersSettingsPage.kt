@@ -96,6 +96,9 @@ internal fun LazyListScope.mediaServersSettingsContent(
             }
         }
 
+        Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
+        com.nuvio.app.features.seerr.SeerrSettingsRow(isTablet)
+
         signIn?.let { request ->
             ServerSignInSheet(
                 request = request,

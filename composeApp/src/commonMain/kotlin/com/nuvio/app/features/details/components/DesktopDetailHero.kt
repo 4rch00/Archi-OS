@@ -360,6 +360,7 @@ fun DesktopDetailHero(
                 onPlayClick = onPlayClick,
                 onPlayLongClick = onPlayLongClick,
             )
+            com.nuvio.app.features.seerr.SeerrRequest(meta.type, meta.id, Modifier.padding(top = 14.dp), meta.imdbId)
         }
 
         if (heroTrailerSourceUrl != null) {
