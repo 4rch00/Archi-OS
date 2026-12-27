@@ -35,6 +35,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,7 +114,7 @@ internal fun SettingsGroup(
 internal fun SettingsGroupDivider(isTablet: Boolean) {
     val tokens = MaterialTheme.nuvio
     HorizontalDivider(
-        modifier = Modifier.padding(start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
+        modifier = Modifier.padding(horizontal = if (isTablet) 18.dp else 16.dp),
         thickness = tokens.borders.hairline,
         color = tokens.colors.borderSubtle,
     )
@@ -248,8 +252,8 @@ internal fun SettingsClickableRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 9.dp else 11.dp
-    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    val verticalPadding = if (isTablet) 7.dp else 9.dp
+    val horizontalPadding = if (isTablet) 18.dp else 16.dp
 
     Row(
         modifier = Modifier
@@ -281,9 +285,9 @@ internal fun SettingsNavigationRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val iconSize = if (isTablet) 32.dp else 34.dp
-    val verticalPadding = if (isTablet) 9.dp else 11.dp
-    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    val iconSize = 20.dp
+    val verticalPadding = if (isTablet) 7.dp else 9.dp
+    val horizontalPadding = if (isTablet) 18.dp else 16.dp
 
     Row(
         modifier = Modifier
@@ -302,34 +306,12 @@ internal fun SettingsNavigationRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null || iconPainter != null) {
-                Surface(
-                    modifier = Modifier.size(iconSize),
-                    color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
-                    shape = tokens.shapes.compactCard,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (iconPainter != null) {
-                            androidx.compose.foundation.Image(
-                                painter = iconPainter,
-                                contentDescription = null,
-                                modifier = Modifier.size(if (isTablet) 20.dp else 22.dp),
-                                contentScale = ContentScale.Fit,
-                            )
-                        } else if (icon != null) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                modifier = Modifier.gradientMask(MaterialTheme.themePalette.accentBrush()),
-                                tint = tokens.colors.accent,
-                            )
-                        }
-                    }
+                if (iconPainter != null) {
+                    androidx.compose.foundation.Image(iconPainter, contentDescription = null, modifier = Modifier.size(iconSize), contentScale = ContentScale.Fit)
+                } else if (icon != null) {
+                    Icon(icon, contentDescription = null, tint = tokens.colors.textMuted, modifier = Modifier.size(iconSize))
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
             }
             Column {
                 Text(
@@ -349,7 +331,11 @@ internal fun SettingsNavigationRow(
                 }
             }
         }
-        trailingContent?.invoke(this)
+        // An icon in front marks a row that opens another page.
+        if (trailingContent != null) trailingContent()
+        else if (icon != null || iconPainter != null) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = tokens.colors.textMuted.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -360,16 +346,16 @@ internal fun SettingsSwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     isTablet: Boolean,
-    horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
+    horizontalPadding: Dp = if (isTablet) 18.dp else 16.dp,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 9.dp else 11.dp
+    val verticalPadding = if (isTablet) 7.dp else 9.dp
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
@@ -380,7 +366,7 @@ internal fun SettingsSwitchRow(
                 .padding(end = 12.dp)
                 .widthIn(max = if (isTablet) 560.dp else Dp.Unspecified)
                 .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
@@ -398,9 +384,10 @@ internal fun SettingsSwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            // The whole row is the switch; its own touch area would only make the row taller.
+            onCheckedChange = null,
             enabled = enabled,
-            modifier = Modifier.padding(start = 4.dp),
+            modifier = Modifier.scale(0.78f),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = tokens.colors.onAccent,
                 checkedTrackColor = tokens.colors.accent,
@@ -425,8 +412,8 @@ internal fun SettingsChipRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                horizontal = if (isTablet) 20.dp else 16.dp,
-                vertical = if (isTablet) 9.dp else 11.dp,
+                horizontal = if (isTablet) 18.dp else 16.dp,
+                vertical = if (isTablet) 7.dp else 9.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -470,7 +457,7 @@ internal fun HomescreenCatalogRow(
     onPinnedDragAttempt: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
-    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    val horizontalPadding = if (isTablet) 18.dp else 16.dp
     val verticalPadding = if (isTablet) 18.dp else 16.dp
     val hapticFeedback = LocalHapticFeedback.current
 

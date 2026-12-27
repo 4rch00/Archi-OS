@@ -42,7 +42,6 @@ import nuvio.composeapp.generated.resources.settings_advanced_dns
 import nuvio.composeapp.generated.resources.settings_advanced_dns_doh_format
 import nuvio.composeapp.generated.resources.settings_advanced_dns_note
 import nuvio.composeapp.generated.resources.settings_advanced_dns_system
-import nuvio.composeapp.generated.resources.settings_advanced_section_network
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_subtitle
@@ -60,10 +59,6 @@ import nuvio.composeapp.generated.resources.debug_report_sending
 import nuvio.composeapp.generated.resources.debug_report_sent_with_id
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile_description
-import nuvio.composeapp.generated.resources.settings_advanced_section_cache
-import nuvio.composeapp.generated.resources.settings_advanced_section_debugging
-import nuvio.composeapp.generated.resources.settings_advanced_section_diagnostics
-import nuvio.composeapp.generated.resources.settings_advanced_section_startup
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle
 import nuvio.composeapp.generated.resources.sentry_disable_dialog_subtitle
@@ -87,10 +82,7 @@ internal fun LazyListScope.advancedSettingsContent(
     onDebugLogsClick: () -> Unit,
 ) {
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_advanced_section_startup),
-            isTablet = isTablet,
-        ) {
+        Column {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_advanced_remember_last_profile),
@@ -109,10 +101,7 @@ internal fun LazyListScope.advancedSettingsContent(
                 DnsSettingsRepository.provider
             }.collectAsStateWithLifecycle()
             var showDnsDialog by rememberSaveable { mutableStateOf(false) }
-            SettingsSection(
-                title = stringResource(Res.string.settings_advanced_section_network),
-                isTablet = isTablet,
-            ) {
+            Column {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_advanced_dns),
@@ -143,10 +132,7 @@ internal fun LazyListScope.advancedSettingsContent(
             val sentryEnabled by sentryEnabledFlow.collectAsStateWithLifecycle()
             var showSentryDialog by rememberSaveable { mutableStateOf(false) }
 
-            SettingsSection(
-                title = stringResource(Res.string.settings_advanced_section_diagnostics),
-                isTablet = isTablet,
-            ) {
+            Column {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_advanced_sentry_reports),
@@ -175,10 +161,7 @@ internal fun LazyListScope.advancedSettingsContent(
         SettingsConfigBackupSection(isTablet = isTablet)
     }
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_advanced_section_cache),
-            isTablet = isTablet,
-        ) {
+        Column {
             SettingsGroup(isTablet = isTablet) {
                 val scope = rememberCoroutineScope()
                 var cleared by rememberSaveable { mutableStateOf(false) }
@@ -222,10 +205,7 @@ internal fun LazyListScope.advancedSettingsContent(
         }
     }
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_advanced_section_debugging),
-            isTablet = isTablet,
-        ) {
+        Column {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_advanced_debug_logs),

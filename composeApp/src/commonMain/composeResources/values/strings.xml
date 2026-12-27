@@ -4493,4 +4493,13 @@
     <string name="sos_title">SOS plan: %1$s</string>
     <string name="sos_hint">The same station from another source, or a channel with the same programme. Your favorites stay as they are.</string>
     <string name="sos_none">No other source has this right now.</string>
+    <string name="settings_menu_items">Menu items</string>
+    <string name="settings_menu_items_text">Sort or hide Live TV, Sports, Music and more</string>
+    <string name="settings_trailer_wait">Wait before playing the trailer</string>
+    <string name="settings_full_date">Full release date</string>
+    <string name="settings_full_date_text">Show the day, not just the year</string>
+    <string name="settings_player_clock">On-screen clock</string>
+    <string name="settings_player_clock_text">Shows the time and when the video ends</string>
+    <string name="settings_stop_music">Pause music for videos</string>
+    <string name="settings_stop_music_text">When a film, series or OneTube video starts</string>
 </resources>
