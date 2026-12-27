@@ -21,9 +21,6 @@
     <string name="servers_enabled">מופעל</string>
     <string name="servers_enabled_description">הצג שרת זה בתוצאות דף הבית, חיפוש וסטרימינג.</string>
     <string name="servers_catalog_metadata">השתמש במטא נתונים של תוסף</string>
-    <string name="servers_catalog_metadata_description">כותרות נפתחות עם פרטי התוספות שלך ומסתנכרנות כמו כל כותרת קטלוגית אחרת, כאשר סימני השמעה וצפייה עדיין נשלחים אל %1$s. כותרים מסוימים עשויים שלא להתאים או לפעול אם התוספות שלך מספרות או מזהות אותן בצורה שונה.</string>
-    <string name="servers_import_watch_state">ייבוא ​​התקדמות השעון</string>
-    <string name="servers_import_watch_state_description">הוסף כותרות שאתה צופה בהן ב-%1$s כדי להמשיך לצפות, יחד עם סימני הצפייה שלה. ההשמעה מתחדשת מ-%1$s בכל מקרה.</string>
     <string name="servers_sign_in_again">היכנס שוב</string>
     <string name="servers_remove">הסר את השרת</string>
     <string name="servers_remove_confirm_title">להסיר את השרת הזה?</string>

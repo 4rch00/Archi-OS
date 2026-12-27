@@ -21,9 +21,6 @@
     <string name="servers_enabled">Habilitado</string>
     <string name="servers_enabled_description">Mostrar este servidor na página inicial, pesquisar e transmitir resultados.</string>
     <string name="servers_catalog_metadata">Utilize metadados adicionais</string>
-    <string name="servers_catalog_metadata_description">Os títulos abrem com os detalhes dos seus complementos e são sincronizados como qualquer outro título do catálogo, sendo a reprodução e as marcas assistidas ainda enviadas para %1$s. Alguns títulos podem não corresponder ou não ser reproduzidos se os seus complementos forem numerados ou os identificar de forma diferente.</string>
-    <string name="servers_import_watch_state">Importar o progresso do relógio</string>
-    <string name="servers_import_watch_state_description">Adicione os títulos que está a ver em %1$s para continuar a ver, juntamente com as suas marcas assistidas. A reprodução é retomada a partir de %1$s de qualquer forma.</string>
     <string name="servers_sign_in_again">Faça login novamente</string>
     <string name="servers_remove">Remover servidor</string>
     <string name="servers_remove_confirm_title">Remover este servidor?</string>

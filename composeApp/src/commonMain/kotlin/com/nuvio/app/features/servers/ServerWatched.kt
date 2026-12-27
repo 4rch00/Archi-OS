@@ -25,7 +25,7 @@ internal object ServerWatched {
     fun isServerItem(item: WatchedItem): Boolean = ServerItemRef.isServerId(item.id)
 
     suspend fun apply(items: Collection<WatchedItem>, played: Boolean) {
-        val targets = targets(items)
+        val targets = targets(items).filter { (ref) -> ServerRepository.connection(ref.connectionId)?.importWatchState == true }
         val failed = write(targets, played)
         if (failed.isEmpty()) {
             if (targets.isNotEmpty()) log.i { "Marked ${targets.size} server items played=$played" }
@@ -46,7 +46,7 @@ internal object ServerWatched {
     }
 
     fun mirror(items: Collection<WatchedItem>, played: Boolean): Job? {
-        val connections = ServerRepository.enabledConnections().filter { it.useCatalogMetadata }
+        val connections = ServerRepository.enabledConnections().filter { it.useCatalogMetadata && it.importWatchState }
         if (connections.isEmpty() || items.none { !isServerItem(it) }) return null
         return scope.launch {
             var lookupFailures = 0

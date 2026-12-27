@@ -185,6 +185,7 @@ internal fun installFakeServer(
     provider: FakeServerProvider = FakeServerProvider(),
     connectionId: String = "cfake",
     libraries: List<ServerLibrary> = listOf(provider.movies, provider.shows),
+    shared: Boolean = true,
 ): ServerConnection {
     ServerProviders.registered.removeAll { it.id == provider.id }
     ServerProviders.registered += provider
@@ -198,6 +199,7 @@ internal fun installFakeServer(
         userName = "viewer",
         credentialRef = "k$connectionId",
         libraries = libraries,
+        importWatchState = shared,
     )
     ServerRepository.store(connection, token = "token")
     return connection

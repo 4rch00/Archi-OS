@@ -21,9 +21,6 @@
     <string name="servers_enabled">فعال</string>
     <string name="servers_enabled_description">اس سرور کو ہوم، تلاش اور سلسلہ کے نتائج میں دکھائیں۔</string>
     <string name="servers_catalog_metadata">ایڈون میٹا ڈیٹا استعمال کریں۔</string>
-    <string name="servers_catalog_metadata_description">عنوانات آپ کے ایڈونز کی تفصیلات کے ساتھ کھلتے ہیں اور کسی بھی دوسرے کیٹلاگ کے عنوان کی طرح مطابقت پذیر ہوتے ہیں، پلے بیک اور دیکھے گئے نشانات کے ساتھ اب بھی %1$s پر بھیجے جاتے ہیں۔ اگر آپ کے ایڈونز نمبر یا ان کی شناخت مختلف طریقے سے ہو تو کچھ عنوانات مماثل نہیں ہوسکتے ہیں یا نہیں چل سکتے ہیں۔</string>
-    <string name="servers_import_watch_state">گھڑی کی پیشرفت درآمد کریں۔</string>
-    <string name="servers_import_watch_state_description">ان ٹائٹلز کو شامل کریں جو آپ %1$s میں دیکھ رہے ہیں اس کے دیکھے ہوئے نشانات کے ساتھ دیکھنا جاری رکھیں۔ پلے بیک کسی بھی طرح سے %1$s سے دوبارہ شروع ہوتا ہے۔</string>
     <string name="servers_sign_in_again">دوبارہ سائن ان کریں۔</string>
     <string name="servers_remove">سرور کو ہٹا دیں۔</string>
     <string name="servers_remove_confirm_title">اس سرور کو ہٹائیں؟</string>

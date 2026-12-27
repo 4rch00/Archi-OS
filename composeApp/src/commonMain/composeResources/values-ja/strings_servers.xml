@@ -21,9 +21,6 @@
     <string name="servers_enabled">有効</string>
     <string name="servers_enabled_description">このサーバーをホームに表示し、検索し、結果をストリーミングします。</string>
     <string name="servers_catalog_metadata">アドオンメタデータを使用する</string>
-    <string name="servers_catalog_metadata_description">タイトルはアドオンの詳細で開き、他のカタログ タイトルと同様に同期され、再生マークと視聴済みマークは引き続き %1$s に送信されます。アドオンの番号や識別が異なると、一部のタイトルが一致しない、または再生できない場合があります。</string>
-    <string name="servers_import_watch_state">インポート監視の進行状況</string>
-    <string name="servers_import_watch_state_description">視聴中のタイトルを %1$s に追加し、視聴済みマークとともに「視聴を続ける」に追加します。どちらの方法でも、再生は %1$s から再開されます。</string>
     <string name="servers_sign_in_again">再度サインインしてください</string>
     <string name="servers_remove">サーバーを削除する</string>
     <string name="servers_remove_confirm_title">このサーバーを削除しますか?</string>

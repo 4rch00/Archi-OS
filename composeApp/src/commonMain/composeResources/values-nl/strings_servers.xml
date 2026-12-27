@@ -21,9 +21,6 @@
     <string name="servers_enabled">Ingeschakeld</string>
     <string name="servers_enabled_description">Toon deze server in Home, zoek en stream resultaten.</string>
     <string name="servers_catalog_metadata">Gebruik add-on-metagegevens</string>
-    <string name="servers_catalog_metadata_description">Titels worden geopend met de details van uw add-ons en worden gesynchroniseerd zoals elke andere catalogustitel, waarbij de afspeel- en bekeken markeringen nog steeds naar %1$s worden verzonden. Sommige titels komen mogelijk niet overeen of spelen niet als uw add-ons nummeren of anders identificeren.</string>
-    <string name="servers_import_watch_state">Importeer de voortgang van het horloge</string>
-    <string name="servers_import_watch_state_description">Voeg de titels die je bekijkt toe in %1$s aan 'Doorgaan met kijken', samen met de bekeken markeringen. Het afspelen wordt hoe dan ook hervat vanaf %1$s.</string>
     <string name="servers_sign_in_again">Meld u opnieuw aan</string>
     <string name="servers_remove">Server verwijderen</string>
     <string name="servers_remove_confirm_title">Deze server verwijderen?</string>

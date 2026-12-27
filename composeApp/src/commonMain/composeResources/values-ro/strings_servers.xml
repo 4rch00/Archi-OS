@@ -21,9 +21,6 @@
     <string name="servers_enabled">Activat</string>
     <string name="servers_enabled_description">Afișați acest server în Acasă, căutați și transmiteți rezultate.</string>
     <string name="servers_catalog_metadata">Folosiți metadatele suplimentelor</string>
-    <string name="servers_catalog_metadata_description">Titlurile se deschid cu detaliile suplimentelor și se sincronizează ca orice alt titlu de catalog, cu redarea și marcajele vizionate încă trimise către %1$s. Este posibil ca unele titluri să nu se potrivească sau să nu fie redate dacă suplimentele dvs. se numesc sau le identifică diferit.</string>
-    <string name="servers_import_watch_state">Importați progresul ceasului</string>
-    <string name="servers_import_watch_state_description">Adăugați titlurile pe care le vizionați în %1$s pentru a continua vizionarea, împreună cu marcajele urmărite. Redarea se reia de la %1$s oricum.</string>
     <string name="servers_sign_in_again">Conectați-vă din nou</string>
     <string name="servers_remove">Eliminați serverul</string>
     <string name="servers_remove_confirm_title">Eliminați acest server?</string>

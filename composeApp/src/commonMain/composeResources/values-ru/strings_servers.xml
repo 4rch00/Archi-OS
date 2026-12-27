@@ -21,9 +21,6 @@
     <string name="servers_enabled">Включено</string>
     <string name="servers_enabled_description">Показывать этот сервер на главной странице, в результатах поиска и трансляции.</string>
     <string name="servers_catalog_metadata">Использовать метаданные аддона</string>
-    <string name="servers_catalog_metadata_description">Заголовки открываются с информацией о ваших дополнениях и синхронизируются, как и любые другие заголовки каталога, при этом отметки воспроизведения и просмотра по-прежнему отправляются на %1$s. Некоторые игры могут не совпадать или не воспроизводиться, если ваши дополнения пронумерованы или идентифицируют их по-другому.</string>
-    <string name="servers_import_watch_state">Импортировать прогресс просмотра</string>
-    <string name="servers_import_watch_state_description">Добавьте названия, которые вы смотрите, в %1$s, чтобы продолжить просмотр, вместе с отметками о просмотренных. Воспроизведение возобновляется с %1$s в любом случае.</string>
     <string name="servers_sign_in_again">Войдите снова</string>
     <string name="servers_remove">Удалить сервер</string>
     <string name="servers_remove_confirm_title">Удалить этот сервер?</string>

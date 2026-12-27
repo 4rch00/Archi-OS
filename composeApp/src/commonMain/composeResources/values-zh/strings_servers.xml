@@ -21,9 +21,6 @@
     <string name="servers_enabled">已启用</string>
     <string name="servers_enabled_description">在首页、搜索和播放源结果中显示该服务器。</string>
     <string name="servers_catalog_metadata">使用扩展元数据</string>
-    <string name="servers_catalog_metadata_description">作品会使用扩展提供的详情打开，并像其他目录作品一样同步，播放与已看标记仍会发送给 %1$s。若你的扩展对作品的编号或识别方式不同，部分作品可能无法匹配或播放。</string>
-    <string name="servers_import_watch_state">导入观看进度</string>
-    <string name="servers_import_watch_state_description">将你在 %1$s 中正在观看的作品及其已看标记加入继续观看。无论如何，播放进度都会从 %1$s 续播。</string>
     <string name="servers_sign_in_again">重新登录</string>
     <string name="servers_remove">移除服务器</string>
     <string name="servers_remove_confirm_title">移除此服务器？</string>

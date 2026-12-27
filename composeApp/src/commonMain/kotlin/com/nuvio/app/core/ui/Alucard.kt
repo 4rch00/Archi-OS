@@ -36,6 +36,11 @@ internal fun AlucardAsleep(modifier: Modifier = Modifier, height: Dp = 96.dp) {
     )
 }
 
+/** Says hello where someone arrives for the first time. */
+@Composable
+internal fun AlucardAwake(modifier: Modifier = Modifier, height: Dp = 110.dp) =
+    Image(painterResource(Res.drawable.alucard), contentDescription = null, modifier = modifier.height(height))
+
 /** Hides behind the logo: five taps wake him, on Halloween he is up anyway. */
 @Composable
 internal fun AlucardBehindLogo(modifier: Modifier = Modifier, logo: @Composable () -> Unit) {

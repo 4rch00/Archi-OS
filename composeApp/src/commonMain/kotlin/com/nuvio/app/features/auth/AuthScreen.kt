@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.nuvio.app.core.ui.AlucardAwake
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -546,6 +547,7 @@ private fun AuthLargeLayout(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start,
         ) {
+            AlucardAwake(Modifier.padding(bottom = 18.dp * scale), 120.dp * scale)
             AppBrandWordmark(
                 contentDescription = null,
                 modifier = Modifier.height(60.dp * scale),
@@ -646,6 +648,7 @@ private fun AuthBrandLockup(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        AlucardAwake(Modifier.padding(bottom = 10.dp), logoHeight * 1.8f)
         AppBrandWordmark(
             contentDescription = null,
             modifier = Modifier.height(logoHeight),

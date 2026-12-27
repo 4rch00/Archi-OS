@@ -96,7 +96,7 @@ internal object ServerCatalog {
 
     private fun resumeDefinitions(): List<HomeCatalogDefinition> {
         val connections = ServerRepository.enabledConnections().filter { connection ->
-            connection.selectedLibraries.isNotEmpty() &&
+            connection.importWatchState && connection.selectedLibraries.isNotEmpty() &&
                 ServerRepository.provider(connection)?.supports(ServerCapability.USER_STATE_READ) == true
         }
         if (connections.isEmpty()) return emptyList()

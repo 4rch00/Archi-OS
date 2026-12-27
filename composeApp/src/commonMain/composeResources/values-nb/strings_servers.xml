@@ -21,9 +21,6 @@
     <string name="servers_enabled">Aktivert</string>
     <string name="servers_enabled_description">Vis denne serveren i startside, søk og strøm resultater.</string>
     <string name="servers_catalog_metadata">Bruk addon-metadata</string>
-    <string name="servers_catalog_metadata_description">Titler åpnes med tilleggsopplysningene dine og synkroniseres som alle andre katalogtitler, med avspilling og overvåkede merker som fortsatt sendes til %1$s. Noen titler kan ikke matche eller spille hvis tilleggene dine nummererer eller identifiserer dem annerledes.</string>
-    <string name="servers_import_watch_state">Importer se fremdrift</string>
-    <string name="servers_import_watch_state_description">Legg til titler du ser på i %1$s for å fortsette å se, sammen med de viste merkene. Avspillingen fortsetter fra %1$s uansett.</string>
     <string name="servers_sign_in_again">Logg på igjen</string>
     <string name="servers_remove">Fjern serveren</string>
     <string name="servers_remove_confirm_title">Vil du fjerne denne serveren?</string>

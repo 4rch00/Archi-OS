@@ -21,9 +21,6 @@
     <string name="servers_enabled">Povoleno</string>
     <string name="servers_enabled_description">Zobrazit tento server na domovské stránce, ve výsledcích vyhledávání a streamování.</string>
     <string name="servers_catalog_metadata">Použijte metadata doplňku</string>
-    <string name="servers_catalog_metadata_description">Tituly se otevírají s podrobnostmi o vašich doplňcích a synchronizují se jako kterýkoli jiný katalogový titul, přičemž značky přehrávání a sledování jsou stále odesílány do %1$s. Některé tituly se nemusí shodovat nebo hrát, pokud je vaše addony číslují nebo je identifikují odlišně.</string>
-    <string name="servers_import_watch_state">Importovat průběh sledování</string>
-    <string name="servers_import_watch_state_description">Přidejte tituly, které sledujete, do %1$s, abyste mohli pokračovat ve sledování, spolu se značkami sledování. Přehrávání bude obnoveno od %1$s v obou směrech.</string>
     <string name="servers_sign_in_again">Znovu se přihlaste</string>
     <string name="servers_remove">Odebrat server</string>
     <string name="servers_remove_confirm_title">Odebrat tento server?</string>

@@ -21,9 +21,6 @@
     <string name="servers_enabled">Diaktifkan</string>
     <string name="servers_enabled_description">Tampilkan server ini di hasil Beranda, penelusuran, dan streaming.</string>
     <string name="servers_catalog_metadata">Gunakan metadata tambahan</string>
-    <string name="servers_catalog_metadata_description">Judul dibuka dengan detail tambahan Anda dan disinkronkan seperti judul katalog lainnya, dengan pemutaran dan tanda tontonan tetap dikirim ke %1$s. Beberapa judul mungkin tidak cocok atau diputar jika add-on Anda memberi nomor atau mengidentifikasinya secara berbeda.</string>
-    <string name="servers_import_watch_state">Impor kemajuan jam tangan</string>
-    <string name="servers_import_watch_state_description">Tambahkan judul yang Anda tonton di %1$s untuk Lanjutkan menonton, beserta tanda tontonannya. Pemutaran dilanjutkan dari %1$s.</string>
     <string name="servers_sign_in_again">Masuk lagi</string>
     <string name="servers_remove">Hapus server</string>
     <string name="servers_remove_confirm_title">Hapus server ini?</string>

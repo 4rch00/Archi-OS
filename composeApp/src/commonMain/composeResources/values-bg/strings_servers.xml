@@ -21,9 +21,6 @@
   <string name="servers_enabled">Активирано</string>
   <string name="servers_enabled_description">Показване на този сървър в началната страница, търсенето и резултатите от стрийминг.</string>
   <string name="servers_catalog_metadata">Използване на метаданни за добавките</string>
-  <string name="servers_catalog_metadata_description">Заглавията се отварят с данните за вашите добавки и се синхронизират като всяко друго заглавие от каталога, като маркерите за възпроизвеждане и гледане все още се изпращат до %1$s. Някои заглавия може да не съвпадат или да не се възпроизвеждат, ако добавките ви са номерирани или идентифицирани по различен начин.</string>
-  <string name="servers_import_watch_state">Импортиране на напредъка на гледане</string>
-  <string name="servers_import_watch_state_description">Добавете заглавия, които гледате в %1$s, за да продължите да гледате, заедно с маркерите за гледане. Възпроизвеждането се възобновява от %1$s във всеки случай.</string>
   <string name="servers_sign_in_again">Влезте отново</string>
   <string name="servers_remove">Премахване на сървъра</string>
   <string name="servers_remove_confirm_title">Да се ​​премахне ли този сървър?</string>
