@@ -47,4 +47,6 @@
     <string name="channel_menu_clear_recent">Clear recently watched</string>
     <string name="channel_menu_move_several">Move several…</string>
     <string name="channel_menu_groups_hint">Selected: %1$d · OK: select or unselect · ▶ move them · Back: cancel</string>
+    <string name="channel_menu_sources">Another source…</string>
+    <string name="channel_menu_no_sources">No other source for this channel right now</string>
 </resources>

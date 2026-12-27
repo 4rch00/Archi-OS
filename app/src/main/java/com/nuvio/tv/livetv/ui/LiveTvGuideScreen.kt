@@ -474,6 +474,8 @@ private fun LiveTvGuideScreenBody(
     val reorderActive = arranger.active
     var reorderGroupId by remember { mutableStateOf("") }
     var copyPickerFor by remember { mutableStateOf<LiveChannel?>(null) }
+    // "Another source": the other channels to watch the same on, beside the list.
+    var sourcesFor by remember { mutableStateOf<LiveChannel?>(null) }
     // After saving a new order, keep showing it until the group reloads in that order
     // (otherwise the cursor lands on the channel's old spot for a moment).
     var savedOrder by remember { mutableStateOf<List<LiveChannel>?>(null) }
@@ -1329,7 +1331,7 @@ private fun LiveTvGuideScreenBody(
         enabled = !fullscreen && !fullscreenComing && gridFocused && !groupsOpen &&
             !visibilityMode && !reorderActive && !groupReorderMode && !favoritesMode && !copyPickMode &&
             !copyTargetPicker && copyPickerFor == null && pinGroup == null && menuTarget == null &&
-            !guideGearOpen && manualRecordingFor == null && infoTarget == null && stationPickerFor == null && !searchOpen &&
+            !guideGearOpen && manualRecordingFor == null && infoTarget == null && stationPickerFor == null && sourcesFor == null && !searchOpen &&
             textPrompt == null && groupMenu == null && playlistMenu == null && !epgListsOpen
     ) { action ->
         lastKeyAt = System.currentTimeMillis()
@@ -2465,6 +2467,7 @@ private fun LiveTvGuideScreenBody(
                 target = target,
                 streamCount = ui.alternatives(target.channel.key).size,
                 onChooseStream = { menuTarget = null; stationPickerFor = target.channel },
+                onSources = { menuTarget = null; sourcesFor = target.channel },
                 channelName = guideChannelName(target.channel),
                 englishEvent = target.channel.key in presentation.eventLabels,
                 reminderSet = target.block?.program?.let { p -> user.reminders.any { it.channelKey == target.channel.key && it.startMs == p.startMs } } == true,
@@ -2593,6 +2596,23 @@ private fun LiveTvGuideScreenBody(
                 fixMatchFor = null
                 scope.launch { delay(60); runCatching { gridFocus.requestFocus() } }
             })
+        }
+        sourcesFor?.let { ch ->
+            GuideSources(
+                viewModel = viewModel,
+                channel = ch,
+                playingKey = playback.channelKey,
+                modifier = Modifier.align(Alignment.CenterEnd),
+                // The list stays open, so the next one is a press away when this one hangs as well.
+                onPick = { other ->
+                    if (other.key != playback.channelKey) viewModel.preview(other)
+                    if (!settings.showPreview) { sourcesFor = null; goFullscreen() }
+                },
+                onClose = {
+                    sourcesFor = null
+                    scope.launch { delay(60); runCatching { gridFocus.requestFocus() } }
+                }
+            )
         }
         // "Choose stream": the grouped station's copies; picking one plays that copy.
         stationPickerFor?.let { pickerChannel ->
@@ -4346,6 +4366,8 @@ private fun ChannelContextMenu(
     /** Copies grouped into this station (group duplicate channels); 2+ offers Choose stream. */
     streamCount: Int = 0,
     onChooseStream: () -> Unit = {},
+    /** The same station or game on other channels. */
+    onSources: () -> Unit = {},
     onSearch: () -> Unit,
     onRefresh: () -> Unit,
     onGuideDisplay: () -> Unit,
@@ -4367,6 +4389,7 @@ private fun ChannelContextMenu(
         if (short) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Opened on the channel itself: what one does with a channel, everything else behind "More".
             MenuItem(stringResource(R.string.channel_menu_full), Modifier.focusRequester(first), onWatch)
+            MenuItem(stringResource(R.string.channel_menu_sources), onClick = onSources)
             MenuItem(stringResource(if (isFavorite) R.string.channel_bar_unstar else R.string.channel_bar_star), onClick = onToggleFavorite)
             if (canReorder) MenuItem(stringResource(R.string.channel_bar_move)) { onReorder(false) }
             MenuItem(stringResource(R.string.channel_menu_hide), onClick = onHide)
@@ -4377,6 +4400,7 @@ private fun ChannelContextMenu(
         } else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item { MenuHeader(stringResource(R.string.channel_menu_watch_header), first = true) }
             item { MenuItem(stringResource(R.string.channel_menu_full), Modifier.focusRequester(first), onWatch) }
+            item { MenuItem(stringResource(R.string.channel_menu_sources), onClick = onSources) }
             item { MenuItem(stringResource(R.string.channel_menu_multi), onClick = { com.nuvio.tv.livetv.multiview.MultiviewQueue.addAndAnnounce(ch.key); onDismiss() }) }
             if (streamCount > 1) item { MenuItem(stringResource(R.string.channel_menu_streams, streamCount), onClick = onChooseStream) }
             // On now, with catch-up or a recording running: start it over (right under Watch).

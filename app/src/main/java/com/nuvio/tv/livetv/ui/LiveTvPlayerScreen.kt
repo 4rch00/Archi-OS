@@ -1131,6 +1131,11 @@ fun LiveTvPlayerScreen(
                         else -> Unit
                     }
                 }
+                // Holding OK while watching: where else this is on, for when the channel hangs. The
+                // options are there when there is nothing else, and always in the bar.
+                fun holdOk() {
+                    if (anyBackups) { bannerVisible = false; dialog = PlayerDialog.BACKUP_FLYOUT } else openGear()
+                }
                 if (isOk) {
                     if (e.type == KeyEventType.KeyDown) {
                         if (e.nativeKeyEvent.repeatCount == 0) {
@@ -1140,12 +1145,12 @@ fun LiveTvPlayerScreen(
                             okHoldJob?.cancel()
                             okHoldJob = scope.launch {
                                 delay(LONG_PRESS_MS)
-                                if (!longPressFired) { longPressFired = true; openGear() }
+                                if (!longPressFired) { longPressFired = true; holdOk() }
                             }
                         } else if (!longPressFired) {
                             okHoldJob?.cancel()
                             longPressFired = true
-                            openGear()
+                            holdOk()
                         }
                         return@onPreviewKeyEvent true
                     }
@@ -1155,7 +1160,7 @@ fun LiveTvPlayerScreen(
                         if (longPressFired || e.nativeKeyEvent.isCanceled) {
                             longPressFired = false
                         } else if (heldMs >= LONG_PRESS_MS) {
-                            openGear()
+                            holdOk()
                         } else when {
                             playback.error != null && (playback.reconnectAttempt > 8 || playingRecording) -> viewModel.playback.retry()
                             // OK while watching: the channel list over the picture.

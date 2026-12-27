@@ -47,4 +47,6 @@
     <string name="channel_menu_clear_recent">„Zuletzt gesehen“ leeren</string>
     <string name="channel_menu_move_several">Mehrere verschieben …</string>
     <string name="channel_menu_groups_hint">Ausgewählt: %1$d · OK: an- oder abwählen · ▶ verschieben · Zurück: abbrechen</string>
+    <string name="channel_menu_sources">Andere Quelle …</string>
+    <string name="channel_menu_no_sources">Für diesen Sender gibt es gerade keine andere Quelle</string>
 </resources>
