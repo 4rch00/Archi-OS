@@ -33,14 +33,21 @@ TABLES = [
 ]
 
 
+# Names that are the same in every language stand under "mul" only ("Lady Gaga").
+LABEL = 'FILTER(LANG(?{0})="de" || LANG(?{0})="mul")'
+
+
 def sparql(pattern, fame, year):
     if pattern == "SYMBOL":
-        body = f'?x wdt:P31 wd:Q11344; wdt:P246 ?a; wikibase:sitelinks ?n. ?x rdfs:label ?b. FILTER(LANG(?b)="de")'
+        body = f'?x wdt:P31 wd:Q11344; wdt:P246 ?a; wikibase:sitelinks ?n. ?x rdfs:label ?b. {LABEL.format("b")}'
+        extra = '(STR(?x) AS ?y) (LANG(?b) AS ?bl)'
     elif year:
-        body = f'{pattern} BIND(STR(YEAR(?d)) AS ?b) ?x wikibase:sitelinks ?n; rdfs:label ?a. FILTER(LANG(?a)="de")'
+        body = f'{pattern} BIND(STR(YEAR(?d)) AS ?b) ?x wikibase:sitelinks ?n; rdfs:label ?a. {LABEL.format("a")}'
+        extra = '(LANG(?a) AS ?al)'
     else:
-        body = f'{pattern} ?x wikibase:sitelinks ?n; rdfs:label ?a. FILTER(LANG(?a)="de") ?y rdfs:label ?b. FILTER(LANG(?b)="de")'
-    return PREFIX + f"SELECT ?x ?a ?b ?n WHERE {{ {body} FILTER(?n >= {fame}) }} LIMIT 6000"
+        body = f'{pattern} ?x wikibase:sitelinks ?n; rdfs:label ?a. {LABEL.format("a")} ?y rdfs:label ?b. {LABEL.format("b")}'
+        extra = '?y (LANG(?a) AS ?al) (LANG(?b) AS ?bl)'
+    return PREFIX + f"SELECT ?x ?a ?b ?n {extra} WHERE {{ {body} FILTER(?n >= {fame}) }} LIMIT 20000"
 
 
 def ask(query):
@@ -69,21 +76,40 @@ def clean(text):
     return text if text and not re.search(r"[;=\t%]|^Q\d+$", text) else None
 
 
-def facts(rows, year):
+BRITAIN = {"England", "Schottland", "Wales", "Nordirland"}
+
+
+def names(rows, thing, name, language):
+    """One name for everything: the German one before the one for all languages."""
+    best = {}
+    for row in rows:
+        key, text = row.get(thing, row[name])["value"], clean(row[name]["value"])
+        german = row.get(language, {}).get("value", "de") == "de"
+        if text and (key not in best or german):
+            best[key] = text
+    return best
+
+
+def facts(rows, year, football=False):
     """Only what has exactly one answer, and only names that stand for one thing."""
+    asked, given = names(rows, "x", "a", "al"), names(rows, "y", "b", "bl")
     answers, fame, things = defaultdict(set), {}, defaultdict(set)
     for row in rows:
-        a, b = clean(row["a"]["value"]), clean(row["b"]["value"])
+        x = row.get("x", row["a"])["value"]
+        a, b = asked.get(x), row["b"]["value"] if year else given.get(row.get("y", row["b"])["value"])
         if not a or not b:
             continue
-        answers[a].add(b)
-        things[a].add(row.get("x", {}).get("value", a))
+        # In football England plays on its own, everywhere else it is one country.
+        answers[a].add("Vereinigtes Königreich" if b in BRITAIN and not football else b)
+        things[a].add(x)
         fame[a] = max(fame.get(a, 0), int(float(row["n"]["value"])))
     found = []
     for a, bs in answers.items():
         # A film has a date for every country: the first one counts.
         b = min(bs) if year else next(iter(bs))
         if (len(bs) > 1 and not year) or len(things[a]) > 1 or len(a) > 40 or len(b) > 32:
+            continue
+        if re.search(r"verschiedene|unbekannt|anonym|diverse", b, re.I) or (year and not re.fullmatch(r"\d{3,4}", b)):
             continue
         # The answer must not stand in the question ("Stadt Luxemburg", "FC Barcelona").
         if b.lower() in a.lower() or a.lower() in b.lower():
@@ -114,7 +140,7 @@ def main(out, kept=None):
             else:
                 rows = ask(sparql(table[5], table[6], table[7]))
                 time.sleep(3)
-            found = facts(rows, table[7])
+            found = facts(rows, table[7], table[0] == "player_from")
             result += lines(table, found)
             total += len(found)
             print(f"{table[0]}: {len(found)} · {'; '.join(f'{a} = {b}' for a, b, _ in found[:4])}")
