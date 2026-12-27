@@ -610,7 +610,9 @@ class StreamRepositoryImpl @Inject constructor(
         ).firstOrNull() ?: result
     }
 
+    /** An add-on that answers again replaces its streams. Every plugin answers once, and all it found is shown, also what another one has too. */
     private fun mergeStreams(existing: List<Stream>, incoming: List<Stream>): List<Stream> {
+        if (incoming.any { it.pluginSourceName != null }) return existing + incoming
         val streamsByKey = LinkedHashMap<String, Stream>()
         existing.forEach { stream -> streamsByKey[stream.dedupKey()] = stream }
         incoming.forEach { stream -> streamsByKey[stream.dedupKey()] = stream }

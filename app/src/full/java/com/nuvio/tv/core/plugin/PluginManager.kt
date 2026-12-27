@@ -737,7 +737,6 @@ class PluginManager @Inject constructor(
         }.awaitAll()
         
         results.flatten()
-            .distinctBy { it.url }
             .take(MAX_RESULT_ITEMS)
     }
     
