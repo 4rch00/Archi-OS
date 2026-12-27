@@ -86,5 +86,5 @@
     <string name="channel_bar_record">Record</string>
     <string name="channel_bar_several">Select several…</string>
     <string name="channel_bar_chosen">Channels selected: %1$d</string>
-    <string name="channel_bar_picking_hint">Selected: %1$d · OK: select or unselect · ▶ move or favorite · Back: done</string>
+    <string name="channel_bar_picking_hint">Selected: %1$d · OK: select or unselect · ▶ move, favorite or hide · Back: done</string>
 </resources>

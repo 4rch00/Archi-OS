@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_menu_watch_header">Ansehen</string>
+    <string name="channel_menu_full">Im Vollbild ansehen</string>
+    <string name="channel_menu_multi">Zur Mehrfachansicht hinzufügen</string>
+    <string name="channel_menu_show_header">Diese Sendung</string>
+    <string name="channel_menu_info">Infos zur Sendung</string>
+    <string name="channel_menu_record_header">Aufnehmen</string>
+    <string name="channel_menu_series_new">Nur neue Folgen aufnehmen</string>
+    <string name="channel_menu_schedule">Aufnahme planen …</string>
+    <string name="channel_menu_fav_header">Favoriten und Gruppen</string>
+    <string name="channel_menu_unrecent">Aus „Zuletzt gesehen“ entfernen</string>
+    <string name="channel_menu_pick_fav">Favoriten in dieser Gruppe auswählen …</string>
+    <string name="channel_menu_ungroup">Aus dieser Gruppe entfernen</string>
+    <string name="channel_menu_copy">In eine Gruppe kopieren …</string>
+    <string name="channel_menu_copy_many">Mehrere in eine Gruppe kopieren …</string>
+    <string name="channel_menu_uncopy">Kopie aus dieser Gruppe entfernen</string>
+    <string name="channel_menu_edit_header">Sender bearbeiten</string>
+    <string name="channel_menu_rename">Sender umbenennen …</string>
+    <string name="channel_menu_renumber">Sendernummer ändern …</string>
+    <string name="channel_menu_epg">TV-Programm zuordnen …</string>
+    <string name="channel_menu_logo">Logo ändern …</string>
+    <string name="channel_menu_hide_header">Ausblenden und ordnen</string>
+    <string name="channel_menu_hide">Sender ausblenden</string>
+    <string name="channel_menu_visibility">Sender ein- und ausblenden …</string>
+    <string name="channel_menu_guide_header">Programm</string>
+    <string name="channel_menu_refresh">Listen und Programm aktualisieren</string>
+    <string name="channel_menu_display">Ansicht anpassen (Infos, Vorschau) …</string>
+    <string name="channel_menu_settings">Live-TV-Einstellungen …</string>
+    <string name="channel_menu_hide_several">Diese Sender ausblenden</string>
+    <string name="channel_menu_more">Mehr …</string>
+    <string name="channel_menu_streams">Stream wählen · %1$d Streams</string>
+    <string name="channel_menu_archive">Aus dem Archiv abspielen: %1$s</string>
+    <string name="channel_menu_find">„%1$s“ in Archi OS suchen</string>
+    <string name="channel_menu_remind">Erinnern</string>
+    <string name="channel_menu_unremind">Erinnerung löschen</string>
+    <string name="channel_menu_hide_group">Gruppe „%1$s“ ausblenden</string>
+</resources>

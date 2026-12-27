@@ -85,5 +85,5 @@
     <string name="channel_bar_record">Aufnehmen</string>
     <string name="channel_bar_several">Mehrere auswählen …</string>
     <string name="channel_bar_chosen">Ausgewählte Sender: %1$d</string>
-    <string name="channel_bar_picking_hint">Ausgewählt: %1$d · OK: an- oder abwählen · ▶ verschieben oder Favorit · Zurück: fertig</string>
+    <string name="channel_bar_picking_hint">Ausgewählt: %1$d · OK: an- oder abwählen · ▶ verschieben, Favorit oder ausblenden · Zurück: fertig</string>
 </resources>

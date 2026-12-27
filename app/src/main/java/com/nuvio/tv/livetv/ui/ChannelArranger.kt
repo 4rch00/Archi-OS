@@ -134,27 +134,28 @@ internal fun arrangerHint(arranger: ChannelArranger): String =
     if (arranger.carrying) stringResource(R.string.channel_bar_moving_hint)
     else stringResource(R.string.channel_bar_picking_hint, arranger.picked.size)
 
-/** The ticked channels: move them, or star / unstar them all. */
+/** The ticked channels: move, star, unstar or hide them all. */
 @Composable
 internal fun ArrangerDialog(
     arranger: ChannelArranger,
-    onFavorites: (channels: List<LiveChannel>, add: Boolean) -> Unit
+    onFavorites: (channels: List<LiveChannel>, add: Boolean) -> Unit,
+    onHide: (channels: List<LiveChannel>) -> Unit
 ) {
     if (!arranger.asking) return
     val first = remember { FocusRequester() }
-    fun star(add: Boolean) {
-        val chosen = arranger.picked.ifEmpty { setOfNotNull(arranger.leadKey) }
-        val channels = arranger.list.filter { it.key in chosen }
+    fun chosen(): List<LiveChannel> {
+        val keys = arranger.picked.ifEmpty { setOfNotNull(arranger.leadKey) }
         arranger.asking = false
-        onFavorites(channels, add)
+        return arranger.list.filter { it.key in keys }
     }
     LiveDialog(onDismiss = { arranger.asking = false }, width = 460.dp) {
         LiveText(stringResource(R.string.channel_bar_chosen, arranger.picked.size.coerceAtLeast(1)), size = 20.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MenuItem(stringResource(R.string.channel_bar_move), Modifier.focusRequester(first)) { arranger.carry() }
-            MenuItem(stringResource(R.string.channel_bar_star)) { star(true) }
-            MenuItem(stringResource(R.string.channel_bar_unstar)) { star(false) }
+            MenuItem(stringResource(R.string.channel_bar_star)) { onFavorites(chosen(), true) }
+            MenuItem(stringResource(R.string.channel_bar_unstar)) { onFavorites(chosen(), false) }
+            MenuItem(stringResource(R.string.channel_menu_hide_several)) { onHide(chosen()) }
             MenuItem(stringResource(R.string.action_close)) { arranger.asking = false }
         }
     }

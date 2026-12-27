@@ -141,7 +141,8 @@ private enum class GuideColumn { CHANNEL, PROGRAM }
 /** What the cursor currently sits on in a channel row. */
 private data class GuideBlock(val startMs: Long, val stopMs: Long, val program: EpgProgram?)
 
-private data class MenuTarget(val channel: LiveChannel, val block: GuideBlock?)
+/** [onName]: the menu was opened on the channel itself, not on one of its shows. */
+private data class MenuTarget(val channel: LiveChannel, val block: GuideBlock?, val onName: Boolean = false)
 
 private fun EpgProgram.titleForGuide(englishEvent: Boolean): String =
     if (englishEvent) preferredEnglishEventTitle() ?: title else title
@@ -1907,7 +1908,7 @@ private fun LiveTvGuideScreenBody(
                                 if (isOk) {
                                     fun openMenu() {
                                         longPressFired = true
-                                        focusedChannel?.let { menuOnInfo = false; menuTarget = MenuTarget(it, focusedBlock) }
+                                        focusedChannel?.let { menuOnInfo = false; menuTarget = MenuTarget(it, focusedBlock, onName = nameFocus) }
                                     }
                                     if (event.type == KeyEventType.KeyDown) {
                                         if (event.nativeKeyEvent.repeatCount == 0) {
@@ -2012,7 +2013,7 @@ private fun LiveTvGuideScreenBody(
                                     event.key == Key.MediaFastForward -> { repeat(4) { moveRight() }; true }
                                     event.key == Key.MediaRewind -> { repeat(4) { moveLeft(held = true) }; true }
                                     event.key == Key.Menu || event.key == Key.Info -> {
-                                        focusedChannel?.let { menuOnInfo = false; menuTarget = MenuTarget(it, focusedBlock) }
+                                        focusedChannel?.let { menuOnInfo = false; menuTarget = MenuTarget(it, focusedBlock, onName = nameFocus) }
                                         true
                                     }
                                             event.key == Key.Search -> { searchOpen = true; true }
@@ -2345,12 +2346,15 @@ private fun LiveTvGuideScreenBody(
                 arrangerHint(arranger).split(" · ").forEach { LiveText(it, color = NuvioTheme.colors.TextSecondary, size = 13.sp) }
             }
         }
-        ArrangerDialog(arranger) { chosen, add ->
-            val lead = arranger.leadKey
-            viewModel.setFavorites(chosen, add)
-            row = ui.channels.indexOfFirst { it.key == ui.rowKey(lead) }.coerceAtLeast(0)
+        fun arranged() {
+            row = ui.channels.indexOfFirst { it.key == ui.rowKey(arranger.leadKey) }.coerceAtLeast(0)
             arranger.stop()
         }
+        ArrangerDialog(
+            arranger,
+            onFavorites = { chosen, add -> viewModel.setFavorites(chosen, add); arranged() },
+            onHide = { chosen -> viewModel.hideChannels(chosen); arranged() }
+        )
         LaunchedEffect(arranger.asking) {
             if (!arranger.asking && arranger.list.isNotEmpty()) { delay(60); runCatching { gridFocus.requestFocus() } }
         }
@@ -4383,6 +4387,7 @@ private fun ChannelContextMenu(
 ) {
     val first = remember { FocusRequester() }
     val infoItem = remember { FocusRequester() }
+    var short by remember(target) { mutableStateOf(target.onName) }
     val ch = target.channel
     val program = target.block?.program
     val generated = program?.channelNameSchedule != null
@@ -4393,65 +4398,75 @@ private fun ChannelContextMenu(
         LiveText(if (ch.number > 0) "${ch.number}  $channelName" else channelName, size = 20.sp, weight = FontWeight.Bold)
         LiveText(ch.group, color = NuvioTheme.colors.TextSecondary, size = 13.sp)
         Spacer(Modifier.height(14.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item { MenuHeader("Watch", first = true) }
-            item { MenuItem("Watch full screen", Modifier.focusRequester(first), onWatch) }
-            item { MenuItem("Add to Multiview", onClick = { com.nuvio.tv.livetv.multiview.MultiviewQueue.addAndAnnounce(ch.key); onDismiss() }) }
-            if (streamCount > 1) item { MenuItem("Choose stream · $streamCount streams", onClick = onChooseStream) }
+        if (short) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Opened on the channel itself: what one does with a channel, everything else behind "More".
+            MenuItem(stringResource(R.string.channel_menu_full), Modifier.focusRequester(first), onWatch)
+            MenuItem(stringResource(if (isFavorite) R.string.channel_bar_unstar else R.string.channel_bar_star), onClick = onToggleFavorite)
+            if (canReorder) MenuItem(stringResource(R.string.channel_bar_move)) { onReorder(false) }
+            MenuItem(stringResource(R.string.channel_menu_hide), onClick = onHide)
+            if (canReorder) MenuItem(stringResource(R.string.channel_bar_several)) { onReorder(true) }
+            MenuItem(stringResource(R.string.channel_menu_visibility), onClick = onManageVisibility)
+            if (streamCount > 1) MenuItem(stringResource(R.string.channel_menu_streams, streamCount), onClick = onChooseStream)
+            MenuItem(stringResource(R.string.channel_menu_more)) { short = false }
+        } else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            item { MenuHeader(stringResource(R.string.channel_menu_watch_header), first = true) }
+            item { MenuItem(stringResource(R.string.channel_menu_full), Modifier.focusRequester(first), onWatch) }
+            item { MenuItem(stringResource(R.string.channel_menu_multi), onClick = { com.nuvio.tv.livetv.multiview.MultiviewQueue.addAndAnnounce(ch.key); onDismiss() }) }
+            if (streamCount > 1) item { MenuItem(stringResource(R.string.channel_menu_streams, streamCount), onClick = onChooseStream) }
             // On now, with catch-up or a recording running: start it over (right under Watch).
             if (!generated && canRestart && (program == null || (now >= program.startMs && now < program.stopMs))) item {
                 MenuItem(restartLabel, onClick = onRestart)
             }
-            if (canCatchup) item { MenuItem("Play from archive: ${titleMarks(program!!.titleForGuide(englishEvent)).title}", onClick = { onCatchup(program!!) }) }
+            if (canCatchup) item { MenuItem(stringResource(R.string.channel_menu_archive, titleMarks(program!!.titleForGuide(englishEvent)).title), onClick = { onCatchup(program!!) }) }
             if (program != null || streamProgram != null) {
-                item { MenuHeader("This show") }
-                if (program != null) item { MenuItem("Program info", Modifier.focusRequester(infoItem), onClick = onProgramInfo) }
+                item { MenuHeader(stringResource(R.string.channel_menu_show_header)) }
+                if (program != null) item { MenuItem(stringResource(R.string.channel_menu_info), Modifier.focusRequester(infoItem), onClick = onProgramInfo) }
                 if (bell != null) item { MenuItem(bell.label, onClick = { bell.toggle(); onDismiss() }) }
                 if (streamProgram != null) {
-                    item { MenuItem("Find & stream \"${titleMarks(streamProgram.titleForGuide(englishEvent)).title}\" in Nuvio", onClick = { onFindInNuvio(streamProgram) }) }
+                    item { MenuItem(stringResource(R.string.channel_menu_find, titleMarks(streamProgram.titleForGuide(englishEvent)).title), onClick = { onFindInNuvio(streamProgram) }) }
                     // Wrong poster, or Find & stream opens a different title with the same name: pick the right one.
                     if (onFixMatch != null) item { MenuItem(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_od_fix_match), onClick = { onFixMatch(streamProgram) }) }
                 }
                 // Upcoming show: Remind me (or Cancel reminder), right in the long-press menu.
                 if (!generated && program != null && program.startMs > now) item {
-                    MenuItem(if (reminderSet) "Cancel reminder" else "Remind me", onClick = { onRemind(program) })
+                    MenuItem(if (reminderSet) stringResource(R.string.channel_menu_unremind) else stringResource(R.string.channel_menu_remind), onClick = { onRemind(program) })
                 }
             }
-            item { MenuHeader("Record") }
+            item { MenuHeader(stringResource(R.string.channel_menu_record_header)) }
             if (program != null && recordLabel != null) item { MenuItem(recordLabel, onClick = { onRecord(program) }) }
             if (program != null && seriesLabel != null) item { MenuItem(seriesLabel, onClick = { onSeries(program) }) }
-            if (program != null && seriesLabel == "Record series") item { MenuItem("Record new episodes only", onClick = { onSeriesNew(program) }) }
-            item { MenuItem("Schedule a recording…", onClick = onScheduleRecording) }
-            item { MenuHeader("Favorites & groups") }
+            if (program != null && seriesLabel == "Record series") item { MenuItem(stringResource(R.string.channel_menu_series_new), onClick = { onSeriesNew(program) }) }
+            item { MenuItem(stringResource(R.string.channel_menu_schedule), onClick = onScheduleRecording) }
+            item { MenuHeader(stringResource(R.string.channel_menu_fav_header)) }
             if (canReorder) {
                 item { MenuItem(stringResource(R.string.channel_bar_move), onClick = { onReorder(false) }) }
                 item { MenuItem(stringResource(R.string.channel_bar_several), onClick = { onReorder(true) }) }
             }
-            if (inRecentGroup) item { MenuItem("Remove from recently watched", onClick = onRemoveRecent) }
-            item { MenuItem(if (isFavorite) "Remove from favorites" else "Add to favorites", onClick = onToggleFavorite) }
-            if (!inFavoritesGroup) item { MenuItem("Pick favorites in this group…", onClick = onPickFavorites) }
+            if (inRecentGroup) item { MenuItem(stringResource(R.string.channel_menu_unrecent), onClick = onRemoveRecent) }
+            item { MenuItem(stringResource(if (isFavorite) R.string.channel_bar_unstar else R.string.channel_bar_star), onClick = onToggleFavorite) }
+            if (!inFavoritesGroup) item { MenuItem(stringResource(R.string.channel_menu_pick_fav), onClick = onPickFavorites) }
             if (customGroupId != null) {
-                item { MenuItem("Remove from this group", onClick = { onRemoveFromGroup(customGroupId) }) }
+                item { MenuItem(stringResource(R.string.channel_menu_ungroup), onClick = { onRemoveFromGroup(customGroupId) }) }
             }
-            item { MenuItem("Copy to group…", onClick = onCopy) }
-            item { MenuItem("Copy several to group…", onClick = onCopyMany) }
-            if (isCopyHere) item { MenuItem("Remove copy from this group", onClick = onRemoveCopy) }
-            item { MenuHeader("Edit channel") }
-            item { MenuItem("Rename channel…", onClick = onRename) }
-            item { MenuItem("Change channel number…", onClick = onRenumber) }
-            item { MenuItem("Assign EPG…", onClick = onChangeEpg) }
-            item { MenuItem("Change logo…", onClick = onChangeLogo) }
-            item { MenuHeader("Hide & arrange") }
-            item { MenuItem("Hide channel", onClick = onHide) }
-            item { MenuItem("Hide group \"${ch.group}\"", onClick = onHideGroup) }
-            item { MenuItem("Manage visibility…", onClick = onManageVisibility) }
-            item { MenuHeader("Guide") }
-            item { MenuItem("Update playlists & EPG", onClick = onRefresh) }
-            item { MenuItem("Guide display (info panel, preview)…", onClick = onGuideDisplay) }
-            item { MenuItem("Live TV settings…", onClick = onSettings) }
+            item { MenuItem(stringResource(R.string.channel_menu_copy), onClick = onCopy) }
+            item { MenuItem(stringResource(R.string.channel_menu_copy_many), onClick = onCopyMany) }
+            if (isCopyHere) item { MenuItem(stringResource(R.string.channel_menu_uncopy), onClick = onRemoveCopy) }
+            item { MenuHeader(stringResource(R.string.channel_menu_edit_header)) }
+            item { MenuItem(stringResource(R.string.channel_menu_rename), onClick = onRename) }
+            item { MenuItem(stringResource(R.string.channel_menu_renumber), onClick = onRenumber) }
+            item { MenuItem(stringResource(R.string.channel_menu_epg), onClick = onChangeEpg) }
+            item { MenuItem(stringResource(R.string.channel_menu_logo), onClick = onChangeLogo) }
+            item { MenuHeader(stringResource(R.string.channel_menu_hide_header)) }
+            item { MenuItem(stringResource(R.string.channel_menu_hide), onClick = onHide) }
+            item { MenuItem(stringResource(R.string.channel_menu_hide_group, ch.group), onClick = onHideGroup) }
+            item { MenuItem(stringResource(R.string.channel_menu_visibility), onClick = onManageVisibility) }
+            item { MenuHeader(stringResource(R.string.channel_menu_guide_header)) }
+            item { MenuItem(stringResource(R.string.channel_menu_refresh), onClick = onRefresh) }
+            item { MenuItem(stringResource(R.string.channel_menu_display), onClick = onGuideDisplay) }
+            item { MenuItem(stringResource(R.string.channel_menu_settings), onClick = onSettings) }
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(short) {
         delay(60)
         val onInfo = focusProgramInfo && program != null
         runCatching { (if (onInfo) infoItem else first).requestFocus() }.onFailure { runCatching { first.requestFocus() } }

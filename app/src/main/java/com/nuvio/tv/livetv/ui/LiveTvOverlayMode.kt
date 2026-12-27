@@ -664,10 +664,11 @@ private fun OverlayModeContent(
         }
         LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
     }
-    ArrangerDialog(arranger) { chosen, add ->
-        viewModel.setFavorites(chosen, add)
-        stopMoving(save = false)
-    }
+    ArrangerDialog(
+        arranger,
+        onFavorites = { chosen, add -> viewModel.setFavorites(chosen, add); stopMoving(save = false) },
+        onHide = { chosen -> viewModel.hideChannels(chosen); stopMoving(save = false) }
+    )
     LaunchedEffect(channelMenu, arranger.asking) {
         if (channelMenu == null && !arranger.asking) {
             delay(60)

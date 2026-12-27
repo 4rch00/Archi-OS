@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_menu_watch_header">Watch</string>
+    <string name="channel_menu_full">Watch full screen</string>
+    <string name="channel_menu_multi">Add to Multiview</string>
+    <string name="channel_menu_show_header">This show</string>
+    <string name="channel_menu_info">Program info</string>
+    <string name="channel_menu_record_header">Record</string>
+    <string name="channel_menu_series_new">Record new episodes only</string>
+    <string name="channel_menu_schedule">Schedule a recording…</string>
+    <string name="channel_menu_fav_header">Favorites &amp; groups</string>
+    <string name="channel_menu_unrecent">Remove from recently watched</string>
+    <string name="channel_menu_pick_fav">Pick favorites in this group…</string>
+    <string name="channel_menu_ungroup">Remove from this group</string>
+    <string name="channel_menu_copy">Copy to group…</string>
+    <string name="channel_menu_copy_many">Copy several to group…</string>
+    <string name="channel_menu_uncopy">Remove copy from this group</string>
+    <string name="channel_menu_edit_header">Edit channel</string>
+    <string name="channel_menu_rename">Rename channel…</string>
+    <string name="channel_menu_renumber">Change channel number…</string>
+    <string name="channel_menu_epg">Choose TV guide…</string>
+    <string name="channel_menu_logo">Change logo…</string>
+    <string name="channel_menu_hide_header">Hide &amp; arrange</string>
+    <string name="channel_menu_hide">Hide channel</string>
+    <string name="channel_menu_visibility">Show or hide channels…</string>
+    <string name="channel_menu_guide_header">Guide</string>
+    <string name="channel_menu_refresh">Update playlists &amp; TV guide</string>
+    <string name="channel_menu_display">Guide display (info, preview)…</string>
+    <string name="channel_menu_settings">Live TV settings…</string>
+    <string name="channel_menu_hide_several">Hide these channels</string>
+    <string name="channel_menu_more">More…</string>
+    <string name="channel_menu_streams">Choose stream · %1$d streams</string>
+    <string name="channel_menu_archive">Play from archive: %1$s</string>
+    <string name="channel_menu_find">Find &amp; stream “%1$s” in Archi OS</string>
+    <string name="channel_menu_remind">Remind me</string>
+    <string name="channel_menu_unremind">Cancel reminder</string>
+    <string name="channel_menu_hide_group">Hide group “%1$s”</string>
+</resources>

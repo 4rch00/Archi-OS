@@ -1318,6 +1318,7 @@ class LiveTvViewModel @Inject constructor(
         prefs.setFavoritesIn(inList.map { aliasFor(it) ?: it.key }, translatedChosen)
     }
     fun hideChannel(channel: LiveChannel) = viewModelScope.launch { prefs.setChannelHidden(channel.key, true) }
+    fun hideChannels(channels: List<LiveChannel>) = viewModelScope.launch { prefs.updateHiddenChannels(show = emptySet(), hide = channels.map { it.key }.toSet()) }
     fun hideGroup(groupId: String) = viewModelScope.launch {
         // Favorites, Recently watched and All channels are switched off in the settings rather
         // than hidden like a playlist group (hiding them that way did nothing).
