@@ -209,6 +209,21 @@ class LiveTvPreviewTest {
     }
 
     @Test
+    fun plugins() = draw("plugins", 1100, 420) {
+        androidx.compose.foundation.layout.Column {
+            com.nuvio.app.features.settings.SettingsGroup(isTablet = true) {
+                listOf("First Source" to true, "Second Source" to true, "Third Source with a rather long name" to false).forEachIndexed { index, (name, on) ->
+                    if (index > 0) com.nuvio.app.features.settings.SettingsGroupDivider(isTablet = true)
+                    com.nuvio.app.features.plugins.PluginRow(
+                        com.nuvio.app.features.plugins.PluginScraper(name, "https://example.com/manifest.json", name, "", "1.1.0", "a.js", listOf("movie", "tv"), on, true, hasSettings = index == 1, code = ""),
+                        testing = false, results = null, onTest = {}, onSettings = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun favoritesEditor() = draw("favorites-editor") {
         IptvFavoritesDialog(channels, listOf("German", "Sports"), emptyMap(), channels.take(6), {}, {})
     }

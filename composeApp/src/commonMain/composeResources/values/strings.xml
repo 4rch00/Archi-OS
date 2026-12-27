@@ -2386,7 +2386,7 @@
     <string name="plugins_badge_repos">%1$d repos</string>
     <string name="plugins_button_install_repo">Install Plugin Repository</string>
     <string name="plugins_button_installing">Installing…</string>
-    <string name="plugins_button_test_provider">Test Provider</string>
+    <string name="plugins_button_test_provider">Test</string>
     <string name="plugins_button_testing">Testing…</string>
     <string name="plugins_cd_delete_repo">Delete plugin repository</string>
     <string name="plugins_cd_refresh_repo">Refresh plugin repository</string>

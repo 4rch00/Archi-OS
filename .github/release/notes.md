@@ -28,6 +28,7 @@ Quieter, tidier, and everyone keeps their own place. This version cleans up the 
 ### Look
 - **Six clocks to choose from**, on Windows and now on the TV too (Settings, Appearance).
 - The page where you choose your profile is black and grey like everything else.
+- **Add-ons and plugins** are slim rows on Windows and the phone, laid out like on the TV.
 - Settings are smaller and clearer, and hundreds of German texts read the way people talk.
 - **Alucard** greets you in the installer and when you sign in, sits beside the clock on the TV, and sleeps where there is nothing to see.
 
