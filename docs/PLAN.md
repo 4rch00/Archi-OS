@@ -47,6 +47,12 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Bau auf GitHub: Bausteine fest angepinnt
 - [ ] Herkunftsnachweis für jede Version
 
+### Sport
+- [x] Ein Klick zeigt die Sender (TV), halten spielt im Fenster
+- [x] Deutsche Sender auch an der Gruppe erkennen (DE | SPORT, SPORT DE) und zuerst zeigen
+- [x] Unpassende Sender raus: Städtenamen, Filmkanäle, andere Begegnungen
+- [ ] Mit echten Senderlisten am TV gegenprüfen
+
 ### Filme und Bibliothek
 - [x] Eigene Playlists am PC und Handy: anlegen, „Zur Playlist“, mehrere markieren und verschieben, nächster oder zufälliger Titel, pro Profil, Zufallsrad füllt eine Liste
 - [ ] Playlists: am TV, auf der Startseite, von selbst weiterspielen, teilen

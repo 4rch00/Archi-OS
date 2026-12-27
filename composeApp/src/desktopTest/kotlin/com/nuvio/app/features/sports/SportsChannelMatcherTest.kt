@@ -136,6 +136,37 @@ class SportsChannelMatcherTest {
     }
 
     @Test
+    fun channelsThatHaveNothingToDoWithTheGameStayOut() {
+        val now = System.currentTimeMillis()
+        val event = SportsEvent(
+            id = "de-1", leagueName = "German DFB Pokal", sport = "Soccer", title = "Union Berlin vs Paris Saint-Germain",
+            homeTeam = "Union Berlin", awayTeam = "Paris Saint-Germain", timestamp = Instant.ofEpochMilli(now - 30 * 60_000).toString(), state = "in",
+        )
+        val channels = listOf(
+            channel("TV Berlin", "DE | REGIONAL", 1), channel("Paris Premiere", "FR | CINEMA", 2), channel("RTL", "GERMANY", 3), channel("Film Kanal", "DE | KINO", 4),
+            channel("Sky Sport 1", "DE | SPORT", 5), channel("Sky Sport 2", "DE | SPORT", 6), channel("ARD", "DE | ALLGEMEIN", 7),
+        )
+        fun show(title: String, text: String = "") = listOf(EpgProgram(now - 60 * 60_000, now + 60 * 60_000, title, text))
+        val programs = mapOf(
+            "RTL" to show("Punkt 12", "Ein Paar zieht von Berlin nach Paris"),
+            "Film Kanal" to show("Midnight in Paris"),
+            "Sky Sport 1" to show("DFB Pokal: Union Berlin - Paris Saint-Germain"),
+            "Sky Sport 2" to show("DFB Pokal: Mainz - Freiburg"),
+            "ARD" to show("DFB-Pokal live", "Union Berlin gegen Paris Saint-Germain"),
+        )
+        assertEquals(listOf("ARD", "Sky Sport 1"), matchSportsChannels(event, channels, programs, now, 10).map { it.name }.sorted())
+    }
+
+    @Test
+    fun germanGroupsMakeGermanChannels() {
+        listOf("DE | SPORT", "DE SPORT", "SPORT DE", "|DE| SPORT VIP", "Germany Sports", "[DE] Sky", "DE-SPORT", "VIP DE HD").forEach { group ->
+            assertEquals(SportsLanguage.GERMAN, SportsLanguage.of(channel("Sky Sport 1 HD", group)), group)
+        }
+        assertEquals(SportsLanguage.ENGLISH, SportsLanguage.of(channel("Sky Sports 1", "UK | SPORT")))
+        assertEquals(SportsLanguage.ENGLISH, SportsLanguage.of(channel("UK: Sky Sports 1", "DE | SPORT")))
+    }
+
+    @Test
     fun emptyPlaylistMatchesNothing() {
         val event = SportsEvent(id = "x", title = "A vs B", homeTeam = "A", awayTeam = "B")
         assertTrue(matchSportsChannels(event, emptyList()).isEmpty())

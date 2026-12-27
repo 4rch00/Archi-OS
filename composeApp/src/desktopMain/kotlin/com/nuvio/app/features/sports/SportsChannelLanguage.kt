@@ -32,6 +32,7 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
         private val Back = Regex("""[\s|(\[]([A-Z]{2,3})[)\]]?\s*$""")
         private val Quality = Regex("""^\s*[(\[]?(4K|UHD|FHD|HD|SD)[)\]]?\s*[:|\-]\s*""", RegexOption.IGNORE_CASE)
         private val Parts = Regex("""[|:\[\]()•·/–-]""")
+        private val AlsoWords = setOf("AT", "IT", "US", "ES", "CA", "LAT", "POR", "EN", "CH", "AR", "BR", "TR")
         private val Words = Regex("""[^\p{L}]+""")
 
         // Asked again on every update, always about the same few hundred channels.
@@ -60,7 +61,11 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
         private fun country(text: String): SportsLanguage? =
             worded(text) ?: flag(text)
                 ?: text.split(Parts).firstNotNullOfOrNull { part -> part.trim().takeIf { it.length in 2..5 }?.let(::mark) }
-                ?: text.trim().substringBefore(' ').takeIf { it.length in 2..3 && it == it.uppercase() }?.let(::mark)
+                ?: text.split(Words).filter { it.isNotEmpty() }.let { all ->
+                    // "DE SPORT" at the start; further on ("SPORT DE", "VIP DE HD") only what isn't also an ordinary word.
+                    all.firstOrNull()?.takeIf { it.length in 2..3 && it == it.uppercase() }?.let(::mark)
+                        ?: all.firstNotNullOfOrNull { part -> part.takeIf { it.length in 2..3 && it == it.uppercase() && it !in AlsoWords }?.let(::mark) }
+                }
 
         /** A flag is two special letters: the country's code. */
         private fun flag(text: String): SportsLanguage? {

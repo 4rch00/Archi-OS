@@ -27,6 +27,11 @@ The big screen shows the game, everybody's phone is the controller. On phones al
 - **Vollmond über Archidorf:** secret roles, vampires at night and a village looking for them by day.
 - **Ein Wort zu viel:** everyone knows the secret word but one.
 
+### Sports
+- **One press on a game shows its channels** on the TV; holding it plays the game in the window. It can be turned round in the Sports settings.
+- **German channels are recognised by their group,** too ("DE | SPORT", "SPORT DE", "AT ..."), and come first when your device speaks German.
+- **Channels that have nothing to do with the game stay out:** a city in a film title or a film channel named like an American network no longer counts, and a channel whose guide names another game is left out.
+
 ### TV and Live TV
 - **Live TV, Sports, Calendar and the menu speak German** when your device does; before, many texts were only in English.
 - **When a channel does not play, the screen says why:** no internet, the account is in use elsewhere, the channel is gone, or the provider has a problem.

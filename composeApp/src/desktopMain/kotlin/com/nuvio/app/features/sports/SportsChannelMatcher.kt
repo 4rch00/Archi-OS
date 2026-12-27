@@ -42,38 +42,38 @@ internal fun matchSportsChannels(
     val otherTags = SportsChannelRegions.flatMap { it.second }.toSet() - regionTags.toSet()
 
     val automatic = channels.asSequence().filterNot { it.key in blocked || it.key == picked?.key }.mapNotNull { channel ->
-        val channelHaystack = normalise("${channel.name} ${channel.group}")
-        // The EPG only describes what is on now: only trust it for a live game.
-        val epgHaystack = if (event.isLive) {
-            normalise(
-                programs[channel.key].orEmpty()
-                    .filter { it.isLive(now) }
-                    .joinToString(" ") { "${it.title} ${it.description.orEmpty()}" },
-            )
-        } else {
-            ""
-        }
-        // "Man City vs Everton" is a channel for one certain game: another one than Everton's today.
         val nameOnly = normalise(channel.name)
+        // The EPG only describes what is on now: only trust it for a live game.
+        val onNow = if (event.isLive) programs[channel.key].orEmpty().filter { it.isLive(now) } else emptyList()
+        val title = if (onNow.isEmpty()) "" else normalise(onNow.joinToString(" ") { it.title })
+        val listing = if (onNow.isEmpty()) "" else normalise(onNow.joinToString(" ") { "${it.title} ${it.description.orEmpty()}" })
+        // "Man City vs Everton" is a channel for one certain game: another one than Everton's today.
         val bothInName = named(nameOnly, homeTerms) && named(nameOnly, awayTerms)
         if (isOneGame(channel.name) && homeTerms.isNotEmpty() && awayTerms.isNotEmpty() && !bothInName) return@mapNotNull null
+        val sports = showsSports(channel)
+        val leagueOnNow = leagueTerms.any { title.hasTerm(it) }
+        val teamInName = teamTerms.count { nameOnly.isWord(it) }
+        val teamInTitle = teamTerms.count { title.isWord(it) }
+        // "From Berlin to Paris" in a description is no game of Union Berlin.
+        val bothInListing = named(listing, homeTerms) && named(listing, awayTerms) && (sports || leagueOnNow || teamInTitle > 0)
+        // The guide says which game is on, and it is another one.
+        if (!bothInListing && teamInTitle == 0 && !bothInName && onNow.any { isOtherGame(it.title) }) return@mapNotNull null
         var score = 0
         // Both teams together say more than any other sign.
         if (bothInName) score += 40
-        if (named(epgHaystack, homeTerms) && named(epgHaystack, awayTerms)) score += 30
-        teamTerms.forEach { term ->
-            if (channelHaystack.hasTerm(term)) score += 3
-            if (epgHaystack.hasTerm(term)) score += 5
-        }
+        if (bothInListing) score += 30
+        // One name alone is often only a city: "TV Berlin", a film in Paris. It needs a sports channel or the competition.
+        if (bothInName || sports) score += 3 * teamInName
+        if (bothInListing || sports || leagueOnNow) score += 5 * teamInTitle
         leagueTerms.forEach { term ->
             // The league itself says more than a network that also shows other things.
             val league = if (term in leagueKey) 2 else 1
-            if (channelHaystack.hasTerm(term)) score += league
-            if (epgHaystack.hasTerm(term)) score += league + 1
+            if (sports && normalise("${channel.name} ${channel.group}").hasTerm(term)) score += league
+            if (title.hasTerm(term)) score += league + 1
         }
         if (score == 0) return@mapNotNull null
         // Of two channels that both name a team, the German one is started.
-        if ((named(nameOnly, homeTerms + awayTerms) || named(epgHaystack, homeTerms + awayTerms)) &&
+        if ((named(nameOnly, homeTerms + awayTerms) || named(title, homeTerms + awayTerms)) &&
             SportsLanguage.of(channel) == SportsLanguage.GERMAN
         ) score += 25
         // Settings: preferred channel groups go to the top; the chosen region's
@@ -100,6 +100,31 @@ private val OneGame = Regex("""\S\s+(vs?\.?|@)\s+\S""", RegexOption.IGNORE_CASE)
 
 /** Whether a channel's name is a pairing ("A vs B", "A v B", "A @ B"). */
 internal fun isOneGame(name: String): Boolean = OneGame.containsMatchIn(name)
+
+/** "Bayern gegen Dortmund", "Arsenal vs Chelsea", "Bundesliga: Köln - Mainz". */
+private val Pairing = Regex("""\S\s+(vs?\.?|@|gegen)\s+\S|:\s*\S.*\S\s+[-–]\s+\S""", RegexOption.IGNORE_CASE)
+private val AllGames = Regex("konferenz|alle spiele|alle tore|goal ?rush|red ?zone|multi", RegexOption.IGNORE_CASE)
+
+private fun isOtherGame(title: String): Boolean = Pairing.containsMatchIn(title) && !AllGames.containsMatchIn(title)
+
+private fun String.isWord(term: String): Boolean = " $this ".contains(" $term ")
+
+private val sportsMarks = listOf(
+    "sport", "deportes", "espn", "dazn", "bein", "golf", "nba", "nfl", "mlb", "nhl", "tsn", "ufc", "wwe", "aew", "fight", "boxing", "soccer", "football", "fussball",
+    "bundesliga", "premier league", "laliga", "la liga", "serie a", "ligue 1", "champions league", "formula", "motogp", "racing", "tennis", "cricket", "rugby", "hockey", "arena", "live event", "ppv",
+)
+
+/** Its name or group says that it shows sports. */
+internal fun showsSports(channel: LiveChannel): Boolean = normalise("${channel.name} ${channel.group}").let { text -> sportsMarks.any { it in text } }
+
+/** In a competition's name these say nothing: "German Cup" is not on every channel of the group "Germany". */
+private val leagueStopWords = setOf(
+    "german", "germany", "english", "england", "spanish", "spain", "french", "france", "italian", "italy", "austrian", "austria", "swiss", "switzerland", "turkish", "turkey",
+    "dutch", "netherlands", "portuguese", "portugal", "polish", "poland", "belgian", "belgium", "scottish", "scotland", "american", "united", "states", "mexican", "mexico",
+    "brazilian", "brazil", "argentine", "argentina", "swedish", "sweden", "norwegian", "norway", "danish", "denmark", "greek", "greece", "saudi", "arabian", "japanese", "japan",
+    "european", "europe", "world", "international", "national", "women", "womens", "league", "liga", "cup", "copa", "coupe", "division", "first", "second", "super", "premier",
+    "championship", "championships", "tournament", "series", "association", "federation", "season", "regular", "friendly", "friendlies", "club", "clubs", "group", "stage", "major",
+)
 
 private val teamStopWords = setOf(
     "the", "fc", "afc", "cf", "ac", "sc", "bk", "if", "ik", "sk", "club",
@@ -169,7 +194,7 @@ private fun leagueTerms(leagueName: String?, sport: String?): List<String> {
     val key = leagueName?.let(::normalise).orEmpty()
     val mapped = leagueNetworkTerms[key].orEmpty()
     if (mapped.isNotEmpty()) return mapped
-    val words = key.split(' ').filter { it.length >= 4 }
+    val words = key.split(' ').filter { it.length >= 4 && it !in leagueStopWords } + listOf(key).filter { ' ' in it }
     val sportKey = sport?.let(::normalise).orEmpty()
     val generic = when (sportKey) {
         "basketball" -> listOf("nba", "basketball")
