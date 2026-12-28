@@ -324,6 +324,9 @@ internal abstract class MediaBrowserProvider(
 
     protected open fun titleRetryQuery(query: ServerTitleQuery): Map<String, String>? = null
 
+    /** The server cannot be asked for ids, only for a name. */
+    protected open val asksByName: Boolean = false
+
     override suspend fun lookupTitle(
         session: ServerSession,
         library: ServerLibrary,
@@ -332,8 +335,10 @@ internal abstract class MediaBrowserProvider(
         val filter = titleLookupQuery(query) ?: return null
         val found = titleEntries(session, library, filter)
         if (verifiedTitleMatches(found, query).isNotEmpty()) return found
-        val retry = titleRetryQuery(query) ?: return found
-        return found + titleEntries(session, library, retry)
+        val retried = titleRetryQuery(query)?.let { found + titleEntries(session, library, it) } ?: found
+        // The server may know the film by another name altogether: then its ids have to be compared.
+        if (asksByName && verifiedTitleMatches(retried, query).isEmpty()) return null
+        return retried
     }
 
     private suspend fun titleEntries(

@@ -26,6 +26,8 @@ internal class JellyfinProvider(
     override fun playedEndpoint(userId: String, itemId: String) =
         Endpoint("/UserPlayedItems/${pathSegment(itemId)}", mapOf("userId" to userId))
 
+    override val asksByName = true
+
     override fun titleLookupQuery(query: ServerTitleQuery): Map<String, String>? =
         query.name?.trim()?.takeIf { it.isNotEmpty() }?.let { mapOf("searchTerm" to it) }
 
