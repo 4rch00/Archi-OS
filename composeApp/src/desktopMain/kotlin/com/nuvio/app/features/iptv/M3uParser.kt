@@ -241,6 +241,8 @@ object M3uParser {
             )
         } else null
 
+        val (address, login) = splitLogin(url.trim())
+        if (login != null) putHeader("Authorization", login)
         return M3uEntry(
             name = name.trim(),
             tvgId = attrs["tvg-id"]?.trim()?.ifEmpty { null },
@@ -249,7 +251,7 @@ object M3uParser {
             group = (attrs["group-title"]?.trim()?.ifEmpty { null } ?: extGroup)
                 ?.split(';')?.firstOrNull()?.trim(),
             chno = (attrs["tvg-chno"] ?: attrs["channel-number"] ?: attrs["tvg-num"])?.trim()?.toIntOrNull(),
-            url = url.trim(),
+            url = address,
             headers = headerMap ?: vlcHeaders,
             catchup = catchup,
             drm = drm,

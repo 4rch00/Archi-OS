@@ -719,7 +719,8 @@ internal object IptvLoader {
     }
 
     private fun open(rawUrl: String, onLength: (Long) -> Unit = {}): InputStream {
-        val uri = URI.create(rawUrl.trim())
+        val (address, login) = splitLogin(rawUrl.trim())
+        val uri = URI.create(address)
         require(uri.scheme?.lowercase() in setOf("http", "https", "file")) { "Use an HTTP(S) or file URL" }
         if (uri.scheme.equals("file", ignoreCase = true)) {
             runCatching { Files.size(Path.of(uri)) }.getOrNull()?.let(onLength)
@@ -737,6 +738,8 @@ internal object IptvLoader {
             connection.readTimeout = READ_TIMEOUT_MS
             connection.setRequestProperty("Accept-Encoding", "gzip")
             connection.setRequestProperty("User-Agent", "NuvioOneDesktop/0.1")
+            // The login goes to the server it was written for and to nobody it sends us on to.
+            if (login != null && current.scheme == uri.scheme && current.authority == uri.authority) connection.setRequestProperty("Authorization", login)
             val status = connection.responseCode
             if (status in 300..399) {
                 val location = connection.getHeaderField("Location")
