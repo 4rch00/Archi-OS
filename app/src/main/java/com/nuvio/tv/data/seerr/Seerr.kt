@@ -39,12 +39,20 @@ class SeerrException(val problem: SeerrProblem) : Exception(problem.name)
 /** How a title stands on the server behind Seerr. */
 sealed interface SeerrStanding {
     data object Available : SeerrStanding
-    data object Requested : SeerrStanding
+    data class Requested(val progress: SeerrProgress) : SeerrStanding
     /** [seasons]: what can still be requested of a series; empty for a film. [partly]: some of it is there or on its way. */
     data class Missing(val seasons: List<Int>, val partly: Boolean) : SeerrStanding
 }
 
 class SeerrTitle(val tmdbId: Int, val series: Boolean, val standing: SeerrStanding)
+
+/** Where a request is on its way. [percent] and [minutes] only where the server says so; nothing is guessed. */
+data class SeerrProgress(val stage: SeerrStage, val percent: Int? = null, val minutes: Int? = null)
+
+enum class SeerrStage { WAITING, LOOKING, LOADING, SORTING, READY, DECLINED }
+
+/** One of the own requests. */
+data class SeerrWish(val tmdbId: Int, val series: Boolean, val name: String, val progress: SeerrProgress)
 
 /** Signs in to the user's own Seerr and sends requests there. Nothing is set up by itself, and nothing is downloaded here. */
 @Singleton
@@ -57,6 +65,7 @@ class Seerr @Inject constructor(
     private class Answer(val status: Int, val body: String, val cookies: String)
 
     private val storage by lazy { ProtectedProfilePreferences(context, "seerr", "com.nuvio.tv.seerr.v1") }
+    private val openOnes by lazy { ProtectedProfilePreferences(context, "seerr-open", "com.nuvio.tv.seerr.v1") }
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private var profile: Int? = null
     private val state = MutableStateFlow<SeerrAccount?>(null)
@@ -126,7 +135,45 @@ class Seerr @Inject constructor(
         val answer = send("POST", "${account.address}/api/v1/request", body.toString(), account.session)
         // 409: somebody was faster, which is just as good.
         if (answer.status !in 200..299 && answer.status != 409) throw problem(answer.status)
+        // From now on it is worth looking whether it is ready.
+        val mark = (if (title.series) "tv" else "movie") + title.tmdbId
+        val open = openOnes.read(profile ?: 1).orEmpty().split(' ').filterTo(HashSet(), String::isNotEmpty)
+        if (open.add(mark)) openOnes.write(profile ?: 1, open.joinToString(" "))
     }
+
+    /** The names of titles, asked for once. */
+    private val names = HashMap<String, String>()
+    private val wished = MutableStateFlow<List<SeerrWish>?>(null)
+
+    /** The own requests, newest first; null until they were looked up. */
+    val wishes: StateFlow<List<SeerrWish>?> = wished.asStateFlow()
+
+    /** Looks up the own requests and gives back what became ready since the last time. */
+    suspend fun refreshWishes(): List<SeerrWish> {
+        val account = load() ?: return emptyList<SeerrWish>().also { wished.value = null }
+        suspend fun get(path: String): String {
+            val answer = send("GET", "${account.address}/api/v1/$path", "", account.session)
+            if (answer.status !in 200..299) throw problem(answer.status)
+            return answer.body
+        }
+        val me = json.decodeFromString(SeerrMe.serializer(), get("auth/me")).id
+        val asked = json.decodeFromString(SeerrRequests.serializer(), get("user/$me/requests?take=20&skip=0")).results
+        val list = asked.filter { (it.media?.tmdbId ?: 0) > 0 }.distinctBy { it.type to it.media?.tmdbId }.map { one ->
+            val id = one.media!!.tmdbId!!
+            val series = one.type == "tv"
+            val path = "${if (series) "tv" else "movie"}/$id"
+            val name = names[path] ?: json.decodeFromString(SeerrName.serializer(), get(path)).let { it.title ?: it.name }.orEmpty().also { if (it.isNotEmpty()) names[path] = it }
+            SeerrWish(id, series, name, progressOf(one.media, one.status))
+        }
+        val before = openOnes.read(profile ?: 1).orEmpty().split(' ').filterTo(HashSet(), String::isNotEmpty)
+        wished.value = list
+        val open = list.filter { it.progress.stage != SeerrStage.READY && it.progress.stage != SeerrStage.DECLINED }.map { (if (it.series) "tv" else "movie") + it.tmdbId }.toSet()
+        if (open != before) openOnes.write(profile ?: 1, open.joinToString(" "))
+        return list.filter { it.progress.stage == SeerrStage.READY && (if (it.series) "tv" else "movie") + it.tmdbId in before }
+    }
+
+    /** Whether a request was still on its way at the last look; only then it is worth looking again by itself. */
+    fun waitsForSomething(): Boolean = load() != null && openOnes.read(profile ?: 1).orEmpty().split(' ').filterTo(HashSet(), String::isNotEmpty).isNotEmpty()
 
     private fun problem(status: Int) = SeerrException(when (status) { 401 -> SeerrProblem.SIGNED_OUT; 403 -> SeerrProblem.NOT_ALLOWED; else -> SeerrProblem.FAILED })
 
@@ -178,13 +225,51 @@ internal fun numberIn(answer: SeerrSearch, series: Boolean): Int? =
 internal data class SeerrDetails(val mediaInfo: SeerrMedia? = null, val seasons: List<SeerrSeason> = emptyList())
 
 @Serializable
-internal data class SeerrMedia(val status: Int? = null, val seasons: List<SeerrSeason> = emptyList(), val requests: List<SeerrRequest> = emptyList())
+internal data class SeerrMedia(val tmdbId: Int? = null, val downloadStatus: List<SeerrLoad> = emptyList(), val status: Int? = null, val seasons: List<SeerrSeason> = emptyList(), val requests: List<SeerrRequest> = emptyList())
 
 @Serializable
 internal data class SeerrSeason(val seasonNumber: Int = 0, val status: Int? = null)
 
 @Serializable
 internal data class SeerrRequest(val status: Int? = null, val seasons: List<SeerrSeason> = emptyList())
+
+@Serializable
+internal data class SeerrLoad(val size: Double? = null, val sizeLeft: Double? = null, val timeLeft: String? = null)
+
+/** "01:12:30" or "1.02:03:04" (with days), in minutes. */
+internal fun minutesIn(left: String?): Int? {
+    val match = Regex("(?:(\\d+)\\.)?(\\d+):(\\d+):(\\d+)").find(left.orEmpty()) ?: return null
+    val (days, hours, minutes) = match.destructured
+    return (days.toIntOrNull() ?: 0) * 1440 + hours.toInt() * 60 + minutes.toInt() + 1
+}
+
+/** [asked]: Seerr's number for the request itself: 1 waits for a yes, 2 has it, 3 was declined. */
+internal fun progressOf(media: SeerrMedia?, asked: Int?): SeerrProgress {
+    val loads = media?.downloadStatus.orEmpty().filter { (it.size ?: 0.0) > 0 }
+    val size = loads.sumOf { it.size ?: 0.0 }
+    return when {
+        media?.status == 5 -> SeerrProgress(SeerrStage.READY)
+        loads.isNotEmpty() -> {
+            val percent = ((1 - loads.sumOf { it.sizeLeft ?: 0.0 } / size) * 100).toInt().coerceIn(0, 100)
+            if (percent == 100) SeerrProgress(SeerrStage.SORTING) else SeerrProgress(SeerrStage.LOADING, percent, loads.mapNotNull { minutesIn(it.timeLeft) }.maxOrNull())
+        }
+        asked == 3 -> SeerrProgress(SeerrStage.DECLINED)
+        asked == 1 -> SeerrProgress(SeerrStage.WAITING)
+        else -> SeerrProgress(SeerrStage.LOOKING)
+    }
+}
+
+@Serializable
+internal data class SeerrMe(val id: Int = 0)
+
+@Serializable
+internal data class SeerrRequests(val results: List<SeerrAsked> = emptyList())
+
+@Serializable
+internal data class SeerrAsked(val status: Int? = null, val type: String = "", val media: SeerrMedia? = null)
+
+@Serializable
+internal data class SeerrName(val title: String? = null, val name: String? = null)
 
 /** Seerr's numbers: 1 unknown, 2 pending, 3 processing, 4 partly there, 5 there, 6 deleted; for a request 3 is declined. */
 internal fun standingOf(details: SeerrDetails, series: Boolean): SeerrStanding {
@@ -193,7 +278,7 @@ internal fun standingOf(details: SeerrDetails, series: Boolean): SeerrStanding {
     fun missing(status: Int?) = status == null || status == 1 || status == 6
     if (!series) return when {
         media?.status == 4 || media?.status == 5 -> SeerrStanding.Available
-        !missing(media?.status) || open.any { it.status == 1 || it.status == 2 } && media?.status != 6 -> SeerrStanding.Requested
+        !missing(media?.status) || open.any { it.status == 1 || it.status == 2 } && media?.status != 6 -> SeerrStanding.Requested(progressOf(media, open.firstOrNull()?.status))
         else -> SeerrStanding.Missing(emptyList(), partly = false)
     }
     if (media?.status == 5) return SeerrStanding.Available
@@ -204,6 +289,6 @@ internal fun standingOf(details: SeerrDetails, series: Boolean): SeerrStanding {
     return when {
         left.isNotEmpty() -> SeerrStanding.Missing(left, partly = left.size < all.size)
         all.isNotEmpty() && all.all { known[it] == 5 } -> SeerrStanding.Available
-        else -> SeerrStanding.Requested
+        else -> SeerrStanding.Requested(progressOf(media, open.minOfOrNull { it.status ?: 2 }))
     }
 }

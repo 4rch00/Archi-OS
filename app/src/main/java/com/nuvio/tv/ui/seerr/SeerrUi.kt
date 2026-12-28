@@ -23,7 +23,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -33,6 +36,10 @@ import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.seerr.Seerr
 import com.nuvio.tv.data.seerr.SeerrException
 import com.nuvio.tv.data.seerr.SeerrProblem
+import com.nuvio.tv.data.seerr.SeerrProgress
+import com.nuvio.tv.data.seerr.SeerrStage
+import com.nuvio.tv.core.i18n.tr
+import com.nuvio.tv.livetv.record.LiveTvNotice
 import com.nuvio.tv.data.seerr.SeerrStanding
 import com.nuvio.tv.data.seerr.SeerrTitle
 import com.nuvio.tv.ui.components.NuvioDialog
@@ -44,6 +51,7 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -58,6 +66,25 @@ private val SeerrProblem.text: Int
         SeerrProblem.NOT_ALLOWED -> R.string.seerr_not_allowed
         SeerrProblem.FAILED -> R.string.seerr_failed
     }
+
+/** What a request is up to, in one line. */
+internal fun SeerrProgress.words(): String = when (stage) {
+    SeerrStage.WAITING -> tr("Requested. Waiting for approval.")
+    SeerrStage.LOOKING -> tr("Approved. Being looked for.")
+    SeerrStage.LOADING -> tr("Loading: {0} %", percent ?: 0) + minutes?.let { " · " + timeLeft(it) }.orEmpty()
+    SeerrStage.SORTING -> tr("Loaded. Will be ready in a moment.")
+    SeerrStage.READY -> tr("Ready to watch")
+    SeerrStage.DECLINED -> tr("Declined")
+}
+
+private fun timeLeft(minutes: Int): String = when {
+    minutes >= 2880 -> tr("about {0} days left", minutes / 1440)
+    minutes >= 60 -> tr("about {0} h {1} min left", minutes / 60, minutes % 60)
+    else -> tr("about {0} min left", minutes)
+}
+
+private const val LOOK_EVERY_MS = 30_000L
+private const val WATCH_EVERY_MS = 180_000L
 
 /** Offers to request a title, only where a Seerr is connected and the server really does not have it. */
 @Composable
@@ -89,6 +116,16 @@ internal fun SeerrRequestButton(
         }
     }
 
+    // While a request is on its way and this is on the screen, its progress keeps up.
+    LaunchedEffect(sent, title?.standing is SeerrStanding.Requested) {
+        if (!sent && title?.standing !is SeerrStanding.Requested) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(if (sent) 3_000 else LOOK_EVERY_MS)
+            runCatching { seerr.look(type, id, imdbId) }.getOrNull()?.let { title = it; if (it.standing is SeerrStanding.Requested) sent = false }
+            if (sent) kotlinx.coroutines.delay(LOOK_EVERY_MS)
+        }
+    }
+
     fun request(seasons: List<Int>) {
         val wanted = title ?: return
         if (busy) return
@@ -110,8 +147,11 @@ internal fun SeerrRequestButton(
     if ((standing == null && problem == null) || standing == SeerrStanding.Available) return
     val missing = standing as? SeerrStanding.Missing
     // The button stays in place and focusable after a press, so the focus never jumps away.
+    val progress = (standing as? SeerrStanding.Requested)?.progress
+    var listed by remember { mutableStateOf(false) }
+    if (listed) SeerrWishes(seerr) { listed = false }
     SettingsDialogActionButton(
-        text = stringResource(
+        text = if (progress != null && problem == null) progress.words() else stringResource(
             when {
                 problem != null -> problem!!.text
                 sent -> R.string.seerr_done
@@ -121,7 +161,8 @@ internal fun SeerrRequestButton(
             }
         ),
         onClick = {
-            if (missing != null && !sent) {
+            if (progress != null) listed = true
+            else if (missing != null && !sent) {
                 if (missing.seasons.size > 1) choosing = true else request(missing.seasons)
             }
         },
@@ -172,6 +213,11 @@ internal fun SeerrSettingsRow(viewModel: SeerrViewModel = hiltViewModel()) {
         onClick = { open = true },
         leadingIcon = Icons.Default.AddCircleOutline
     )
+    var listed by remember { mutableStateOf(false) }
+    if (account != null) SettingsActionRow(
+        title = tr("My requests"), subtitle = tr("How far they are and how long it still takes"), onClick = { listed = true }
+    )
+    if (listed) SeerrWishes(viewModel.seerr) { listed = false }
     if (open) SeerrSignIn(viewModel.seerr, onDismiss = { open = false })
 }
 
@@ -231,6 +277,54 @@ private fun SeerrSignIn(seerr: Seerr, onDismiss: () -> Unit) {
                 text = stringResource(if (busy) R.string.seerr_connecting else R.string.seerr_connect),
                 onClick = connect, primary = true, enabled = ready
             )
+        }
+    }
+}
+
+/** All own requests and how far they are. Looks again only while it is open. */
+@Composable
+private fun SeerrWishes(seerr: Seerr, onDismiss: () -> Unit) {
+    val wishes by seerr.wishes.collectAsStateWithLifecycle()
+    var problem by remember { mutableStateOf<SeerrProblem?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            try { seerr.refreshWishes(); problem = null } catch (error: CancellationException) { throw error } catch (error: Exception) { problem = (error as? SeerrException)?.problem ?: SeerrProblem.FAILED }
+            delay(LOOK_EVERY_MS)
+        }
+    }
+    val list = wishes
+    NuvioDialog(
+        onDismiss = onDismiss, title = tr("My requests"), scrollContent = true, width = 640.dp,
+        subtitle = when {
+            problem != null -> stringResource(problem!!.text)
+            list == null -> tr("One moment…")
+            list.isEmpty() -> tr("Nothing requested yet. Missing films can be requested on their page.")
+            else -> null
+        }
+    ) {
+        list?.forEach { wish -> SettingsActionRow(title = wish.name.ifEmpty { "?" }, subtitle = wish.progress.words(), onClick = {}) }
+        SettingsDialogActionRow { SettingsDialogActionButton(text = tr("Close"), onClick = onDismiss) }
+    }
+}
+
+/** Says when a request is ready. Asks only while the app is on the screen and something is on its way. */
+@Composable
+internal fun SeerrWatch(viewModel: SeerrViewModel = hiltViewModel()) {
+    val seerr = viewModel.seerr
+    val account by seerr.account.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(account, owner) {
+        if (account == null) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(15_000)
+            while (true) {
+                if (seerr.waitsForSomething()) {
+                    try {
+                        seerr.refreshWishes().forEach { LiveTvNotice.show(tr("{0} is ready to watch", it.name)); delay(6_000) }
+                    } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+                }
+                delay(WATCH_EVERY_MS)
+            }
         }
     }
 }

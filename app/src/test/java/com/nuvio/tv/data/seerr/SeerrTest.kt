@@ -14,7 +14,7 @@ class SeerrTest {
         assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"id": 1}""", false))
         assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"mediaInfo": {"status": 1}}""", false))
         assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"mediaInfo": {"status": 1, "requests": [{"status": 3}]}}""", false))
-        assertEquals(SeerrStanding.Requested, standing("""{"mediaInfo": {"status": 2, "requests": [{"status": 1}]}}""", false))
+        assertEquals(SeerrStanding.Requested(SeerrProgress(SeerrStage.WAITING)), standing("""{"mediaInfo": {"status": 2, "requests": [{"status": 1}]}}""", false))
         assertEquals(SeerrStanding.Available, standing("""{"mediaInfo": {"status": 5}}""", false))
     }
 
@@ -33,5 +33,14 @@ class SeerrTest {
         assertEquals(listOf("http://10.0.0.5:5055"), seerrAddresses("http://10.0.0.5:5055/login"))
         assertEquals("s%3Aabc.def", sessionIn("connect.sid=s%3Aabc.def; Path=/; HttpOnly"))
         assertNull(sessionIn("other=1"))
+    }
+
+    @Test
+    fun aRequestSaysHowFarItIs() {
+        val loading = SeerrMedia(status = 3, downloadStatus = listOf(SeerrLoad(1000.0, 250.0, "01:12:30")))
+        assertEquals(SeerrProgress(SeerrStage.LOADING, 75, 73), progressOf(loading, 2))
+        assertEquals(SeerrProgress(SeerrStage.LOOKING), progressOf(SeerrMedia(status = 3), 2))
+        assertEquals(SeerrProgress(SeerrStage.READY), progressOf(SeerrMedia(status = 5), 2))
+        assertEquals(1563, minutesIn("1.02:02:04"))
     }
 }

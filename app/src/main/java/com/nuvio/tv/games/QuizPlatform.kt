@@ -51,6 +51,9 @@ internal fun ShowText(
     Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
+/** Chosen as soon as the remote rests on it. */
+internal fun Modifier.selects(onSelect: () -> Unit): Modifier = this.onFocusChanged { if (it.hasFocus) onSelect() }
+
 /** Clickable with the remote: a white ring shows where you are. [start]: the remote begins here. */
 @Composable
 internal fun Modifier.press(shape: Shape, start: Boolean = false, onClick: () -> Unit): Modifier {
