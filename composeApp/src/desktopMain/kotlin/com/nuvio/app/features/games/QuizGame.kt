@@ -276,6 +276,11 @@ internal class QuizGame(
         if (view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
     }
 
+    private fun waitedEnough(): Boolean {
+        val here = view.players.count { !it.bot && !it.away }
+        return here >= PATIENT_UNTIL && now() - (view.pausedAt ?: return false) >= PATIENCE_MS
+    }
+
     private fun everyoneAnswered() = view.players.any { it.choice != null } && view.players.all { it.choice != null || it.out }
 
     /**
@@ -358,6 +363,10 @@ internal class QuizGame(
         removed += id
         lastSeen -= id
         set(view.copy(players = view.players.filterNot { it.id == id }))
+        if (!view.playing) return
+        // Nobody left to play with, or the last one everybody waited for.
+        if (view.players.none { !it.bot && !it.out }) return finish()
+        if (!view.paused && view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
     }
 
     @Synchronized
@@ -1019,6 +1028,8 @@ internal class QuizGame(
             val goesOn = view.goesOnAt
             when {
                 pausedByHand -> Unit
+                // A bigger round does not wait for one phone for ever; it is back in as soon as it returns.
+                goesOn == null && view.missing.isNotEmpty() && waitedEnough() -> resume()
                 view.missing.isNotEmpty() -> if (goesOn != null) set(view.copy(goesOnAt = null))
                 goesOn == null -> set(view.copy(goesOnAt = now() + COUNTDOWN_MS))
                 now() >= goesOn -> goOn()
@@ -1092,6 +1103,9 @@ internal class QuizGame(
         /** More than this no phone is given back for its way through the network. */
         private const val MAX_DELAY = 1_500L
         const val MAX_PLAYERS = 16
+        /** With so many phones still there the others go on without a missing one, after so long. */
+        const val PATIENT_UNTIL = 3
+        const val PATIENCE_MS = 10_000L
         const val MAX_NAME = 14
         const val REVEAL_MS = 7_000L
         const val REVEAL_LONG_MS = 11_000L

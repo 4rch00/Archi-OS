@@ -458,6 +458,8 @@ internal class CardGame(
             val goesOn = view.goesOnAt
             when {
                 pausedByHand -> Unit
+                // A bigger round does not wait for one phone for ever; its cards stay where they are.
+                goesOn == null && seats.missing.isNotEmpty() && seats.waitedEnough(view.pausedAt) -> resume()
                 seats.missing.isNotEmpty() -> if (goesOn != null) show { it.copy(goesOnAt = null) }
                 goesOn == null -> show { it.copy(goesOnAt = now() + QuizGame.COUNTDOWN_MS) }
                 now() >= goesOn -> goOn()

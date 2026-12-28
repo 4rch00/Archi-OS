@@ -122,7 +122,17 @@ internal class ServerMatcher(
                 lookupItemIds(connection, request.kind, named, libraries, forceRefresh)?.let { return it }
             }
         }
-        return libraries.flatMap { index(connection, it, forceRefresh).lookup(ids) }.distinct()
+        val found = libraries.flatMap { index(connection, it, forceRefresh).lookup(ids) }.distinct()
+        if (found.isNotEmpty() || forceRefresh) return found
+        // It may have arrived since the list was made.
+        return libraries
+            .filter { library -> nowMs() - indexedAt(connection, library) > INDEX_NEWS_MS }
+            .flatMap { library -> index(connection, library, forceRefresh = true).lookup(ids) }
+            .distinct()
+    }
+
+    private fun indexedAt(connection: ServerConnection, library: ServerLibrary): Long =
+        synchronized(lock) { indexes["${connection.id}:${library.id}"]?.startedAtMs } ?: Long.MAX_VALUE
     }
 
     private suspend fun lookupItemIds(
@@ -291,6 +301,7 @@ internal class ServerMatcher(
         private val YEAR = Regex("""\b\d{4}\b""")
         private const val INDEX_PAGE_SIZE = 500
         private const val INDEX_TTL_MS = 120 * 60_000L
+        private const val INDEX_NEWS_MS = 10 * 60_000L
         private const val INDEX_WAIT_MS = 30_000L
         private const val LOOKUP_TTL_MS = 10 * 60_000L
         private const val LOOKUP_WAIT_MS = 12_000L

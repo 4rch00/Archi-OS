@@ -28,6 +28,10 @@ internal class GameSeats(private val now: () -> Long, private val max: Int) {
         }
     val missing: List<Seat> get() = all.filter { it.away && !it.out }
 
+    /** Enough others are there, and they have waited since [pausedAt] long enough for a missing phone. */
+    fun waitedEnough(pausedAt: Long?): Boolean =
+        pausedAt != null && now() - pausedAt >= QuizGame.PATIENCE_MS && all.count { !it.bot && !it.away } >= QuizGame.PATIENT_UNTIL
+
     operator fun get(id: String?): Seat? = all.firstOrNull { it.id == id }
 
     /** Null when the name is empty or the table is full. The same phone always gets its own place back. */

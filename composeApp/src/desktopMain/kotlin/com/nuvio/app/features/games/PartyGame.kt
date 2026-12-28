@@ -408,9 +408,13 @@ internal class PartyGame(
     @Synchronized
     fun tick() {
         if (seats.refresh()) {
-            // Back again after the others had played on.
-            seats.all.filter { it.out && !it.away && it.id in playing && !view.paused }.forEach { back -> if (rules is Returning) seats.change(back.id) { it.copy(out = false) } }
             show { it }
+        }
+        // Back again after the others had played on, also when it came back during the countdown.
+        if (rules is Returning && !view.paused) {
+            val back = seats.all.filter { it.out && !it.away && it.id in playing }
+            back.forEach { seat -> seats.change(seat.id) { it.copy(out = false) } }
+            if (back.isNotEmpty()) show { it }
         }
         if (view.phase != PartyPhase.PLAY) return
         if (!view.paused && seats.missing.isNotEmpty()) show { it.copy(pausedAt = now()) }
@@ -418,6 +422,8 @@ internal class PartyGame(
             val goesOn = view.goesOnAt
             when {
                 pausedByHand -> Unit
+                // Only where a place can be taken up again; elsewhere leaving means losing.
+                goesOn == null && rules is Returning && seats.missing.isNotEmpty() && seats.waitedEnough(view.pausedAt) -> resume()
                 seats.missing.isNotEmpty() -> if (goesOn != null) show { it.copy(goesOnAt = null) }
                 goesOn == null -> show { it.copy(goesOnAt = now() + QuizGame.COUNTDOWN_MS) }
                 now() >= goesOn -> goOn()
