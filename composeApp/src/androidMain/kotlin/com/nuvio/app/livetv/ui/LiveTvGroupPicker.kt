@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
@@ -22,7 +22,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +59,7 @@ internal fun GroupPickerDialog(
     selected: String,
     onSelect: (String) -> Unit,
     onHidden: (() -> Unit)? = null,
+    onNew: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -74,13 +80,20 @@ internal fun GroupPickerDialog(
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(10.dp))
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    choices.forEach { choice ->
+                // Many lists bring hundreds of groups: typing is quicker than scrolling.
+                var wanted by remember { mutableStateOf("") }
+                if (choices.size > 8) OutlinedTextField(
+                    value = wanted, onValueChange = { wanted = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    placeholder = { Text(tr("Search for a group")) }, shape = RoundedCornerShape(12.dp), colors = fieldColors(),
+                )
+                val found = remember(wanted, choices) { if (wanted.isBlank()) choices else choices.filter { it.title.contains(wanted.trim(), ignoreCase = true) } }
+                LazyColumn(Modifier.weight(1f, fill = false)) {
+                    items(found, key = { it.id }) { choice ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .clickable { onSelect(choice.id) }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = selected == choice.id, onClick = null)
@@ -93,7 +106,7 @@ internal fun GroupPickerDialog(
                                 )
                                 if (choice.count > 0) {
                                     Text(
-                                        if (choice.count == 1) tr("1 channel") else "${choice.count} channels",
+                                        if (choice.count == 1) tr("1 channel") else tr("{0} channels", choice.count),
                                         maxLines = 1,
                                         color = Color(0xFF9B9BA7),
                                         style = MaterialTheme.typography.bodySmall,
@@ -117,6 +130,7 @@ internal fun GroupPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (onNew != null) TextButton(onClick = onNew) { Text("+ " + tr("New group")) }
                     if (onHidden != null) {
                         TextButton(onClick = onHidden) {
                             Text(stringResource(Res.string.settings_homescreen_hidden))

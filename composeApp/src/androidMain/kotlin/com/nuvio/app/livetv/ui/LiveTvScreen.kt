@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -371,7 +372,19 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                 else -> scoped
             }
             val q = query.trim()
-            val found = if (q.isEmpty()) sorted else sorted.filter { it.name.contains(q, ignoreCase = true) }
+            // A search looks everywhere, not only in the group that happens to be open: by name, and by what is on now.
+            val found = if (q.isEmpty()) sorted else {
+                val time = System.currentTimeMillis()
+                index.channels.mapNotNull { c ->
+                    val place = when {
+                        c.name.startsWith(q, ignoreCase = true) -> 0
+                        c.name.contains(q, ignoreCase = true) -> 1
+                        programs[c.key]?.firstOrNull { time in it.startMs until it.stopMs }?.title?.contains(q, ignoreCase = true) == true -> 2
+                        else -> return@mapNotNull null
+                    }
+                    c to place * 2 + (if (c.key in favorites) 0 else 1)
+                }.sortedBy { it.second }.map { it.first }
+            }
             // stringResource(Res.string.live_tv_ui_number_channels_in_order): 1, 2, 3 down the list shown.
             if (settings.sequentialNumbers) found.mapIndexed { i, c -> c.copy(number = i + 1) } else found
         }
@@ -477,17 +490,20 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(if (group == ChannelGroup.FAVORITES) favoritesTitle() else stringResource(Res.string.live_tv_section_channels), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        when {
+                            query.isNotBlank() -> tr("Found")
+                            group == ChannelGroup.FAVORITES -> favoritesTitle()
+                            group == ChannelGroup.RECENT -> tr("Recently watched")
+                            else -> chips.firstOrNull { it.id == group }?.title ?: tr("All channels")
+                        },
+                        Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     Text("${shown.size}", style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.6f))
-                    Spacer(Modifier.weight(1f))
-                    GroupChip(stringResource(Res.string.live_tv_ui_groups) + " \u25BE", false) { showGroupPicker = true }
-                    if (user.hiddenChannels.isNotEmpty() || user.hiddenGroups.isNotEmpty()) {
-                        GroupChip(stringResource(Res.string.settings_homescreen_hidden), false) { showHidden = true }
-                    }
-                    GroupChip(if (settings.channelGrid) "\u2630" else "\u25A6", false) {
+                    Spacer(Modifier.weight(0.01f))
+                    GroupChip(if (settings.channelGrid) tr("List") else tr("Tiles"), false) {
                         vm.updateSettings { it.copy(channelGrid = !it.channelGrid) }
                     }
-                    GroupChip("+", false) { newGroup = null; askNewGroup = true }
                 }
             }
         }
@@ -549,7 +565,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             IconTab(Icons.Default.LiveTv, stringResource(Res.string.live_tv_section_channels), !showGuide && !showRecordings && !showOnDemand && !showSports && !showCalendar) { showGuide = false; showRecordings = false; showOnDemand = false; showSports = false; showCalendar = false }
-                            IconTab(Icons.AutoMirrored.Filled.List, stringResource(Res.string.live_tv_ui_guide), showGuide) { showGuide = true; showRecordings = false; showOnDemand = false; showSports = false; showCalendar = false }
+                            IconTab(Icons.AutoMirrored.Filled.List, tr("What's on"), showGuide) { showGuide = true; showRecordings = false; showOnDemand = false; showSports = false; showCalendar = false }
                             IconTab(Icons.Default.CalendarMonth, stringResource(Res.string.library_calendar_title), showCalendar) { showCalendar = true; showGuide = false; showRecordings = false; showOnDemand = false; showSports = false }
                             IconTab(Icons.Default.SportsSoccer, stringResource(Res.string.yt_tab_sports), showSports) { showSports = true; showGuide = false; showRecordings = false; showOnDemand = false; showCalendar = false }
                             if (hasVod) IconTab(Icons.Default.PlayCircleOutline, stringResource(Res.string.live_tv_ui_on_demand), showOnDemand) { showOnDemand = true; showGuide = false; showRecordings = false; showSports = false; showCalendar = false }
@@ -563,8 +579,6 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                 }
                 Header(
                     tabs = mainTabs,
-                    query = query,
-                    onQuery = { query = it },
                     onPlaylists = { showPlaylistPicker = true },
                     playlistName = sourceFilter?.let { id -> playlists.firstOrNull { it.id == id }?.name },
                     centre = if (showSports && sportsMode == "games") {
@@ -575,6 +589,15 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     EmptyState(onAdd = { showAdd = true })
                 } else {
                     StatusLine(status)
+                    // Where to look, always in the same place: search, own favorites, all, lately, a group.
+                    if (!showCalendar && !showSports && !showOnDemand && !showRecordings) {
+                        ChannelFinder(
+                            query = query, onQuery = { query = it }, group = group,
+                            groupName = chips.firstOrNull { it.id == group }?.title,
+                            onGroup = { query = ""; group = it; vm.setLastGroup(it) },
+                            onGroups = { query = ""; showGroupPicker = true },
+                        )
+                    }
                     // The inline player stays pinned above the scrolling lists.
                     val pinnedInline = inlineRequest
                     if (pinnedInline != null && inlineKey != null && !isLandscapeInline) {
@@ -644,6 +667,13 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     } else if (shown.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             if (!index.ready || (status.loading && channels.isEmpty())) CircularProgressIndicator()
+                            else if (query.isBlank() && group == ChannelGroup.FAVORITES) Column(
+                                Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(tr("No favorites yet"), style = MaterialTheme.typography.titleMedium)
+                                Text(tr("Tap the star next to a channel and you will find it here."), textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = LocalContentColor.current.copy(alpha = 0.65f))
+                                Button(onClick = { group = ChannelGroup.ALL; vm.setLastGroup(ChannelGroup.ALL) }) { Text(tr("Show all channels")) }
+                            }
                             else Text(
                                 if (query.isNotBlank()) stringResource(Res.string.live_tv_ui_no_channels_match) else stringResource(Res.string.live_tv_ui_no_channels_yet_2),
                                 color = LocalContentColor.current.copy(alpha = 0.65f),
@@ -1024,16 +1054,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     }
 
     if (showGroupPicker) {
-        val allLabel = stringResource(Res.string.collections_tab_all)
-        val favoritesLabel = favoritesTitle()
-        val recentLabel = stringResource(Res.string.collections_editor_tmdb_sort_recent)
-        val choices = mutableListOf(GroupChoice(ChannelGroup.ALL, allLabel, index.channels.size))
-        if (settings.showFavoritesGroup && favorites.isNotEmpty()) {
-            choices += GroupChoice(ChannelGroup.FAVORITES, favoritesLabel, favorites.size)
-        }
-        if (settings.showRecentGroup && user.recent.isNotEmpty()) {
-            choices += GroupChoice(ChannelGroup.RECENT, recentLabel, user.recent.size)
-        }
+        val choices = mutableListOf(GroupChoice(ChannelGroup.ALL, tr("All channels"), index.channels.size))
         chips.forEach { g ->
             val locked = isLockedGroup(g.id, g.title) && g.id !in unlocked
             choices += GroupChoice(g.id, g.title, g.count, locked)
@@ -1054,6 +1075,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             onHidden = if (user.hiddenChannels.isNotEmpty() || user.hiddenGroups.isNotEmpty()) {
                 { showGroupPicker = false; showHidden = true }
             } else null,
+            onNew = { showGroupPicker = false; newGroup = null; askNewGroup = true },
             onDismiss = { showGroupPicker = false },
         )
     }
@@ -1118,21 +1140,12 @@ private fun LiveChannel.toRequest(programs: List<EpgProgram>?, now: Long) = live
 @Composable
 private fun Header(
     tabs: @Composable () -> Unit,
-    query: String,
-    onQuery: (String) -> Unit,
     onPlaylists: () -> Unit,
     playlistName: String? = null,
     centre: (@Composable () -> Unit)? = null,
 ) {
-    var searchOpen by remember { mutableStateOf(false) }
-    val search: @Composable (Modifier) -> Unit = { m ->
-        OutlinedTextField(
-            value = query, onValueChange = onQuery, singleLine = true,
-            modifier = m, placeholder = { Text(stringResource(Res.string.live_tv_search_placeholder)) },
-            shape = RoundedCornerShape(12.dp), colors = fieldColors())
-    }
     Column(Modifier.padding(16.dp, 12.dp, 16.dp, 8.dp)) {
-        val compact = LocalConfiguration.current.screenWidthDp < 600
+        val compact = LocalConfiguration.current.screenWidthDp < 1000
         Box(Modifier.fillMaxWidth()) {
             if (compact && centre != null) {
                 // Phone with the day switcher: title, the day in the middle, then search and playlists.
@@ -1150,22 +1163,13 @@ private fun Header(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        IconButton(
-                            onClick = {
-                                searchOpen = !searchOpen
-                                if (!searchOpen) onQuery("")
-                            },
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            Icon(Icons.Default.Search, contentDescription = if (searchOpen) stringResource(Res.string.live_tv_ui_hide_search) else stringResource(Res.string.live_tv_search_placeholder))
-                        }
                         TextButton(
                             onClick = onPlaylists,
                             contentPadding = PaddingValues(horizontal = 4.dp),
                             modifier = Modifier.weight(1f, fill = false),
                         ) {
                             Text(
-                                playlistName ?: stringResource(Res.string.live_tv_ui_playlists),
+                                playlistName ?: tr("Sources"),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                             )
@@ -1180,16 +1184,7 @@ private fun Header(
                 ) {
                     Text("Live TV", style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     Spacer(Modifier.weight(1f))
-                    IconButton(
-                        onClick = {
-                            searchOpen = !searchOpen
-                            if (!searchOpen) onQuery("")
-                        },
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = if (searchOpen) stringResource(Res.string.live_tv_ui_hide_search) else stringResource(Res.string.live_tv_search_placeholder))
-                    }
-                    TextButton(onClick = onPlaylists, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(playlistName ?: stringResource(Res.string.live_tv_ui_playlists), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) }
+                    TextButton(onClick = onPlaylists, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(playlistName ?: tr("Sources"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) }
                 }
             }
             // On a phone the icons get their own centred row; a wide screen has room in the top row.
@@ -1201,7 +1196,6 @@ private fun Header(
         if (!compact && centre != null) {
             Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) { centre() }
         }
-        if (searchOpen) search(Modifier.fillMaxWidth().padding(top = 6.dp))
     }
 }
 
@@ -1221,6 +1215,38 @@ private fun GroupChip(label: String, selected: Boolean, onLongClick: (() -> Unit
     }
 }
 
+/** Search and the ways into the channels, one line each, always there. */
+@Composable
+private fun ChannelFinder(query: String, onQuery: (String) -> Unit, group: String, groupName: String?, onGroup: (String) -> Unit, onGroups: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query, onValueChange = onQuery, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(tr("Search for a channel or show"), maxLines = 1) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = if (query.isEmpty()) null else ({ IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, contentDescription = tr("Clear")) } }),
+            shape = RoundedCornerShape(14.dp), colors = fieldColors(),
+        )
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val searching = query.isNotBlank()
+            val special = group == ChannelGroup.ALL || group == ChannelGroup.FAVORITES || group == ChannelGroup.RECENT
+            WayChip("\u2605 " + tr("Favorites"), !searching && group == ChannelGroup.FAVORITES) { onGroup(ChannelGroup.FAVORITES) }
+            WayChip(tr("All"), !searching && group == ChannelGroup.ALL) { onGroup(ChannelGroup.ALL) }
+            WayChip((if (special) tr("Groups") else groupName ?: tr("Groups")) + " \u25BE", !searching && !special, onGroups)
+            WayChip(tr("Recently watched"), !searching && group == ChannelGroup.RECENT) { onGroup(ChannelGroup.RECENT) }
+        }
+    }
+}
+
+@Composable
+private fun WayChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.clip(shape).background(if (selected) LiveTvCalm else Color(0x1FFFFFFF)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
+    ) {
+        Text(label, maxLines = 1, color = if (selected) LiveTvOnCalm else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
 /** The page tabs (Channels, Guide, Calendar...): an icon, with its name when it's the page you're on. */
 @Composable
 private fun IconTab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
@@ -1233,7 +1259,7 @@ private fun IconTab(icon: ImageVector, label: String, selected: Boolean, onClick
             .background(if (selected) LiveTvCalm else Color.Transparent)
             .border(1.dp, if (selected) LiveTvCalm else MaterialTheme.colorScheme.outlineVariant, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = if (wide) 14.dp else 16.dp, vertical = if (wide) 8.dp else 10.dp),
+            .padding(horizontal = if (wide) 14.dp else 12.dp, vertical = if (wide) 8.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1243,8 +1269,7 @@ private fun IconTab(icon: ImageVector, label: String, selected: Boolean, onClick
             tint = if (selected) LiveTvOnCalm else LiveTvCalm,
             modifier = Modifier.size(16.dp),
         )
-        // The page you are on also says its name.
-        if (selected) Text(label, color = LiveTvOnCalm, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = if (selected) LiveTvOnCalm else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(406).apply { putAll(german1()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(442).apply { putAll(german1()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -18,6 +18,7 @@ private fun german1() = mapOf(
         "Next: {0} {1}" to "Danach: {0} {1}",
         "Channels" to "Sender",
         "Done" to "Fertig",
+        "Clear" to "Leeren",
         "Cancel" to "Abbrechen",
         "Close" to "Schließen",
         "Starting in a minute" to "Fängt in einer Minute an",
@@ -26,6 +27,7 @@ private fun german1() = mapOf(
         "Starting in {0} minutes" to "Fängt in {0} Minuten an",
         "Remove" to "Entfernen",
         "Score alerts off for this game" to "Tormeldungen für dieses Spiel aus",
+        "New group" to "Neue Gruppe",
         "Edit channel" to "Sender bearbeiten",
         "Add this film to a 24/7 channel" to "Film zu einem 24/7-Sender hinzufügen",
         "Pick seasons to add" to "Staffeln auswählen",
@@ -43,6 +45,7 @@ private fun german1() = mapOf(
         "Save" to "Speichern",
         "Sleep timer" to "Einschlaf-Timer",
         "Previous channel" to "Vorheriger Sender",
+        "All channels" to "Alle Sender",
         "Remove lock" to "Sperre aufheben",
         "Remind me" to "Erinnern",
         "On your Calendar" to "In deinem Kalender",
@@ -55,6 +58,9 @@ private fun german1() = mapOf(
         "Remove reminder" to "Erinnerung löschen",
         "Delete" to "Löschen",
         "Season {0}" to "Staffel {0}",
+        "Groups" to "Gruppen",
+        "Sources" to "Quellen",
+        "List" to "Liste",
         "Stop" to "Beenden",
         "VPN protection is not ready. Playback was not started." to "Der VPN-Schutz ist noch nicht bereit. Darum wurde nichts abgespielt.",
         "Follow teams in Sports to see their games here." to "Folge im Sport Teams, dann stehen ihre Spiele hier.",
@@ -213,7 +219,19 @@ private fun german1() = mapOf(
         "Nothing requested yet. Missing films can be requested on their page." to "Noch nichts angefragt. Fehlende Filme kannst du auf ihrer Seite anfragen.",
         "{0} is ready to watch" to "{0} ist da und kann angesehen werden",
         "One moment…" to "Einen Moment…",
+        "Found" to "Gefunden",
+        "Recently watched" to "Zuletzt gesehen",
+        "Tiles" to "Kacheln",
+        "No favorites yet" to "Noch keine Favoriten",
+        "Tap the star next to a channel and you will find it here." to "Tippe bei einem Sender auf den Stern, dann findest du ihn hier.",
+        "Show all channels" to "Alle Sender anzeigen",
+        "What's on" to "Programm",
+        "Search for a channel or show" to "Sender oder Sendung suchen",
+        "Favorites" to "Favoriten",
+        "All" to "Alle",
+        "Search for a group" to "Gruppe suchen",
         "{0} min left" to "noch {0} Min.",
+        "{0} channels" to "{0} Sender",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
 )

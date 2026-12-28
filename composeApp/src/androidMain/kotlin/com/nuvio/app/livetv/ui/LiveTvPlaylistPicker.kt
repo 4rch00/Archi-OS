@@ -69,7 +69,7 @@ internal fun PlaylistPickerDialog(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     PickerRow(
                         title = stringResource(Res.string.live_tv_ui_all_playlists),
-                        subtitle = channelCounts.values.sum().let { if (it == 1) tr("1 channel") else "$it channels" },
+                        subtitle = channelCounts.values.sum().let { if (it == 1) tr("1 channel") else tr("{0} channels", it) },
                         selected = selected == null,
                         onClick = { onSelect(null) },
                     )

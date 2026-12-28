@@ -1698,13 +1698,13 @@
     <string name="live_tv_channel_group_default">Kanal</string>
     <string name="live_tv_group_all_channels">Alle Kanäle</string>
     <string name="live_tv_group_uncategorized">Nicht kategorisiert</string>
-    <string name="live_tv_search_placeholder">Kanäle suchen</string>
+    <string name="live_tv_search_placeholder">Sender suchen</string>
     <string name="live_tv_filter_favorites">Favoriten</string>
     <string name="live_tv_filter_choose_category">Kategorie wählen</string>
     <string name="live_tv_categories">Kategorien</string>
     <string name="live_tv_search_categories_placeholder">Kategorien durchsuchen</string>
     <string name="live_tv_no_matching_categories">Keine passenden Kategorien</string>
-    <string name="live_tv_section_channels">Kanäle</string>
+    <string name="live_tv_section_channels">Sender</string>
     <string name="live_tv_last_watched_title">Zuletzt gesehener Kanal</string>
     <string name="live_tv_action_back_to_top">Zurück nach oben</string>
     <string name="live_tv_button_continue">Weitermachen</string>
@@ -3650,7 +3650,7 @@
     <string name="live_tv_ui_scheduled">Geplant</string>
     <string name="live_tv_ui_it_couldn_t_be_recorded">Es konnte nicht aufgezeichnet werden</string>
     <string name="live_tv_ui_u25cf">\u25CF</string>
-    <string name="live_tv_ui_guide">Führung</string>
+    <string name="live_tv_ui_guide">Programm</string>
     <string name="live_tv_ui_u25cf_recordings">\u25CF-Aufnahmen</string>
     <string name="live_tv_ui_recordings">Aufnahmen</string>
     <string name="live_tv_ui_ud83d_udd12">\uD83D\uDD12</string>
@@ -4015,7 +4015,7 @@
     <string name="live_tv_ui_multiview_pick">Wähle bis zu vier Sender zur gleichzeitigen Wiedergabe.</string>
     <string name="live_tv_ui_multiview_sound">Tippe auf einen Sender, um seinen Ton zu hören.</string>
     <string name="live_tv_ui_multiview_pick_three">Wähle bis zu drei Sender zur gleichzeitigen Wiedergabe.</string>
-    <string name="live_tv_ui_playlists">Wiedergabelisten</string>
+    <string name="live_tv_ui_playlists">Quellen</string>
     <string name="live_tv_ui_all_playlists">Alle Playlists</string>
     <string name="live_tv_ui_manage_playlists">Playlists verwalten</string>
     <string name="live_tv_ui_groups">Gruppen</string>
