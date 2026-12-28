@@ -151,9 +151,17 @@ class ServerMatcher internal constructor(
                 lookupItemIds(connection, request.kind, named, libraries, forceRefresh)?.let { return it }
             }
         }
+        val found = libraries.flatMap { index(connection, it, forceRefresh).lookup(ids) }.distinct()
+        if (found.isNotEmpty() || forceRefresh) return found
+        // It may have arrived since the list was made.
         return libraries
-            .flatMap { library -> index(connection, library, forceRefresh).lookup(ids) }
+            .filter { library -> System.currentTimeMillis() - indexedAt(connection, library) > INDEX_NEWS_MS }
+            .flatMap { library -> index(connection, library, forceRefresh = true).lookup(ids) }
             .distinct()
+    }
+
+    private fun indexedAt(connection: ServerConnection, library: ServerLibrary): Long =
+        synchronized(lock) { indexes["${connection.id}:${library.id}"]?.startedAtMs } ?: Long.MAX_VALUE
     }
 
     private suspend fun lookupItemIds(
@@ -316,6 +324,7 @@ class ServerMatcher internal constructor(
         const val TAG = "ServerMatcher"
         const val INDEX_PAGE_SIZE = 500
         const val INDEX_TTL_MS = 120 * 60_000L
+        const val INDEX_NEWS_MS = 10 * 60_000L
         const val INDEX_WAIT_MS = 30_000L
         const val LOOKUP_TTL_MS = 10 * 60_000L
         const val LOOKUP_WAIT_MS = 12_000L

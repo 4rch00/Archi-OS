@@ -47,7 +47,13 @@ class ServerStreams @Inject constructor(
             .filter { matcher.supports(it, request.kind) }
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {
-                    matcher.match(connection, request, forceRefresh).flatMap { candidates(it) }
+                    try {
+                        matcher.match(connection, request, forceRefresh).flatMap { candidates(it) }
+                    } catch (error: ServerException) {
+                        // A film that was replaced on the server has a new number there.
+                        if (forceRefresh || error.failure != ServerFailure.NOT_FOUND) throw error
+                        matcher.match(connection, request, forceRefresh = true).flatMap { candidates(it) }
+                    }
                 }
             }
     }
