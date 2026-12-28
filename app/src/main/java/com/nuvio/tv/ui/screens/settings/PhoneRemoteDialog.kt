@@ -5,7 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,5 +63,38 @@ private fun PhoneRemoteDialog(onDismiss: () -> Unit) {
         }
         SettingsActionRow(title = tr("Done"), subtitle = null, onClick = onDismiss)
         SettingsActionRow(title = tr("Switch off and disconnect all phones"), subtitle = null, onClick = { PhoneRemote.setOn(activity, false); onDismiss() })
+    }
+}
+
+/**
+ * A text field is open and no phone is connected yet: the code comes by itself, in the corner above the
+ * keyboard. Nothing to look for and nothing to press; with a phone connected it stays away.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun PhoneTypeHint() {
+    val activity = LocalActivity.current ?: return
+    var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(activity) {
+        while (true) {
+            typing = PhoneRemote.isTyping(activity)
+            if (typing) PhoneRemote.offer(activity)
+            kotlinx.coroutines.delay(600)
+        }
+    }
+    val address = PhoneRemote.address
+    if (!typing || PhoneRemote.connected || address == null) return
+    val code = remember(address) { runCatching { QrCodeGenerator.generate(address, 420, margin = 1) }.getOrNull() } ?: return
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopEnd) {
+        Row(
+            Modifier.background(androidx.compose.ui.graphics.Color(0xF2121214), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(code.asImageBitmap(), contentDescription = null, modifier = Modifier.size(116.dp))
+            Column(Modifier.widthIn(max = 170.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Type with the phone"), style = MaterialTheme.typography.titleSmall, color = NuvioTheme.colors.TextPrimary)
+                Text(tr("Scan with the camera and write. Only needed once."), style = MaterialTheme.typography.bodySmall, color = NuvioTheme.colors.TextSecondary)
+            }
+        }
     }
 }

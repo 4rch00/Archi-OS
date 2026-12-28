@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2046).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2050).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -1009,6 +1009,8 @@ private fun german4() = mapOf(
         "Text appears on the TV as you write." to "Der Text erscheint beim Schreiben am Fernseher.",
         "The TV is waiting for text." to "Der Fernseher wartet auf Text.",
         "Options" to "Optionen",
+        "Type with the phone" to "Mit dem Handy schreiben",
+        "Scan with the camera and write. Only needed once." to "Mit der Kamera scannen und losschreiben. Nur einmal nötig.",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
@@ -1020,11 +1022,11 @@ private fun german4() = mapOf(
         "Choose" to "Auswählen",
         "My teams" to "Meine Mannschaften",
         "OK shows all their games, hold OK removes the team" to "OK zeigt alle Spiele, OK halten entfernt die Mannschaft",
-        "Find a team or league" to "Mannschaft oder Liga suchen",
-        "Leagues" to "Ligen",
 )
 
 private fun german5() = mapOf(
+        "Find a team or league" to "Mannschaft oder Liga suchen",
+        "Leagues" to "Ligen",
         "OK shows or hides a league" to "OK blendet eine Liga ein oder aus",
         "All sports and leagues" to "Alle Sportarten und Ligen",
         "View" to "Ansicht",

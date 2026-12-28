@@ -2545,6 +2545,7 @@ private fun LegacySidebarScaffold(
                         discoverIsRoot = Screen.Discover.route in rootRoutes
                     )
                     GlobalStatsOverlay()
+                    com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
                     CurioRatingPromptHost()
                 }
             }
@@ -3082,6 +3083,7 @@ private fun ModernSidebarScaffold(
                         hideBuiltInHeaders = hideBuiltInHeaders
                     )
                     GlobalStatsOverlay()
+                    com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
                     CurioRatingPromptHost()
                 }
             }

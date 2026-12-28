@@ -33,10 +33,21 @@ object PhoneRemote {
     private val main = Handler(Looper.getMainLooper())
     private var front = WeakReference<Activity>(null)
     private var server: Server? = null
+    private var opening = false
 
     /** What the code on the screen leads to; null while it is off. */
     var address by mutableStateOf<String?>(null)
         private set
+
+    /** A phone has the page open right now. */
+    var connected by mutableStateOf(false)
+        private set
+
+    /** Whether a text field is open on this screen. */
+    fun isTyping(activity: Activity): Boolean = runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
+
+    /** A text field opened: the code gets ready without anybody switching something on. It stays on once a phone has come. */
+    fun offer(activity: Activity) = open(activity)
 
     fun isOn(context: Context): Boolean = store(context).getBoolean("on", false)
 
@@ -50,7 +61,12 @@ object PhoneRemote {
     /** The app is in front. */
     fun resume(activity: Activity) {
         front = WeakReference(activity)
-        if (server != null || !isOn(activity)) return
+        if (isOn(activity)) open(activity)
+    }
+
+    private fun open(activity: Activity) {
+        if (server != null || opening || front.get() == null) return
+        opening = true
         val store = store(activity)
         val code = store.getString("code", null) ?: (GameHttp.newCode() + GameHttp.newCode() + GameHttp.newCode()).also { store.edit().putString("code", it).apply() }
         val words = mapOf(
@@ -61,6 +77,7 @@ object PhoneRemote {
             val made = runCatching { Server(code, words).start() }.getOrNull()
             val at = made?.address
             main.post {
+                opening = false
                 // Left or switched off in the meantime.
                 if (front.get() == null || server != null) made?.stop() else { server = made; address = at }
             }
@@ -77,6 +94,7 @@ object PhoneRemote {
         val old = server ?: return
         server = null
         address = null
+        connected = false
         Thread({ old.stop() }, "phone-remote-stop").start()
     }
 
@@ -97,6 +115,10 @@ object PhoneRemote {
                 asked = SystemClock.elapsedRealtime()
                 if (!looking) {
                     looking = true
+                    main.post {
+                        connected = true
+                        front.get()?.let { if (!isOn(it)) store(it).edit().putBoolean("on", true).apply() }
+                    }
                     main.post(look)
                 }
                 await(fields["v"])
@@ -110,7 +132,10 @@ object PhoneRemote {
             override fun run() {
                 val activity = front.get()
                 typing = activity != null && runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
-                if (activity != null && SystemClock.elapsedRealtime() - asked < 5_000) main.postDelayed(this, 250) else looking = false
+                if (activity != null && SystemClock.elapsedRealtime() - asked < 5_000) main.postDelayed(this, 250) else {
+                    looking = false
+                    connected = false
+                }
             }
         }
     }
