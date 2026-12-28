@@ -387,7 +387,7 @@ private fun CardResult(view: CardView, onNext: () -> Unit, onAgain: () -> Unit, 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             view.ranking.forEach { seat ->
                 val wins = view.wins[seat.id] ?: 0
-                ShowText("${seat.avatar} ${seat.name}  $wins ${if (wins == 1) "Sieg" else "Siege"}", 22, Modifier.background(Raised, CircleShape).padding(horizontal = 20.dp, vertical = 10.dp), weight = FontWeight.SemiBold)
+                FaceText(seat.avatar, "${seat.name}  $wins ${if (wins == 1) "Sieg" else "Siege"}", 22, Modifier.background(Raised, CircleShape).padding(start = 8.dp, end = 20.dp, top = 6.dp, bottom = 6.dp))
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -437,7 +437,7 @@ private fun CardPause(view: CardView, address: String?, onResume: () -> Unit, on
 @Composable
 internal fun Face(seat: Seat, size: Int) {
     Box(Modifier.size(size.dp).background(Raised, CircleShape).border(2.dp, Gold.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
-        if (seat.bot) Alucard("", (size * 0.86f).toInt()) else ShowText(seat.avatar, (size * 0.5f).toInt(), align = TextAlign.Center)
+        if (seat.bot) Alucard("", (size * 0.86f).toInt()) else FacePicture(seat.avatar, size)
     }
 }
 

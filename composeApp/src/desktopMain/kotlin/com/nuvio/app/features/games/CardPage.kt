@@ -48,7 +48,7 @@ function draw(s){
   const gone=s.paused?s.missing:[],k='join'+gone+JSON.stringify(s.profiles||[]);
   if(shown!==k){shown=k;who.textContent=GAME;pts.textContent='';bar.style.visibility='hidden';join(gone,s.profiles)}return}
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
- who.textContent=s.avatar+' '+s.name;pts.textContent=s.phase==='LOBBY'?'':s.wins+' von '+s.target+' Siegen';
+ named(who,s.avatar,s.name);pts.textContent=s.phase==='LOBBY'?'':s.wins+' von '+s.target+' Siegen';
  const mine=s.phase==='PLAY'&&s.turn&&!s.paused;endAt=performance.now()+s.left;total=s.total;hot=mine;bar.style.visibility=mine?'visible':'hidden';
  if(mine&&!mineBefore&&navigator.vibrate)navigator.vibrate([60,60,60]);mineBefore=mine;if(!mine)asking=null;if(asking!=null)return;
  const {left:l,moves,v,...rest}=s,key=JSON.stringify(rest);if(key===shown)return;shown=key;
@@ -56,7 +56,7 @@ function draw(s){
   el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
- else if(s.phase==='LOBBY')show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
+ else if(s.phase==='LOBBY')show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
  else if(s.phase==='PLAY')table(s);
  else{const end=s.phase==='END',t=el('div',null,'rules');t.append(...s.table.map(([n,w])=>el('p',n+' · '+w+(w===1?' Sieg':' Siege'))));
   show(el('div',s.won?(end?'🏆':'🎉'):s.loser?'🃏':s.avatar,'big pop'),el('h1',s.won?(end?'Du hast gewonnen!':'Die Runde gehört dir!'):s.loser?'Tja, du hast die Arch-i-Karte!':s.winner?s.winner+' gewinnt'+(end?'!':' die Runde.'):'Das war’s!'),t,
