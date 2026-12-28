@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
@@ -68,17 +69,36 @@ private const val MINUTE_MS = 60_000L
 internal expect fun formatNow(pattern: String): String
 
 /** The clocks to choose from. [height] is the room each one needs at the bottom of the menu. */
-enum class ClockStyle(val key: String, internal val label: StringResource?, internal val height: Dp) {
+enum class ClockStyle(val key: String, internal val label: StringResource?, internal val height: Dp, internal val word: String = "Alucard") {
     SIMPLE("simple", Res.string.clock_simple, 38.dp),
     STACKED("stacked", Res.string.clock_stacked, 56.dp),
     CALENDAR("calendar", Res.string.clock_calendar, 64.dp),
     HANDS("hands", Res.string.clock_hands, 46.dp),
     RING("ring", Res.string.clock_ring, 50.dp),
+    LED("led", null, 30.dp, "Digital"),
+    NEON("neon", null, 30.dp, "Neon"),
+    BLOOD("blood", null, 60.dp, "Blood moon"),
+    MAGIC("magic", null, 56.dp, "Magic circle"),
+    SAND("sand", null, 62.dp, "Hourglass"),
     /** His name needs no translation. */
     ALUCARD("alucard", null, 66.dp);
 
     companion object {
-        fun fromKey(key: String?): ClockStyle = entries.firstOrNull { it.key == key } ?: ALUCARD
+        fun fromKey(key: String?): ClockStyle = entries.firstOrNull { it.key == key?.substringBefore('@') } ?: ALUCARD
+    }
+
+    /** This clock, or the simple one where [room] is short; null when none fits. */
+    internal fun fitting(room: Dp): ClockStyle? = listOf(this, SIMPLE).firstOrNull { it.height <= room }
+}
+
+/** Where the clock is: under the icons, over the profile picture, or nowhere. Kept behind the style ("ring@top"). */
+enum class ClockPlace(val key: String, internal val label: String) {
+    TOP("top", "At the top"),
+    BOTTOM("", "At the bottom"),
+    OFF("off", "Hidden");
+
+    companion object {
+        fun fromKey(key: String?): ClockPlace = entries.firstOrNull { it.key == key.orEmpty().substringAfter('@', "") } ?: BOTTOM
     }
 }
 
@@ -108,17 +128,24 @@ private fun rememberNow(): Now {
 }
 
 /**
- * The clock under the icons, always in the same place; the opened menu adds the day in words beside it.
- * A click offers the other clocks. [narrow] is the width of the closed menu, [room] what is free there.
+ * The clock in the menu; the opened menu adds the day in words beside it. A click offers the other
+ * clocks and places. [narrow] is the width of the closed menu. Hidden, the opened menu still offers it back.
  */
 @Composable
-internal fun SidebarClock(expanded: Boolean, narrow: Dp, room: Dp, modifier: Modifier = Modifier) {
+internal fun SidebarClock(expanded: Boolean, narrow: Dp, style: ClockStyle, hidden: Boolean, modifier: Modifier = Modifier) {
     val chosen by remember { ThemeSettingsRepository.clockStyle }.collectAsStateWithLifecycle()
-    // In a low window a big clock makes way for the simple one.
-    val style = chosen.takeIf { it.height <= room } ?: ClockStyle.SIMPLE
-    if (style.height > room) return
-    val now = rememberNow()
     var choosing by remember { mutableStateOf(false) }
+    if (hidden) {
+        AnimatedVisibility(expanded, modifier, enter = fadeIn(tween(160, delayMillis = 80)), exit = fadeOut(tween(80))) {
+            Text(
+                tr("Show the clock"), Modifier.clickable { choosing = true }.padding(horizontal = 20.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.nuvio.colors.textMuted, maxLines = 1, softWrap = false,
+            )
+        }
+        if (choosing) ClockSheet(chosen, rememberNow()) { choosing = false }
+        return
+    }
+    val now = rememberNow()
     Row(
         modifier.height(style.height).clickable(onClickLabel = stringResource(Res.string.clock_change)) { choosing = true },
         verticalAlignment = Alignment.CenterVertically,
@@ -144,6 +171,18 @@ private fun ClockSheet(chosen: ClockStyle, now: Now, onDismiss: () -> Unit) {
             Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
         )
+        val place by remember { ThemeSettingsRepository.clockPlace }.collectAsStateWithLifecycle()
+        Row(Modifier.padding(horizontal = 24.dp).padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ClockPlace.entries.forEach { one ->
+                val on = one == place
+                Text(
+                    tr(one.label),
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) MaterialTheme.nuvio.colors.textPrimary else MaterialTheme.nuvio.colors.surfaceCard)
+                        .clickable { ThemeSettingsRepository.setClockPlace(one) }.padding(horizontal = 18.dp, vertical = 9.dp),
+                    style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.nuvio.colors.textInverse else MaterialTheme.nuvio.colors.textPrimary, maxLines = 1,
+                )
+            }
+        }
         ClockChoice(chosen, now)
     }
 }
@@ -165,7 +204,7 @@ private fun ClockChoice(chosen: ClockStyle, now: Now) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(Modifier.height(68.dp), contentAlignment = Alignment.Center) { ClockFace(style, now) }
-                Text(style.label?.let { stringResource(it) } ?: "Alucard", style = MaterialTheme.typography.labelLarge, color = colors.textPrimary, maxLines = 1)
+                Text(style.label?.let { stringResource(it) } ?: tr(style.word), style = MaterialTheme.typography.labelLarge, color = colors.textPrimary, maxLines = 1)
             }
         }
     }
@@ -191,6 +230,11 @@ private fun ClockFace(style: ClockStyle, now: Now) {
             }
             Digits(now.time, 13, colors.textPrimary)
         }
+        ClockStyle.LED -> LedClock(now.hour, now.minute, androidx.compose.ui.graphics.Color(0xFFFF3B30))
+        ClockStyle.NEON -> LedClock(now.hour, now.minute, androidx.compose.ui.graphics.Color(0xFF3DF5E4))
+        ClockStyle.BLOOD -> BloodClock(now.hour, now.minute)
+        ClockStyle.MAGIC -> MagicClock(now.hour, now.minute)
+        ClockStyle.SAND -> SandClock(now.hour, now.minute, colors.textPrimary)
         ClockStyle.HANDS -> Canvas(Modifier.size(42.dp)) {
             val radius = size.minDimension / 2
             drawCircle(colors.surfaceElevated)

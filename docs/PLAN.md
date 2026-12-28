@@ -215,3 +215,8 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - Als Nächstes: Show-Klau (Sieger wird Showmaster), Fernbedienung mit Texteingabe, PC auf den Fernseher, Uhr ausblendbar, Quellen Deutsch zuerst, Seerr-Status.
 - WUNSCH (28.12. 19:14), alle Plattformen: mehrere Zugänge desselben Anbieters als EINE Liste („Bündel“). Erkennen über gleichen Server bzw. fast gleiche Senderliste, fragen „Zusammenlegen?“. Sender nur einmal zeigen, beim Start den freien/funktionierenden Zugang nehmen; blockt oder hängt er, sofort dieselbe Sender-Nummer (stream_id) mit dem nächsten Zugang, erst danach andere Kopien nach Namen. Gesperrten/vollen Zugang (401/403/458, max_connections) einige Minuten überspringen. Jeder Zugang höchstens so viele Streams wie erlaubt. Anzeige klein: „Zugang 2“. Keine Dauerprüfung im Hintergrund. Vorhanden: Wechsel zu Kopien nach Namen (autoBackupChannel, SosPlan.copies).
 - Halbfertig, noch NICHT geprüft/hochgeladen (28.12. 19:14): Handy als Fernbedienung (tv75 remote/PhoneRemote.kt, RemotePage.kt, PhoneRemoteDialog.kt; PC features/remote/*, TvScreenWatcher noch nicht in Main.kt eingehängt: vor dem Ende der Box im Zweig smokePlayerUrl == null).
+
+## Offen seit 28.12. abends
+- Höchstens 5 Zugänge je Anbieter (jetzt ohne Grenze), gesperrte Zugänge ganz überspringen, freie Plätze vorher prüfen.
+- Zugänge im Abgleich selbst verschlüsseln oder abschaltbar machen: sie liegen beim Abgleich-Server von Nuvio One.
+- Uhr am PC: oben, unten, aus und fünf neue Zifferblätter sind drin; am TV noch nicht.

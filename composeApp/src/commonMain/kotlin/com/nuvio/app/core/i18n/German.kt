@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2022).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2026).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -1015,16 +1015,18 @@ private fun german4() = mapOf(
         "Type this address into the TV's browser." to "Gib diese Adresse im Browser des Fernsehers ein.",
         "For films: the TV symbol in the player sends the film itself to Chromecast and most smart TVs, sharper than any mirrored picture." to "Für Filme: Das TV-Symbol im Player schickt den Film selbst an Chromecast und die meisten Smart-TVs, schärfer als jedes gespiegelte Bild.",
         "The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was." to "Die Verbindung zum Fernseher ist abgerissen. Steck das Kabel wieder an oder such den Fernseher noch einmal, dann geht es dort weiter, wo ihr wart.",
+        "Show the clock" to "Uhr einblenden",
+        "Alucard" to "Alucard",
         "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",
         "Spanish" to "Spanisch",
         "French" to "Französisch",
-        "Italian" to "Italienisch",
-        "Portuguese" to "Portugiesisch",
 )
 
 private fun german5() = mapOf(
+        "Italian" to "Italienisch",
+        "Portuguese" to "Portugiesisch",
         "Turkish" to "Türkisch",
         "Arabic" to "Arabisch",
         "Dutch" to "Niederländisch",

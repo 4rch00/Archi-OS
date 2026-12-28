@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.ClockPlace
 import com.nuvio.app.core.ui.SidebarClock
 import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
@@ -783,7 +784,8 @@ internal fun DesktopHoverSidebar(
     val activeProfile = profileState.activeProfile
     val profiles = profileState.profiles
     val activeProfileName = activeProfile?.name ?: stringResource(Res.string.compose_nav_profile)
-    val profileTopPadding = statusBarPadding + 18.dp
+    val clockStyle by remember { ThemeSettingsRepository.clockStyle }.collectAsStateWithLifecycle()
+    val clockPlace by remember { ThemeSettingsRepository.clockPlace }.collectAsStateWithLifecycle()
     fun selectTab(tab: AppScreenTab) {
         onProfileStackVisibleChange(false)
         onTabSelected(tab)
@@ -801,6 +803,12 @@ internal fun DesktopHoverSidebar(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
         ) {
+            val navColumnHeight = DesktopSidebarItemHeight *
+                (AppScreenTab.entries.size + extraItems.size)
+            val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
+            // Over the profile picture the clock needs its own room above the icons.
+            val topClock = if (clockPlace == ClockPlace.TOP) clockStyle.fitting(centeredNavTop - statusBarPadding - DesktopSidebarItemHeight - 26.dp) else null
+            val profileTopPadding = statusBarPadding + 18.dp + (topClock?.let { it.height + 4.dp } ?: 0.dp)
             val profileStackRows = profiles.size + if (profiles.size < MAX_PROFILES) 1 else 0
             val profileStackHeight = if (profileStackRows > 0) {
                 DesktopSidebarProfileStackRowHeight * profileStackRows +
@@ -814,10 +822,7 @@ internal fun DesktopHoverSidebar(
             } else {
                 0.dp
             }
-            val navColumnHeight = DesktopSidebarItemHeight *
-                (AppScreenTab.entries.size + extraItems.size)
             val extraSelected = extraItems.any { it.selected }
-            val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
             val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
             val navColumnOffset = (minNavTop - centeredNavTop)
                 .coerceIn(0.dp, availableNavOffset)
@@ -862,13 +867,16 @@ internal fun DesktopHoverSidebar(
                 )
             }
 
-            if (!profileStackVisible) {
+            // What the menu leaves free below the icons. Without room above, the clock goes there too.
+            val bottomClock = if (topClock == null) clockStyle.fitting(centeredNavTop - 24.dp) else null
+            if (topClock != null || (bottomClock != null && !profileStackVisible)) {
                 SidebarClock(
                     expanded = sidebarExpanded,
                     narrow = DesktopSidebarCollapsedWidth,
-                    // What the menu leaves free below the icons.
-                    room = centeredNavTop - 24.dp,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 16.dp).fillMaxWidth(),
+                    style = topClock ?: bottomClock ?: clockStyle,
+                    hidden = clockPlace == ClockPlace.OFF,
+                    modifier = (if (topClock != null) Modifier.align(Alignment.TopStart).padding(top = statusBarPadding + 14.dp)
+                    else Modifier.align(Alignment.BottomStart).padding(bottom = 16.dp)).fillMaxWidth(),
                 )
             }
 

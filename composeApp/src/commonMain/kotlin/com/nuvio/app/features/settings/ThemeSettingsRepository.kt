@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.ClockPlace
 import com.nuvio.app.core.ui.ClockStyle
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
@@ -47,6 +48,9 @@ object ThemeSettingsRepository {
     private val _clockStyle = MutableStateFlow(ClockStyle.ALUCARD)
     val clockStyle: StateFlow<ClockStyle> = _clockStyle.asStateFlow()
 
+    private val _clockPlace = MutableStateFlow(ClockPlace.BOTTOM)
+    val clockPlace: StateFlow<ClockPlace> = _clockPlace.asStateFlow()
+
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
@@ -81,6 +85,7 @@ object ThemeSettingsRepository {
         _navBarGlowEnabled.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
         _clockStyle.value = ClockStyle.ALUCARD
+        _clockPlace.value = ClockPlace.BOTTOM
         _desktopTextSize.value = DesktopTextSize.DEFAULT
     }
 
@@ -111,7 +116,9 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
-        _clockStyle.value = ClockStyle.fromKey(ThemeSettingsStorage.loadClockStyle())
+        val clock = ThemeSettingsStorage.loadClockStyle()
+        _clockStyle.value = ClockStyle.fromKey(clock)
+        _clockPlace.value = ClockPlace.fromKey(clock)
         _desktopTextSize.value = DesktopTextSize.fromKey(ThemeSettingsStorage.loadDesktopTextSize())
     }
 
@@ -177,7 +184,19 @@ object ThemeSettingsRepository {
         ensureLoaded()
         if (_clockStyle.value == style) return
         _clockStyle.value = style
-        ThemeSettingsStorage.saveClockStyle(style.key)
+        saveClock()
+    }
+
+    fun setClockPlace(place: ClockPlace) {
+        ensureLoaded()
+        if (_clockPlace.value == place) return
+        _clockPlace.value = place
+        saveClock()
+    }
+
+    private fun saveClock() {
+        val place = _clockPlace.value.key
+        ThemeSettingsStorage.saveClockStyle(_clockStyle.value.key + if (place.isEmpty()) "" else "@$place")
     }
 
     fun setNavBarGlowEnabled(enabled: Boolean) {

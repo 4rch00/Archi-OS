@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -65,7 +66,7 @@ internal fun AlucardBehindLogo(modifier: Modifier = Modifier, logo: @Composable 
         ) {
             Image(
                 painter = painterResource(Res.drawable.alucard),
-                contentDescription = "Alucard",
+                contentDescription = tr("Alucard"),
                 modifier = Modifier.height(110.dp).padding(bottom = 8.dp),
             )
         }
