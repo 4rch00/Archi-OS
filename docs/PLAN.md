@@ -140,3 +140,11 @@ Das Handy als Zauberstab für Archi OS (Idee vom 27.12.).
 - Kataloge ganz entfernen (nicht nur ausblenden): weg von Startseite, Suche und Kategorien, mit einer Liste zum Zurückholen.
 - Add-on im Hauptprofil löschen: fragen, ob bei allen löschen, oder wer es behalten darf (dort wird es ein eigenes Add-on des Profils).
 Davon in 0.4.1: Kataloge gemeinsam verschieben/entfernen (Entfernen gilt je Gerät und Profil, noch ohne Abgleich), Nachfrage beim Löschen, neues Logo. Offen: „Auf die Startseite“ direkt am Sender, Auswahl der Sender-Reihe am PC.
+
+## Ab Donnerstag, 31.12. (gemeldet am 28.12. um 10:45)
+- Plugins: Adresse je Plugin-Liste sichtbar machen und kopierbar (Zugangsdaten darin nie ungefragt zeigen).
+- Plugin-Listen auf- und zuklappbar (dort, wo die Adresse eingefügt wird und die Plugins erscheinen).
+- Plugin antippen und gleich umbenennen; der Name gilt in der App und in der Reihenfolge-Liste.
+- Quellen-Seite bei Film/Serie: neben dem Sortier-Symbol ein Zahnrad, direkt zu Add-ons und Plugins. „Dieser Bereich muss perfekt sein.“
+- PC, Favoriten verschieben: am Rand muss die Liste weiterscrollen.
+- PC: sichtbare Scrollleisten in allen langen Listen.
