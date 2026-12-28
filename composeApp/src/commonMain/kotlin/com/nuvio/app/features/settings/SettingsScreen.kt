@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_title
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.isDesktop
 
@@ -978,6 +980,15 @@ private fun TabletSettingsScreen(
                     )
                 }
                 categoryItem(SettingsCategory.System)
+                // One click from every settings page instead of three.
+                onCheckForUpdatesClick?.let { check ->
+                    SettingsSidebarItem(
+                        label = stringResource(Res.string.compose_settings_root_check_updates_title),
+                        icon = androidx.compose.material.icons.Icons.Rounded.SystemUpdateAlt,
+                        selected = false,
+                        onClick = check,
+                    )
+                }
             }
         }
 

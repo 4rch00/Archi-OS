@@ -1,6 +1,7 @@
-## 0.4.3 Beta
+## 0.4.4 Beta
 
 **Settings**
+- Windows: "Check for updates" is right in the list on the left.
 - "System" is always last, and what was called "Media" or "Watching" is now "Movies & Series".
 
 **Seerr**
