@@ -6076,9 +6076,10 @@ class LiveTvRepository @Inject constructor(
             meta.readLines().let { it.getOrNull(0).orEmpty() to it.getOrNull(1).orEmpty() }
         } else "" to ""
         val request = Request.Builder()
-            .url(url)
+            .url(splitLogin(url).first)
             .header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             .apply {
+                splitLogin(url).second?.let { header("Authorization", it) }
                 if (etag.isNotBlank()) header("If-None-Match", etag)
                 if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
             }
@@ -7173,7 +7174,8 @@ class LiveTvRepository @Inject constructor(
     }.getOrNull()
 
     private fun getText(url: String, userAgent: String): String {
-        val request = Request.Builder().url(url).header("User-Agent", userAgent.ifBlank { DEFAULT_UA }).build()
+        val request = Request.Builder().url(splitLogin(url).first).header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
+            .apply { splitLogin(url).second?.let { header("Authorization", it) } }.build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error(httpError(response.code))
             return response.body?.string() ?: error("Empty response")

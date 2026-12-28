@@ -24,6 +24,9 @@ private val userLabel = labelled("user ?name", "user", "benutzer ?name", "benutz
 private val passwordLabel = labelled("pass ?word", "passwort", "pass", "kennwort", "pw")
 private val serverLabel = labelled("server(?: ?url)?", "host", "portal(?: ?url)?", "url", "adresse", "dns")
 
+/** "https://name:password@server": a playlist, the way Kodi takes it. */
+private val loginInAddress = Regex("^https?://[^/@\\s]+:[^/\\s]*@", RegexOption.IGNORE_CASE)
+
 internal fun readPastedSource(text: String): PastedSource? {
     val found = links.findAll(text).map { it.value.trimEnd('.', ',', ';', ')', ']') }.distinct().toList()
     val guide = found.firstOrNull(::isGuide).orEmpty()
@@ -51,7 +54,7 @@ internal fun readPastedSource(text: String): PastedSource? {
         main.startsWith("stremio://", ignoreCase = true) ->
             PastedSource.Manifest("https://" + main.substringAfter("://"))
         path.endsWith("manifest.json") -> PastedSource.Manifest(main)
-        path.endsWith(".m3u") || path.endsWith(".m3u8") || "type=m3u" in main.lowercase() ->
+        loginInAddress.containsMatchIn(main) || path.endsWith(".m3u") || path.endsWith(".m3u8") || "type=m3u" in main.lowercase() ->
             PastedSource.Playlist(main, guide)
         else -> PastedSource.Link(main)
     }

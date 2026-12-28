@@ -263,6 +263,7 @@ object M3uParser {
             )
         } else null
 
+        val (address, login) = splitLogin(url.trim())
         return M3uEntry(
             name = name.trim(),
             tvgId = attrs["tvg-id"]?.trim()?.ifEmpty { null },
@@ -271,8 +272,8 @@ object M3uParser {
             group = (attrs["group-title"]?.trim()?.ifEmpty { null } ?: extGroup)
                 ?.split(';')?.firstOrNull()?.trim(),
             chno = (attrs["tvg-chno"] ?: attrs["channel-number"] ?: attrs["tvg-num"])?.trim()?.toIntOrNull(),
-            url = url.trim(),
-            headers = headers ?: vlcHeaders,
+            url = address,
+            headers = (headers ?: vlcHeaders).let { if (login == null) it else it + ("Authorization" to login) },
             catchup = catchup,
             drm = drm,
             // Hours ("+2", "-1.5"); set on the #EXTM3U line, it's every channel's unless a channel has its own.
