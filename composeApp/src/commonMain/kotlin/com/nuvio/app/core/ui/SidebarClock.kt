@@ -78,8 +78,14 @@ enum class ClockStyle(val key: String, internal val label: StringResource?, inte
     LED("led", null, 30.dp, "Digital"),
     NEON("neon", null, 30.dp, "Neon"),
     BLOOD("blood", null, 60.dp, "Blood moon"),
+    FANGS("fangs", null, 52.dp, "Vampire teeth"),
     MAGIC("magic", null, 56.dp, "Magic circle"),
     SAND("sand", null, 62.dp, "Hourglass"),
+    FILM("film", null, 52.dp, "Movie"),
+    SERIES("series", null, 52.dp, "Series"),
+    SPORT("sport", null, 52.dp, "Sports"),
+    COMIC("comic", null, 52.dp, "Comic"),
+    ANIME("anime", null, 52.dp, "Anime"),
     /** His name needs no translation. */
     ALUCARD("alucard", null, 66.dp);
 
@@ -233,6 +239,12 @@ private fun ClockFace(style: ClockStyle, now: Now) {
         ClockStyle.LED -> LedClock(now.hour, now.minute, androidx.compose.ui.graphics.Color(0xFFFF3B30))
         ClockStyle.NEON -> LedClock(now.hour, now.minute, androidx.compose.ui.graphics.Color(0xFF3DF5E4))
         ClockStyle.BLOOD -> BloodClock(now.hour, now.minute)
+        ClockStyle.FANGS -> FangsClock(now.hour, now.minute)
+        ClockStyle.FILM -> PictureClock.FILM.Face(now.hour, now.minute)
+        ClockStyle.SERIES -> PictureClock.SERIES.Face(now.hour, now.minute)
+        ClockStyle.SPORT -> PictureClock.SPORT.Face(now.hour, now.minute)
+        ClockStyle.COMIC -> PictureClock.COMIC.Face(now.hour, now.minute)
+        ClockStyle.ANIME -> PictureClock.ANIME.Face(now.hour, now.minute)
         ClockStyle.MAGIC -> MagicClock(now.hour, now.minute)
         ClockStyle.SAND -> SandClock(now.hour, now.minute, colors.textPrimary)
         ClockStyle.HANDS -> Canvas(Modifier.size(42.dp)) {

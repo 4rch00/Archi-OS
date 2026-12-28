@@ -30,7 +30,7 @@ private val Night = Color(0xFF0B0B0F)
 /** Which of the seven bars are lit: top, upper right, lower right, bottom, lower left, upper left, middle. */
 private val Bars = intArrayOf(0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110, 0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111)
 
-private fun DrawScope.led(digit: Int, at: Offset, w: Float, h: Float, line: Float, on: Color, off: Color) {
+internal fun DrawScope.led(digit: Int, at: Offset, w: Float, h: Float, line: Float, on: Color, off: Color) {
     val gap = line * 0.62f
     val m = h / 2
     val ends = listOf(
@@ -97,6 +97,33 @@ private fun DrawScope.bat(at: Offset, half: Float) = drawPath(
     },
     Color(0xFF8D8D96),
 )
+
+/** The time between a vampire's teeth. */
+@Composable
+internal fun FangsClock(hour: Int, minute: Int) = Canvas(Modifier.size(56.dp, 50.dp)) {
+    fun x(v: Float) = v.dp.toPx()
+    val mouth = Path().apply {
+        moveTo(x(3f), x(17f)); cubicTo(x(10f), x(6f), x(22f), x(4f), x(28f), x(9f)); cubicTo(x(34f), x(4f), x(46f), x(6f), x(53f), x(17f))
+        cubicTo(x(50f), x(40f), x(40f), x(47f), x(28f), x(47f)); cubicTo(x(16f), x(47f), x(6f), x(40f), x(3f), x(17f)); close()
+    }
+    drawPath(mouth, Color(0xFF16060A))
+    clipTo(mouth) {
+        for (i in 0 until 6) drawRoundRect(Color(0xFFE9E4DC), Offset(x(10.4f + i * 6f), x(5f)), Size(x(5.3f), x(12f)), CornerRadius(x(2f)))
+        for (left in listOf(12f, 36f)) drawPath(
+            Path().apply { moveTo(x(left), x(9f)); lineTo(x(left + 8f), x(9f)); quadraticTo(x(left + 7.4f), x(20f), x(left + 4f), x(27f)); quadraticTo(x(left + 0.6f), x(20f), x(left), x(9f)); close() },
+            Color.White,
+        )
+    }
+    drawPath(mouth, Blood, style = Stroke(x(3f)))
+    // One drop, a little further down every minute.
+    val drop = 29f + minute % 10 * 0.6f
+    drawLine(Blood, Offset(x(40f), x(26f)), Offset(x(40f), x(drop)), x(1.4f), StrokeCap.Round)
+    drawCircle(Blood, x(1.5f), Offset(x(40f), x(drop)))
+    listOf(hour / 10 to 14.5f, hour % 10 to 21.5f, minute / 10 to 31.5f, minute % 10 to 38.5f).forEach { (digit, at) ->
+        led(digit, Offset(x(at), x(31.5f)), x(4f), x(9f), x(1.5f), Color.White, Color.Transparent)
+    }
+    for (y in listOf(0.3f, 0.7f)) drawCircle(Color.White, x(0.8f), Offset(x(28.5f), x(31.5f + 9f * y)))
+}
 
 /** A magic circle: the long hand is a beam, the short one a star. */
 @Composable
