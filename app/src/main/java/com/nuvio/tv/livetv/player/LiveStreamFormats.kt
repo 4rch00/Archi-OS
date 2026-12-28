@@ -64,6 +64,7 @@ internal object LiveStreamFormats {
     /** A link for the start-up report, with the username and password hidden. */
     fun redact(url: String): String =
         url.replace(Regex("""(/(?:timeshift|live|movie|series)/)[^/]+/[^/]+/"""), "$1***/***/")
+            .replace(Regex("""://[^/?#\s]*@"""), "://***@")
             .replace(Regex("""(username|password)=[^&]*"""), "$1=***")
             // Xtream links without "/live": http://host:port/user/pass/123.ts
             .replace(Regex("""^(https?://[^/]+)/(?!\*\*\*)[^/]+/[^/]+/(\d+(?:\.[A-Za-z0-9]+)?(?:\?.*)?)$"""), "$1/***/***/$2")
