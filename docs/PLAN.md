@@ -148,3 +148,4 @@ Davon in 0.4.1: Kataloge gemeinsam verschieben/entfernen (Entfernen gilt je Ger�
 - Quellen-Seite bei Film/Serie: neben dem Sortier-Symbol ein Zahnrad, direkt zu Add-ons und Plugins. „Dieser Bereich muss perfekt sein.“
 - PC, Favoriten verschieben: am Rand muss die Liste weiterscrollen.
 - PC: sichtbare Scrollleisten in allen langen Listen.
+- Alles davon auf Windows, TV und Handy gleich (Nutzer 10:50); Kopieren am TV per QR-Code.
