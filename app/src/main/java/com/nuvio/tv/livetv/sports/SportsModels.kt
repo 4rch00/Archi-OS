@@ -245,7 +245,7 @@ data class SportsSettings(
     /** A finished game's page lists condensed games. */
     val showCondensed: Boolean = true,
     /** Automatically check the open game's channels. Each check uses a provider connection. */
-    val autoCheckChannels: Boolean = false,
+    val autoCheckChannels: Boolean = true,
     /** Allow an automatic channel check while another stream is open. */
     val checkChannelsDuringPlayback: Boolean = false
 ) {
@@ -263,7 +263,7 @@ data class SportsSettings(
         .put("goalPopups", goalPopups)
         .put("bestChannelFirst", bestChannelFirst)
         .apply { gameAutoplayChoice?.let { put("gameAutoplay", it.name) } }.put("gameAutoplayChecks", gameAutoplayChecks)
-        .put("autoCheckChannels", autoCheckChannels)
+        .put("checkChannelsAhead", autoCheckChannels)
         .put("checkChannelsDuringPlayback", checkChannelsDuringPlayback)
         .put("remindMyTeams", remindMyTeams)
         .put("remindMinutes", remindMinutes)
@@ -304,7 +304,7 @@ data class SportsSettings(
                     bestChannelFirst = o.optBoolean("bestChannelFirst", d.bestChannelFirst),
                     gameAutoplayChoice = SportsAutoplayMode.entries.firstOrNull { it.name == o.optString("gameAutoplay") },
                     gameAutoplayChecks = SportsAutoplay.checkCount(o.optInt("gameAutoplayChecks", d.gameAutoplayChecks)),
-                    autoCheckChannels = o.optBoolean("autoCheckChannels", d.autoCheckChannels),
+                    autoCheckChannels = o.optBoolean("checkChannelsAhead", d.autoCheckChannels),
                     checkChannelsDuringPlayback = o.optBoolean("checkChannelsDuringPlayback", d.checkChannelsDuringPlayback),
                     remindMyTeams = o.optBoolean("remindMyTeams", d.remindMyTeams),
                     remindMinutes = o.optInt("remindMinutes", d.remindMinutes),

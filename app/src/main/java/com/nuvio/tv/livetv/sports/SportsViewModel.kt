@@ -41,7 +41,42 @@ class SportsViewModel @Inject constructor(
     internal val channelChecks get() = channelProbeHost.results
     internal val probeBlockedByPlayback get() = channelProbeHost.blockedByPlayback
     internal val recheckingChannels get() = channelProbeHost.rechecking
-    internal fun openChannelChecks(eventId: String, channels: List<LiveChannel>, automatic: Boolean) = channelProbeHost.open(eventId, channels, automatic)
+    internal fun openChannelChecks(eventId: String, channels: List<LiveChannel>, automatic: Boolean) {
+        // The page takes over what was begun ahead.
+        if (aheadOf != null) channelProbeHost.takeOver()
+        aheadOf = null
+        ahead?.cancel()
+        channelProbeHost.open(eventId, channels, automatic)
+    }
+
+    private var ahead: kotlinx.coroutines.Job? = null
+    private var aheadOf: String? = null
+    /** What was found out ahead, and when. */
+    private val foundAhead = HashMap<String, Pair<Long, Map<String, com.nuvio.tv.livetv.sports.probe.SportsProbeResult>>>()
+
+    /**
+     * Resting on a live game checks its best channels one after the other, so the first click opens one that
+     * works. One connection at a time, never while something plays, and it ends when the highlight moves on.
+     */
+    internal fun checkAhead(event: SportsEvent) {
+        if (aheadOf == event.id) return
+        ahead?.cancel()
+        if (event.state != GameState.LIVE || !repo.settings.value.autoCheckChannels) return
+        if ((foundAhead[event.id]?.first ?: 0L) > android.os.SystemClock.elapsedRealtime() - AHEAD_FRESH_MS) return
+        ahead = viewModelScope.launch {
+            kotlinx.coroutines.delay(AHEAD_REST_MS)
+            if (playback.playingChannel != null) return@launch
+            val best = SportsAutoplay.candidates(repo.matches.value[event.id].orEmpty(), repo.channelOrder.value).take(AHEAD_CHANNELS).map { it.channel }
+            if (best.isEmpty()) return@launch
+            aheadOf = event.id
+            try {
+                val checks = channelProbeHost.checkForAutoplay(event.id, best)
+                if (checks.isNotEmpty()) foundAhead[event.id] = android.os.SystemClock.elapsedRealtime() to checks
+            } finally {
+                if (aheadOf == event.id) aheadOf = null
+            }
+        }
+    }
     internal fun closeChannelChecks(eventId: String) = channelProbeHost.close(eventId)
     internal fun recheckChannels(eventId: String) = channelProbeHost.recheck(eventId)
     internal fun prioritizeChannelChecks(keys: List<String>) = channelProbeHost.prioritize(keys)
@@ -208,6 +243,10 @@ class SportsViewModel @Inject constructor(
         val sort = repo.channelOrder.value
         val candidates = SportsAutoplay.candidates(matches, sort)
         if (candidates.isEmpty()) return null
+        // Checked while the highlight rested on the game: no waiting.
+        foundAhead[event.id]?.takeIf { it.first > android.os.SystemClock.elapsedRealtime() - AHEAD_FRESH_MS }?.let { (_, checks) ->
+            SportsAutoplay.pick(candidates, checks, sort) { channelProbeHost.playbackGuard(it.channel)() }?.let { return it }
+        }
         if (mode != SportsAutoplayMode.CHECK) return candidates.firstOrNull { channelProbeHost.playbackGuard(it.channel)() }
         // An explicit Watch press wins over a preview already in the window: while it renders the
         // queue defers every candidate ("Video playing"), and the check would fall back instantly.
@@ -371,3 +410,7 @@ class SportsViewModel @Inject constructor(
     suspend fun plays(ev: SportsEvent): List<ScoringPlay> = repo.scoringPlays(ev)
     suspend fun extras(ev: SportsEvent): GameExtras? = repo.gameExtras(ev)
 }
+
+private const val AHEAD_REST_MS = 1_500L
+private const val AHEAD_CHANNELS = 3
+private const val AHEAD_FRESH_MS = 5 * 60_000L

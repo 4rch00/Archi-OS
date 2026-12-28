@@ -190,8 +190,16 @@ class SportsProbeHost @Inject constructor(
     }
 
     private var checkingAutoplay = false
+    private var autoplayCheck = 0
+
+    /** The game's page opens while its channels are still checked ahead: from now on the checks are the page's. */
+    internal fun takeOver() {
+        autoplayCheck++
+        checkingAutoplay = false
+    }
 
     internal suspend fun checkForAutoplay(id: String, candidates: List<LiveChannel>): Map<String, SportsProbeResult> {
+        val mine = ++autoplayCheck
         checkingAutoplay = true
         try {
             open(id, candidates, automatic = true, probeTimeoutMs = SportsAutoplay.PER_STREAM_MS)
@@ -206,8 +214,10 @@ class SportsProbeHost @Inject constructor(
             }
             return results.value
         } finally {
-            checkingAutoplay = false
-            close(id)
+            if (mine == autoplayCheck) {
+                checkingAutoplay = false
+                close(id)
+            }
         }
     }
 
