@@ -1,4 +1,17 @@
-## 0.4.6 Beta
+## 0.4.7 Beta
+
+**Jellyfin**
+- Jellyfin shows up as a source even when the server knows the film by another name and there is no TMDB key.
+
+**TV**
+- The side menu has one size: clock and options are no longer bigger than the rest. With the menu at the top, the page moves down instead of showing behind it.
+- A TMDB key of your own can be typed in: settings, TMDB. It counts for every profile on the device.
+- On Fire TV the app no longer wakes up in the background.
+- The new icon really is the new icon now.
+
+**App icon**
+- Four to choose from: Alucard with 4RCHI0S, Alucard alone, 4RCHI0S alone, or the 4.
+
 
 **Library on the TV**
 - Lists of your own: as many as you like, each profile for itself. Library, "Manage lists" makes them; hold OK on a title, or on the library button of its page, to put it into them. They stay on this device for now.

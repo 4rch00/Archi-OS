@@ -290,10 +290,10 @@ internal class ServerMatcher(
         val shared = ServerMatcher()
         private val YEAR = Regex("""\b\d{4}\b""")
         private const val INDEX_PAGE_SIZE = 500
-        private const val INDEX_TTL_MS = 10 * 60_000L
-        private const val INDEX_WAIT_MS = 12_000L
+        private const val INDEX_TTL_MS = 120 * 60_000L
+        private const val INDEX_WAIT_MS = 30_000L
         private const val LOOKUP_TTL_MS = 10 * 60_000L
-        private const val LOOKUP_WAIT_MS = 6_000L
+        private const val LOOKUP_WAIT_MS = 12_000L
         private const val LOOKUP_CACHE_SIZE = 300
         private const val META_WAIT_MS = 3_000L
         private const val TITLE_NAME_CACHE_SIZE = 200
