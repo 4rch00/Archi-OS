@@ -33,10 +33,13 @@ internal fun liveTvChannelVisibility(
             (tagMatcher == null || it.key in kept || !tagMatcher.matches(it.group))
     }
     // Older setups (and the Drive backup) keep plain group names; match those too.
+    // Another login of the same provider stays behind the first one, ready to step in.
+    val twins = if (settings.autoBackupChannel) com.nuvio.tv.livetv.model.SameProvider.of(notHidden) else null
+    val single = if (twins == null) notHidden else notHidden.filterOrSame { !twins.hides(it) || it.key in user.recent }
     val shown = if (user.hiddenGroups.isEmpty()) {
-        notHidden
+        single
     } else {
-        notHidden.filterOrSame {
+        single.filterOrSame {
             it.groupId !in user.hiddenGroups &&
                 it.group !in user.hiddenGroups &&
                 it.groupId.substringAfter("::") !in user.hiddenGroups

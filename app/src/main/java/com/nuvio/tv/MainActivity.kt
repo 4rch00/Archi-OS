@@ -2019,6 +2019,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         super.onStart()
         startupSyncService.startPeriodicSurfacePulls()
         androidTvChannelSyncService.onForegroundChanged(true)
+        com.nuvio.tv.remote.PhoneRemote.resume(this)
         // Live TV fork: make sure the launcher rows exist once the app has loaded its channels.
         // On a low-RAM TV, let startup sync and the first screen settle before drawing 36 cards.
         val launcherRowsDelay = com.nuvio.tv.livetv.home.LauncherRowsProfile.current.startupDelayMs
@@ -2037,6 +2038,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             com.nuvio.tv.music.MusicPlayer.pause()
         }
         externalPlaybackTracker.onExternalPlayerCoveredApp()
+        com.nuvio.tv.remote.PhoneRemote.pause(this)
         com.nuvio.tv.livetv.startup.startupWork.finish(startupWorkToken)
         super.onStop()
         startupSyncService.stopPeriodicSurfacePulls()

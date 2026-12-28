@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2020).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2046).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -811,6 +811,7 @@ private fun german4() = mapOf(
         "No links yet. On a game, hold OK → Fix Channel, pick the right channel, then choose a network or a team to keep using it." to "Noch keine Zuordnungen. Halte bei einem Spiel OK, wähle „Sender korrigieren“, dann den richtigen Sender und wofür er gelten soll.",
         "Channel no longer in your playlists" to "Sender nicht mehr in deinen Listen",
         "Forget All Channel Fixes" to "Alle Korrekturen vergessen",
+        "Back" to "Zurück",
         "Username" to "Benutzername",
         "Password" to "Passwort",
         "Disconnect" to "Trennen",
@@ -917,6 +918,7 @@ private fun german4() = mapOf(
         "Tell me when something is skipped" to "Sagen, wenn etwas übersprungen wurde",
         "Accounts" to "Konten",
         "More in Nuvio Settings" to "Mehr in den Einstellungen",
+        "Connected" to "Verbunden",
         "Fade 2s" to "Übergang 2 s",
         "Fade 4s" to "Übergang 4 s",
         "Signs in to your server and lists its folders and audio files. " to "Meldet dich bei deinem Server an und zeigt seine Ordner und Lieder. ",
@@ -996,6 +998,17 @@ private fun german4() = mapOf(
         "That is not a TMDB key: it has 32 characters, 0-9 and a-f." to "Das ist kein TMDB-Schlüssel: Er hat 32 Zeichen, 0-9 und a-f.",
         "Finds films on Jellyfin and in Seerr more surely, and fetches pictures and texts." to "Findet Filme auf Jellyfin und in Seerr zuverlässiger und holt Bilder und Texte.",
         "Missing" to "Fehlt",
+        "Phone as remote" to "Handy als Fernbedienung",
+        "Scan once and control 4RCHI0S with the phone. Text can be typed there too." to "Einmal scannen und 4RCHI0S mit dem Handy steuern. Auch Text tippst du dort.",
+        "Scan the code with the phone's camera. Both have to be in the same Wi-Fi." to "Scann den Code mit der Handykamera. Beide müssen im selben WLAN sein.",
+        "Arrows, OK, back, volume and playback, all on the phone." to "Pfeile, OK, Zurück, Lautstärke und Wiedergabe, alles am Handy.",
+        "When a text field is open here, just write on the phone." to "Ist hier ein Textfeld offen, schreib einfach am Handy.",
+        "It stays connected until you switch it off, also tomorrow. Only while 4RCHI0S is open." to "Es bleibt verbunden, bis du es ausschaltest, auch morgen noch. Aber nur, solange 4RCHI0S offen ist.",
+        "Switch off and disconnect all phones" to "Ausschalten und alle Handys trennen",
+        "Type here" to "Hier schreiben",
+        "Text appears on the TV as you write." to "Der Text erscheint beim Schreiben am Fernseher.",
+        "The TV is waiting for text." to "Der Fernseher wartet auf Text.",
+        "Options" to "Optionen",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
@@ -1009,6 +1022,9 @@ private fun german4() = mapOf(
         "OK shows all their games, hold OK removes the team" to "OK zeigt alle Spiele, OK halten entfernt die Mannschaft",
         "Find a team or league" to "Mannschaft oder Liga suchen",
         "Leagues" to "Ligen",
+)
+
+private fun german5() = mapOf(
         "OK shows or hides a league" to "OK blendet eine Liga ein oder aus",
         "All sports and leagues" to "Alle Sportarten und Ligen",
         "View" to "Ansicht",
@@ -1022,9 +1038,6 @@ private fun german4() = mapOf(
         "Spanish" to "Spanisch",
         "French" to "Französisch",
         "Italian" to "Italienisch",
-)
-
-private fun german5() = mapOf(
         "Portuguese" to "Portugiesisch",
         "Turkish" to "Türkisch",
         "Arabic" to "Arabisch",

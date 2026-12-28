@@ -695,6 +695,8 @@ class LiveTvViewModel @Inject constructor(
             .distinctBy { it.key }
             .sortedBy { if (it.sourceId != ch.sourceId) 0 else 1 }
             .toList()
+            // The same channel with another login of the same provider comes before all else.
+            .let { found -> com.nuvio.tv.livetv.model.SameProvider.of(displayChannels.value).let { p -> found.sortedBy { !p.together(ch.sourceId, it.sourceId) } } }
         return if (others.isEmpty()) emptyList() else listOf(ch) + others
     }
 
