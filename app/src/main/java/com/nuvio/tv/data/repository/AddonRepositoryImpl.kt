@@ -247,9 +247,15 @@ class AddonRepositoryImpl(
             preferences.installedAddonUrls,
             preferences.userSetNames,
             preferences.addonEnabledStates,
-            manifestCacheRevision
-        ) { urls, names, enabledStates, _ -> Triple(urls, names, enabledStates) }
-        .flatMapLatest { (urls, userNames, enabledStates) ->
+            manifestCacheRevision,
+            preferences.removedCatalogs
+        ) { urls, names, enabledStates, _, removed -> Triple(urls, names, enabledStates) to removed.keys }
+        .flatMapLatest { (lists, removed) ->
+            val (urls, userNames, enabledStates) = lists
+            // A removed catalog is taken out right here, so no page of the app ever sees it.
+            fun List<Addon>.withoutRemoved() = if (removed.isEmpty()) this else map { addon ->
+                addon.copy(catalogs = addon.catalogs.filterNot { com.nuvio.tv.core.sync.homeCatalogKey(addon.id, it.rawType, it.id) in removed })
+            }
             flow {
                 // Wait (briefly) for the disk cache before judging misses: evaluating
                 // against an empty in-memory cache used to re-fetch every manifest in
@@ -269,7 +275,7 @@ class AddonRepositoryImpl(
                         ?: if (!enabled) placeholderAddon(canonical, userNames, enabled) else null
                 }
                 if (cached.isNotEmpty()) {
-                    emit(applyDisplayNames(cached, userNames, enabledByUrl))
+                    emit(applyDisplayNames(cached, userNames, enabledByUrl).withoutRemoved())
                 }
 
                 val hasCacheMiss = urls.any { url ->
@@ -304,7 +310,7 @@ class AddonRepositoryImpl(
                     }
 
                     if (fresh != cached) {
-                        emit(applyDisplayNames(fresh, userNames, enabledByUrl))
+                        emit(applyDisplayNames(fresh, userNames, enabledByUrl).withoutRemoved())
                     }
                 } else if (isCacheStale() && urls.isNotEmpty()) {
                     scheduleManifestRefresh(
@@ -368,6 +374,7 @@ class AddonRepositoryImpl(
     override suspend fun setAddonEnabled(url: String, enabled: Boolean) {
         val cleanUrl = canonicalizeUrl(url)
         if (!preferences.setAddonEnabled(cleanUrl, enabled)) return
+        syncScope.launch { addonSyncService.keepForOthers(cleanUrl, had = !enabled) }
         if (enabled && getCachedManifest(cleanUrl) == null) {
             fetchAddon(cleanUrl)
         }

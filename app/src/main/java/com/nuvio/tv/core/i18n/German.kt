@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1960).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2004).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -966,6 +966,28 @@ private fun german4() = mapOf(
         "Name colour" to "Farbe der Namen",
         "Switch or add an account, or sign out." to "Konto wechseln, hinzufügen oder abmelden.",
         "Type hidden words, change the tab order, pick any region." to "Wörter ausblenden, Reiter ordnen, Region wählen.",
+        "Share your add-ons" to "Add-ons weitergeben",
+        "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
+        "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
+        "Who has this add-on switched on?" to "Bei wem ist dieses Add-on eingeschaltet?",
+        "Who gets it" to "Wer es bekommt",
+        "With their own add-ons: {0}" to "Mit eigenen Add-ons: {0}",
+        "That needs the internet. Please try again." to "Dafür braucht es das Internet. Bitte noch einmal versuchen.",
+        "Me" to "Ich",
+        "Hide this row" to "Diese Reihe ausblenden",
+        "Channels hidden from the home page" to "Sender auf der Startseite ausgeblendet",
+        "Channels on the home page" to "Sender auf der Startseite",
+        "Your favorite and recent channels, one press of Up above the first row." to "Deine Favoriten und zuletzt gesehenen Sender, einmal nach oben über der ersten Reihe.",
+        "You can switch it on again where you arrange the home page." to "Wieder einschalten kannst du sie unter „Startseite ordnen“.",
+        "It goes for everybody who gets it from you. Who may keep it? They have an add-on list of their own from then on." to "Es verschwindet bei allen, die es von dir haben. Wer darf es behalten? Diese Profile haben ab dann eine eigene Add-on-Liste.",
+        "Mark several" to "Mehrere auswählen",
+        "To the top" to "Nach oben",
+        "To the end" to "Ans Ende",
+        "Hide" to "Ausblenden",
+        "Hidden rows only leave the home page. Removed ones are gone from the search and the categories too." to "Ausgeblendete Reihen fehlen nur auf der Startseite. Entfernte sind auch aus der Suche und den Kategorien weg.",
+        "Removed catalogs" to "Entfernte Kataloge",
+        "Removed ({0})" to "Entfernt ({0})",
+        "Press OK to bring one back." to "Mit OK holst du einen Katalog zurück.",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
@@ -1000,6 +1022,9 @@ private fun german4() = mapOf(
         "Other languages" to "Andere Sprachen",
         "Your pick" to "Deine Wahl",
         "Maybe" to "Vielleicht",
+)
+
+private fun german5() = mapOf(
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
 )

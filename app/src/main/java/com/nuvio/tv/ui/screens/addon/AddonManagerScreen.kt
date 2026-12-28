@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Reorder
@@ -120,6 +121,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
 import com.nuvio.tv.R
+import com.nuvio.tv.core.i18n.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -218,6 +220,12 @@ fun AddonManagerScreen(
     var addonUrlPendingDeletion by remember { mutableStateOf<String?>(null) }
     var pendingDeleteFocusRestore by remember { mutableStateOf<AddonDeleteFocusRestore?>(null) }
     var usenetNotice by remember { mutableStateOf(false) }
+    val sharing: AddonSharingViewModel = hiltViewModel()
+    val toastContext = androidx.compose.ui.platform.LocalContext.current
+    val shareWith by sharing.others.collectAsState()
+    var sharingAll by remember { mutableStateOf(false) }
+    var sharingUrl by remember { mutableStateOf<String?>(null) }
+    val shareFocusRequester = remember { FocusRequester() }
     var restoreManageFromPhoneFocus by remember { mutableStateOf(false) }
     var hasHandledInitialFocusState by remember { mutableStateOf(false) }
     var phoneOpen by remember { mutableStateOf(false) }
@@ -623,6 +631,17 @@ fun AddonManagerScreen(
 
                     SourceOrderRow()
 
+                    if (shareWith.isNotEmpty() && !viewModel.isReadOnly) {
+                        ManageFromPhoneCard(
+                            title = tr("Share your add-ons"),
+                            subtitle = shareWith.filter { it.usesPrimaryAddons }.joinToString(", ") { it.name }.ifEmpty { tr("Nobody uses your add-ons yet") },
+                            onClick = { sharingAll = true },
+                            focusRequester = shareFocusRequester,
+                            onFocusChanged = {},
+                            icon = Icons.Default.Group
+                        )
+                    }
+
                     val firstAddonToggleRequester = if (!viewModel.isReadOnly) {
                         uiState.installedAddons.firstOrNull()?.baseUrl?.let(::toggleFocusRequesterFor)
                     } else {
@@ -738,6 +757,7 @@ fun AddonManagerScreen(
                         addonUrlPendingDeletion = addon.baseUrl
                     },
                     onEnabledChange = { enabled -> viewModel.setAddonEnabled(addon.baseUrl, enabled) },
+                    onShare = if (shareWith.any { it.usesPrimaryAddons }) ({ sharingUrl = addon.baseUrl }) else null,
                     isReadOnly = viewModel.isReadOnly,
                     showReorder = !isEssential,
                     toggleFocusRequester = if (viewModel.isReadOnly) null else toggleFocusRequesterFor(addon.baseUrl),
@@ -793,6 +813,17 @@ fun AddonManagerScreen(
             })
         }
 
+        if (sharingAll) ShareAddonsDialog(shareWith, onDismiss = {
+            sharingAll = false
+            coroutineScope.launch { withFrameNanos { }; runCatching { shareFocusRequester.requestFocus() } }
+        })
+        uiState.installedAddons.firstOrNull { it.baseUrl == sharingUrl }?.let { addon ->
+            ShareAddonDialog(addon, shareWith, onOwnChange = { viewModel.setAddonEnabled(addon.baseUrl, it) }, onDismiss = {
+                sharingUrl = null
+                coroutineScope.launch { withFrameNanos { }; runCatching { toggleFocusRequesterFor(addon.baseUrl).requestFocus() } }
+            })
+        }
+
         if (usenetNotice) {
             BuiltInUsenetNoticeDialog(
                 onTurnOn = {
@@ -804,6 +835,9 @@ fun AddonManagerScreen(
         }
 
         addonUrlPendingDeletion?.let { addonUrl ->
+            val sharers = shareWith.filter { it.usesPrimaryAddons }
+            var keepFor by remember(addonUrl) { mutableStateOf(emptySet<Int>()) }
+            val noConnection = tr("That needs the internet. Please try again.")
             val dismissDeleteDialog = {
                 addonUrlPendingDeletion = null
                 pendingDeleteFocusRestore = AddonDeleteFocusRestore.Cancel(addonUrl)
@@ -811,9 +845,16 @@ fun AddonManagerScreen(
             NuvioDialog(
                 onDismiss = dismissDeleteDialog,
                 title = stringResource(R.string.addon_delete_confirm_title),
-                subtitle = stringResource(R.string.addon_delete_confirm_message),
+                subtitle = if (sharers.isEmpty()) stringResource(R.string.addon_delete_confirm_message)
+                    else tr("It goes for everybody who gets it from you. Who may keep it? They have an add-on list of their own from then on."),
                 suppressFirstKeyUp = false
             ) {
+                sharers.forEach { profile ->
+                    com.nuvio.tv.ui.screens.settings.SettingsToggleRow(
+                        title = profile.name, subtitle = null, checked = profile.id in keepFor,
+                        onToggle = { keepFor = if (profile.id in keepFor) keepFor - profile.id else keepFor + profile.id }
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md, Alignment.End)
@@ -836,7 +877,10 @@ fun AddonManagerScreen(
                                 deletedIndex = deletedIndex,
                                 targetAddonUrl = targetAddonUrl
                             )
-                            viewModel.removeAddon(addonUrl)
+                            sharing.keepFor(sharers.filter { it.id in keepFor }) { done ->
+                                if (done) viewModel.removeAddon(addonUrl)
+                                else android.widget.Toast.makeText(toastContext, noConnection, android.widget.Toast.LENGTH_LONG).show()
+                            }
                             addonUrlPendingDeletion = null
                         },
                         modifier = Modifier.semantics { role = Role.Button }
@@ -911,7 +955,8 @@ private fun ManageFromPhoneCard(
     subtitle: String,
     onClick: () -> Unit,
     focusRequester: FocusRequester,
-    onFocusChanged: (Boolean) -> Unit
+    onFocusChanged: (Boolean) -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.QrCode2
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -947,7 +992,7 @@ private fun ManageFromPhoneCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.QrCode2,
+                    imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
                     tint = if (isFocused) NuvioTheme.colors.Secondary else NuvioTheme.colors.TextSecondary
@@ -966,7 +1011,7 @@ private fun ManageFromPhoneCard(
                     )
                 }
             }
-            Icon(
+            if (icon == Icons.Default.QrCode2) Icon(
                 imageVector = Icons.Default.PhoneAndroid,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
@@ -1458,6 +1503,7 @@ private fun AddonCard(
     onConfirmMove: () -> Unit,
     onRemove: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
+    onShare: (() -> Unit)? = null,
     isReadOnly: Boolean = false,
     showReorder: Boolean = true,
     toggleFocusRequester: FocusRequester? = null,
@@ -1523,6 +1569,7 @@ private fun AddonCard(
                 onConfirmMove = onConfirmMove,
                 onRemove = onRemove,
                 onEnabledChange = onEnabledChange,
+                onShare = onShare,
                 showReorder = showReorder,
                 toggleFocusRequester = effectiveToggleFocusRequester,
                 removeFocusRequester = removeFocusRequester
@@ -1543,6 +1590,7 @@ private fun AddonCardContent(
     onConfirmMove: () -> Unit = {},
     onRemove: () -> Unit = {},
     onEnabledChange: (Boolean) -> Unit = {},
+    onShare: (() -> Unit)? = null,
     showReorder: Boolean = true,
     toggleFocusRequester: FocusRequester? = null,
     removeFocusRequester: FocusRequester? = null
@@ -1649,6 +1697,29 @@ private fun AddonCardContent(
                                 imageVector = Icons.Default.Reorder,
                                 contentDescription = stringResource(R.string.cd_reorder)
                             )
+                        }
+                    }
+                    if (onShare != null) {
+                        Button(
+                            onClick = onShare,
+                            enabled = actionsEnabled && !isMoving,
+                            modifier = Modifier.semantics { role = Role.Button },
+                            colors = ButtonDefaults.colors(
+                                containerColor = NuvioTheme.colors.BackgroundCard,
+                                contentColor = NuvioTheme.colors.TextSecondary,
+                                focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                                focusedContentColor = NuvioTheme.colors.Primary
+                            ),
+                            border = ButtonDefaults.border(
+                                focusedBorder = Border(
+                                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                                    shape = RoundedCornerShape(NuvioTheme.radii.md)
+                                ),
+                                focusedDisabledBorder = tvReorderDisabledFocusBorder(RoundedCornerShape(NuvioTheme.radii.md))
+                            ),
+                            shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+                        ) {
+                            Icon(imageVector = Icons.Default.Group, contentDescription = tr("Who gets it"))
                         }
                     }
                     val removeButtonModifier = if (removeFocusRequester != null) {

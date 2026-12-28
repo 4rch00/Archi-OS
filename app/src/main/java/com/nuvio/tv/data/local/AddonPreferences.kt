@@ -75,12 +75,52 @@ class AddonPreferences @Inject constructor(
         }
     }
 
-    val addonEnabledStates: Flow<Map<String, Boolean>> = effectiveProfileIdFlow.flatMapLatest { pid ->
-        factory.get(pid, FEATURE).data.map { preferences ->
-            preferences[addonEnabledStatesKey]
-                ?.let(::parseEnabledStateMap)
-                .orEmpty()
+    /** With the main profile's add-ons, what this profile has on or off for itself comes first. */
+    val addonEnabledStates: Flow<Map<String, Boolean>> = combine(
+        profileManager.activeProfileId,
+        effectiveProfileIdFlow
+    ) { own, effective -> own to effective }.distinctUntilChanged().flatMapLatest { (own, effective) ->
+        val states = factory.get(effective, FEATURE).data.map(::getCurrentEnabledStates)
+        if (own == effective) states else combine(states, sharedStatesFlow(own)) { main, mine -> main + mine }
+    }
+
+    private val removedCatalogsKey = stringPreferencesKey("removed_catalogs")
+
+    private fun removedOf(preferences: Preferences): Map<String, String> = runCatching {
+        gson.fromJson<Map<String, String>>(preferences[removedCatalogsKey], object : TypeToken<Map<String, String>>() {}.type)
+    }.getOrNull().orEmpty()
+
+    /** Catalogs this profile took out of the app altogether: key to name. */
+    val removedCatalogs: Flow<Map<String, String>> = profileManager.activeProfileId.flatMapLatest { pid ->
+        factory.get(pid, FEATURE).data.map(::removedOf)
+    }.distinctUntilChanged()
+
+    suspend fun changeRemovedCatalogs(change: (Map<String, String>) -> Map<String, String>) {
+        factory.get(profileManager.activeProfileId.value, FEATURE).edit { it[removedCatalogsKey] = gson.toJson(change(removedOf(it))) }
+    }
+
+    /** A list of its own for a profile that had the main profile's. */
+    suspend fun setOwnList(profileId: Int, addons: Map<String, Boolean>) {
+        factory.get(profileId, FEATURE).edit {
+            it[orderedUrlsKey] = gson.toJson(addons.keys.map(::canonicalizeUrl))
+            it[addonEnabledStatesKey] = gson.toJson(addons.mapKeys { (url, _) -> canonicalizeUrl(url) })
         }
+    }
+
+    suspend fun ownUrls(profileId: Int): List<String> =
+        factory.get(profileId, FEATURE).data.first()[orderedUrlsKey]?.let(::parseUrlList).orEmpty()
+
+    private val sharedStatesKey = stringPreferencesKey("shared_addon_states")
+
+    private fun sharedStatesFlow(profileId: Int): Flow<Map<String, Boolean>> =
+        factory.get(profileId, FEATURE).data.map { it[sharedStatesKey]?.let(::parseEnabledStateMap).orEmpty() }
+
+    /** Which of the main profile's add-ons this profile has on or off, where it was decided for it. */
+    suspend fun sharedStates(profileId: Int): Map<String, Boolean> = sharedStatesFlow(profileId).first()
+
+    suspend fun setSharedStates(profileId: Int, states: Map<String, Boolean>) {
+        if (sharedStates(profileId) == states) return
+        factory.get(profileId, FEATURE).edit { it[sharedStatesKey] = gson.toJson(states) }
     }
 
     suspend fun ensureMigrated() {

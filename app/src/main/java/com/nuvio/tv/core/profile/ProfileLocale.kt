@@ -58,9 +58,18 @@ object ProfileLocale {
             .apply()
         LocaleCache.localeTag = next
 
-        val changed = next != current
+        // The same language by another name ("de" and a German TV) needs no restart of the whole page.
+        val changed = !sameLanguage(next, current)
         if (changed) _changes.tryEmit(Unit)
         return changed
+    }
+
+    private fun sameLanguage(a: String, b: String): Boolean {
+        fun locale(tag: String) = if (tag.isEmpty()) android.content.res.Resources.getSystem().configuration.locales[0] else java.util.Locale.forLanguageTag(tag)
+        val (one, other) = locale(a) to locale(b)
+        // A tag with a country of its own ("pt-BR") means exactly that one.
+        val exact = listOf(a, b).any { java.util.Locale.forLanguageTag(it).country.isNotEmpty() }
+        return if (exact) one.toLanguageTag() == other.toLanguageTag() else one.language == other.language
     }
 
     /** Forgets a deleted profile's language. */

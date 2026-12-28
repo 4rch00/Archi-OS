@@ -174,6 +174,7 @@ class ProfileSelectionViewModel @Inject constructor(
         isSelectingProfile = true
         viewModelScope.launch {
             try {
+                kotlinx.coroutines.delay(com.nuvio.tv.ui.components.PROFILE_COVER_MS)
                 profileManager.setActiveProfile(id)
                 onComplete()
             } catch (error: CancellationException) {
@@ -199,10 +200,15 @@ class ProfileSelectionViewModel @Inject constructor(
         if (_isCreating.value) return
         viewModelScope.launch {
             _isCreating.value = true
+            val source = profileManager.profiles.value.firstOrNull { it.id == copyFromProfileId }
+            val shared = source == null || source.isPrimary || source.usesPrimaryAddons
             val result = try {
                 val profile = profileManager.createProfile(
                     name = name,
                     avatarColorHex = avatarColorHex,
+                    // The main profile's add-ons are for everyone, unless this one starts as a copy of a profile with its own.
+                    usesPrimaryAddons = shared,
+                    usesPrimaryPlugins = shared,
                     avatarId = avatarId
                 )
                 if (profile != null) {

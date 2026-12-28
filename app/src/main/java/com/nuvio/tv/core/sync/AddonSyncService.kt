@@ -6,8 +6,11 @@ import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.remote.supabase.SupabaseAddon
 import io.github.jan.supabase.postgrest.Postgrest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -17,6 +20,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "AddonSyncService"
+
+/**
+ * A profile that gets the main profile's add-ons can have single ones off (or on) for itself. Such a
+ * choice is a row in that profile's own list on the account, under this name, so every device knows it.
+ */
+private const val SHARED_CHOICE = "Archi OS: from the main profile"
 
 @Singleton
 class AddonSyncService @Inject constructor(
@@ -97,13 +106,11 @@ class AddonSyncService @Inject constructor(
             val profileId = if (activeProfile != null && !activeProfile.isPrimary && activeProfile.usesPrimaryAddons) 1
                             else profileManager.activeProfileId.value
 
-            val remoteAddons = withJwtRefreshRetry {
-                postgrest.from("addons")
-                    .select { filter {
-                        eq("user_id", effectiveUserId)
-                        eq("profile_id", profileId)
-                    } }
-                    .decodeList<SupabaseAddon>()
+            // A choice about the main profile's list is none of this profile's own add-ons.
+            val remoteAddons = fetchRows(effectiveUserId, profileId).filter { it.name != SHARED_CHOICE }
+            val own = profileManager.activeProfileId.value
+            if (own != profileId) {
+                addonPreferences.setSharedStates(own, fetchRows(effectiveUserId, own).associate { canonicalizeUrl(it.url) to it.enabled })
             }
 
             val nameMap = mutableMapOf<String, String>()
@@ -128,6 +135,97 @@ class AddonSyncService @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to get remote addon URLs: ${sanitizeSyncError(e)}")
             Result.failure(e)
+        }
+    }
+
+    private suspend fun fetchRows(userId: String, profileId: Int): List<SupabaseAddon> = withJwtRefreshRetry {
+        postgrest.from("addons")
+            .select { filter {
+                eq("user_id", userId)
+                eq("profile_id", profileId)
+            } }
+            .decodeList<SupabaseAddon>()
+    }.sortedBy { it.sortOrder }
+
+    private val sharingLock = Mutex()
+
+    private suspend fun accountId(): String? = if (!authManager.isAuthenticated) null else
+        authManager.getEffectiveUserId(fallbackToOwnIdOnFailure = false) ?: error("Unable to resolve sync owner for addon sync")
+
+    /** What each of these profiles has on or off of the main profile's add-ons, where it was decided. Asks the account, so it can fail. */
+    suspend fun sharedStates(profileIds: List<Int>): Map<Int, Map<String, Boolean>> = withContext(Dispatchers.IO) {
+        val account = accountId()
+        profileIds.associateWith { id ->
+            if (account == null) addonPreferences.sharedStates(id)
+            else fetchRows(account, id).associate { canonicalizeUrl(it.url) to it.enabled }
+        }
+    }
+
+    /** Switches one of the main profile's add-ons on or off for another profile only. */
+    suspend fun setSharedEnabled(profileId: Int, addonUrl: String, enabled: Boolean, onlyIfOpen: Boolean = false): Unit = withContext(Dispatchers.IO) {
+        val url = canonicalizeUrl(addonUrl)
+        sharingLock.withLock {
+            accountId()?.let { account ->
+                // Read first: the whole list is written back, and that profile's own add-ons are in it too.
+                val rows = fetchRows(account, profileId)
+                val known = rows.any { canonicalizeUrl(it.url) == url }
+                if (known && onlyIfOpen) return@withLock
+                val all = if (known) rows.map { if (canonicalizeUrl(it.url) == url) it.copy(enabled = enabled) else it }
+                else rows + SupabaseAddon(userId = account, url = url, name = SHARED_CHOICE, enabled = enabled)
+                pushRows(profileId, all)
+            }
+            val states = addonPreferences.sharedStates(profileId)
+            if (!onlyIfOpen || url !in states) addonPreferences.setSharedStates(profileId, states + (url to enabled))
+        }
+    }
+
+    private suspend fun pushRows(profileId: Int, rows: List<SupabaseAddon>) {
+        val params = buildJsonObject {
+            put("p_addons", buildJsonArray {
+                rows.forEachIndexed { index, row ->
+                    addJsonObject {
+                        put("url", row.url)
+                        put("sort_order", index)
+                        put("enabled", row.enabled)
+                        row.name?.takeIf { it.isNotBlank() }?.let { put("name", it) }
+                    }
+                }
+            })
+            put("p_profile_id", profileId)
+            putSyncOriginClientId(syncClientIdentity)
+        }
+        withJwtRefreshRetry { postgrest.rpc("sync_push_addons", params) }
+    }
+
+    /** The profile keeps everything it has from the main one, as a list of its own from now on. */
+    suspend fun giveOwnList(profileId: Int): Unit = withContext(Dispatchers.IO) {
+        sharingLock.withLock {
+            val account = accountId()
+            val rows = if (account != null) fetchRows(account, profileId) else addonPreferences.ownUrls(profileId).map { SupabaseAddon(userId = "", url = it) }
+            val states = if (account != null) rows.associate { canonicalizeUrl(it.url) to it.enabled } else addonPreferences.sharedStates(profileId)
+            val names = addonPreferences.userSetNames.first()
+            val main = addonPreferences.addonEnabledStates.first()
+            val shared = addonPreferences.installedAddonUrls.first().map(::canonicalizeUrl).distinct().map { url ->
+                SupabaseAddon(userId = account.orEmpty(), url = url, name = names[url], enabled = states[url] ?: main[url] ?: true)
+            }
+            val known = shared.mapTo(HashSet()) { it.url }
+            val all = shared + rows.filter { it.name != SHARED_CHOICE && canonicalizeUrl(it.url) !in known }
+            if (account != null) pushRows(profileId, all)
+            addonPreferences.setOwnList(profileId, all.associate { it.url to it.enabled })
+        }
+    }
+
+    /** Switching an add-on in the main profile is about the main profile: the others keep what they had. */
+    suspend fun keepForOthers(addonUrl: String, had: Boolean) {
+        if (profileManager.activeProfileId.value != 1) return
+        profileManager.profiles.value.filter { !it.isPrimary && it.usesPrimaryAddons }.forEach { profile ->
+            try {
+                setSharedEnabled(profile.id, addonUrl, had, onlyIfOpen = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "keepForOthers: failed for profile ${profile.id}: ${sanitizeSyncError(e)}")
+            }
         }
     }
 

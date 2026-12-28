@@ -1063,6 +1063,10 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
 
                     if (shouldShowProfileSelection) {
                         startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
+                        // From Home the page comes up out of the dark instead of cutting in.
+                        val pageLight = remember { androidx.compose.animation.core.Animatable(if (profileSwitchedManually && !reducedSplashMotion) 0f else 1f) }
+                        LaunchedEffect(Unit) { pageLight.animateTo(1f, androidx.compose.animation.core.tween(280)) }
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = pageLight.value }) {
                         ProfileSelectionScreen(
                             onProfileClicked = {
                                 splashTriggered = true
@@ -1092,6 +1096,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                 }
                             }
                         )
+                        }
                     } else {
 
                     val layoutChosen = mainUiPrefs.hasChosenLayout
@@ -1770,19 +1775,23 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         androidx.compose.runtime.mutableFloatStateOf(if (showSplash) 1f else 0f)
                     }
                     LaunchedEffect(showSplash, reducedSplashMotion) {
-                        if (showSplash || reducedSplashMotion) {
-                            splashOpacity.floatValue = if (showSplash) 1f else 0f
-                            return@LaunchedEffect
-                        }
-                        if (splashOpacity.floatValue == 0f) return@LaunchedEffect
+                        // Somebody was chosen: they come softly over the profile page. The app's own start covers at once.
+                        val soft = !reducedSplashMotion && (!showSplash || enteringProfile != null)
+                        val from = splashOpacity.floatValue
+                        val to = if (showSplash) 1f else 0f
+                        if (!soft) splashOpacity.floatValue = to
+                        if (!soft || from == to) return@LaunchedEffect
+                        // Home has only just been put together: let it settle, or the fade stutters.
+                        if (!showSplash) com.nuvio.tv.ui.components.awaitCalmFrames()
+                        val length = if (showSplash) com.nuvio.tv.ui.components.PROFILE_COVER_MS * 1_000_000L else 520_000_000L
                         var previous = withFrameNanos { it }
                         var elapsed = 0L
-                        while (elapsed < 380_000_000L) {
+                        while (elapsed < length) {
                             val frame = withFrameNanos { it }
                             elapsed += com.nuvio.tv.ui.components.splashFrameStep(previous, frame)
                             previous = frame
-                            splashOpacity.floatValue = 1f - FastOutSlowInEasing.transform(
-                                (elapsed / 380_000_000f).coerceAtMost(1f))
+                            splashOpacity.floatValue = from + (to - from) * FastOutSlowInEasing.transform(
+                                (elapsed.toFloat() / length).coerceAtMost(1f))
                         }
                     }
                     // Sample opacity in the layer, outside the navigation tree's composition.
@@ -1808,7 +1817,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             animate = launchAnimationPending,
                             onAnimationFinished = { launchAnimationPending = false },
                             entering = enteringProfile,
-                            modifier = if (showSplash) Modifier else Modifier.graphicsLayer {
+                            modifier = if (showSplash && enteringProfile == null) Modifier else Modifier.graphicsLayer {
                                 val opacity = splashOpacity.value
                                 alpha = opacity
                             }

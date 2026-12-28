@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.ui.ChannelLogo
 import com.nuvio.tv.livetv.ui.LiveText
@@ -108,6 +109,29 @@ fun rememberLiveTvHomeRowPosition(): Boolean? {
     if (profileId in settings.homeRowHiddenProfiles || !settings.showInSidebar) return null
     // Always above Continue watching (tucked away until you press Up from the top row).
     return true
+}
+
+/** The Live TV row on Home, on or off for the profile in use. */
+class HomeRowSwitch(val on: Boolean, val set: (Boolean) -> Unit)
+
+@Composable
+fun rememberHomeRowSwitch(): HomeRowSwitch? {
+    val context = LocalContext.current.applicationContext
+    val app = remember {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(context, com.nuvio.tv.livetv.startup.LiveTvStartupEntryPoint::class.java)
+    }
+    val settings by remember { app.liveTvPreferences() }.settings.collectAsStateWithLifecycle(initialValue = null)
+    val profileId by remember { app.profileManager() }.activeProfileId.collectAsStateWithLifecycle()
+    val s = settings ?: return null
+    if (!s.showInSidebar) return null
+    return HomeRowSwitch(profileId !in s.homeRowHiddenProfiles) { on ->
+        // Not in the row's own scope: it goes away with the row.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            app.liveTvPreferences().updateSettings {
+                it.copy(homeRowHiddenProfiles = if (on) it.homeRowHiddenProfiles - profileId else it.homeRowHiddenProfiles + profileId)
+            }
+        }
+    }
 }
 
 /**
@@ -278,6 +302,19 @@ private fun LiveTvHomeRowContent(
         onDispose { LiveTvHomeReveal.available.value = false; LiveTvHomeReveal.open.value = false }
     }
     if (entries.isEmpty()) return
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        val row = rememberHomeRowSwitch()
+        val context = LocalContext.current
+        com.nuvio.tv.livetv.sports.SportsDialog(onDismiss = { asking = false }) {
+            com.nuvio.tv.livetv.sports.SportsMenuRow(tr("Hide this row"), detail = tr("You can switch it on again where you arrange the home page.")) {
+                asking = false
+                row?.set?.invoke(false)
+                android.widget.Toast.makeText(context, tr("Channels hidden from the home page"), android.widget.Toast.LENGTH_SHORT).show()
+            }
+            com.nuvio.tv.livetv.sports.SportsMenuRow(tr("Cancel")) { asking = false }
+        }
+    }
     val open by LiveTvHomeReveal.open.collectAsStateWithLifecycle()
     // A one-pixel spot above the top row: Up from the top row lands here, which opens the row. It
     // only exists while the row is tucked away. While it stayed focusable after the row opened, Up
@@ -402,6 +439,7 @@ private fun LiveTvHomeRowContent(
                         compact = settings.homeRowCompact,
                         showNext = settings.homeRowShowNext,
                         use24h = settings.use24HourClock,
+                        onLongClick = { asking = true },
                         onClick = {
                             viewModel.playFromHome(e.channel)
                             if (settings.homeRowOpensGuide) actions.openGuide() else {
@@ -427,6 +465,7 @@ private fun HomeCard(
     compact: Boolean,
     showNext: Boolean,
     use24h: Boolean,
+    onLongClick: () -> Unit,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -453,6 +492,7 @@ private fun HomeCard(
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                onLongClick = onLongClick,
                 onClick = onClick
             )
             .padding(8.dp),

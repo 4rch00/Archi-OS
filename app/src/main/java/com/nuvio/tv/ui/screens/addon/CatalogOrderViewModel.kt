@@ -344,6 +344,21 @@ class CatalogOrderViewModel @Inject constructor(
         return pinnedItems + orderedKeys.mapNotNull { byKey[it] }
     }
 
+    /** Moves these rows together, in the order they have, to the top or the end. */
+    fun moveTogether(keys: Set<String>, toTop: Boolean) {
+        val items = _uiState.value.items
+        if (_uiState.value.movingKey != null || items.isEmpty()) return
+        val (fixed, free) = items.map { it.key to it.isPinnedToTop }.partition { it.second }
+        val (chosen, others) = free.map { it.first }.partition { it in keys }
+        moveBaselineItems = items
+        draftOrderKeys = fixed.map { it.first } + if (toTop) chosen + others else others + chosen
+        confirmMove()
+    }
+
+    fun hide(keys: Set<String>) {
+        _uiState.value.items.filter { it.key in keys && !it.isDisabled }.forEach { toggleCatalogEnabled(it.disableKey) }
+    }
+
     fun toggleCatalogEnabled(disableKey: String) {
         val item = _uiState.value.items.firstOrNull { it.disableKey == disableKey }
         val wasDisabled = disableKey in persistedDisabledKeys || item?.legacyDisableKey?.let { it in persistedDisabledKeys } == true

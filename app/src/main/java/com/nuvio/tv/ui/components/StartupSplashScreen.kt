@@ -41,6 +41,25 @@ private val SplashBlack = Color(0xFF0D0D0D)
 internal fun splashFrameStep(previous: Long, frame: Long): Long =
     (frame - previous).coerceIn(0L, 50_000_000L)
 
+/** How long the chosen profile takes to cover the profile page: the work of switching starts after it. */
+internal const val PROFILE_COVER_MS = 260L
+
+/**
+ * Until the page underneath is put together and frames come evenly again, but never longer than a moment.
+ * Fading it in while it still builds is what made a change of profile stutter.
+ */
+internal suspend fun awaitCalmFrames(atMostMs: Long = 700L) {
+    kotlinx.coroutines.withTimeoutOrNull(atMostMs) {
+        var calm = 0
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        while (calm < 4) {
+            val now = androidx.compose.runtime.withFrameNanos { it }
+            calm = if (now - last < 34_000_000L) calm + 1 else 0
+            last = now
+        }
+    }
+}
+
 internal fun splashReducedMotionOn(context: Context): Boolean =
     runCatching {
         AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
