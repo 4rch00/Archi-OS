@@ -150,3 +150,4 @@ Davon in 0.4.1: Kataloge gemeinsam verschieben/entfernen (Entfernen gilt je Ger�
 - PC: sichtbare Scrollleisten in allen langen Listen.
 - Alles davon auf Windows, TV und Handy gleich (Nutzer 10:50); Kopieren am TV per QR-Code.
 - Seerr: Anfragen-Zeile fehlte bei „Jumanji: Open World“ am PC (28.12., Konto auf dem Seerr des Betreibers eingetragen). Die App verschluckt Fehler: immer anzeigen, was los ist (nicht verbunden, Server antwortet nicht, laut Seerr schon vorhanden, Titel nicht erkannt), und Anfragen als festen Knopf neben „Abspielen“ zeigen.
+  Befund 28.12.: Seerr führt den Film als „Requested“, die App zeigte trotzdem nichts, also Fehler bei uns. Verdacht 1: Antwort mit mediaInfo/requests lässt sich nicht lesen (null-Felder; Json ohne coerceInputValues). Verdacht 2: TMDB-Nummer fehlt (kein Schlüssel oder Abfrage fehlgeschlagen). Test mit echter Antwort schreiben, auf PC, TV und Handy beheben.
