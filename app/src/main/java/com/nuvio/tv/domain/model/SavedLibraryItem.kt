@@ -32,3 +32,14 @@ data class SavedLibraryItem(
         )
     }
 }
+
+/** A list the profile made itself, next to its library. Kept on this device. */
+data class OwnList(val id: String, val name: String, val items: List<SavedLibraryItem> = emptyList()) {
+    val key: String get() = PREFIX + id
+
+    fun holds(itemId: String, itemType: String) = items.any { it.id == itemId && it.type.equals(itemType, ignoreCase = true) }
+
+    companion object {
+        const val PREFIX = "own:"
+    }
+}

@@ -502,7 +502,7 @@ fun LibraryScreen(
                 )
             }
 
-            if (uiState.listManagement != null && uiState.isTrackingAuthenticated) {
+            if (uiState.canManageLists) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     LibraryActionsRow(
                         pending = uiState.pendingOperation,
@@ -1329,7 +1329,7 @@ private fun LibrarySelectorsRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {
-            if (sourceMode != LibrarySourceMode.LOCAL) {
+            if (listTabs.isNotEmpty()) {
                 LibraryDropdownPicker(
                     modifier = Modifier
                         .weight(1f)
@@ -1346,7 +1346,7 @@ private fun LibrarySelectorsRow(
             }
 
             LibraryDropdownPicker(
-                modifier = if (sourceMode != LibrarySourceMode.LOCAL) {
+                modifier = if (listTabs.isNotEmpty()) {
                     Modifier.weight(1f)
                 } else {
                     Modifier

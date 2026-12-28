@@ -70,7 +70,7 @@ class Seerr @Inject constructor(
     private fun load(): SeerrAccount? {
         val active = profiles.activeProfileId.value
         if (profile != active) {
-            state.value = runCatching { storage.read(active)?.takeIf(String::isNotBlank)?.let { json.decodeFromString(SeerrAccount.serializer(), it) } }.getOrNull()
+            state.value = runCatching { (storage.read(active) ?: storage.read(1))?.takeIf(String::isNotBlank)?.let { json.decodeFromString(SeerrAccount.serializer(), it) } }.getOrNull()
             profile = active
         }
         return state.value
@@ -78,7 +78,8 @@ class Seerr @Inject constructor(
 
     private fun save(account: SeerrAccount?) {
         state.value = account
-        profile?.let { storage.write(it, account?.let { json.encodeToString(SeerrAccount.serializer(), it) }) }
+        // Without a sign-in of its own a profile has the main one's; an empty entry means it wants none.
+        profile?.let { storage.write(it, account?.let { json.encodeToString(SeerrAccount.serializer(), it) } ?: "".takeIf { _ -> it != 1 }) }
     }
 
     fun signOut() = save(null)

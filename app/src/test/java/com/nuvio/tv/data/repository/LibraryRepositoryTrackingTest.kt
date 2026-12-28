@@ -202,7 +202,7 @@ class LibraryRepositoryTrackingTest {
         }
         return LibraryRepositoryImpl(
             appContext = mockk<Context>(relaxed = true),
-            libraryPreferences = mockk<LibraryPreferences>(relaxed = true),
+            libraryPreferences = mockk<LibraryPreferences>(relaxed = true) { io.mockk.every { ownLists } returns kotlinx.coroutines.flow.flowOf(emptyList()) },
             traktSettingsDataStore = settings,
             librarySyncService = mockk<LibrarySyncService>(relaxed = true),
             authManager = mockk<AuthManager>(relaxed = true),

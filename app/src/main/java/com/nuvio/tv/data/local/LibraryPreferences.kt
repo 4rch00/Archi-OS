@@ -16,9 +16,11 @@ import com.nuvio.tv.domain.model.LibrarySnapshotApplyResult
 import com.nuvio.tv.domain.model.LibrarySyncKey
 import com.nuvio.tv.domain.model.LibrarySyncReducer
 import com.nuvio.tv.domain.model.LibrarySyncState
+import com.nuvio.tv.domain.model.OwnList
 import com.nuvio.tv.domain.model.SavedLibraryItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -49,6 +51,21 @@ class LibraryPreferences @Inject constructor(
         factory.get(profileId, FEATURE).data.map { preferences ->
             preferences[sortOptionKey]
         }
+    }
+
+    private val ownListsKey = stringPreferencesKey("own_lists")
+
+    private fun ownListsOf(preferences: Preferences): List<OwnList> = runCatching {
+        gson.fromJson(preferences[ownListsKey], Array<OwnList>::class.java)?.toList()
+    }.getOrNull().orEmpty()
+
+    /** The lists this profile made itself. */
+    val ownLists: Flow<List<OwnList>> = profileManager.activeProfileId.flatMapLatest { profileId ->
+        factory.get(profileId, FEATURE).data.map(::ownListsOf)
+    }.distinctUntilChanged()
+
+    suspend fun changeOwnLists(change: (List<OwnList>) -> List<OwnList>) {
+        store().edit { it[ownListsKey] = gson.toJson(change(ownListsOf(it))) }
     }
 
     val libraryItems: Flow<List<SavedLibraryItem>> =

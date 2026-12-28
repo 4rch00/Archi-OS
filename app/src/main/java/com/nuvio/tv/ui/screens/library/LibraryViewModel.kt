@@ -155,7 +155,11 @@ data class LibraryUiState(
     val customPosterUrlPattern: String = "",
     val customPosterEnabledScreens: Set<com.nuvio.tv.core.poster.CustomPosterScreen> =
         com.nuvio.tv.core.poster.CustomPosterScreen.ALL
-)
+) {
+    /** Own lists need no account; those of a tracking service do. */
+    val canManageLists: Boolean
+        get() = listManagement != null && (isTrackingAuthenticated || sourceMode == LibrarySourceMode.LOCAL)
+}
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
@@ -502,7 +506,7 @@ class LibraryViewModel @Inject constructor(
 
     fun onOpenManageLists() {
         val current = _uiState.value
-        if (current.listManagement == null || !current.isTrackingAuthenticated) return
+        if (!current.canManageLists) return
         listManagementContext = ListManagementContext(profileManager.activeProfileId.value, current.sourceMode)
         _uiState.update {
             it.copy(
@@ -603,7 +607,7 @@ class LibraryViewModel @Inject constructor(
     private fun isListManagementCurrent(expected: ListManagementContext? = listManagementContext): Boolean =
         expected != null && expected == listManagementContext && expected.profileId == profileManager.activeProfileId.value &&
             expected.source == _uiState.value.sourceMode && _uiState.value.showManageDialog &&
-            _uiState.value.isTrackingAuthenticated && _uiState.value.listManagement != null
+            _uiState.value.canManageLists
 
     private fun runListOperation(successMessage: Int, errorMessage: Int, action: suspend (LibrarySourceMode) -> Unit) {
         if (!isListManagementCurrent() || _uiState.value.pendingOperation) return
@@ -674,10 +678,10 @@ class LibraryViewModel @Inject constructor(
                 )
             }.collectLatest { bundle ->
                 val (sourceMode, isSyncing, items, listTabs, persistedSortKey, authState, isTrackingAuthenticated, persistedListKey, persistedTypeKey) = bundle
-                if (_uiState.value.sourceMode != sourceMode || !isTrackingAuthenticated) onCloseManageLists()
+                if (_uiState.value.sourceMode != sourceMode || !isTrackingAuthenticated && sourceMode != LibrarySourceMode.LOCAL) onCloseManageLists()
                 _uiState.update { current ->
                     val nextSelectedList = when {
-                        sourceMode.providerId != null && isTrackingAuthenticated -> {
+                        sourceMode.providerId != null && isTrackingAuthenticated || sourceMode == LibrarySourceMode.LOCAL && listTabs.isNotEmpty() -> {
                             current.selectedListKey
                                 ?.takeIf { key -> listTabs.any { it.key == key } }
                                 ?: persistedListKey?.takeIf { key -> listTabs.any { it.key == key } }
@@ -717,7 +721,8 @@ class LibraryViewModel @Inject constructor(
 
                     val updated = current.copy(
                         sourceMode = sourceMode,
-                        listManagement = sourceMode.providerId?.let(trackingProviderRegistry::provider)?.listManager?.capabilities,
+                        listManagement = if (sourceMode == LibrarySourceMode.LOCAL) OwnListCapabilities
+                            else sourceMode.providerId?.let(trackingProviderRegistry::provider)?.listManager?.capabilities,
                         allItems = items,
                         listTabs = listTabs,
                         availableSortOptions = sortOptions,
@@ -913,7 +918,7 @@ class LibraryViewModel @Inject constructor(
         releaseInfo?.let { YEAR_REGEX.find(it)?.value }
 
     private fun LibraryUiState.withVisibleItems(): LibraryUiState {
-        val listFiltered = if (sourceMode.providerId != null) {
+        val listFiltered = if (sourceMode.providerId != null || listTabs.isNotEmpty()) {
             val listKey = selectedListKey ?: ""
             allItems.filter { entry -> entry.listKeys.contains(listKey) }
         } else {
@@ -1155,3 +1160,5 @@ private val LEADING_ARTICLE_REGEX = Regex("^(the|an|a)\\s+", RegexOption.IGNORE_
 
 private fun titleSortKey(title: String): String =
     title.trim().replace(LEADING_ARTICLE_REGEX, "").lowercase(Locale.ROOT)
+
+private val OwnListCapabilities = com.nuvio.tv.core.tracking.TrackingListManagementCapabilities(privacyOptions = emptyList(), supportsReordering = true)

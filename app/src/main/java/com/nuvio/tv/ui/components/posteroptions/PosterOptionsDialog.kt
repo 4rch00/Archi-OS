@@ -329,7 +329,7 @@ fun PosterOptionsHost(
             title = target.name,
             isInLibrary = state.isInLibrary,
             isLibraryPending = state.isLibraryPending,
-            showManageLists = state.librarySourceMode != LibrarySourceMode.LOCAL,
+            showManageLists = state.libraryListTabs.isNotEmpty() || state.librarySourceMode != LibrarySourceMode.LOCAL,
             isWatched = state.isWatched,
             isWatchedPending = state.isWatchedPending,
             onDismiss = { controller.dismiss() },

@@ -26,6 +26,7 @@ import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.domain.model.ListMembershipSnapshot
+import com.nuvio.tv.domain.model.OwnList
 import com.nuvio.tv.domain.model.SavedLibraryItem
 import com.nuvio.tv.domain.model.LibraryListPrivacy
 import com.nuvio.tv.domain.repository.LibraryRepository
@@ -112,8 +113,19 @@ class LibraryRepositoryImpl @Inject constructor(
             if (provider != null) {
                 provider.items
             } else {
-                libraryPreferences.libraryItems.map { items ->
-                    items.map { saved ->
+                combine(libraryPreferences.libraryItems, libraryPreferences.ownLists) { library, own ->
+                    // Every title once, with the lists it is in.
+                    val keys = LinkedHashMap<Pair<String, String>, MutableSet<String>>()
+                    val titles = HashMap<Pair<String, String>, SavedLibraryItem>()
+                    fun put(item: SavedLibraryItem, list: String) {
+                        val id = item.id to item.type.lowercase()
+                        titles.putIfAbsent(id, item)
+                        keys.getOrPut(id) { LinkedHashSet() } += list
+                    }
+                    library.forEach { put(it, LOCAL_LIBRARY_LIST_KEY) }
+                    own.forEach { list -> list.items.forEach { put(it, list.key) } }
+                    keys.map { (id, lists) ->
+                        val saved = titles.getValue(id)
                         LibraryEntry(
                             id = saved.id,
                             type = saved.type,
@@ -128,7 +140,8 @@ class LibraryRepositoryImpl @Inject constructor(
                             genres = saved.genres,
                             addonBaseUrl = saved.addonBaseUrl,
                             listedAt = saved.addedAt,
-                            rawPosterUrl = saved.poster
+                            rawPosterUrl = saved.poster,
+                            listKeys = lists
                         )
                     }
                 }
@@ -141,7 +154,11 @@ class LibraryRepositoryImpl @Inject constructor(
             mode.providerId
                 ?.let(trackingProviders::provider)
                 ?.tabs
-                ?: flowOf(emptyList())
+                ?: libraryPreferences.ownLists.map { own ->
+                    if (own.isEmpty()) emptyList() else listOf(
+                        LibraryListTab(LOCAL_LIBRARY_LIST_KEY, appContext.getString(R.string.trakt_library_source_nuvio), LibraryListTab.Type.WATCHLIST)
+                    ) + own.map { it.tab() }
+                }
         }
         .distinctUntilChanged()
 
@@ -152,7 +169,10 @@ class LibraryRepositoryImpl @Inject constructor(
             }
         }
     ) { tabs -> tabs.flatMap { it } }
+        .combine(libraryPreferences.ownLists) { tabs, own -> own.map { it.tab() } + tabs }
         .distinctUntilChanged()
+
+    private fun OwnList.tab() = LibraryListTab(key, name, LibraryListTab.Type.PERSONAL)
 
     override fun isInLibrary(itemId: String, itemType: String): Flow<Boolean> {
         return sourceMode.flatMapLatest { mode ->
@@ -259,6 +279,7 @@ class LibraryRepositoryImpl @Inject constructor(
 
         val membership = mutableMapOf<String, Boolean>()
         membership[LOCAL_LIBRARY_LIST_KEY] = inLocal
+        libraryPreferences.ownLists.first().forEach { membership[it.key] = it.holds(item.itemId, item.itemType) }
 
         if (!item.isServerItem) {
             trackingProviders.providers().forEach { provider ->
@@ -345,6 +366,20 @@ class LibraryRepositoryImpl @Inject constructor(
             triggerRemoteSync(profileId)
         }
 
+        if (desired.keys.any { it.startsWith(OwnList.PREFIX) }) {
+            libraryPreferences.changeOwnLists { lists ->
+                lists.map { list ->
+                    val wanted = desired[list.key] ?: return@map list
+                    val held = list.holds(item.itemId, item.itemType)
+                    when {
+                        wanted == held -> list
+                        wanted -> list.copy(items = list.items + item.toSavedLibraryItem().copy(addedAt = System.currentTimeMillis()))
+                        else -> list.copy(items = list.items.filterNot { it.id == item.itemId && it.type.equals(item.itemType, ignoreCase = true) })
+                    }
+                }
+            }
+        }
+
         val failures = dispatchTrackingMembershipChanges(
             item = item,
             providerChanges = providerChanges,
@@ -357,6 +392,7 @@ class LibraryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun createPersonalList(name: String, description: String?, privacy: LibraryListPrivacy, source: LibrarySourceMode) {
+        if (source == LibrarySourceMode.LOCAL) return libraryPreferences.changeOwnLists { it + OwnList(java.util.UUID.randomUUID().toString(), name) }
         selectedListManager(source).createList(name, description, privacy)
     }
 
@@ -367,14 +403,17 @@ class LibraryRepositoryImpl @Inject constructor(
         privacy: LibraryListPrivacy,
         source: LibrarySourceMode
     ) {
+        if (source == LibrarySourceMode.LOCAL) return libraryPreferences.changeOwnLists { lists -> lists.map { if (it.key == listId) it.copy(name = name) else it } }
         selectedListManager(source, listOf(listId)).updateList(listId, name, description, privacy)
     }
 
     override suspend fun deletePersonalList(listId: String, source: LibrarySourceMode) {
+        if (source == LibrarySourceMode.LOCAL) return libraryPreferences.changeOwnLists { lists -> lists.filterNot { it.key == listId } }
         selectedListManager(source, listOf(listId)).deleteList(listId)
     }
 
     override suspend fun reorderPersonalLists(orderedListIds: List<String>, source: LibrarySourceMode) {
+        if (source == LibrarySourceMode.LOCAL) return libraryPreferences.changeOwnLists { lists -> lists.sortedBy { orderedListIds.indexOf(it.key) } }
         selectedListManager(source, orderedListIds).reorderLists(orderedListIds)
     }
 
