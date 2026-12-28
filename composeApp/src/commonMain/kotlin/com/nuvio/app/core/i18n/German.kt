@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1972).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2006).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -342,7 +342,7 @@ private fun german2() = mapOf(
         "{0} min ago" to "vor {0} Min.",
         "{0} h ago" to "vor {0} Std.",
         "Save your Live TV setup to your Nuvio account?" to "Live TV in deinem Konto speichern?",
-        "Not now" to "Jetzt nicht",
+        "Not now" to "Nicht jetzt",
         "Save and sync" to "Speichern und abgleichen",
         "Your Nuvio account has a Live TV setup" to "In deinem Konto ist schon Live TV eingerichtet",
         "Use TV setup" to "Die vom Fernseher nehmen",
@@ -426,6 +426,7 @@ private fun german2() = mapOf(
         "SIZE {0}" to "GRÖSSE {0}",
         "Artist" to "Künstler",
         "Downloading {0}%" to "Lädt {0} %",
+        "Not connected" to "Nicht verbunden",
         "This folder is empty." to "Dieser Ordner ist leer.",
         "Playback" to "Wiedergabe",
         "Tabs" to "Reiter",
@@ -515,10 +516,10 @@ private fun german2() = mapOf(
         "Scanning your music folders…" to "Musikordner werden durchsucht …",
         "Search local tracks" to "Lokale Lieder suchen",
         "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
-        "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
 )
 
 private fun german3() = mapOf(
+        "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
         "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
         "No results for “{0}”." to "Nichts gefunden zu „{0}“.",
@@ -768,10 +769,10 @@ private fun german3() = mapOf(
         "This window updates automatically when you approve the sign-in." to "Sobald du die Anmeldung bestätigst, geht es hier von selbst weiter.",
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
         "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
-        "Search failed." to "Die Suche hat nicht geklappt.",
 )
 
 private fun german4() = mapOf(
+        "Search failed." to "Die Suche hat nicht geklappt.",
         "Search YouTube" to "YouTube durchsuchen",
         "Type: {0}" to "Art: {0}",
         "Date: {0}" to "Datum: {0}",
@@ -990,6 +991,22 @@ private fun german4() = mapOf(
         "Copy address" to "Adresse kopieren",
         "Fold up" to "Einklappen",
         "Unfold" to "Ausklappen",
+        "Phone as remote" to "Handy als Fernbedienung",
+        "Scan once and control 4RCHI0S with the phone. Text can be typed there too." to "Einmal scannen und 4RCHI0S mit dem Handy steuern. Auch Text tippst du dort.",
+        "Scan the code with the phone's camera. Both have to be in the same Wi-Fi." to "Scann den Code mit der Handykamera. Beide müssen im selben WLAN sein.",
+        "Switch off and disconnect all phones" to "Ausschalten und alle Handys trennen",
+        "Type here" to "Hier schreiben",
+        "The TV is waiting for text." to "Der Fernseher wartet auf Text.",
+        "Move here with one finger, tap to click, scroll with two" to "Mit einem Finger bewegen, tippen zum Klicken, mit zwei Fingern scrollen",
+        "Text appears on the PC as you write." to "Der Text erscheint beim Schreiben am PC.",
+        "Show on a TV" to "Auf dem Fernseher zeigen",
+        "A second screen is connected" to "Ein zweiter Bildschirm ist verbunden",
+        "Show 4RCHI0S there in full screen?" to "4RCHI0S dort im Vollbild zeigen?",
+        "Show it there" to "Dort zeigen",
+        "Without a cable" to "Ohne Kabel",
+        "Opens the Windows list of TVs nearby (Miracast). Many from Samsung, LG and Sony can do it, but not all. A cable always works." to "Öffnet die Windows-Liste der Fernseher in der Nähe (Miracast). Viele von Samsung, LG und Sony können das, aber nicht alle. Mit Kabel geht es immer.",
+        "Search for TVs" to "Fernseher suchen",
+        "Switch on" to "Einschalten",
         "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",
@@ -1005,6 +1022,9 @@ private fun german4() = mapOf(
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
         "Pick a group on the left, then drag channels. Mark several with Ctrl or Shift and they move together." to "Links eine Gruppe wählen, dann Sender ziehen. Mehrere mit Strg oder Umschalt markieren, sie wandern zusammen.",
+)
+
+private fun german5() = mapOf(
         "{0} marked" to "{0} markiert",
         "Unmark" to "Markierung aufheben",
         "Sort by name" to "Nach Name sortieren",

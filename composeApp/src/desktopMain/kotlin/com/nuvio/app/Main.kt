@@ -461,6 +461,7 @@ fun main(args: Array<String>) {
                             ),
                         )
                     }
+                    com.nuvio.app.features.remote.TvScreenWatcher(window)
                 }
             } else {
                 // The player surface reads LocalNuvioPlatformDensity, which only

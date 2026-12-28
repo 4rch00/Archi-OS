@@ -13,8 +13,8 @@ import java.util.concurrent.Executors
  * The phones' side of every game: one page and a few small questions to it, only in the home network
  * and only while the game is open. The room's code is part of the address.
  */
-internal abstract class GameHttp(val code: String) {
-    private val socket: ServerSocket = PORTS.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
+internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
+    private val socket: ServerSocket = ports.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
     private val workers = Executors.newFixedThreadPool(64) { Thread(it, "game").apply { isDaemon = true } }
 
     val port: Int get() = socket.localPort

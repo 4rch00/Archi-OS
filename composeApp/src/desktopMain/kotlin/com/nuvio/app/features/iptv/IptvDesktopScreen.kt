@@ -448,13 +448,18 @@ if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
 // hidden channel/movie selected.
 val visibleChannels = remember(
 guide.channels,
+settings.autoReconnect,
+favorites,
 settings.hideAdultGroups,
 settings.hiddenGroups,
 settings.nameRemovals,
 settings.cleanGroupNames,
 ) {
     val hidden = settings.hiddenGroups.toSet()
+    // Another login of the same provider stays behind the first one, ready to step in.
+    val same = if (settings.autoReconnect) SameProvider.of(guide.channels) else null
     guide.channels.asSequence()
+    .filter { same == null || !same.hides(it) || it.key in favorites || it.key in settings.recentChannelKeys }
     .filter {
         !settings.hideAdultGroups || !isAdultGroup(it.group) }
     .map {
@@ -1470,13 +1475,16 @@ else -> {
                     val channel = playingChannel
                     scope.launch {
                         // Third drop in a row: it isn't a hiccup. The same station from elsewhere takes over, if there is one.
-                        if (drops[0] == LiveRetry.TRIES_BEFORE_COPY && channel != null && target != null && channel.name == target.title &&
+                        // With another login of the same provider there is no need to wait: it has the very same channel.
+                        val same = SameProvider.of(guide.channels)
+                        val twin = channel != null && guide.channels.any { it.key !in triedCopies && same.together(channel.sourceId, it.sourceId) && it.name == channel.name }
+                        if (drops[0] == (if (twin) 1 else LiveRetry.TRIES_BEFORE_COPY) && channel != null && target != null && channel.name == target.title &&
                             !target.isArchive && !target.isRecording && withContext(Dispatchers.IO) { LiveRetry.hasNetwork() }
                         ) {
                             triedCopies += channel.key
                             val copy = withContext(Dispatchers.Default) {
                                 channelMemory.failed(channel.key)
-                                channelMemory.order(SosPlan.copies(channel, guide.channels).filter { it.key !in triedCopies }) { it.key }.firstOrNull()
+                                channelMemory.order(SosPlan.copies(channel, guide.channels).filter { it.key !in triedCopies }) { it.key }.let { found -> found.firstOrNull { same.together(channel.sourceId, it.sourceId) } ?: found.firstOrNull() }
                             }
                             if (copy != null && playing == target) {
                                 IptvCalendarScheduler.showNotice(getString(Res.string.live_copy_took_over, channel.name, copy.sourceName))

@@ -58,6 +58,12 @@ internal fun registerSectionSettings() {
             description = tr("Scores, auto refresh, my teams and channels"),
             icon = Icons.Filled.SportsSoccer,
         ) { modifier -> SectionPage(modifier, panel = true) { SportsSettingsPage(it) } },
+        SectionSettingsEntry(
+            id = "tvscreen",
+            title = tr("Show on a TV"),
+            description = tr("Phone as remote"),
+            icon = Icons.Filled.Tv,
+        ) { modifier -> SectionPage(modifier) { com.nuvio.app.features.remote.TvScreenPage(it) } },
     )
 }
 
