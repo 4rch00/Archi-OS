@@ -57,7 +57,7 @@ class Seerr @Inject constructor(
     private class Answer(val status: Int, val body: String, val cookies: String)
 
     private val storage by lazy { ProtectedProfilePreferences(context, "seerr", "com.nuvio.tv.seerr.v1") }
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private var profile: Int? = null
     private val state = MutableStateFlow<SeerrAccount?>(null)
 
@@ -93,11 +93,23 @@ class Seerr @Inject constructor(
         if (profile == signedInFor) save(SeerrAccount(base, session, user))
     }
 
+    /**
+     * The TMDB number of a title. TMDB itself wants a key of its own for that, which most people do not have;
+     * Seerr knows it as well and is asked where TMDB gave nothing.
+     */
+    private suspend fun numberOf(account: SeerrAccount, id: String, imdbId: String?, series: Boolean): Int? {
+        tmdb.ensureTmdbId(id, if (series) "series" else "movie", imdbId)?.toIntOrNull()?.let { return it }
+        val imdb = listOfNotNull(id, imdbId).firstNotNullOfOrNull { Regex("tt\\d+").find(it)?.value } ?: return null
+        val answer = send("GET", "${account.address}/api/v1/search?query=imdb%3A$imdb&page=1", "", account.session)
+        if (answer.status !in 200..299) throw problem(answer.status)
+        return numberIn(json.decodeFromString(SeerrSearch.serializer(), answer.body), series)
+    }
+
     /** Null when the title is not known by a TMDB number; then nothing can be asked for. */
     suspend fun look(type: String, id: String, imdbId: String? = null): SeerrTitle? {
         val account = load() ?: return null
         val series = when (type.lowercase()) { "movie" -> false; "series", "tv", "show", "anime" -> true; else -> return null }
-        val tmdbId = tmdb.ensureTmdbId(id, if (series) "series" else "movie", imdbId)?.toIntOrNull() ?: return null
+        val tmdbId = numberOf(account, id, imdbId, series) ?: return null
         val answer = send("GET", "${account.address}/api/v1/${if (series) "tv" else "movie"}/$tmdbId", "", account.session)
         if (answer.status !in 200..299) throw problem(answer.status)
         return SeerrTitle(tmdbId, series, standingOf(json.decodeFromString(SeerrDetails.serializer(), answer.body), series))
@@ -151,6 +163,15 @@ internal fun seerrAddresses(typed: String): List<String> {
 }
 
 internal fun sessionIn(cookies: String): String? = Regex("connect\\.sid=([^;,\\s]+)").find(cookies)?.groupValues?.get(1)
+
+@Serializable
+internal data class SeerrSearch(val results: List<SeerrFound> = emptyList())
+
+@Serializable
+internal data class SeerrFound(val id: Int = 0, val mediaType: String = "")
+
+internal fun numberIn(answer: SeerrSearch, series: Boolean): Int? =
+    answer.results.firstOrNull { it.mediaType == (if (series) "tv" else "movie") && it.id > 0 }?.id
 
 @Serializable
 internal data class SeerrDetails(val mediaInfo: SeerrMedia? = null, val seasons: List<SeerrSeason> = emptyList())

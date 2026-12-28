@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.plugin
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -130,6 +131,7 @@ fun PluginScreenContent(
     viewModel: PluginViewModel = hiltViewModel(),
     showHeader: Boolean = true
 ) {
+    var pluginsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     var repoUrl by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val manageFromPhoneFocusRequester = remember { FocusRequester() }
@@ -294,9 +296,10 @@ fun PluginScreenContent(
                         style = MaterialTheme.typography.titleLarge,
                         color = NuvioTheme.colors.TextPrimary
                     )
+                    Button(onClick = { pluginsOpen = !pluginsOpen }) { Text(if (pluginsOpen) tr("Fold up") else tr("Unfold")) }
                 }
 
-                items(uiState.scrapers, key = { it.id }) { scraper ->
+                if (pluginsOpen) items(uiState.scrapers, key = { it.id }) { scraper ->
                     ScraperCard(
                         scraper = scraper,
                         onToggle = { enabled ->
@@ -914,6 +917,7 @@ private fun RepositoryCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioTheme.colors.TextSecondary
                 )
+                Text(text = repository.url, style = MaterialTheme.typography.bodySmall, color = NuvioTheme.colors.TextTertiary)
             }
 
             if (!isReadOnly) Row(

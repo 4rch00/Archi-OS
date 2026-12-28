@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2004).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2008).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -988,6 +988,8 @@ private fun german4() = mapOf(
         "Removed catalogs" to "Entfernte Kataloge",
         "Removed ({0})" to "Entfernt ({0})",
         "Press OK to bring one back." to "Mit OK holst du einen Katalog zurück.",
+        "Fold up" to "Einklappen",
+        "Unfold" to "Ausklappen",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
@@ -1020,11 +1022,11 @@ private fun german4() = mapOf(
         "Dutch" to "Niederländisch",
         "Polish" to "Polnisch",
         "Other languages" to "Andere Sprachen",
-        "Your pick" to "Deine Wahl",
-        "Maybe" to "Vielleicht",
 )
 
 private fun german5() = mapOf(
+        "Your pick" to "Deine Wahl",
+        "Maybe" to "Vielleicht",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
 )
