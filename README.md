@@ -18,6 +18,21 @@ if something is missing or could be nicer, [tell me](../../issues).
 
 <br>
 
+## Why 4RCHI0S?
+
+| | |
+|:---:|:---:|
+| **🎮 A game show for your sofa** | Up to 16 people and 4 teams. The phones are the buzzers, nobody installs anything. |
+| **📱 Your phone is the remote** | Open a text field on the TV and a code appears. Scan it once and write with the phone, with umlauts and emojis. |
+| **📺 Live TV that keeps going** | Paste your login, the app knows what it is. When a channel drops out, the same one from your next login takes over. |
+| **🎬 Your films, one place** | Your own Jellyfin, Emby or Plex, add-ons and plugins together, with requests through Seerr |
+| **🖥️ Onto any TV** | By HDMI, wirelessly, or simply in the TV's own browser |
+| **🧛 With character** | Quiet black and grey, tidy settings, no ads, and Count Alucard sleeping in the corner |
+
+The same on Windows, Android TV and Android phones, and free.
+
+<br>
+
 ## Download
 
 <a href="../../releases/latest/download/Archi-OS-Windows-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
@@ -61,13 +76,15 @@ Scan the code and play. Nobody installs anything, and iPhones can join too.
 
 | | |
 |:---:|:---:|
-| **Everyone** | Up to 16 people, alone or in two teams, from easy to hard |
+| **Everyone** | Up to 16 people, alone or in two, three or four teams, from easy to hard |
 | **Over 1,000 questions** | 10 categories, extra points for speed and for a streak |
 | **Your time** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
-| **Surprises** | Numbers to guess, a bomb that goes round, and a very vain host in a suit |
+| **Wild rounds** | Duels drawn by lot, a pot that grows, a price on the leader's head, a trap among the answers, stolen points, a bomb that goes round |
+| **Last one standing** | Wrong means out. Whoever is out still guesses along for points. |
+| **A host with a tongue** | From kind to devastating. The worst lines go straight to your own phone. |
 | **24 faces** | From Count Alucard to Chicken Norris |
 | **Fair** | Every phone has the question at the same moment, and slow Wi-Fi costs no points |
-| **Forgiving** | If a phone drops out, the game waits and everyone keeps their points |
+| **Forgiving** | If a phone drops out, the game waits a moment, goes on, and lets it back in with all its points |
 
 <sub>The games are in German only for now. Next up: a card stacking game, minigolf and film night.</sub>
 
@@ -105,6 +122,9 @@ It is built on [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), a 
 | **One phone page** (Android TV) | Add-ons, plugins, channel lists, logins and TV guides: paste it, the TV recognises and checks it, every step can be undone |
 | **Live TV that holds on** | If a provider sends only half its channels or nothing at all, yours stay. A list you add again brings its favorites back. |
 | **Channel list over the picture** (Android TV) | OK opens it. Hold a channel to move it up and down, alone or with others. |
+| **Several logins, one list** | Logins of the same provider show every channel once. The others stand ready behind it. |
+| **Phone as remote** (Android TV, Windows) | Arrows on the TV, a touchpad on the PC, and a keyboard for both. Only in your own Wi-Fi, only with your code. |
+| **To the TV** (Windows) | Plug in a cable and the app notices by itself. Without one it searches for the TV, or the TV's browser shows the picture. |
 | **Favorites like in an editor** (Windows) | Whole groups at once, drag into order, own lists for each profile |
 | **Sources without waiting** | Each appears as soon as it answers, a slow one holds up nobody. When nothing plays, every source says why (Windows, phones). |
 | **The game you want to watch** | Channels sorted by language, German first. One that breaks off is replaced by the next. |
