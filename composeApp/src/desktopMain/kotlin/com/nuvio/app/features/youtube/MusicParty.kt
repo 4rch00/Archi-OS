@@ -440,7 +440,7 @@ document.getElementById('q').addEventListener('keydown', function (event) {
 poll();
 setInterval(poll, 4000);
 </script>
-</body>
+${com.nuvio.app.features.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
 }

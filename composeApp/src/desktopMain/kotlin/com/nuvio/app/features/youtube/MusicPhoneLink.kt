@@ -230,7 +230,7 @@ function submit(form, path) {
 submit(document.getElementById('webdav'), 'webdav');
 submit(document.getElementById('navidrome'), 'navidrome');
 </script>
-</body>
+${com.nuvio.app.features.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
 }

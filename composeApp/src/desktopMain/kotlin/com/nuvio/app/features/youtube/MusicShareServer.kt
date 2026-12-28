@@ -243,7 +243,7 @@ list.addEventListener('click', function (event) {
 document.getElementById('q').addEventListener('input', render);
 render();
 </script>
-</body>
+${com.nuvio.app.features.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }
