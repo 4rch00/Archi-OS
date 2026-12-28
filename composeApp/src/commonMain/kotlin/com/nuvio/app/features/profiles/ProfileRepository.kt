@@ -1,5 +1,7 @@
 package com.nuvio.app.features.profiles
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -170,6 +172,13 @@ object ProfileRepository {
         }
     }
 
+    private val switchLock = Mutex()
+
+    /** Every store of the new profile is read from disk: never on the thread that draws. */
+    suspend fun switchToProfile(profileIndex: Int) = switchLock.withLock {
+        withContext(Dispatchers.Default) { selectProfile(profileIndex) }
+    }
+
     fun selectProfile(profileIndex: Int) {
         activeProfileIndex = profileIndex
         VpnIntegration.setActiveProfile(profileIndex)
@@ -273,6 +282,13 @@ object ProfileRepository {
         pushProfiles(allPayloads)
     }
 
+    /** Whether [profile] gets the main profile's add-ons; its plugins stay as they are when it leaves. */
+    suspend fun setSharesAddons(profile: NuvioProfile, shares: Boolean) = updateProfile(
+        profileIndex = profile.profileIndex, name = profile.name, avatarColorHex = profile.avatarColorHex, avatarId = profile.avatarId, avatarUrl = profile.avatarUrl,
+        profileBackgroundId = profile.profileBackgroundId, profileBackgroundUrl = profile.profileBackgroundUrl, usesPrimaryAddons = shares,
+        keepsPlugins = if (shares) true else profile.usesPrimaryPlugins,
+    )
+
     suspend fun updateProfile(
         profileIndex: Int,
         name: String,
@@ -282,6 +298,7 @@ object ProfileRepository {
         profileBackgroundId: String? = null,
         profileBackgroundUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
+        keepsPlugins: Boolean? = null,
     ) {
         val allPayloads = _state.value.profiles.map { profile ->
             if (profile.profileIndex == profileIndex) {
@@ -290,7 +307,7 @@ object ProfileRepository {
                     name = name,
                     avatarColorHex = avatarColorHex,
                     usesPrimaryAddons = usesPrimaryAddons,
-                    usesPrimaryPlugins = usesPrimaryAddons,
+                    usesPrimaryPlugins = if (usesPrimaryAddons == profile.usesPrimaryAddons) profile.usesPrimaryPlugins else keepsPlugins ?: usesPrimaryAddons,
                     avatarId = avatarId,
                     avatarUrl = avatarUrl,
                     profileBackgroundId = profileBackgroundId,

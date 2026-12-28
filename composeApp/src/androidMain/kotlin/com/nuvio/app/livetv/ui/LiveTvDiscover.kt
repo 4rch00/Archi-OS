@@ -1,5 +1,12 @@
 package com.nuvio.app.livetv.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.livetv.LiveTvBell
+import androidx.compose.foundation.layout.Row
 import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -210,19 +217,45 @@ fun LiveTvHomeRow(onPlay: (LiveTvPlayRequest) -> Unit) {
     }
     Column(Modifier.padding(bottom = 12.dp)) {
         val liveTvTitle = stringResource(Res.string.live_tv_title)
-        Text(
-            settings.homeRowTitle.ifBlank { liveTvTitle },
-            Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        val row = rememberLiveTvHomeRowSwitch()
+        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                settings.homeRowTitle.ifBlank { liveTvTitle },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            IconButton(onClick = {
+                row.toggle()
+                NuvioToastController.show(tr("Channels hidden from the home page"), actionLabel = tr("Undo"), onAction = row.toggle)
+            }) {
+                Icon(Icons.Rounded.VisibilityOff, contentDescription = tr("Hide this row"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list, key = { it.key }) { c ->
                 val next = programs[c.key]?.firstOrNull { it.startMs > now }
                 val subtitle = if (!settings.homeRowCompact && settings.homeRowShowNext && next != null) {
-                    "Next: ${clock.format(java.util.Date(next.startMs))} ${next.displayTitle()}"
+                    tr("Next: {0} {1}", clock.format(java.util.Date(next.startMs)), next.displayTitle())
                 } else null
                 Tile(c.name, subtitle, c.logo, compact = settings.homeRowCompact) { open(live, c, onPlay) }
+            }
+        }
+    }
+}
+
+/** The channels on Home, on or off for the profile in use. */
+@Composable
+fun rememberLiveTvHomeRowSwitch(): LiveTvBell {
+    val context = LocalContext.current.applicationContext
+    val live = remember { LiveTv.get(context) }
+    val settings by live.prefs.settings.collectAsStateWithLifecycle(LiveTvSettings())
+    val profileId by live.profile.activeProfileId.collectAsStateWithLifecycle()
+    return LiveTvBell(on = settings.homeRowEnabled && profileId !in settings.homeRowHiddenProfiles) {
+        // Not in the row's own scope: it goes away with the row.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            live.prefs.updateSettings { s ->
+                if (s.homeRowEnabled && profileId !in s.homeRowHiddenProfiles) s.copy(homeRowHiddenProfiles = s.homeRowHiddenProfiles + profileId)
+                else s.copy(homeRowEnabled = true, homeRowHiddenProfiles = s.homeRowHiddenProfiles - profileId)
             }
         }
     }

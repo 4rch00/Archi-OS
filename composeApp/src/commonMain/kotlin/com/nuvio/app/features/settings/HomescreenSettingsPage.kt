@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
@@ -166,6 +167,16 @@ internal fun LazyListScope.homescreenSettingsContent(
                         )
                     }
                 }
+                com.nuvio.app.features.livetv.LiveTvHost.homeRowSwitch?.invoke()?.let { channels ->
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = tr("Channels on the home page"),
+                        description = tr("Your favorite and recent channels. Every profile decides for itself."),
+                        checked = channels.on,
+                        isTablet = isTablet,
+                        onCheckedChange = { channels.toggle() },
+                    )
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.layout_catalog_type),
@@ -254,6 +265,15 @@ internal fun LazyListScope.homescreenSettingsContent(
                     )
                 },
             ) {
+                val removedCatalogs = HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle().value.removed
+                var many by remember { mutableStateOf(false) }
+                var showRemoved by remember { mutableStateOf(false) }
+                if (many) HomescreenManyDialog(items) { many = false }
+                if (showRemoved) RemovedCatalogsDialog(removedCatalogs) { showRemoved = false }
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                    NuvioActionLabel(text = tr("Mark several"), onClick = { many = true })
+                    if (removedCatalogs.isNotEmpty()) NuvioActionLabel(text = tr("Removed ({0})", removedCatalogs.size), onClick = { showRemoved = true })
+                }
                 val hapticFeedback = LocalHapticFeedback.current
                 val pinToMoveToast = stringResource(Res.string.settings_homescreen_pin_to_move_toast)
 

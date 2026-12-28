@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.home.suggestedHomeRows
 import com.nuvio.app.features.home.homeRowKeys
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -99,6 +101,10 @@ internal fun AddonsSettingsPageContent(
     var newSource by remember { mutableStateOf<AddonManifest?>(null) }
     newSource?.let { manifest -> NewSourceRowsDialog(manifest = manifest, onDone = { newSource = null }) }
     var addonPendingDeletionUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val profiles by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+    val shareWith = profilesToShareWith(profiles.activeProfile, profiles.profiles)
+    var sharingUrl by remember { mutableStateOf<String?>(null) }
+    var sharingAll by remember { mutableStateOf(false) }
     val enterAddonUrlMessage = stringResource(Res.string.addons_error_enter_url)
     val usePersonalMediaCopy = AppFeaturePolicy.personalMediaAddonCopyEnabled
 
@@ -157,6 +163,17 @@ internal fun AddonsSettingsPageContent(
 
         com.nuvio.app.features.streams.SourceOrderRow()
         SectionHeader(stringResource(Res.string.addons_section_installed))
+        if (shareWith.isNotEmpty()) {
+            SettingsGroup(isTablet = true) {
+                com.nuvio.app.features.settings.SettingsNavigationRow(
+                    title = tr("Share your add-ons"),
+                    description = shareWith.filter { it.usesPrimaryAddons }.joinToString(", ") { it.name }.ifEmpty { tr("Nobody uses your add-ons yet") },
+                    icon = Icons.Rounded.Group,
+                    isTablet = true,
+                    onClick = { sharingAll = true },
+                )
+            }
+        }
         AddonOverlapCard(uiState.addons)
         if (uiState.addons.isEmpty()) {
             EmptyStateCard(usePersonalMediaCopy = usePersonalMediaCopy)
@@ -198,13 +215,20 @@ internal fun AddonsSettingsPageContent(
                         null
                     },
                     onDeleteClick = { addonPendingDeletionUrl = addon.manifestUrl },
+                    onShareClick = if (shareWith.any { it.usesPrimaryAddons }) ({ sharingUrl = addon.manifestUrl }) else null,
                 )
             }
         }
     }
 
+    uiState.addons.firstOrNull { it.manifestUrl == sharingUrl }?.let { ShareAddonDialog(it, shareWith) { sharingUrl = null } }
+    if (sharingAll) ShareAddonsDialog(shareWith) { sharingAll = false }
+
     val pendingDeletionUrl = addonPendingDeletionUrl
-    if (pendingDeletionUrl != null) {
+    val sharedDeletion = uiState.addons.firstOrNull { it.manifestUrl == pendingDeletionUrl }?.takeIf { shareWith.any { it.usesPrimaryAddons } }
+    if (sharedDeletion != null) {
+        DeleteSharedAddonDialog(sharedDeletion, shareWith) { addonPendingDeletionUrl = null }
+    } else if (pendingDeletionUrl != null) {
         NuvioStatusModal(
             title = stringResource(Res.string.addons_delete_confirm_title),
             message = stringResource(Res.string.action_delete_confirm_message),
@@ -394,6 +418,7 @@ private fun InstalledAddonCard(
     onEnabledChange: (Boolean) -> Unit,
     onConfigureClick: (() -> Unit)?,
     onDeleteClick: () -> Unit,
+    onShareClick: (() -> Unit)? = null,
 ) {
     val manifest = addon.manifest
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -402,6 +427,7 @@ private fun InstalledAddonCard(
     fun actions() {
         onMoveUpClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowUpward, stringResource(Res.string.addons_move_up), tint = quiet, onClick = it) }
         onMoveDownClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowDownward, stringResource(Res.string.addons_move_down), tint = quiet, onClick = it) }
+        onShareClick?.let { NuvioIconActionButton(Icons.Rounded.Group, tr("Who gets it"), tint = quiet, onClick = it) }
         NuvioIconActionButton(Icons.Rounded.Refresh, stringResource(Res.string.addons_refresh), tint = quiet, onClick = onRefreshClick)
         onConfigureClick?.let { NuvioIconActionButton(Icons.Rounded.Settings, stringResource(Res.string.addons_configure), tint = quiet, onClick = it) }
         NuvioIconActionButton(Icons.Rounded.Delete, stringResource(Res.string.addons_delete), tint = MaterialTheme.colorScheme.error, onClick = onDeleteClick)

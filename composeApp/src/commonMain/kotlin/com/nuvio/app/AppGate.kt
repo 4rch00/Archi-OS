@@ -51,6 +51,7 @@ import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class AppGateScreen {
@@ -231,6 +232,7 @@ internal fun AppGate(
 
     LaunchedEffect(contentReadyDuringTransition, profileTransitionMinDurationElapsed) {
         if (contentReadyDuringTransition && profileTransitionMinDurationElapsed) {
+            awaitCalmFrames()
             profileTransitionExiting = true
         }
     }
@@ -698,13 +700,15 @@ internal fun AppGate(
                         ) {
                             beginProfileTransition(profile, tapCenter)
                             skipProfileSelectionEnterAnimation = false
-                            selectProfile(
-                                profile = profile,
-                                sync = authState is AuthState.Authenticated,
-                            )
-                            gateScreen = AppGateScreen.Main.name
-                            if (!renderMainContent) {
-                                onActivate?.invoke(AppScreenTab.Home)
+                            gateScope.launch {
+                                delay(PROFILE_COVER_MS.toLong())
+                                if (!renderMainContent) appGateController?.beginContentReload()
+                                ProfileRepository.switchToProfile(profile.profileIndex)
+                                if (authState is AuthState.Authenticated) SyncManager.pullAllForProfile(profile.profileIndex)
+                                gateScreen = AppGateScreen.Main.name
+                                if (!renderMainContent) {
+                                    onActivate?.invoke(AppScreenTab.Home)
+                                }
                             }
                         }
                     },

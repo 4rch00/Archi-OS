@@ -86,6 +86,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         }
         com.nuvio.app.features.livetv.LiveTvHost.searchSection = { q, play -> com.nuvio.app.livetv.ui.LiveTvSearchSection(q, play) }
         com.nuvio.app.features.livetv.LiveTvHost.homeRow = { play -> com.nuvio.app.livetv.ui.LiveTvHomeRow(play) }
+        com.nuvio.app.features.livetv.LiveTvHost.homeRowSwitch = { com.nuvio.app.livetv.ui.rememberLiveTvHomeRowSwitch() }
         com.nuvio.app.features.livetv.LiveTvHost.homeEpisodes = { open -> com.nuvio.app.livetv.ui.LiveTvHomeEpisodes(open) }
         com.nuvio.app.features.livetv.LiveTvHost.appOverlay = { com.nuvio.app.livetv.ui.LiveTvSportsHost() }
         com.nuvio.app.features.livetv.LiveTvHost.onDemandReady = { com.nuvio.app.livetv.LiveTv.get(this).onDemandReady.value }

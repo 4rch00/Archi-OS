@@ -587,14 +587,25 @@ internal fun MainAppContent(
     }
 
     var profileSwitchLoading by remember { mutableStateOf(false) }
+    var enteringProfile by remember { mutableStateOf<NuvioProfile?>(null) }
 
     val onNavigationProfileSelected: (NuvioProfile) -> Unit = { profile ->
         if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
             profileSwitchLoading = true
             NativeTabBridge.publishTabBarVisible(false)
             activateTab(AppScreenTab.Home)
-            ProfileRepository.selectProfile(profile.profileIndex)
-            SyncManager.pullAllForProfile(profile.profileIndex)
+            enteringProfile = profile
+            coroutineScope.launch {
+                try {
+                    kotlinx.coroutines.delay(PROFILE_COVER_MS.toLong())
+                    ProfileRepository.switchToProfile(profile.profileIndex)
+                    SyncManager.pullAllForProfile(profile.profileIndex)
+                    kotlinx.coroutines.delay(300)
+                    awaitCalmFrames()
+                } finally {
+                    profileSwitchLoading = false
+                }
+            }
         }
     }
 
@@ -2615,20 +2626,13 @@ internal fun MainAppContent(
 
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = launchOverlayState,
-                enter = fadeIn(),
-                exit = fadeOut(androidx.compose.animation.core.tween(400)),
+                enter = fadeIn(androidx.compose.animation.core.tween(PROFILE_COVER_MS)),
+                exit = fadeOut(androidx.compose.animation.core.tween(520)),
             ) {
                 AppLaunchOverlay(
-                    profile = launchOverlayProfile,
+                    profile = enteringProfile ?: launchOverlayProfile,
                     modifier = Modifier.fillMaxSize(),
                 )
-            }
-
-            if (profileSwitchLoading) {
-                LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(1200)
-                    profileSwitchLoading = false
-                }
             }
 
             NuvioFloatingPrompt(

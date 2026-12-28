@@ -142,6 +142,9 @@ object LiveTvHost {
     /** The row of recent and favorite channels on Home. */
     var homeRow: (@Composable (onPlay: (LiveTvPlayRequest) -> Unit) -> Unit)? = null
 
+    /** Whether [homeRow] is wanted, for the profile in use. */
+    var homeRowSwitch: (@Composable () -> LiveTvBell)? = null
+
     /** New episodes of your shows on Home; picking one opens the show. */
     var homeEpisodes: (@Composable (onOpenShow: (imdb: String, name: String, image: String?) -> Unit) -> Unit)? = null
 
@@ -170,5 +173,5 @@ data class OnDemandStream(
     val detail: String? = null,
 )
 
-/** The Calendar bell for one show: whether it's on, and a way to flip it. */
+/** Something that is on or off (the Calendar bell of a show, the channels on Home), and a way to flip it. */
 class LiveTvBell(val on: Boolean, val toggle: () -> Unit)

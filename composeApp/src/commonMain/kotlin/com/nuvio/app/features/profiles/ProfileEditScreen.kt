@@ -82,7 +82,7 @@ fun ProfileEditScreen(
     var selectedBackgroundId by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundId) }
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var customBackgroundUrlInput by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl.orEmpty()) }
-    var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.let { it.usesPrimaryAddons || it.usesPrimaryPlugins } ?: false) }
+    var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.let { it.usesPrimaryAddons } ?: true) }
     var askMainPin by remember { mutableStateOf(false) }
     val mainProfile = profileState.profiles.firstOrNull { it.profileIndex == 1 }
     var isSaving by remember { mutableStateOf(false) }
