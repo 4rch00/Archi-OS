@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_area_you">Du</string>
     <string name="settings_area_look">Aussehen</string>
-    <string name="settings_area_watch">Ansehen</string>
+    <string name="settings_area_watch">Filme &amp; Serien</string>
     <string name="settings_area_live">Live</string>
     <string name="settings_area_discover">Entdecken</string>
     <string name="settings_area_services">Dienste</string>
