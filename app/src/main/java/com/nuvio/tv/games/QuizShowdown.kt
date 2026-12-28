@@ -5,8 +5,8 @@ import kotlin.random.Random
 /** There is always a finale; which one, nobody knows before. The castle has its own rules in [QuizGame]. */
 internal enum class FinaleKind(val title: String, val icon: String) {
     CASTLE("Alucards Schloss", "🏰"), HIDE("Versteck dich!", "🕯️"), BATS("Fledermausjagd", "🦇"), BET("Alles oder nichts", "🎰"),
-    /** These two come in the middle of the game. */
-    HIGHER("Größer oder kleiner?", "📏"), BOXES("Alucards Kisten", "🎁");
+    /** These come in the middle of the game. */
+    HIGHER("Größer oder kleiner?", "📏"), BOXES("Alucards Kisten", "🎁"), LAST("Letzter steht!", "🪦");
 
     companion object {
         val finales = listOf(CASTLE, HIDE, BATS, BET)
@@ -55,7 +55,7 @@ internal data class Showdown(
     /** BATS: the one whose first mistake is forgiven. */
     val shield: String? = null,
 ) {
-    fun alive(id: String): Boolean = kind != FinaleKind.HIDE && kind != FinaleKind.HIGHER || (lives[id] ?: 0) > 0
+    fun alive(id: String): Boolean = kind != FinaleKind.HIDE && kind != FinaleKind.HIGHER && kind != FinaleKind.LAST || (lives[id] ?: 0) > 0
 
     val rules: List<String> get() = (when (kind) {
         FinaleKind.HIDE -> listOf(
@@ -71,6 +71,11 @@ internal data class Showdown(
         FinaleKind.HIGHER -> listOf(
             "Ist das Nächste größer oder kleiner? Wer falsch liegt, ist raus.",
             "Mit jedem Schritt gibt es mehr Punkte, und für den Letzten noch ${ShowdownRules.LAST_ONE} dazu.",
+        )
+        FinaleKind.LAST -> listOf(
+            "Frage um Frage. Wer falsch liegt oder zu langsam ist, fliegt raus!",
+            "Der Letzte räumt ${ShowdownRules.SURVIVED} Punkte ab.",
+            "Schon draußen? Rate weiter mit: Jede richtige Antwort bringt dir ${ShowdownRules.GHOST} Punkte.",
         )
         FinaleKind.BOXES -> listOf(
             "Reines Glück: Such dir eine Kiste aus. Drin sind Gold, eine alte Socke oder richtiges Pech.",
@@ -101,7 +106,7 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
             phase = if (final) QuizPhase.FINALE else QuizPhase.SIDE, finale = if (final) kind else null, endsAt = now + if (final) INTRO_MS else SIDE_INTRO_MS,
             showdown = Showdown(
                 kind, unit = (top / 12 / 50 * 50).coerceAtLeast(100),
-                lives = when (kind) { FinaleKind.HIDE -> people(v).associate { it.id to if (it.id == leader?.id) CANDLES + 1 else CANDLES }; FinaleKind.HIGHER -> people(v).associate { it.id to 1 }; else -> emptyMap() },
+                lives = when (kind) { FinaleKind.HIDE -> people(v).associate { it.id to if (it.id == leader?.id) CANDLES + 1 else CANDLES }; FinaleKind.HIGHER, FinaleKind.LAST -> people(v).associate { it.id to 1 }; else -> emptyMap() },
                 shield = leader?.id.takeIf { kind == FinaleKind.BATS },
                 edge = if (leader == null) "" else when (kind) {
                     FinaleKind.HIDE -> "Vorsprung für ${leader.name}: eine Kerze mehr. Sicher ist Platz 1 damit nicht!"
@@ -140,7 +145,7 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
                 (now - s.goAt).toInt() + random.nextInt(250)
             }
             s.kind == FinaleKind.HIGHER -> if (random.nextInt(100) < 72) s.right else 1 - s.right
-            s.kind == FinaleKind.BET -> if (random.nextInt(100) < 60) s.right else random.nextInt(4)
+            s.kind == FinaleKind.BET || s.kind == FinaleKind.LAST -> if (random.nextInt(100) < 60) s.right else random.nextInt(4)
             else -> random.nextInt(s.options.size)
         }
         return pick(v, id, s.step, value, now)
@@ -169,6 +174,7 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
         // Alone it goes on until the first mistake.
         FinaleKind.HIGHER -> people(v).count { s.alive(it.id) } <= (if (v.players.size > 1) 1 else 0) || s.step >= HIGHER_STEPS
         FinaleKind.BOXES -> true
+        FinaleKind.LAST -> people(v).count { s.alive(it.id) } <= (if (v.players.size > 1) 1 else 0) || s.step >= LAST_STEPS
         else -> s.step >= BET_STEPS
     }
 
@@ -196,6 +202,11 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
                 )
             }
             FinaleKind.BOXES -> v.copy(players = clean, endsAt = now + HIDE_MS, showdown = s.copy(stage = ShowStage.PLAY, options = (1..6).map { "Kiste $it" }))
+            FinaleKind.LAST -> {
+                val q = draw() ?: return v.copy(showdown = null)
+                val answers = (q.wrong + q.right).shuffled(random)
+                v.copy(players = clean, endsAt = now + LAST_MS, showdown = s.copy(stage = ShowStage.PLAY, category = q.category, question = q.text, answers = answers, options = answers, right = answers.indexOf(q.right)))
+            }
             else -> {
                 val q = draw() ?: return done(v, before, now)
                 val answers = (q.wrong + q.right).shuffled(random)
@@ -269,6 +280,24 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
                 )
             }
             FinaleKind.BOXES -> return open(v, s, now)
+            FinaleKind.LAST -> {
+                val alive = here.filter { s.alive(it.id) }
+                val knew = alive.filter { s.picks[it.id] == s.right }
+                // When nobody knows it, nobody goes; alone it is over with the first mistake.
+                val left = knew.ifEmpty { if (v.players.size > 1) alive else emptyList() }
+                val out = alive - left.toSet()
+                val last = left.size == 1 && alive.size > 1
+                marks = here.associate { p -> p.id to if (p !in alive) (if (s.picks[p.id] == s.right) GHOST else 0) else if (p !in knew) 0 else LAST_STEP * s.step + if (last) SURVIVED else 0 }
+                after = after.copy(
+                    lives = s.lives.mapValues { (id, _) -> if (left.any { it.id == id }) 1 else 0 },
+                    text = "Richtig ist: ${s.answers.getOrElse(s.right) { "" }}. " + when {
+                        last -> "${left[0].name} steht als Letzter!"
+                        knew.isEmpty() && left.isNotEmpty() -> "Keiner wusste es, also bleiben alle drin."
+                        out.isEmpty() -> "Alle noch dabei!"
+                        else -> "Raus: ${out.joinToString(", ") { it.name }}"
+                    },
+                )
+            }
             else -> {
                 marks = here.associate { p -> p.id to (s.bets[p.id] ?: 0) * if (s.picks[p.id] == s.right) 1 else -1 }
                 after = after.copy(text = "Richtig ist: ${s.answers.getOrElse(s.right) { "" }}")
@@ -314,6 +343,12 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
         val ROOMS = listOf("Keller", "Dachboden", "Küche", "Bibliothek")
         private val DECOYS = listOf("🐦", "🦋", "🍂", "👻", "🧄")
         const val HIGHER_STEPS = 7
+        const val LAST_STEPS = 6
+        const val LAST_STEP = 100
+        const val SURVIVED = 1_000
+        /** For those who are out and still guess along. */
+        const val GHOST = 100
+        const val LAST_MS = 14_000L
         /** This much more with every step. */
         const val HIGHER_STEP = 150
         const val LAST_ONE = 500

@@ -312,7 +312,7 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                         else show.answers.chunked(if (tall) 1 else 2).forEachIndexed { row, part ->
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { part.forEachIndexed { i, text -> Chip(text, if (tall) 24 else 32, Modifier.weight(1f).popIn("a${show.step}", row * 2 + i), Raised) } }
                         }
-                        TimeLeft(view, ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
+                        TimeLeft(view, if (show.kind == FinaleKind.LAST) ShowdownRules.LAST_MS else ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
                         Everyone(view, show)
                     }
                 }
@@ -358,7 +358,7 @@ private fun Everyone(view: QuizView, show: Showdown) {
         view.players.filter { !it.out }.forEach { player ->
             val mark = show.marks[player.id] ?: 0
             val lives = show.lives[player.id] ?: 0
-            val candles = if (show.kind == FinaleKind.HIGHER) (if (lives > 0) "dabei" else "raus") else if (show.kind != FinaleKind.HIDE) "" else if (lives > 0) "🕯️".repeat(lives) else "👻"
+            val candles = if (show.kind == FinaleKind.HIGHER || show.kind == FinaleKind.LAST) (if (lives > 0) "dabei" else "raus") else if (show.kind != FinaleKind.HIDE) "" else if (lives > 0) "🕯️".repeat(lives) else "👻"
             val text = if (show.stage == ShowStage.SHOW) listOf(candles, if (mark != 0) signed(mark) else "").filter { it.isNotEmpty() }.joinToString("  ").ifEmpty { "±0" } else candles + if (player.id in show.picks) "  ✓" else if (candles.isEmpty()) "…" else ""
             Person(player, text, if (show.stage == ShowStage.SHOW && mark < 0) Red else Gold, Modifier.alpha(if (show.alive(player.id)) 1f else 0.6f))
         }

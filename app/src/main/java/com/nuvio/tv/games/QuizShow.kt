@@ -84,7 +84,12 @@ private val Green = Color(0xFF5FD79A)
 internal val Red = Color(0xFFFF5D5D)
 /** The same four colours as on the phones. */
 private val AnswerColors = listOf(Color(0xFF2F6FD6), Color(0xFFC98A12), Color(0xFF219A63), Color(0xFFCF3F4C))
-private val TeamNames = listOf("Team Gold", "Team Weiß")
+internal object QuizTeams {
+    private val names = listOf("🟡 Team Gold", "⚪ Team Weiß", "🔴 Team Rot", "🔵 Team Blau")
+    private val colors = listOf(Color(0xFFFFC857), Color(0xFFF7F4EC), Color(0xFFFF8A80), Color(0xFF82B1FF))
+    fun title(team: Int) = names[team % names.size]
+    fun color(team: Int) = colors[team % colors.size]
+}
 internal val GoldBrush = Brush.verticalGradient(listOf(Color(0xFFFFD77D), Color(0xFFF0AB2E)))
 
 /** A phone held upright: everything stands in one column, and whoever holds it can play along on it. */
@@ -629,10 +634,10 @@ private fun QuizHostTalk(room: QuizRoom) {
     LaunchedEffect(view.showdown?.stage, view.showdown?.step, tone) {
         val show = view.showdown ?: return@LaunchedEffect
         if (tone == null) return@LaunchedEffect
-        val loser = show.marks.filter { it.value < 0 || show.kind == FinaleKind.HIDE && it.value == 0 || show.kind == FinaleKind.HIGHER && it.value == 0 }.minByOrNull { it.value }?.key?.let { id -> view.players.firstOrNull { it.id == id }?.name }
+        val loser = show.marks.filter { it.value < 0 || show.kind == FinaleKind.HIDE && it.value == 0 || show.kind == FinaleKind.HIGHER && it.value == 0 || show.kind == FinaleKind.LAST && it.value == 0 && !show.alive(it.key) }.minByOrNull { it.value }?.key?.let { id -> view.players.firstOrNull { it.id == id }?.name }
         when (show.stage) {
             ShowStage.INTRO -> say(if (show.kind in FinaleKind.finales) room.master.extra(QuizExtraMoment.FINALE, tone) else null)
-            ShowStage.SHOW -> if (loser != null && show.kind != FinaleKind.BATS) { delay(900); say(room.master.extra(when (show.kind) { FinaleKind.BET -> QuizExtraMoment.BROKE; FinaleKind.BOXES -> QuizExtraMoment.UNLUCKY; FinaleKind.HIGHER -> QuizExtraMoment.DROPPED; else -> QuizExtraMoment.CAUGHT }, tone, loser)) } else room.said = null
+            ShowStage.SHOW -> if (loser != null && show.kind != FinaleKind.BATS) { delay(900); say(room.master.extra(when (show.kind) { FinaleKind.BET -> QuizExtraMoment.BROKE; FinaleKind.BOXES -> QuizExtraMoment.UNLUCKY; FinaleKind.HIGHER, FinaleKind.LAST -> QuizExtraMoment.DROPPED; else -> QuizExtraMoment.CAUGHT }, tone, loser)) } else room.said = null
             else -> room.said = null
         }
     }
@@ -906,7 +911,8 @@ private fun LobbySettings(
             Everybody(view, self, onTeam, onRemove)
             val alucard = view.players.any { it.bot }
             Switch("🧛 Alucard spielt mit", "Allein ist er immer dabei.", alucard) { onSettings(s.copy(bot = !alucard)) }
-            Switch("Zwei Teams", if (s.teams) QuizTeamHint else "Es zählt der Schnitt aller Punkte im Team.", s.teams) { onSettings(s.copy(teams = !s.teams)) }
+            Block("Teams") { Choices(listOf(0 to "Jeder für sich", 2 to "2 Teams", 3 to "3 Teams", 4 to "4 Teams"), if (s.teams) s.teamCount else 0) { onSettings(s.copy(teams = it > 0, teamCount = it.coerceAtLeast(2))) } }
+            if (s.teams) ShowText("Es zählt der Schnitt aller Punkte im Team. $QuizTeamHint", 18, color = Soft)
             if (said != null) HostSays(said, 230)
         }
         1 -> {
@@ -921,7 +927,7 @@ private fun LobbySettings(
         }
         2 -> {
             Switch("🧩 Zuordnen und Sortieren", "Paare finden, sortieren, heraussuchen, aussortieren. Ohne Zeitdruck.", s.forms) { onSettings(s.copy(forms = !s.forms)) }
-            Switch("🎲 Sonderrunden", "Punkteklau, Bombe, Wahr-oder-falsch-Rennen, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
+            Switch("🎲 Sonderrunden", "Punkteklau, Duell, Kopfgeld, Topf, Falle, Bombe, Wahr-oder-falsch-Rennen, Letzter steht, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
             Switch("🔢 Viele Schätzfragen", "Jede fünfte Frage ist eine Zahl. Wer am nächsten dran ist, bekommt am meisten.", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
             Switch("💣 Oft Bombe", "Alle drei Fragen: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
             ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: ${FinaleKind.finales.joinToString(", ") { it.title }}", 18, color = Soft)
@@ -962,7 +968,7 @@ private fun Everybody(view: QuizView, self: QuizPlayer?, onTeam: (String) -> Uni
                 ShowText(player.name, 21, weight = FontWeight.Bold, lines = 1)
                 ShowText(if (player.away) "nicht verbunden" else QuizFaces.title(player.avatar), 14, color = Soft, align = TextAlign.Center, lines = 2)
                 if (player.id == view.leader) ShowText("👑 Spielleiter", 15, color = Gold, weight = FontWeight.SemiBold)
-                if (view.settings.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light) { onTeam(player.id) }
+                if (view.settings.teams) Tag(QuizTeams.title(player.team), QuizTeams.color(player.team)) { onTeam(player.id) }
                 if (player.id != self?.id) ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
             }
         }
@@ -1021,7 +1027,7 @@ private fun Announcement(view: QuizView, rounds: Int, said: String?) {
             ShowText(it.form.title, if (LocalTallStage.current) 40 else 60, Modifier.popIn("f${view.round}", 6), weight = FontWeight.Black, align = TextAlign.Center)
             ShowText(it.form.how, if (LocalTallStage.current) 24 else 32, Modifier.popIn("h${view.round}", 9), color = Soft, align = TextAlign.Center)
         }
-        val special = if (view.double) "Letzte Frage: Sie zählt doppelt!" else view.special?.text.orEmpty()
+        val special = if (view.double) "Letzte Frage: Sie zählt doppelt!" else view.specialText
         if (special.isNotEmpty()) {
             ShowText(
                 special, 34,
@@ -1057,7 +1063,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ShowText(questionOf(view, rounds), 24, weight = FontWeight.Bold)
                 ShowText(view.category, 24, color = Gold, weight = FontWeight.SemiBold)
-                view.special?.let { ShowText(it.text.substringBefore(':').substringBefore('?'), 21, color = Soft, weight = FontWeight.SemiBold) }
+                view.specialText.takeIf { it.isNotEmpty() }?.let { ShowText(it.substringBefore(':').substringBefore('?'), 21, color = Soft, weight = FontWeight.SemiBold) }
                 if (view.times > 1) ShowText("zählt doppelt", 19, Modifier.background(GoldBrush, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
             }
             Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
@@ -1066,7 +1072,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                     val size = if (tall) (if (view.question.length > 70) 28 else 34) else if (view.question.length > 110) 38 else if (view.question.length > 60) 45 else 54
                     ShowText(if (view.special == QuizSpecial.FOG && !revealed) throughFog(view) else view.question, if (host != null) (size * 0.62f).toInt() else size, Modifier.popIn("q${view.round}"), color = if (host != null) Soft else Light, weight = FontWeight.Bold)
                     // The answer is out: now the host has the floor.
-                    if (host != null) Bubble(host, if (tall) 23 else 33)
+                    if (host != null) Bubble(host, if (tall) 23 else if (host.length < 70) 46 else 38)
                 }
                 if (view.settings.tone == null && !view.relaxed) Clock(view, revealed, if (tall) 128 else 190)
                 // He stands there all the time, with the clock on the front of his desk.
@@ -1082,12 +1088,13 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     part.forEachIndexed { column, text ->
                         val index = row * perRow + column
-                        val open = self != null && self.choice == null && !revealed
+                        val open = self != null && self.choice == null && !revealed && (view.duel == null || self.id in view.duel)
                         Answer(view, index, text, revealed, self?.choice == index, if (open) ({ onAnswer(index) }) else null, Modifier.weight(1f).popIn("a${view.round}", index + 2))
                     }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (view.duel != null && self != null && self.id !in view.duel && self.choice == null && !revealed) view.duelNames.forEachIndexed { i, name -> Pill("⚔️ $name") { onAnswer(i) } }
                 if (view.special == QuizSpecial.RISK && self != null && self.choice == null && !revealed) Pill("🐔 Kneifen") { onAnswer(QuizGame.PASS) }
                 Pill(if (revealed) "Überspringen" else "Auflösen", start = true, onClick = onNext)
                 Pill("Pause", onClick = onPause)
@@ -1225,15 +1232,15 @@ internal fun Ranking(view: QuizView, revealed: Boolean, modifier: Modifier) {
         // While people still answer, the list must not give away who is right.
         val shown = if (revealed) view else view.copy(players = view.players.map { it.copy(score = it.score - it.lastPoints) })
         if (view.settings.teams) {
-            listOf(0, 1).sortedByDescending { shown.teamScore(it) }.forEach { team ->
-                Row(Modifier.fillMaxWidth().background(if (team == 0) Gold else Light, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 10.dp)) {
-                    ShowText(TeamNames[team], 24, Modifier.weight(1f), color = Ink, weight = FontWeight.Bold)
+            shown.teamRanking.forEach { team ->
+                Row(Modifier.fillMaxWidth().background(QuizTeams.color(team), RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 10.dp)) {
+                    ShowText(QuizTeams.title(team), 24, Modifier.weight(1f), color = Ink, weight = FontWeight.Bold)
                     ShowText("${shown.teamScore(team)}", 24, color = Ink, weight = FontWeight.Black)
                 }
             }
         }
         ShowText(if (revealed) "Punktestand" else "${view.players.count { it.choice != null }} von ${view.players.size} haben geantwortet", 18, color = Soft)
-        shown.ranking.take(if (view.settings.teams) 9 else 11).forEach { player ->
+        shown.ranking.take(if (view.settings.teams) 11 - view.teamRanking.size else 11).forEach { player ->
             val answered = player.choice != null
             Row(
                 Modifier.fillMaxWidth().alpha(if (player.away) 0.3f else if (!revealed && !answered) 0.5f else 1f), verticalAlignment = Alignment.CenterVertically,
@@ -1262,8 +1269,8 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
     val tall = LocalTallStage.current
     Column(Modifier.fillMaxSize().padding(horizontal = if (tall) 28.dp else 56.dp, vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         val title = if (view.settings.teams) {
-            val (a, b) = view.teamScore(0) to view.teamScore(1)
-            if (a == b) "Unentschieden!" else "${TeamNames[if (a > b) 0 else 1]} gewinnt!"
+            val best = view.teamRanking
+            if (best.size > 1 && view.teamScore(best[0]) == view.teamScore(best[1])) "Unentschieden!" else "${QuizTeams.title(best.firstOrNull() ?: 0)} gewinnt!"
         } else {
             ranking.firstOrNull()?.let { "${it.name} gewinnt!" } ?: "Fertig!"
         }
