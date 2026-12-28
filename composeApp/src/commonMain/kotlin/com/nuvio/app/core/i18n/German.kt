@@ -55,7 +55,7 @@ private fun german1() = mapOf(
         "Remove reminder" to "Erinnerung löschen",
         "Delete" to "Löschen",
         "Season {0}" to "Staffel {0}",
-        "Stop" to "Stoppen",
+        "Stop" to "Beenden",
         "VPN protection is not ready. Playback was not started." to "Der VPN-Schutz ist noch nicht bereit. Darum wurde nichts abgespielt.",
         "Follow teams in Sports to see their games here." to "Folge im Sport Teams, dann stehen ihre Spiele hier.",
         "Nothing found airing today." to "Heute läuft nichts davon.",
