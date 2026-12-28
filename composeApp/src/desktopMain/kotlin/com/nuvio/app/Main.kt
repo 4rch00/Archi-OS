@@ -88,6 +88,7 @@ private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    if (System.getProperty("nuvio.desktop.smokePlayerUrl") == null && System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL") == null && !OneWindow.claim(args)) return
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).
     if (System.getProperty("os.name", "").lowercase().contains("linux")) {
@@ -110,12 +111,15 @@ fun main(args: Array<String>) {
     AppIconRepository.ensureLoaded()
     AutoSyncPreferencesDesktop.initialize()
     registerSectionSettings()
-    DiscordPresenceManager.start()
-    // Playlists kept twice after combining two setups: one copy each (the removal then syncs).
-    runCatching { com.nuvio.app.features.iptv.sync.LiveTvSyncLocal.collapseDuplicates() }
-    // Live TV sync (Google Drive and Nuvio account), shared with the TV apps.
-    com.nuvio.app.features.iptv.sync.LiveTvDriveSync.start()
-    com.nuvio.app.features.iptv.sync.LiveTvCloudSync.start()
+    // Beside the window and not before it: none of this is needed for the first picture.
+    kotlin.concurrent.thread(isDaemon = true, name = "after-start") {
+        // Playlists kept twice after combining two setups: one copy each (the removal then syncs).
+        runCatching { com.nuvio.app.features.iptv.sync.LiveTvSyncLocal.collapseDuplicates() }
+        // Live TV sync (Google Drive and Nuvio account), shared with the TV apps.
+        runCatching { com.nuvio.app.features.iptv.sync.LiveTvDriveSync.start() }
+        runCatching { com.nuvio.app.features.iptv.sync.LiveTvCloudSync.start() }
+        runCatching { DiscordPresenceManager.start() }
+    }
     com.nuvio.app.core.sync.SyncManager.onLook = com.nuvio.app.features.iptv.sync.LiveTvCloudSync::syncSoon
     // Provider copies join the standard stream lists as "On Demand" streams.
     com.nuvio.app.features.iptv.IptvVodStreams.register()
@@ -200,6 +204,7 @@ fun main(args: Array<String>) {
         )
         val fullscreenController = remember { DesktopAppFullscreenController() }
         val closeApplication = {
+            OneWindow.leaving = true
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
             SentryInitializer.close()
@@ -317,6 +322,7 @@ fun main(args: Array<String>) {
                         .fillMaxSize()
                         .macosTitleBarDoubleClick(window = window, windowState = windowState),
                 ) {
+                    var showTv by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     var showMenuEditor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     if (showMenuEditor) {
                         com.nuvio.app.core.ui.CoverNativeVideo(covering = true)
@@ -333,6 +339,7 @@ fun main(args: Array<String>) {
                                     close = { activeSection = null },
                                     menu = DesktopMenu.shown,
                                     editMenu = { showMenuEditor = true },
+                                    showOnTv = { showTv = true },
                                     openYouTubeVideo = { item: HomeYouTubeContinueWatchingItem ->
                                         youtubeInitialVideo = YouTubeVideoItem(
                                             videoId = item.videoId,
@@ -461,7 +468,17 @@ fun main(args: Array<String>) {
                             ),
                         )
                     }
-                    com.nuvio.app.features.remote.TvScreenWatcher(window)
+                    com.nuvio.app.features.remote.TvScreenWatcher(window, showTv) { showTv = it }
+                    androidx.compose.runtime.LaunchedEffect(window) {
+                        OneWindow.onAgain = { again ->
+                            javax.swing.SwingUtilities.invokeLater {
+                                windowState.isMinimized = false
+                                window.toFront()
+                                window.requestFocus()
+                                if (again.isNotEmpty()) handleDesktopLaunchArgs(again.toTypedArray())
+                            }
+                        }
+                    }
                 }
             } else {
                 // The player surface reads LocalNuvioPlatformDensity, which only

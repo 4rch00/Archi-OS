@@ -1367,6 +1367,10 @@ compose.desktop {
             // Keep AWT from loading its own GTK (Swing L&F/file dialogs): the
             // bridge owns the process's GTK via initGtkEarly (skoruppa's fix).
             "-Djdk.gtk.version=0",
+            // Java keeps its loaded classes from the first start on and opens faster every time after.
+            // The installation belongs to the user, so the file can lie beside the app.
+            "-XX:+AutoCreateSharedArchive".takeIf { isWindowsHost },
+            "-XX:SharedArchiveFile=\$APPDIR/4rchi0s.jsa".takeIf { isWindowsHost },
             "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
             "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
             "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",

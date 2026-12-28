@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2006).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2022).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -414,7 +414,7 @@ private fun german2() = mapOf(
         "List" to "Liste",
         "Starting" to "Fängt an",
         "■  Stop" to "■  Stoppen",
-        "Stop" to "Stoppen",
+        "Stop" to "Beenden",
         "Updates" to "Aktualisierung",
         "Captions" to "Untertitel",
         "Modern libmpv renderer with higher quality processing." to "Moderne Bildausgabe in höherer Qualität.",
@@ -1000,13 +1000,21 @@ private fun german4() = mapOf(
         "Move here with one finger, tap to click, scroll with two" to "Mit einem Finger bewegen, tippen zum Klicken, mit zwei Fingern scrollen",
         "Text appears on the PC as you write." to "Der Text erscheint beim Schreiben am PC.",
         "Show on a TV" to "Auf dem Fernseher zeigen",
-        "A second screen is connected" to "Ein zweiter Bildschirm ist verbunden",
-        "Show 4RCHI0S there in full screen?" to "4RCHI0S dort im Vollbild zeigen?",
-        "Show it there" to "Dort zeigen",
         "Without a cable" to "Ohne Kabel",
-        "Opens the Windows list of TVs nearby (Miracast). Many from Samsung, LG and Sony can do it, but not all. A cable always works." to "Öffnet die Windows-Liste der Fernseher in der Nähe (Miracast). Viele von Samsung, LG und Sony können das, aber nicht alle. Mit Kabel geht es immer.",
         "Search for TVs" to "Fernseher suchen",
         "Switch on" to "Einschalten",
+        "To the TV" to "Auf den TV",
+        "Bring the picture to the TV" to "Bild auf den Fernseher bringen",
+        "A TV is connected." to "Ein Fernseher ist verbunden.",
+        "Full screen on the TV" to "Vollbild am Fernseher",
+        "With an HDMI cable" to "Mit HDMI-Kabel",
+        "The safest way: best picture, sound included, no delay. Just plug it in, 4RCHI0S notices by itself." to "Der sicherste Weg: bestes Bild, mit Ton, ohne Verzögerung. Einfach anstecken, 4RCHI0S merkt es von selbst.",
+        "With the TV's own browser" to "Mit dem Browser des Fernsehers",
+        "Works on almost every smart TV in the same Wi-Fi. Good for the games; the sound stays on the PC." to "Geht auf fast jedem Smart-TV im selben WLAN. Gut für die Spiele, der Ton bleibt am PC.",
+        "Show the address" to "Adresse zeigen",
+        "Type this address into the TV's browser." to "Gib diese Adresse im Browser des Fernsehers ein.",
+        "For films: the TV symbol in the player sends the film itself to Chromecast and most smart TVs, sharper than any mirrored picture." to "Für Filme: Das TV-Symbol im Player schickt den Film selbst an Chromecast und die meisten Smart-TVs, schärfer als jedes gespiegelte Bild.",
+        "The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was." to "Die Verbindung zum Fernseher ist abgerissen. Steck das Kabel wieder an oder such den Fernseher noch einmal, dann geht es dort weiter, wo ihr wart.",
         "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",
@@ -1014,6 +1022,9 @@ private fun german4() = mapOf(
         "French" to "Französisch",
         "Italian" to "Italienisch",
         "Portuguese" to "Portugiesisch",
+)
+
+private fun german5() = mapOf(
         "Turkish" to "Türkisch",
         "Arabic" to "Arabisch",
         "Dutch" to "Niederländisch",
@@ -1022,9 +1033,6 @@ private fun german4() = mapOf(
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
         "Pick a group on the left, then drag channels. Mark several with Ctrl or Shift and they move together." to "Links eine Gruppe wählen, dann Sender ziehen. Mehrere mit Strg oder Umschalt markieren, sie wandern zusammen.",
-)
-
-private fun german5() = mapOf(
         "{0} marked" to "{0} markiert",
         "Unmark" to "Markierung aufheben",
         "Sort by name" to "Nach Name sortieren",

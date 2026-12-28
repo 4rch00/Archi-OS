@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -911,7 +911,8 @@ private fun TabletSettingsScreen(
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topOffset = topChromePadding ?: (max(statusBarPadding + 24.dp, 48.dp) + 64.dp)
+    // On the PC nothing stands above the page, so it starts near the top.
+    val topOffset = topChromePadding ?: if (isDesktop) 32.dp else max(statusBarPadding + 24.dp, 48.dp) + 64.dp
 
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
@@ -929,7 +930,7 @@ private fun TabletSettingsScreen(
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(232.dp)
+                .width(264.dp)
                 .fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
         ) {
@@ -940,18 +941,18 @@ private fun TabletSettingsScreen(
             ) {
                 Text(
                     text = stringResource(Res.string.compose_settings_page_root),
+                    // As high as the title of the page beside it, so both stand on one line.
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 12.dp),
+                        .height(44.dp)
+                        .wrapContentHeight(Alignment.CenterVertically),
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 @Composable
                 fun categoryItem(category: SettingsCategory) {
                     SettingsSidebarItem(
@@ -1041,7 +1042,9 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
-            Box(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Rows as wide as the whole screen are hard to read; the sections bring pages of their own.
+                val end = if (page == SettingsPage.Section) 40.dp else maxOf(40.dp, maxWidth - 1040.dp)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -1050,7 +1053,7 @@ private fun TabletSettingsScreen(
                     contentPadding = PaddingValues(
                         start = 40.dp,
                         top = topOffset,
-                        end = 40.dp,
+                        end = end,
                         bottom = 40.dp + bottomOverlayPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(18.dp),

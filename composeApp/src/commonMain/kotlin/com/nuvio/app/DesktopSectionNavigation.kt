@@ -41,6 +41,8 @@ internal class DesktopSectionNavigation(
     val menu: List<DesktopSection> = DesktopShippedSections.toList(),
     /** Opens the window for sorting and hiding them. */
     val editMenu: () -> Unit = {},
+    /** Everything about putting the picture on a television. */
+    val showOnTv: () -> Unit = {},
 )
 
 internal val LocalDesktopSectionNavigation = compositionLocalOf<DesktopSectionNavigation?> { null }

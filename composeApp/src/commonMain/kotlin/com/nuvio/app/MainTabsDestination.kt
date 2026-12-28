@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayCircle
@@ -221,7 +222,13 @@ internal fun MainTabsDestination(
                     DesktopSection.GAMES -> item(section, "Games", Icons.Filled.SportsEsports)
                     DesktopSection.CALENDAR -> item(section, "Calendar", Icons.Filled.DateRange)
                 }
-            }
+            } + DesktopSidebarExtraItem(
+                label = com.nuvio.app.core.i18n.tr("To the TV"),
+                icon = Icons.Filled.Cast,
+                selected = false,
+                onClick = sectionNavigation.showOnTv,
+                onLongClick = sectionNavigation.editMenu,
+            )
         }
         val floatingNavigationItems = buildList {
             add(
