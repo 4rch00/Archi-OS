@@ -224,3 +224,5 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - Nach Donnerstag: „Läuft bei …“: eigene Streaming-Dienste anhaken, beim Film den Dienst zeigen und dessen offizielle App öffnen. Keine Passwörter in 4RCHI0S.
 - Nächstes Projekt (nach Donnerstag): eigenständige App für offizielle Dienste (Netflix, Joyn, Pluto, ORF ON …): zeigen, was wo läuft, und die offizielle App öffnen. Vorher je Dienst Regeln und Direktlinks prüfen.
 - Idee aus Scorio TV (28.12. 20:40): beim Fußballspiel den besten Sender schon vor dem Klick bereit haben; höchstens eine Verbindung je Zugang belegen. Nur Idee, keinen Code übernehmen.
+- 28.12. 21:04: Live TV am Handy neu geordnet (Suche immer sichtbar und über alle Sender und laufende Sendungen, Knöpfe Favoriten/Alle/Gruppen/Zuletzt, Gruppe suchen). Danach am PC und TV vergleichen.
+- Offen: PC-Player darf die Anmeldung aus der Adresse bei Weiterleitungen nicht weitergeben (mpv/ffmpeg prüfen).
