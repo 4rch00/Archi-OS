@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(376).apply { putAll(german1()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(406).apply { putAll(german1()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -198,6 +198,21 @@ private fun german1() = mapOf(
         "Copy address" to "Adresse kopieren",
         "Fold up" to "Einklappen",
         "Unfold" to "Ausklappen",
+        "Alucard" to "Alucard",
+        "Requested. Waiting for approval." to "Angefragt. Wartet auf Freigabe.",
+        "Approved. Being looked for." to "Freigegeben. Wird gerade gesucht.",
+        "Loading: {0} %" to "Wird geladen: {0} %",
+        "Loaded. Will be ready in a moment." to "Geladen. Gleich bereit.",
+        "Ready to watch" to "Bereit zum Ansehen",
+        "Declined" to "Abgelehnt",
+        "about {0} days left" to "noch etwa {0} Tage",
+        "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
+        "about {0} min left" to "noch etwa {0} Min.",
+        "My requests" to "Meine Anfragen",
+        "How far they are and how long it still takes" to "Wie weit sie sind und wie lange es noch dauert",
+        "Nothing requested yet. Missing films can be requested on their page." to "Noch nichts angefragt. Fehlende Filme kannst du auf ihrer Seite anfragen.",
+        "{0} is ready to watch" to "{0} ist da und kann angesehen werden",
+        "One moment…" to "Einen Moment…",
         "{0} min left" to "noch {0} Min.",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",

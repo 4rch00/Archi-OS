@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -41,6 +42,13 @@ internal fun ShowText(
     lines: Int = Int.MAX_VALUE,
 ) {
     Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+}
+
+/** Chosen by the pointer resting on it. */
+internal fun Modifier.selects(onSelect: () -> Unit): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) if (awaitPointerEvent().type == androidx.compose.ui.input.pointer.PointerEventType.Enter) onSelect()
+    }
 }
 
 @Composable

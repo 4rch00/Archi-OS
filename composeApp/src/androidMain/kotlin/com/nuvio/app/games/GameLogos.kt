@@ -35,6 +35,27 @@ internal enum class GameLogo(val file: String, val title: String) {
         private set
 
     fun load(): ImageBitmap? = picture ?: bytes?.let { runCatching { decodePicture(it) }.getOrNull() }?.also { picture = it }
+
+    /** The world of the game, for behind everything. Only the last few are kept: they are large. */
+    fun world(): ImageBitmap? = synchronized(worlds) { worlds[this] } ?: runCatching {
+        GameLogo::class.java.getResourceAsStream("/assets/games/welt_$file.webp")?.use { decodePicture(it.readBytes()) }
+    }.getOrNull()?.also { picture ->
+        synchronized(worlds) {
+            worlds[this] = picture
+            while (worlds.size > 3) worlds.remove(worlds.keys.first())
+        }
+    }
+
+    private companion object {
+        val worlds = LinkedHashMap<GameLogo, ImageBitmap>()
+    }
+}
+
+@Composable
+internal fun World(logo: GameLogo, modifier: Modifier = Modifier) {
+    val picture by androidx.compose.runtime.produceState<ImageBitmap?>(null, logo) { value = withContext(Dispatchers.IO) { logo.world() } }
+    picture?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+        ?: androidx.compose.foundation.layout.Spacer(modifier)
 }
 
 @Composable

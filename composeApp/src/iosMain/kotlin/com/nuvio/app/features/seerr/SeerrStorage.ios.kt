@@ -12,4 +12,8 @@ internal actual object SeerrStorage {
     actual fun savePayload(payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of(payloadKey))
     }
+
+    actual fun loadOpen(): String? = NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("seerr_open"))
+
+    actual fun saveOpen(open: String) { NSUserDefaults.standardUserDefaults.setObject(open, forKey = ProfileScopedKey.of("seerr_open")) }
 }

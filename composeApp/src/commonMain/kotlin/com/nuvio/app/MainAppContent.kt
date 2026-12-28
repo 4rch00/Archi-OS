@@ -2653,6 +2653,7 @@ internal fun MainAppContent(
                     .zIndex(15f),
             )
 
+            com.nuvio.app.features.seerr.SeerrWatch()
             NuvioToastHost(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

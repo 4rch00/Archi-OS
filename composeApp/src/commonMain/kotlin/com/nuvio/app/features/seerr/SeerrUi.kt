@@ -1,6 +1,19 @@
 package com.nuvio.app.features.seerr
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.nuvio.app.core.i18n.tr
+import com.nuvio.app.core.ui.NuvioToastController
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,6 +62,25 @@ private val SeerrProblem.text: StringResource
         SeerrProblem.FAILED -> Res.string.seerr_failed
     }
 
+/** What a request is up to, in one line. */
+internal fun SeerrProgress.words(): String = when (stage) {
+    SeerrStage.WAITING -> tr("Requested. Waiting for approval.")
+    SeerrStage.LOOKING -> tr("Approved. Being looked for.")
+    SeerrStage.LOADING -> tr("Loading: {0} %", percent ?: 0) + minutes?.let { " · " + timeLeft(it) }.orEmpty()
+    SeerrStage.SORTING -> tr("Loaded. Will be ready in a moment.")
+    SeerrStage.READY -> tr("Ready to watch")
+    SeerrStage.DECLINED -> tr("Declined")
+}
+
+private fun timeLeft(minutes: Int): String = when {
+    minutes >= 2880 -> tr("about {0} days left", minutes / 1440)
+    minutes >= 60 -> tr("about {0} h {1} min left", minutes / 60, minutes % 60)
+    else -> tr("about {0} min left", minutes)
+}
+
+private const val LOOK_EVERY_MS = 30_000L
+private const val WATCH_EVERY_MS = 180_000L
+
 /** Offers to request a title, only where a Seerr is connected and the server really does not have it. */
 @Composable
 internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifier, imdbId: String? = null) {
@@ -73,6 +105,16 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
         }
     }
 
+    // While a request is on its way and this is on the screen, its progress keeps up.
+    LaunchedEffect(sent, title?.standing is SeerrStanding.Requested) {
+        if (!sent && title?.standing !is SeerrStanding.Requested) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(if (sent) 3_000 else LOOK_EVERY_MS)
+            runCatching { Seerr.look(type, id, imdbId) }.getOrNull()?.let { title = it; if (it.standing is SeerrStanding.Requested) sent = false }
+            if (sent) kotlinx.coroutines.delay(LOOK_EVERY_MS)
+        }
+    }
+
     fun request(seasons: List<Int>) {
         val wanted = title ?: return
         busy = true
@@ -92,6 +134,20 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
     val standing = title?.standing
     if (standing == null && problem == null || standing == SeerrStanding.Available) return
     val missing = standing as? SeerrStanding.Missing
+    var listed by remember { mutableStateOf(false) }
+    if (listed) SeerrWishes { listed = false }
+    val progress = (standing as? SeerrStanding.Requested)?.progress
+    if (progress != null && problem == null) {
+        // A press shows all requests.
+        Column(
+            modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { listed = true }.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text(progress.words(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            ProgressBar(progress)
+        }
+        return
+    }
     Row(
         modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -134,11 +190,17 @@ private fun SeasonChoice(seasons: List<Int>, onDismiss: () -> Unit, onRequest: (
 internal fun SeerrSettingsRow(isTablet: Boolean) {
     val account by Seerr.account.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
+    var listed by remember { mutableStateOf(false) }
+    if (listed) SeerrWishes { listed = false }
     SettingsGroup(isTablet = isTablet) {
         SettingsNavigationRow(
             title = stringResource(Res.string.seerr_title),
             description = account?.let { stringResource(Res.string.seerr_connected, it.user) } ?: stringResource(Res.string.seerr_hint),
             isTablet = isTablet, onClick = { open = true },
+        )
+        if (account != null) SettingsNavigationRow(
+            title = tr("My requests"), description = tr("How far they are and how long it still takes"),
+            isTablet = isTablet, onClick = { listed = true },
         )
     }
     if (!open) return
@@ -184,4 +246,69 @@ internal fun SeerrSettingsRow(isTablet: Boolean) {
             }
         },
     )
+}
+
+@Composable
+private fun ProgressBar(progress: SeerrProgress, modifier: Modifier = Modifier) {
+    val part = when (progress.stage) { SeerrStage.WAITING -> 0.05f; SeerrStage.LOOKING -> 0.12f; SeerrStage.LOADING -> 0.12f + 0.8f * (progress.percent ?: 0) / 100; SeerrStage.SORTING -> 0.95f; SeerrStage.READY -> 1f; SeerrStage.DECLINED -> 0f }
+    val shape = RoundedCornerShape(50)
+    Box(modifier.fillMaxWidth().height(5.dp).clip(shape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))) {
+        Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(shape).background(MaterialTheme.colorScheme.onSurface))
+    }
+}
+
+/** All own requests and how far they are. Looks again only while it is open. */
+@Composable
+internal fun SeerrWishes(onDismiss: () -> Unit) {
+    val wishes by Seerr.wishes.collectAsStateWithLifecycle()
+    var problem by remember { mutableStateOf<SeerrProblem?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            try { Seerr.refreshWishes(); problem = null } catch (error: CancellationException) { throw error } catch (error: Exception) { problem = (error as? SeerrException)?.problem ?: SeerrProblem.FAILED }
+            delay(LOOK_EVERY_MS)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("My requests")) },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val list = wishes
+                when {
+                    problem != null -> Text(stringResource(problem!!.text), color = MaterialTheme.colorScheme.error)
+                    list == null -> Text(tr("One moment…"))
+                    list.isEmpty() -> Text(tr("Nothing requested yet. Missing films can be requested on their page."))
+                }
+                list?.forEach { wish ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(wish.name.ifEmpty { "?" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        ProgressBar(wish.progress)
+                        Text(wish.progress.words(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
+    )
+}
+
+/** Says when a request is ready. Asks only while the app is on the screen and something is on its way. */
+@Composable
+internal fun SeerrWatch() {
+    val account by Seerr.account.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(account, owner) {
+        if (account == null) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(10_000)
+            while (true) {
+                if (Seerr.waitsForSomething()) {
+                    try {
+                        Seerr.refreshWishes().forEach { NuvioToastController.show(tr("{0} is ready to watch", it.name)); delay(4_000) }
+                    } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+                }
+                delay(WATCH_EVERY_MS)
+            }
+        }
+    }
 }
