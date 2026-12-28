@@ -70,15 +70,16 @@ internal object LiveDns {
             }
 
             override fun createDataSource(): HttpDataSource =
-                Source(normal.createDataSource(), own.createDataSource())
+                Source(normal.createDataSource(), own.createDataSource(), headers.keys.any { it.equals("Authorization", true) })
         }
     }
 
-    private class Source(private val normal: HttpDataSource, private val own: HttpDataSource) : HttpDataSource {
+    /** [login]: with a login on board only [own] is used; it keeps the login to itself when the server sends us on to another one. */
+    private class Source(private val normal: HttpDataSource, private val own: HttpDataSource, private val login: Boolean) : HttpDataSource {
         private var active: HttpDataSource = normal
 
         override fun open(dataSpec: DataSpec): Long {
-            if (chosen()) {
+            if (login || chosen()) {
                 active = own
                 return own.open(dataSpec)
             }
