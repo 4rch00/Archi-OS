@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2026).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2054).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -1017,14 +1017,28 @@ private fun german4() = mapOf(
         "The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was." to "Die Verbindung zum Fernseher ist abgerissen. Steck das Kabel wieder an oder such den Fernseher noch einmal, dann geht es dort weiter, wo ihr wart.",
         "Show the clock" to "Uhr einblenden",
         "Alucard" to "Alucard",
+        "Requested. Waiting for approval." to "Angefragt. Wartet auf Freigabe.",
+        "Approved. Being looked for." to "Freigegeben. Wird gerade gesucht.",
+        "Loading: {0} %" to "Wird geladen: {0} %",
+        "Loaded. Will be ready in a moment." to "Geladen. Gleich bereit.",
+        "Ready to watch" to "Bereit zum Ansehen",
+)
+
+private fun german5() = mapOf(
+        "Declined" to "Abgelehnt",
+        "about {0} days left" to "noch etwa {0} Tage",
+        "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
+        "about {0} min left" to "noch etwa {0} Min.",
+        "My requests" to "Meine Anfragen",
+        "How far they are and how long it still takes" to "Wie weit sie sind und wie lange es noch dauert",
+        "Nothing requested yet. Missing films can be requested on their page." to "Noch nichts angefragt. Fehlende Filme kannst du auf ihrer Seite anfragen.",
+        "{0} is ready to watch" to "{0} ist da und kann angesehen werden",
+        "One moment…" to "Einen Moment…",
         "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",
         "Spanish" to "Spanisch",
         "French" to "Französisch",
-)
-
-private fun german5() = mapOf(
         "Italian" to "Italienisch",
         "Portuguese" to "Portugiesisch",
         "Turkish" to "Türkisch",

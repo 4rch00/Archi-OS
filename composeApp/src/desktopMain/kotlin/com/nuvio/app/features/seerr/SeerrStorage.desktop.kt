@@ -13,4 +13,8 @@ internal actual object SeerrStorage {
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of(payloadKey), payload)
     }
+
+    actual fun loadOpen(): String? = store.getString(ProfileScopedKey.of("seerr_open"))
+
+    actual fun saveOpen(open: String) { store.putString(ProfileScopedKey.of("seerr_open"), open) }
 }

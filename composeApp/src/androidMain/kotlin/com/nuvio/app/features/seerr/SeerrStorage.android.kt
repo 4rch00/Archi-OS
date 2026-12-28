@@ -23,4 +23,8 @@ internal actual object SeerrStorage {
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
             ?.apply()
     }
+
+    actual fun loadOpen(): String? = preferences?.getString(ProfileScopedKey.of("seerr_open"), null)
+
+    actual fun saveOpen(open: String) { preferences?.edit()?.putString(ProfileScopedKey.of("seerr_open"), open)?.apply() }
 }

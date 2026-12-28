@@ -1,5 +1,12 @@
 package com.nuvio.app.features.games
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -209,47 +216,113 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One world per game: its picture fills the page while the game is chosen. */
+private class GameChoice(val logo: GameLogo, val text: String, val glow: Color, val open: () -> Unit)
+
+private fun glowOf(logo: GameLogo) = Color(
+    when (logo) {
+        GameLogo.QUIZ -> 0xFF9B6BFF
+        GameLogo.CARDS -> 0xFF3FCF86
+        GameLogo.STACK -> 0xFFFF9A4D
+        GameLogo.GOLF -> 0xFF58D68D
+        GameLogo.DICE -> 0xFFFF5C6E
+        GameLogo.TOWN -> 0xFF59C8F0
+        GameLogo.LIES -> 0xFFFFC94D
+        GameLogo.SKETCH -> 0xFF9BE8C0
+        GameLogo.NIGHT -> 0xFF8FA2FF
+        GameLogo.WORD -> 0xFF35D6C8
+    },
+)
+
 @Composable
 internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
+    val choices = remember(onQuiz, onCards, onParty) {
+        listOf(
+            GameChoice(GameLogo.QUIZ, "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.QUIZ), onQuiz),
+            GameChoice(GameLogo.CARDS, "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.CARDS), onCards),
+        ) + PartyKinds.all.map { kind -> GameChoice(kind.logo, kind.text, glowOf(kind.logo)) { onParty(kind) } }
+    }
+    if (LocalTallStage.current) TallHome(choices, handheld, onHandheld) else WideHome(choices, handheld, onHandheld)
+}
+
+/** The chosen game fills the screen; the others wait in the row below. */
+@Composable
+private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    val first = remember { at }
+    val chosen = choices[at.coerceIn(choices.indices)]
+    val row = rememberScrollState()
+    val step = with(LocalDensity.current) { (TILE + 18).dp.roundToPx() }
+    // The chosen tile stays in view, with a neighbour on either side.
+    LaunchedEffect(at) { row.animateScrollTo(((at - 2) * step).coerceAtLeast(0)) }
     Box(Modifier.fillMaxSize()) {
-        StageLights(moving = true)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (LocalTallStage.current) 32.dp else 56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
-            Column {
+        // Only the last choice loads its picture, so running through the row stays smooth.
+        var world by remember { mutableStateOf(chosen.logo) }
+        LaunchedEffect(chosen.logo) {
+            if (world != chosen.logo) delay(160)
+            world = chosen.logo
+        }
+        Crossfade(world, animationSpec = tween(420), label = "world") { World(it, Modifier.fillMaxSize()) }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xD9000000), 0.45f to Color(0x80000000), 0.75f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xE6000000))))
+        Column(Modifier.align(Alignment.TopStart).padding(start = 64.dp, top = 44.dp).width(720.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShowText("Games", 34, weight = FontWeight.Bold)
+                if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
+            }
+            Crossfade(chosen, animationSpec = tween(220), label = "game") { game ->
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Logo(game.logo, 540)
+                    ShowText(game.text, 25, Modifier.width(660.dp))
+                }
+            }
+        }
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().horizontalScroll(row).padding(horizontal = 56.dp, vertical = 34.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            choices.forEachIndexed { index, game ->
+                val on = index == at
+                val shape = RoundedCornerShape(24.dp)
+                Box(
+                    Modifier.selects { at = index }.press(shape, start = index == first, onClick = { at = index; game.open() }).size(TILE.dp, 158.dp)
+                        .background(Brush.linearGradient(listOf(game.glow.copy(alpha = if (on) 0.95f else 0.5f), Color(0xFF14141A))))
+                        .border(3.dp, if (on) game.glow else Color(0x22FFFFFF), shape),
+                    contentAlignment = Alignment.Center,
+                ) { Logo(game.logo, 214) }
+            }
+        }
+    }
+}
+
+private const val TILE = 250
+
+/** Upright, every game is a card with its own world. */
+@Composable
+private fun TallHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(28.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ShowText("Games", 48, weight = FontWeight.Bold)
                 ShowText(
                     if (handheld) "Kein Fernseher nötig: Jeder spielt auf seinem Handy. Die anderen holst du mit dem QR-Code dazu, oder du spielst allein gegen Alucard."
                     else "Der große Bildschirm zeigt das Spiel, eure Handys sind die Steuerung. Allein spielst du gegen Alucard.",
                     21, color = Soft,
                 )
-            }
-            if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-                GameTile(
-                    "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
-                    start = true, onClick = onQuiz,
-                ) { Logo(GameLogo.QUIZ, TILE_LOGO) }
-                GameTile(
-                    "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
-                    onClick = onCards,
-                ) { Logo(GameLogo.CARDS, TILE_LOGO) }
-                PartyKinds.all.forEach { kind -> GameTile(kind.text, onClick = { onParty(kind) }) { Logo(kind.logo, TILE_LOGO) } }
+                if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
             }
         }
-    }
-}
-
-private const val TILE_LOGO = 400
-
-@Composable
-private fun GameTile(text: String, start: Boolean = false, onClick: () -> Unit, title: @Composable () -> Unit) {
-    Column(
-        Modifier.width(if (LocalTallStage.current) 576.dp else 477.dp).press(RoundedCornerShape(28.dp), start = start, onClick = onClick).background(Panel)
-            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        title()
-        ShowText(text, 20, color = Soft, align = TextAlign.Center)
+        items(choices) { game ->
+            val shape = RoundedCornerShape(30.dp)
+            Box(Modifier.fillMaxWidth().press(shape, onClick = game.open).border(2.dp, game.glow.copy(alpha = 0.7f), shape)) {
+                World(game.logo, Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0xD9000000)))))
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Logo(game.logo, 400)
+                    ShowText(game.text, 20, align = TextAlign.Center)
+                }
+            }
+        }
     }
 }
 
