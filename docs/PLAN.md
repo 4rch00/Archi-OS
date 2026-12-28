@@ -162,3 +162,9 @@ In 0.4.2 erledigt: Seerr ohne TMDB-Schlüssel (Suche `imdb:tt…`), Plugin-Adres
 - Bibliothek: mehrere eigene Listen anlegen (z. B. „Nur Archi“ und eine andere), je Profil, auf allen Geräten gleich.
 - Seerr (28.12. 13:50): Die Anmeldung soll wie bei Jellyfin über das Konto (E-Mail) auf alle Geräte und Profile mitkommen, mit „Für wen?“. Löst die frühere Regel „Anmeldungen nie mitgeben“ für Jellyfin/Seerr im eigenen Konto ab; ein Profil darf ein eigenes Seerr-Konto haben. Anfragen gehören zum Profil: „Meine Wünsche“ zeigt nur die eigenen (Profil je Anfrage merken und abgleichen), Seerr selbst sieht nur das eine Konto. Sitzung nur verschlüsselt ablegen, nie das Passwort.
 - „Am besten für diesen Fernseher“ hat den älteren Fire TV Stick spürbar schneller gemacht (28.12. 13:50): auf schwachen Geräten beim ersten Start von selbst anbieten.
+- Quiz (28.12. 14:00, nach dem Testen am TV):
+  - Schneller: kürzere Übergänge, Ansagen und Auflösungen; Showmaster spricht, während es weitergeht; Tempo-Auswahl Gemütlich/Normal/Schnell, Vorgabe schneller als jetzt. Erst messen, wo die Zeit liegen bleibt.
+  - Abwechslungsreicher: nie zwei ähnliche Runden hintereinander, mehr Rundenarten je Spiel, kürzere Runden.
+  - „Punkte klauen“ als eigene Buzzer-Runde: wer zuerst buzzert, beantwortet die Frage; richtig = darf sich jemanden aussuchen und Punkte klauen; falsch = gesperrt, die anderen dürfen buzzern.
+  - Mehr Buzzer-Runden überhaupt (Frage baut sich auf, Bild wird scharf, Hinweis für Hinweis, Buzzer-Duell zu zweit, falsche Aussage erkennen).
+  - Finale mit Fragen: jede Finalart enthält Quizfragen, nicht nur Geschick.
