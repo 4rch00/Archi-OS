@@ -205,3 +205,4 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
   - Rauswurf-Runden: falsch = raus (Zuschauer tippen weiter, wer überlebt, und holen so Punkte; nie länger als 2–3 Min. draußen), letzter bleibt.
   - Weitere: Falle (eine Antwort kostet alles), Alles oder nichts, Punktetausch, Duell auf Ansage, Verräter im Team, Überbieten („Ich nenne 7“), Rückwärts-/verdrehte Frage, Reihenfolge unter Zeitdruck, Stummrunde.
   - Ablauf zufällig gemischt, nie dieselbe Art zweimal nacheinander, Überraschung ca. alle 3 Runden.
+- Duell: Gegner werden ZUFÄLLIG gelost (28.12. 18:21), nicht ausgesucht. Auslosung als kurzes Rad am Fernseher, bei Teams aus verschiedenen Teams, niemand doppelt, bevor alle dran waren; die anderen tippen auf den Sieger.
