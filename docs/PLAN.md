@@ -186,3 +186,4 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
   - Filmseite: auf Jellyfin vorhanden → Abspielen; sonst ein Knopf „Anfordern“ statt leerer Quellenliste.
   - Status nach der Anfrage als Leiste: Angefragt → Freigegeben → Wird geladen (Prozent, Restzeit) → Wird einsortiert → Bereit. Daten aus Seerr (mediaInfo.downloadStatus: size, sizeLeft, timeLeft, estimatedCompletionTime; nur wenn Seerr sie vom Server bekommt, sonst ohne Zeitangabe, nichts erfinden).
   - Zu sehen: Filmseite, „Meine Wünsche“, kleine Kachel auf der Startseite. Abfrage nur solange die Ansicht offen ist (z. B. alle 30 s), kein Hintergrunddienst; Hinweis „Bereit“ beim nächsten Öffnen.
+- DONNERSTAG, alle Plattformen: Add-ons mehrfach markieren und auf einmal ausschalten/einschalten (Nutzer hat mindestens 23, rund 16 Quellensucher). Er lässt sie vorerst an, bis die App bei der Freundin installiert ist und dort nichts fehlt. Debrid/Torrent also noch nicht ausbauen.
