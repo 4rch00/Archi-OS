@@ -1,4 +1,7 @@
-## 0.4.2 Beta
+## 0.4.3 Beta
+
+**Settings**
+- "System" is always last, and what was called "Media" or "Watching" is now "Movies & Series".
 
 **Seerr**
 - Requesting films and series works without a TMDB key of your own: Seerr itself is asked for the title.

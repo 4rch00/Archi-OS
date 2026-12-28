@@ -950,7 +950,8 @@ private fun TabletSettingsScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.filter { it.isAvailable() && it != SettingsCategory.Sections }.forEach { category ->
+                @Composable
+                fun categoryItem(category: SettingsCategory) {
                     SettingsSidebarItem(
                         label = stringResource(category.labelRes),
                         icon = category.icon,
@@ -963,6 +964,7 @@ private fun TabletSettingsScreen(
                         },
                     )
                 }
+                SettingsCategory.entries.filter { it.isAvailable() && it != SettingsCategory.Sections && it != SettingsCategory.System }.forEach { categoryItem(it) }
                 // Each app section (OneTube, Live TV, Music, Sports) is listed here with the other categories.
                 SectionSettingsRegistry.entries.forEach { entry ->
                     SettingsSidebarItem(
@@ -975,6 +977,7 @@ private fun TabletSettingsScreen(
                         },
                     )
                 }
+                categoryItem(SettingsCategory.System)
             }
         }
 
