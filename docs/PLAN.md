@@ -222,3 +222,4 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - Uhr am PC: oben, unten, aus und fünf neue Zifferblätter sind drin; am TV noch nicht.
 - Nach Donnerstag: Controller (PS4, Xbox und alles, was sich verbinden lässt) für Bedienung und Spiele, später vielleicht Emulatoren einbinden.
 - Nach Donnerstag: „Läuft bei …“: eigene Streaming-Dienste anhaken, beim Film den Dienst zeigen und dessen offizielle App öffnen. Keine Passwörter in 4RCHI0S.
+- Nächstes Projekt (nach Donnerstag): eigenständige App für offizielle Dienste (Netflix, Joyn, Pluto, ORF ON …): zeigen, was wo läuft, und die offizielle App öffnen. Vorher je Dienst Regeln und Direktlinks prüfen.
