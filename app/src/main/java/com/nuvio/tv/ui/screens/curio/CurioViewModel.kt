@@ -276,7 +276,7 @@ class CurioViewModel @Inject constructor(
     /** TMDB's backdrop for an anime title at full HD width, the same art the Home hero uses. */
     private suspend fun fetchBackdrop(item: MetaPreview): String? = try {
         val tmdbId = tmdbIdOf(item) ?: return null
-        val key = BuildConfig.TMDB_API_KEY
+        val key = com.nuvio.tv.core.tmdb.TmdbKey.value
         if (key.isBlank()) return null
         val series = item.apiType != "movie"
         val response = if (series) tmdbApi.getTvImages(tmdbId, key) else tmdbApi.getMovieImages(tmdbId, key)
@@ -293,7 +293,7 @@ class CurioViewModel @Inject constructor(
     private suspend fun fetchLogo(item: MetaPreview): String? = try {
         val series = item.apiType != "movie"
         val tmdbId = tmdbIdOf(item) ?: return null
-        val key = BuildConfig.TMDB_API_KEY
+        val key = com.nuvio.tv.core.tmdb.TmdbKey.value
         if (key.isBlank()) return null
         val response = if (series) tmdbApi.getTvImages(tmdbId, key) else tmdbApi.getMovieImages(tmdbId, key)
         val logos = response.body()?.logos.orEmpty()

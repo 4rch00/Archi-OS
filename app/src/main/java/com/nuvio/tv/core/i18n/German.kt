@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2008).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2020).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -990,6 +990,12 @@ private fun german4() = mapOf(
         "Press OK to bring one back." to "Mit OK holst du einen Katalog zurück.",
         "Fold up" to "Einklappen",
         "Unfold" to "Ausklappen",
+        "Your TMDB key" to "Dein TMDB-Schlüssel",
+        "Free at themoviedb.org, Settings, API. It counts for every profile on this device." to "Kostenlos auf themoviedb.org unter Einstellungen, API. Er gilt für alle Profile auf diesem Gerät.",
+        "API key, 32 characters" to "API-Schlüssel, 32 Zeichen",
+        "That is not a TMDB key: it has 32 characters, 0-9 and a-f." to "Das ist kein TMDB-Schlüssel: Er hat 32 Zeichen, 0-9 und a-f.",
+        "Finds films on Jellyfin and in Seerr more surely, and fetches pictures and texts." to "Findet Filme auf Jellyfin und in Seerr zuverlässiger und holt Bilder und Texte.",
+        "Missing" to "Fehlt",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
@@ -1016,15 +1022,15 @@ private fun german4() = mapOf(
         "Spanish" to "Spanisch",
         "French" to "Französisch",
         "Italian" to "Italienisch",
+)
+
+private fun german5() = mapOf(
         "Portuguese" to "Portugiesisch",
         "Turkish" to "Türkisch",
         "Arabic" to "Arabisch",
         "Dutch" to "Niederländisch",
         "Polish" to "Polnisch",
         "Other languages" to "Andere Sprachen",
-)
-
-private fun german5() = mapOf(
         "Your pick" to "Deine Wahl",
         "Maybe" to "Vielleicht",
         "‹ The film before" to "‹ Der Film davor",

@@ -66,7 +66,7 @@ class CurioKitsuTmdb @Inject constructor(
             ?: return null
 
         val response = runCatching {
-            tmdbApi.findByExternalId(tvdbId.toString(), BuildConfig.TMDB_API_KEY, "tvdb_id").body()
+            tmdbApi.findByExternalId(tvdbId.toString(), com.nuvio.tv.core.tmdb.TmdbKey.value, "tvdb_id").body()
         }.getOrNull() ?: return null
         val tmdbId = if (mediaType == "movie") {
             response.movieResults?.firstOrNull()?.id

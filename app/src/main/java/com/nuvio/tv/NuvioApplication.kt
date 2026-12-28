@@ -121,6 +121,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
         MemoryBudget.init(this)
+        com.nuvio.tv.core.tmdb.TmdbKey.init(this)
         com.nuvio.tv.data.local.BadStreamLinks.init(this)
         com.nuvio.tv.core.streams.SourceOrder.init(this) { startupEntryPoint().profileManager().activeProfileId.value }
         com.nuvio.tv.core.player.StreamThroughputStore.init(this)

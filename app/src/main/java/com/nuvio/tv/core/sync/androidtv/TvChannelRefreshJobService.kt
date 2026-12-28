@@ -100,8 +100,16 @@ class TvChannelRefreshJobService : JobService() {
     }
 
     companion object {
+        /** Amazon's home screen shows no rows of other apps: waking up for them would only cost an old stick its breath. */
+        internal fun hasRows(context: Context) = !context.packageManager.hasSystemFeature("amazon.hardware.fire_tv")
+
         fun schedulePeriodic(context: Context) {
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            if (!hasRows(context)) {
+                scheduler.cancel(JOB_ID_PERIODIC)
+                scheduler.cancel(JOB_ID_IMMEDIATE)
+                return
+            }
             if (scheduler.hasPendingJob(JOB_ID_PERIODIC)) return
             val job = JobInfo.Builder(
                 JOB_ID_PERIODIC,
@@ -116,6 +124,7 @@ class TvChannelRefreshJobService : JobService() {
         }
 
         fun scheduleImmediate(context: Context) {
+            if (!hasRows(context)) return
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
             val job = JobInfo.Builder(
                 JOB_ID_IMMEDIATE,

@@ -355,7 +355,7 @@ class BuiltInUsenetService @Inject constructor(
                 val counts = withTimeoutOrNull(SEASON_LOOKUP_TIMEOUT_MS) {
                     try {
                         (request.tmdbId ?: tmdb.ensureTmdbId(videoId, type))?.toIntOrNull()?.let { id ->
-                            tmdbApi.getTvDetails(id, BuildConfig.TMDB_API_KEY).body()?.seasons?.mapNotNull {
+                            tmdbApi.getTvDetails(id, com.nuvio.tv.core.tmdb.TmdbKey.value).body()?.seasons?.mapNotNull {
                                 val number = it.seasonNumber ?: return@mapNotNull null
                                 it.episodeCount?.takeIf { count -> count > 0 }?.let { count -> number to count }
                             }?.toMap()
@@ -537,16 +537,16 @@ class BuiltInUsenetService @Inject constructor(
         val id = request.tmdbId ?: tmdb.ensureTmdbId(videoId, type)
         val imdb = request.imdbId ?: id?.toIntOrNull()?.let { tmdb.tmdbToImdb(it, type) }
         val details = if (!request.series) null else try {
-            id?.toIntOrNull()?.let { tmdbApi.getTvDetails(it, BuildConfig.TMDB_API_KEY).body() }
+            id?.toIntOrNull()?.let { tmdbApi.getTvDetails(it, com.nuvio.tv.core.tmdb.TmdbKey.value).body() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { null }
         // A movie comes with its other names, which its ID results are checked against.
         val movie = if (request.series) null else try {
-            id?.toIntOrNull()?.let { tmdbApi.getMovieNames(it, BuildConfig.TMDB_API_KEY).body() }
+            id?.toIntOrNull()?.let { tmdbApi.getMovieNames(it, com.nuvio.tv.core.tmdb.TmdbKey.value).body() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { null }
         val tvdb = if (!request.series) null else try {
-            id?.toIntOrNull()?.let { tmdbApi.getTvExternalIds(it, BuildConfig.TMDB_API_KEY).body()?.tvdbId?.toString() }
+            id?.toIntOrNull()?.let { tmdbApi.getTvExternalIds(it, com.nuvio.tv.core.tmdb.TmdbKey.value).body()?.tvdbId?.toString() }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { null }
         val title = movie?.title ?: details?.title ?: details?.name

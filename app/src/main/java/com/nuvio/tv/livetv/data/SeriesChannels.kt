@@ -525,7 +525,7 @@ object SeriesChannels {
     /** The series' original language from TMDB (by IMDb id), normalized, or null. */
     suspend fun tmdbOriginalLanguage(seriesId: String): String? {
         if (!seriesId.startsWith("tt")) return null
-        val apiKey = com.nuvio.tv.BuildConfig.TMDB_API_KEY
+        val apiKey = com.nuvio.tv.core.tmdb.TmdbKey.value
         if (apiKey.isBlank()) return null
         val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {

@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.nuvio.tv.R
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.data.local.AVAILABLE_TMDB_LANGUAGES
 import com.nuvio.tv.data.local.displayName
@@ -54,6 +55,8 @@ fun TmdbSettingsContent(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showKeyDialog by remember { mutableStateOf(false) }
+    if (showKeyDialog) TmdbKeyDialog { showKeyDialog = false }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -91,6 +94,15 @@ fun TmdbSettingsContent(
                                 } else {
                                     Modifier
                                 })
+                    )
+                }
+
+                item(key = "tmdb_key") {
+                    SettingsActionRow(
+                        title = tr("Your TMDB key"),
+                        subtitle = tr("Finds films on Jellyfin and in Seerr more surely, and fetches pictures and texts."),
+                        value = if (com.nuvio.tv.core.tmdb.TmdbKey.value.isBlank()) tr("Missing") else "••••" + com.nuvio.tv.core.tmdb.TmdbKey.value.takeLast(4),
+                        onClick = { showKeyDialog = true }
                     )
                 }
 

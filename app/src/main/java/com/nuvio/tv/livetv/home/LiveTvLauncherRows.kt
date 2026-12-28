@@ -67,6 +67,7 @@ object LiveTvLauncherRows {
 
     /** Brings the rows up to date now (one at a time), and sets when to do it next. */
     suspend fun refreshNow(context: Context) {
+        if (!com.nuvio.tv.core.sync.androidtv.TvChannelRefreshJobService.hasRows(context)) return
         lock.withLock {
             runCatching { doRefresh(context.applicationContext) }
                 .onFailure { LiveTvLoadReport.add("Launcher rows: failed: ${it.javaClass.simpleName} ${it.message}") }
