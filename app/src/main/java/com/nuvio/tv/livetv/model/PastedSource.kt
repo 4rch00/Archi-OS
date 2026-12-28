@@ -27,6 +27,31 @@ private val serverLabel = labelled("server(?: ?url)?", "host", "portal(?: ?url)?
 /** "https://name:password@server": a playlist, the way Kodi takes it. */
 private val loginInAddress = Regex("^https?://[^/@\\s]+:[^/\\s]*@", RegexOption.IGNORE_CASE)
 
+/** Several accesses in one text (a file the person keeps, one per line or in blocks): each becomes its own source. */
+internal fun readPastedSources(text: String): List<PastedSource> {
+    val seen = LinkedHashSet<String>()
+    val out = ArrayList<PastedSource>()
+    fun add(source: PastedSource?) {
+        val id = when (source) {
+            is PastedSource.Playlist -> "m3u:" + source.url
+            is PastedSource.Login -> "xt:" + source.server + "|" + source.user + "|" + source.password
+            is PastedSource.Portal -> "st:" + source.url + "|" + source.mac
+            is PastedSource.Link -> "ln:" + source.url
+            is PastedSource.Manifest -> "mf:" + source.url
+            else -> null
+        } ?: return
+        if (seen.add(id)) out.add(source!!)
+    }
+    // Each block (split by a blank line) is one source, unless it is just many links under each other.
+    text.split(Regex("""\n\s*\n""")).map { it.trim() }.filter { it.isNotBlank() }.forEach { block ->
+        val linkLines = block.lineSequence().map { it.trim() }.filter { Regex("https?://", RegexOption.IGNORE_CASE).containsMatchIn(it) }.toList()
+        val labelled = Regex("""(?i)(user|pass|server|host|portal|mac)\s*[:=]""").containsMatchIn(block)
+        if (linkLines.size > 1 && !labelled) linkLines.forEach { add(readPastedSource(it)) }
+        else add(readPastedSource(block))
+    }
+    return out
+}
+
 internal fun readPastedSource(text: String): PastedSource? {
     val found = links.findAll(text).map { it.value.trimEnd('.', ',', ';', ')', ']') }.distinct().toList()
     val guide = found.firstOrNull(::isGuide).orEmpty()
