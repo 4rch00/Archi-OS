@@ -195,3 +195,4 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - Kleine Versionen statt einer großen. Letzte Version mit Neuem gegen 15 Uhr, danach nur Fehler beheben. 0.4.7 bleibt als Rückfall.
 - Vor dem Abend am echten Fernseher eine ganze Quizrunde mit mehreren Handys spielen.
 - Nicht für Silvester: Debrid-Rückbau, iPad, Zauberstab, Bibliothek neu, Backup zwischen Konten, große Bibliotheks-Updates (Media3, OkHttp).
+- Klarstellung (18:08): Gäste testen nicht, sie benutzen 4RCHI0S als Party-App und kennen sie nicht. Also Quiz und Party-Spiele zuerst: QR scannen, Name, los, ohne Erklärung; Spätkommer jederzeit rein; Regeln je Runde in einem Satz; Gäste sehen nur das Spiel, nie Konto, Verlauf oder Einstellungen.
