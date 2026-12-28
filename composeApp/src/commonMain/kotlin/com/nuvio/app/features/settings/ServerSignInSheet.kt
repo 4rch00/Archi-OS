@@ -56,6 +56,7 @@ import nuvio.composeapp.generated.resources.servers_error_auth
 import nuvio.composeapp.generated.resources.servers_error_failed
 import nuvio.composeapp.generated.resources.servers_error_forbidden
 import nuvio.composeapp.generated.resources.servers_error_unreachable
+import nuvio.composeapp.generated.resources.servers_failure_busy
 import nuvio.composeapp.generated.resources.servers_error_unsupported
 import nuvio.composeapp.generated.resources.servers_password
 import nuvio.composeapp.generated.resources.servers_sign_in_subtitle
@@ -258,6 +259,7 @@ private fun ServerFailure.signInMessage(provider: ServerProvider): String = when
     ServerFailure.AUTH_REQUIRED -> stringResource(Res.string.servers_error_auth)
     ServerFailure.NOT_FOUND -> stringResource(Res.string.servers_error_address)
     ServerFailure.UNREACHABLE -> stringResource(Res.string.servers_error_unreachable)
+    ServerFailure.BUSY -> stringResource(Res.string.servers_failure_busy)
     ServerFailure.UNSUPPORTED -> stringResource(Res.string.servers_error_unsupported, provider.displayName, provider.minimumVersion)
     ServerFailure.FORBIDDEN -> stringResource(Res.string.servers_error_forbidden)
     ServerFailure.INCOMPLETE,

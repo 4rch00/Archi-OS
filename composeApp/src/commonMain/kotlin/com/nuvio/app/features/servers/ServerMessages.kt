@@ -7,6 +7,7 @@ import nuvio.composeapp.generated.resources.servers_failure_auth
 import nuvio.composeapp.generated.resources.servers_failure_incomplete
 import nuvio.composeapp.generated.resources.servers_failure_not_found
 import nuvio.composeapp.generated.resources.servers_failure_unreachable
+import nuvio.composeapp.generated.resources.servers_failure_busy
 import nuvio.composeapp.generated.resources.servers_failure_unsupported
 import nuvio.composeapp.generated.resources.servers_play_method_direct_play
 import nuvio.composeapp.generated.resources.servers_play_method_direct_stream
@@ -29,6 +30,7 @@ internal fun ServerFailure.message(): StringResource = when (this) {
     ServerFailure.NOT_FOUND -> Res.string.servers_failure_not_found
     ServerFailure.INCOMPLETE -> Res.string.servers_failure_incomplete
     ServerFailure.FORBIDDEN -> Res.string.servers_error_forbidden
+    ServerFailure.BUSY -> Res.string.servers_failure_busy
     ServerFailure.UNSUPPORTED -> Res.string.servers_failure_unsupported
     ServerFailure.FAILED -> Res.string.servers_error_failed
 }

@@ -439,6 +439,7 @@ internal abstract class MediaBrowserProvider(
         when (info.errorCode) {
             null -> Unit
             "NotAllowed" -> throw ServerException(ServerFailure.FORBIDDEN)
+            "RateLimitExceeded" -> throw ServerException(ServerFailure.BUSY)
             else -> throw ServerException(ServerFailure.UNSUPPORTED, info.errorCode)
         }
         val source = info.mediaSources.firstOrNull { it.id == request.target.mediaSourceId }
