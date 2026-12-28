@@ -1378,6 +1378,7 @@ class LiveTvPlaybackController @Inject constructor(
         }
         if (currentChannel?.key != channel.key) {
             if (!switchingToBackup) {
+                StallWatch.calm()
                 triedBackups.clear()
                 triedBackupUrls.clear()
             }
@@ -2570,7 +2571,13 @@ class LiveTvPlaybackController @Inject constructor(
         val standing = p.playbackState == Player.STATE_BUFFERING && !awaitingFrame
         if (!onSeries && _state.value.catchupTitle == null && hangs.note(standing, now)) {
             hangs = StallWatch()
-            if (tryChannelBackup(ch, "kept hanging", allowStationBackup = false)) return
+            // Without a network no channel is at fault.
+            if (OnlineWatch.online(context) &&
+                tryChannelBackup(ch, "kept hanging", allowStationBackup = !slowStarter() && !playingClip())
+            ) {
+                StallWatch.left(now)
+                return
+            }
         }
         // Still loading, with more of the stream arriving since the last check.
         val buffered = p.bufferedPosition
@@ -2650,13 +2657,13 @@ class LiveTvPlaybackController @Inject constructor(
         }
         Log.w(TAG, "Stream stalled on ${ch.name}; reloading")
         if (!archive && awaitingFrame) neverStartedCount++
-        // After two stalls, try another feed. Sports can look for the same game first.
+        // Never started, or after two stalls: try another feed. Sports can look for the same game first.
         // Dispatcharr gets to handle post-start stalls within its own stream pool.
         if (!archive && !awaitingFrame) {
             recentStalls.addLast(now)
             while (recentStalls.isNotEmpty() && now - recentStalls.first() > FREEZE_WINDOW_MS) recentStalls.removeFirst()
         }
-        if (!archive && ((awaitingFrame && neverStartedCount >= 2) || (!awaitingFrame && recentStalls.size >= 2)) &&
+        if (!archive && ((awaitingFrame && neverStartedCount >= 1) || (!awaitingFrame && recentStalls.size >= 2)) &&
             tryChannelBackup(
                 ch,
                 if (awaitingFrame) "never started" else "kept freezing",
