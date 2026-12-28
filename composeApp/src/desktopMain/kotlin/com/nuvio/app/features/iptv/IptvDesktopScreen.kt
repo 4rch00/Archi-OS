@@ -762,7 +762,10 @@ fun chooseTile(index: Int, target: PlaybackTarget?) {
         it[index] = target }
 }
 fun play(channel: LiveChannel, byItself: Boolean = false, instead: Boolean = false) {
-    if (!instead) triedCopies.clear()
+    if (!instead) {
+        triedCopies.clear()
+        com.nuvio.app.features.sports.StallWatch.calm()
+    }
     autoPlayed = true
     playingChannel = channel
     drops[0] = 0
@@ -791,6 +794,46 @@ fun play(channel: LiveChannel, byItself: Boolean = false, instead: Boolean = fal
     if (recent != settings.recentChannelKeys) {
         settings = settings.copy(recentChannelKeys = recent)
         IptvSettingsStore.save(settings)
+    }
+}
+/** The same station from another login or provider takes over, if there is one. */
+suspend fun leaveForCopy(channel: LiveChannel, target: PlaybackTarget): Boolean {
+    triedCopies += channel.key
+    val copy = withContext(Dispatchers.Default) {
+        channelMemory.failed(channel.key)
+        val same = SameProvider.of(guide.channels)
+        val copies = SosPlan.copies(channel, guide.channels).filter { it.key !in triedCopies }.sortedBy { !same.together(channel.sourceId, it.sourceId) }
+        channelMemory.order(copies) { it.key }.firstOrNull()
+    }
+    if (copy == null || playing != target) return false
+    IptvCalendarScheduler.showNotice(getString(Res.string.live_copy_took_over, channel.name, copy.sourceName))
+    selectedKey = copy.key
+    reconnecting = false
+    play(copy, byItself = true, instead = true)
+    return true
+}
+// A channel that hangs says nothing by itself: no picture after a while, or a picture that keeps standing still.
+LaunchedEffect(playing, playRetry, livePlayerController) {
+    val target = playing ?: return@LaunchedEffect
+    val controller = livePlayerController as? com.nuvio.app.features.player.desktop.NativePlayerController ?: return@LaunchedEffect
+    val channel = playingChannel?.takeIf { it.name == target.title && !target.isArchive && !target.isRecording } ?: return@LaunchedEffect
+    var hangs = com.nuvio.app.features.sports.StallWatch()
+    var picture = false
+    var waited = 0
+    while (true) {
+        delay(1_000)
+        if (reconnecting || !settings.autoReconnect) continue
+        val state = withContext(Dispatchers.IO) { controller.streamState() }
+        val standing = state == com.nuvio.app.features.player.desktop.NativePlayerController.StreamState.STANDING
+        if (standing || state == com.nuvio.app.features.player.desktop.NativePlayerController.StreamState.PICTURE) picture = true
+        val time = System.currentTimeMillis()
+        val hung = hangs.note(standing, time) || (!picture && ++waited == 15)
+        if (!hung) continue
+        hangs = com.nuvio.app.features.sports.StallWatch()
+        if (withContext(Dispatchers.IO) { LiveRetry.hasNetwork() } && leaveForCopy(channel, target)) {
+            com.nuvio.app.features.sports.StallWatch.left(time)
+            return@LaunchedEffect
+        }
     }
 }
 /** Ends the picture and frees the connection to the provider; the channel stays selected. */
@@ -1481,18 +1524,7 @@ else -> {
                         if (drops[0] == (if (twin) 1 else LiveRetry.TRIES_BEFORE_COPY) && channel != null && target != null && channel.name == target.title &&
                             !target.isArchive && !target.isRecording && withContext(Dispatchers.IO) { LiveRetry.hasNetwork() }
                         ) {
-                            triedCopies += channel.key
-                            val copy = withContext(Dispatchers.Default) {
-                                channelMemory.failed(channel.key)
-                                channelMemory.order(SosPlan.copies(channel, guide.channels).filter { it.key !in triedCopies }) { it.key }.let { found -> found.firstOrNull { same.together(channel.sourceId, it.sourceId) } ?: found.firstOrNull() }
-                            }
-                            if (copy != null && playing == target) {
-                                IptvCalendarScheduler.showNotice(getString(Res.string.live_copy_took_over, channel.name, copy.sourceName))
-                                selectedKey = copy.key
-                                reconnecting = false
-                                play(copy, byItself = true, instead = true)
-                                return@launch
-                            }
+                            if (leaveForCopy(channel, target)) return@launch
                         }
                         if (target != null && drops[0] >= LiveRetry.TRIES_BEFORE_REASON) {
                             val (trouble, code) = withContext(Dispatchers.IO) { LiveRetry.why(target.url, target.headers) }

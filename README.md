@@ -44,6 +44,8 @@ Archi OS installs next to Nuvio One, so you can keep both.
 
 <details>
 <summary><b>How to install</b></summary>
+
+**[Deutsche Anleitung für Fire TV und Android TV, Schritt für Schritt](docs/INSTALL.de.md)**
 <br>
 
 | | |
