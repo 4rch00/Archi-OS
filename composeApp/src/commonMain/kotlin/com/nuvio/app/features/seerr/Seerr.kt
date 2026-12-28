@@ -50,7 +50,7 @@ internal object Seerr {
     private fun load(): SeerrAccount? {
         val active = ProfileRepository.activeProfileId
         if (profile != active) {
-            state.value = runCatching { SeerrStorage.loadPayload()?.takeIf(String::isNotBlank)?.let { json.decodeFromString(SeerrAccount.serializer(), it) } }.getOrNull()
+            state.value = runCatching { (SeerrStorage.loadPayload(active) ?: SeerrStorage.loadPayload(1))?.takeIf(String::isNotBlank)?.let { json.decodeFromString(SeerrAccount.serializer(), it) } }.getOrNull()
             profile = active
         }
         return state.value
@@ -58,6 +58,7 @@ internal object Seerr {
 
     private fun save(account: SeerrAccount?) {
         state.value = account
+        // Without a sign-in of its own a profile has the main one's; an empty entry means it wants none.
         SeerrStorage.savePayload(account?.let { json.encodeToString(SeerrAccount.serializer(), it) }.orEmpty())
     }
 
@@ -190,6 +191,6 @@ internal fun standingOf(details: SeerrDetails, series: Boolean): SeerrStanding {
 }
 
 internal expect object SeerrStorage {
-    fun loadPayload(): String?
+    fun loadPayload(profileId: Int): String?
     fun savePayload(payload: String)
 }

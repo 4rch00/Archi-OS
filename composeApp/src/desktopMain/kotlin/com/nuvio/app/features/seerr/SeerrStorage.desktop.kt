@@ -7,8 +7,8 @@ internal actual object SeerrStorage {
     private const val payloadKey = "seerr_account_payload"
     private val store = DesktopStorage.store("nuvio_seerr_account")
 
-    actual fun loadPayload(): String? =
-        store.getString(ProfileScopedKey.of(payloadKey))
+    actual fun loadPayload(profileId: Int): String? =
+        store.getString(ProfileScopedKey.of(payloadKey, profileId))
 
     actual fun savePayload(payload: String) {
         store.putString(ProfileScopedKey.of(payloadKey), payload)

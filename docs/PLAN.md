@@ -168,3 +168,4 @@ In 0.4.2 erledigt: Seerr ohne TMDB-Schlüssel (Suche `imdb:tt…`), Plugin-Adres
   - „Punkte klauen“ als eigene Buzzer-Runde: wer zuerst buzzert, beantwortet die Frage; richtig = darf sich jemanden aussuchen und Punkte klauen; falsch = gesperrt, die anderen dürfen buzzern.
   - Mehr Buzzer-Runden überhaupt (Frage baut sich auf, Bild wird scharf, Hinweis für Hinweis, Buzzer-Duell zu zweit, falsche Aussage erkennen).
   - Finale mit Fragen: jede Finalart enthält Quizfragen, nicht nur Geschick.
+In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile desselben Geräts. Offen: Abgleich beider über das Konto, TV-Listen und PC/Handy-Playlists zusammenführen.

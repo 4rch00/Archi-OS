@@ -1,4 +1,11 @@
-## 0.4.5 Beta
+## 0.4.6 Beta
+
+**Library on the TV**
+- Lists of your own: as many as you like, each profile for itself. Library, "Manage lists" makes them; hold OK on a title, or on the library button of its page, to put it into them. They stay on this device for now.
+
+**Seerr**
+- Signed in once in the main profile is enough for every profile on the device. A profile can still use its own.
+
 
 **Settings**
 - Windows: "Check for updates" is right in the list on the left.
