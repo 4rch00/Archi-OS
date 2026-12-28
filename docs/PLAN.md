@@ -169,3 +169,4 @@ In 0.4.2 erledigt: Seerr ohne TMDB-Schlüssel (Suche `imdb:tt…`), Plugin-Adres
   - Mehr Buzzer-Runden überhaupt (Frage baut sich auf, Bild wird scharf, Hinweis für Hinweis, Buzzer-Duell zu zweit, falsche Aussage erkennen).
   - Finale mit Fragen: jede Finalart enthält Quizfragen, nicht nur Geschick.
 In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile desselben Geräts. Offen: Abgleich beider über das Konto, TV-Listen und PC/Handy-Playlists zusammenführen.
+- iPad (28.12.): Zweig `ipad`, Workflow build-ipad.yml. Zweiter Lauf kam gar nicht zum Bauen: GitHub hatte keinen freien Mac-Rechner. Neu angestoßen; ob der Code für iOS übersetzt, ist noch offen.
