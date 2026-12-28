@@ -129,11 +129,18 @@ object LiveTvBackup {
         synchronized(tried) { hung.clear() }
     }
 
-    /** A game's channel that keeps hanging makes way for the next one in the list. */
+    /** A channel that keeps hanging makes way: for the next one of its game, or for the same station from elsewhere. */
     fun leaveHanging(context: Context, url: String?): Boolean {
-        val current = game.firstOrNull { it.url == url } ?: return false
+        val current = game.firstOrNull { it.url == url }
+            ?: LiveTv.get(context).store.displayChannels.value.firstOrNull { it.url == url } ?: return false
         synchronized(tried) { hung += current.key }
-        return tryBackup(context, url)
+        if (tryBackup(context, url)) {
+            StallWatch.left(android.os.SystemClock.elapsedRealtime())
+            return true
+        }
+        // All were tried: the round starts over.
+        synchronized(tried) { hung.clear() }
+        return false
     }
 
     fun reset() {
@@ -154,7 +161,10 @@ object LiveTvBackup {
         val next = synchronized(tried) {
             tried += current.key
             (offered.takeIf { it.any { c -> c.key == current.key } }?.firstOrNull { it.key !in tried && it.key !in hung }
-                ?: memory.order(all.filter { it.key !in tried && it.key !in hung && it.drm == null && LiveTvRepository.normalize(it.name) == name }) { it.key }.firstOrNull())
+                ?: memory.order(
+                    all.filter { it.key !in tried && it.key !in hung && it.drm == null && LiveTvRepository.normalize(it.name) == name }
+                        .let { found -> com.nuvio.app.livetv.SameProvider.of(all).let { p -> found.sortedBy { !p.together(current.sourceId, it.sourceId) } } },
+                ) { it.key }.firstOrNull())
                 ?.also { tried += it.key }
         } ?: return false
         LiveTvReconnect.arm(next.url, next.key)

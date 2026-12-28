@@ -720,18 +720,19 @@ private fun ExoPlayerSurface(
         nowPlayingController.syncPlayback(snapshot)
     }
 
-    // A game's channel that stands still too often makes way for the next one showing it.
+    // A channel that stands still too often makes way for the next one showing the same.
     LaunchedEffect(exoPlayer, sourceUrl) {
         if (!com.nuvio.app.livetv.player.LiveTvReconnect.isLive(sourceUrl)) return@LaunchedEffect
-        val hangs = com.nuvio.app.livetv.player.StallWatch()
+        var hangs = com.nuvio.app.livetv.player.StallWatch()
         var picture = false
         while (true) {
             kotlinx.coroutines.delay(1_000)
             if (exoPlayer.playbackState == Player.STATE_READY) picture = true
             val standing = picture && exoPlayer.playWhenReady && exoPlayer.playbackState == Player.STATE_BUFFERING
-            if (hangs.note(standing, android.os.SystemClock.elapsedRealtime()) &&
-                com.nuvio.app.livetv.player.LiveTvBackup.leaveHanging(context, sourceUrl)
-            ) break
+            if (hangs.note(standing, android.os.SystemClock.elapsedRealtime())) {
+                hangs = com.nuvio.app.livetv.player.StallWatch()
+                if (com.nuvio.app.livetv.player.LiveTvBackup.leaveHanging(context, sourceUrl)) break
+            }
         }
     }
     LaunchedEffect(exoPlayer, playerSourceKey) {
