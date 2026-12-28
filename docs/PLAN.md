@@ -206,3 +206,8 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
   - Weitere: Falle (eine Antwort kostet alles), Alles oder nichts, Punktetausch, Duell auf Ansage, Verräter im Team, Überbieten („Ich nenne 7“), Rückwärts-/verdrehte Frage, Reihenfolge unter Zeitdruck, Stummrunde.
   - Ablauf zufällig gemischt, nie dieselbe Art zweimal nacheinander, Überraschung ca. alle 3 Runden.
 - Duell: Gegner werden ZUFÄLLIG gelost (28.12. 18:21), nicht ausgesucht. Auslosung als kurzes Rad am Fernseher, bei Teams aus verschiedenen Teams, niemand doppelt, bevor alle dran waren; die anderen tippen auf den Sieger.
+- MUSS bis Donnerstag (28.12. 18:25), nach dem Quiz:
+  - PC „Auf den Fernseher“: ganze App/Bildschirm spiegeln. Erster Weg Windows-eigenes Miracast (Knopf öffnet die Geräteauswahl, ms-settings-connectabledevices:devicediscovery / Win+K; kein eigener Encoder, läuft auf vielen Samsung/LG/Sony), HDMI als sicherer Weg. DLNA/Chromecast nur für einzelne Videos.
+  - PC erkennt neuen Bildschirm (HDMI oder Funk, GraphicsEnvironment/WM_DISPLAYCHANGE): fragt einmal „Hier im Vollbild zeigen?“, schaltet auf TV-taugliche große Ansicht und zeigt den QR-Code für die Fernbedienung.
+  - Handy als Fernbedienung: eine Webseite über GameHttp (gleiches WLAN, einmaliger Code, nichts installieren) für PC und TV: Steuerkreuz/Wischfläche, OK, Zurück, Start, Suche, Abspielen, Lautstärke; steuert nur 4RCHI0S.
+  - Texteingabe: öffnet sich am Handy von selbst, sobald am Fernseher ein Textfeld aktiv ist; Text erscheint live, Einfügen, Senden, Löschen; Verbindung bleibt den ganzen Abend, nur ein Mal scannen. Ersetzt die schlechte QR-Eingabe am Fire TV. Passwörter verdeckt, nie gespeichert.
