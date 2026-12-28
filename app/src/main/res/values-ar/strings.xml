@@ -2816,12 +2816,12 @@
     <string name="appearance_app_icon_confirmation_title">تغيير أيقونة التطبيق؟</string>
     <string name="appearance_app_icon_confirmation_message">عند التبديل إلى %1$s سيُغلق Nuvio. وقد يحتاج بانر التلفاز إلى إعادة تشغيل الجهاز قبل تحديثه. اضغط زر موافق للمتابعة.</string>
     <string name="appearance_app_icon_change_failed">تعذّر تغيير الأيقونة والبانر. حاول مرة أخرى.</string>
-    <string name="appearance_app_icon_original">الأصلي</string>
-    <string name="appearance_app_icon_arctic_blue">أزرق قطبي</string>
-    <string name="appearance_app_icon_emerald">زمردي</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">ذهبي وردي</string>
     <string name="appearance_app_icon_copper">نحاسي</string>
-    <string name="appearance_app_icon_graphite">جرافيت</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="audio_enable_downmix_subtitle">يستخدم مسار دمج القنوات في FFmpeg، ويتطلب تفضيل وحدات فك ترميز التطبيق (FFmpeg). وعند تعطيله، يتبع الصوت المسار السابق لنظام أندرويد أو الجهاز.</string>
     <string name="audio_force_optical_passthrough">فرض تحويل AC-3 (الصوت البصري/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">يحوّل الصيغ متعددة القنوات (TrueHD وDTS وAAC وغيرها) إلى دولبي ديجيتال 5.1 في الوقت الفعلي لاتصالات الصوت البصري (Optical/SPDIF).</string>

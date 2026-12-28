@@ -388,12 +388,12 @@
     <string name="appearance_app_icon_confirmation_title">Да се промени ли иконата на приложението?</string>
     <string name="appearance_app_icon_confirmation_message">Промяната на %1$s ще затвори Nuvio. Телевизионният банер може да изисква рестартиране на устройството, преди да се актуализира. Изберете OK, за да продължите.</string>
     <string name="appearance_app_icon_change_failed">Иконата и банерът не можаха да бъдат променени. Моля, опитайте отново.</string>
-    <string name="appearance_app_icon_original">Оригинал</string>
-    <string name="appearance_app_icon_arctic_blue">Арктическо синьо</string>
-    <string name="appearance_app_icon_emerald">Изумрудено</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Розово злато</string>
     <string name="appearance_app_icon_copper">Мед</string>
-    <string name="appearance_app_icon_graphite">Графит</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Шрифт и език</string>
     <string name="appearance_font_and_language_subtitle">Изберете шрифта и езиковата променлива, използвани в цялото приложение</string>
     <string name="cd_selected">Избрано</string>

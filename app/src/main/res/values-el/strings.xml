@@ -3262,12 +3262,12 @@
   <string name="appearance_app_icon_confirmation_title">Αλλαγή εικονιδίου εφαρμογής;</string>
   <string name="appearance_app_icon_confirmation_message">Η αλλαγή σε %1$s θα κλείσει το Nuvio. Το banner TV μπορεί να απαιτήσει επανεκκίνηση της συσκευής για να ενημερωθεί. Επιλέξτε OK για να συνεχίσετε.</string>
   <string name="appearance_app_icon_change_failed">Δεν ήταν δυνατή η αλλαγή του εικονιδίου και του banner. Δοκιμάστε ξανά.</string>
-  <string name="appearance_app_icon_original">Αρχικό</string>
-  <string name="appearance_app_icon_arctic_blue">Αρκτικό μπλε</string>
-  <string name="appearance_app_icon_emerald">Σμαραγδί</string>
+  <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+  <string name="appearance_app_icon_arctic_blue">The 4</string>
+  <string name="appearance_app_icon_emerald">Alucard</string>
   <string name="appearance_app_icon_rose_gold">Ροζ χρυσό</string>
   <string name="appearance_app_icon_copper">Χαλκός</string>
-  <string name="appearance_app_icon_graphite">Γραφίτης</string>
+  <string name="appearance_app_icon_graphite">4RCHI0S</string>
   <string name="advanced_sentry_reports">Αναφορές σφαλμάτων Sentry</string>
   <string name="advanced_sentry_reports_subtitle">Αποστολή αναφορών σφαλμάτων και ANR με ασφαλές πλαίσιο δεδομένων. Ενεργό από προεπιλογή.</string>
   <string name="sentry_enable_dialog_title">Ενεργοποίηση αναφορών σφαλμάτων;</string>

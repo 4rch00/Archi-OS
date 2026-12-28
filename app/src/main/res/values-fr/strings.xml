@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
     <string name="appearance_app_icon_confirmation_message">Passer à %1$s fermera Nuvio. La bannière TV peut nécessiter un redémarrage de l’appareil pour être mise à jour. Sélectionnez OK pour continuer.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Veuillez réessayer.</string>
-    <string name="appearance_app_icon_original">Original</string>
-    <string name="appearance_app_icon_arctic_blue">Bleu arctique</string>
-    <string name="appearance_app_icon_emerald">Émeraude</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Or rose</string>
     <string name="appearance_app_icon_copper">Cuivre</string>
-    <string name="appearance_app_icon_graphite">Graphite</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Police et langue</string>
     <string name="appearance_font_and_language_subtitle">Choisissez la police et la langue utilisées dans toute l’application</string>
     <string name="cd_selected">Sélectionné</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import com.nuvio.tv.livetv.ui.shrinkToFit
+import com.nuvio.tv.livetv.ui.shrinkWithMenu
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -243,6 +244,7 @@ internal fun ModernSidebarBlurPanel(
         }
         // Shrinks a little to fit when the pages don't (Settings → Menu & Features).
         val fitMenu = com.nuvio.tv.livetv.ui.LocalSideMenuFit.current
+                        val menuScale = com.nuvio.tv.livetv.ui.rememberSideMenuScale()
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
@@ -259,7 +261,7 @@ internal fun ModernSidebarBlurPanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shrinkToFit(fitMenu, room, 0.5f),
+                        .shrinkToFit(fitMenu, room, 0.5f, menuScale),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -268,7 +270,7 @@ internal fun ModernSidebarBlurPanel(
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).shrinkWithMenu(fitMenu, 0.5f, menuScale),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

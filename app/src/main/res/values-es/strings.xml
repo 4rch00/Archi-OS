@@ -392,12 +392,12 @@
     <string name="appearance_app_icon_confirmation_title">¿Cambiar icono de la app?</string>
     <string name="appearance_app_icon_confirmation_message">Cambiar a %1$s cerrará Nuvio. Es posible que el banner de TV requiera reiniciar el dispositivo antes de actualizarse. Selecciona OK para continuar.</string>
     <string name="appearance_app_icon_change_failed">No se pudo cambiar el icono y el banner. Inténtalo de nuevo.</string>
-    <string name="appearance_app_icon_original">Original</string>
-    <string name="appearance_app_icon_arctic_blue">Azul ártico</string>
-    <string name="appearance_app_icon_emerald">Esmeralda</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Oro rosa</string>
     <string name="appearance_app_icon_copper">Cobre</string>
-    <string name="appearance_app_icon_graphite">Grafito</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Tipografía e idioma</string>
     <string name="appearance_font_and_language_subtitle">Elige la tipografía y la configuración regional usadas en toda la aplicación</string>
     <string name="cd_selected">Seleccionado</string>

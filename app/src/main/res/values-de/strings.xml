@@ -2425,12 +2425,12 @@
     <string name="appearance_app_icon_confirmation_title">App-Symbol ändern?</string>
     <string name="appearance_app_icon_confirmation_message">Beim Wechsel zu %1$s wird Archi OS geschlossen. Das TV-Banner wird möglicherweise erst nach einem Neustart des Geräts aktualisiert. OK auswählen, um fortzufahren.</string>
     <string name="appearance_app_icon_change_failed">Symbol und Banner konnten nicht geändert werden. Bitte erneut versuchen.</string>
-    <string name="appearance_app_icon_original">Original</string>
-    <string name="appearance_app_icon_arctic_blue">Arktisblau</string>
-    <string name="appearance_app_icon_emerald">Smaragd</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">Die 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Roségold</string>
     <string name="appearance_app_icon_copper">Kupfer</string>
-    <string name="appearance_app_icon_graphite">Graphit</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="about_update_banner_title">Banner für automatische Updates</string>
     <string name="about_update_banner_subtitle">Banner anzeigen, wenn eine neue Version verfügbar ist</string>
     <string name="about_update_auto_install_title">Updates automatisch installieren</string>

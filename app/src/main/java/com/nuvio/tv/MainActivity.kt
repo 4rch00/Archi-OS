@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import com.nuvio.tv.ui.screens.player.CurioRatingPromptHost
 import com.nuvio.tv.livetv.record.LiveTvRecordingService
 import com.nuvio.tv.livetv.ui.shrinkToFit
+import com.nuvio.tv.livetv.ui.shrinkWithMenu
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -2403,6 +2404,7 @@ private fun LegacySidebarScaffold(
                     ) {
                         // Shrinks a little to fit when the pages don't (Settings → Menu & Features).
                         val fitMenu = com.nuvio.tv.livetv.ui.LocalSideMenuFit.current
+                        val menuScale = com.nuvio.tv.livetv.ui.rememberSideMenuScale()
                         androidx.compose.foundation.layout.BoxWithConstraints(
                             Modifier
                                 .weight(1f)
@@ -2419,7 +2421,7 @@ private fun LegacySidebarScaffold(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .shrinkToFit(fitMenu, room, 0f),
+                                        .shrinkToFit(fitMenu, room, 0f, menuScale),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                     horizontalAlignment = Alignment.Start
                                 ) {
@@ -2428,6 +2430,7 @@ private fun LegacySidebarScaffold(
                             }
                         }
                         Column(
+                            modifier = Modifier.shrinkWithMenu(fitMenu, 0f, menuScale),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
@@ -2938,6 +2941,7 @@ private fun ModernSidebarScaffold(
         sidebarHasFocus = sidebarHasFocus
     )
 
+    val topMenuGap = NuvioTheme.spacing.md
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -3062,7 +3066,14 @@ private fun ModernSidebarScaffold(
                     pendingSidebarFocusRequest = true
                 }
             ) {
-                Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        // Menu at the top: the page makes room for it instead of showing behind it.
+                        .graphicsLayer {
+                            if (atTop && showSidebar) translationY = sidebarExpandProgress * (64.dp + topMenuGap * 2).toPx()
+                        }
+                ) {
                     NuvioNavHost(
                         navController = navController,
                         startDestination = startDestination,

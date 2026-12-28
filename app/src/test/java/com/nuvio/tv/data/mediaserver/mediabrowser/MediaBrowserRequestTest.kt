@@ -300,7 +300,8 @@ class MediaBrowserRequestTest {
 
         jellyfin.lookupTitle(session, library, ServerTitleQuery(ids, "Intouchables", 2011, originalName = "The Intouchables"))
         assertEquals(3, http.requests.size)
-        jellyfin.lookupTitle(session, library, ServerTitleQuery(ids, "The Intouchables", 2011))
+        // Nothing by that name: the ids of the library are compared instead.
+        assertNull(jellyfin.lookupTitle(session, library, ServerTitleQuery(ids, "The Intouchables", 2011)))
         assertEquals(4, http.requests.size)
         jellyfin.lookupTitle(session, library, ServerTitleQuery(ids, "The Intouchables", 2011, originalName = " the intouchables "))
         assertEquals(5, http.requests.size)

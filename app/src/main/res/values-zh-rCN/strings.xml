@@ -374,12 +374,12 @@
     <string name="appearance_app_icon_confirmation_title">更改应用图标？</string>
     <string name="appearance_app_icon_confirmation_message">切换到 %1$s 将关闭 Nuvio。电视横幅可能需要重启设备才能更新。选择「确定」以继续。</string>
     <string name="appearance_app_icon_change_failed">无法更改图标和横幅。请重试。</string>
-    <string name="appearance_app_icon_original">原始</string>
-    <string name="appearance_app_icon_arctic_blue">极地蓝</string>
-    <string name="appearance_app_icon_emerald">翡翠绿</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">玫瑰金</string>
     <string name="appearance_app_icon_copper">铜色</string>
-    <string name="appearance_app_icon_graphite">石墨</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">字体与语言</string>
     <string name="appearance_font_and_language_subtitle">选择应用使用的字体和语言</string>
     <string name="cd_selected">已选中</string>

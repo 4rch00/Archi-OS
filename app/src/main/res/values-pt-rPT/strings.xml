@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">Alterar ícone da aplicação?</string>
     <string name="appearance_app_icon_confirmation_message">Mudar para %1$s irá fechar o Nuvio. A faixa da TV poderá exigir o reinício do dispositivo antes de atualizar. Seleciona OK para continuar.</string>
     <string name="appearance_app_icon_change_failed">Não foi possível alterar o ícone e a faixa. Tenta novamente.</string>
-    <string name="appearance_app_icon_original">Original</string>
-    <string name="appearance_app_icon_arctic_blue">Azul ártico</string>
-    <string name="appearance_app_icon_emerald">Esmeralda</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Ouro rosa</string>
     <string name="appearance_app_icon_copper">Cobre</string>
-    <string name="appearance_app_icon_graphite">Grafite</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Tipo de letra e idioma</string>
     <string name="appearance_font_and_language_subtitle">Escolhe o tipo de letra e a região usados em toda a aplicação</string>
     <string name="cd_selected">Selecionado</string>

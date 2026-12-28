@@ -1214,12 +1214,12 @@
     <string name="appearance_app_icon_confirmation_title">Keisti programos piktogramą?</string>
     <string name="appearance_app_icon_confirmation_message">Pritaikius stilių „%1$s“, „Nuvio“ bus uždaryta. Kad televizoriaus reklamjuostė atsinaujintų, gali reikėti iš naujo paleisti įrenginį. Pasirinkite OK, kad tęstumėte.</string>
     <string name="appearance_app_icon_change_failed">Nepavyko pakeisti piktogramos ir reklamjuostės. Bandykite dar kartą.</string>
-    <string name="appearance_app_icon_original">Originali</string>
-    <string name="appearance_app_icon_arctic_blue">Arkties mėlyna</string>
-    <string name="appearance_app_icon_emerald">Smaragdo</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Rožinio aukso</string>
     <string name="appearance_app_icon_copper">Vario</string>
-    <string name="appearance_app_icon_graphite">Grafito</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Šriftas ir kalba</string>
     <string name="appearance_font_and_language_subtitle">Pasirinkite visoje programoje naudojamą šriftą ir kalbą</string>
     <string name="about_update_banner_title">Automatinis atnaujinimo pranešimas</string>

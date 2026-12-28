@@ -378,12 +378,12 @@
     <string name="appearance_app_icon_confirmation_title">Promijeniti ikonu aplikacije?</string>
     <string name="appearance_app_icon_confirmation_message">Promjena na %1$s zatvorit će Nuvio. TV baner možda će zahtijevati ponovno pokretanje uređaja da se ažurira. Odaberi OK za nastavak.</string>
     <string name="appearance_app_icon_change_failed">Ikonu i baner nije moguće promijeniti. Pokušaj ponovno.</string>
-    <string name="appearance_app_icon_original">Izvorno</string>
-    <string name="appearance_app_icon_arctic_blue">Arktičko plava</string>
-    <string name="appearance_app_icon_emerald">Smaragdna</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Ružičasto zlato</string>
     <string name="appearance_app_icon_copper">Bakrena</string>
-    <string name="appearance_app_icon_graphite">Grafit</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Font i jezik</string>
     <string name="appearance_font_and_language_subtitle">Odaberi pismo i jezik koji se koriste u aplikaciji</string>
     <string name="cd_selected">Odabrano</string>

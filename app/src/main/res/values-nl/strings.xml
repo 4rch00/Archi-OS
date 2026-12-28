@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">App-icoon wijzigen?</string>
     <string name="appearance_app_icon_confirmation_message">Wijzigen naar %1$s sluit Nuvio af. Mogelijk moet je het apparaat opnieuw opstarten voordat de tv-banner wordt bijgewerkt. Kies OK om door te gaan.</string>
     <string name="appearance_app_icon_change_failed">Het icoon en de banner konden niet worden gewijzigd. Probeer het opnieuw.</string>
-    <string name="appearance_app_icon_original">Origineel</string>
-    <string name="appearance_app_icon_arctic_blue">Arctisch blauw</string>
-    <string name="appearance_app_icon_emerald">Smaragd</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Roségoud</string>
     <string name="appearance_app_icon_copper">Koper</string>
-    <string name="appearance_app_icon_graphite">Grafiet</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Lettertype en taal</string>
     <string name="appearance_font_and_language_subtitle">Kies het lettertype en de taal die in de hele app worden gebruikt</string>
     <string name="cd_selected">Geselecteerd</string>

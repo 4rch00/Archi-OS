@@ -391,12 +391,12 @@
     <string name="appearance_app_icon_confirmation_title">Uygulama Simgesi Değiştirilsin mi?</string>
     <string name="appearance_app_icon_confirmation_message">%1$s stiline geçmek Nuvio\'yu kapatır. TV afişinin güncellenmesi için cihazın yeniden başlatılması gerekebilir. Devam etmek için Tamam\'ı seçin.</string>
     <string name="appearance_app_icon_change_failed">Simge ve afiş değiştirilemedi. Lütfen tekrar deneyin.</string>
-    <string name="appearance_app_icon_original">Orijinal</string>
-    <string name="appearance_app_icon_arctic_blue">Kutup Mavisi</string>
-    <string name="appearance_app_icon_emerald">Zümrüt</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_arctic_blue">The 4</string>
+    <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Roze Altın</string>
     <string name="appearance_app_icon_copper">Bakır</string>
-    <string name="appearance_app_icon_graphite">Grafit</string>
+    <string name="appearance_app_icon_graphite">4RCHI0S</string>
     <string name="appearance_font_and_language">Yazı Tipi ve Dil</string>
     <string name="appearance_font_and_language_subtitle">Uygulama dilini ve arayüz yazı tipini özelleştirin</string>
     <string name="cd_selected">Seçili</string>
