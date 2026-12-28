@@ -44,6 +44,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.LiveTv
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.onePerProvider
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.ondemand.VodItem
 import com.nuvio.app.livetv.ondemand.VodKind
@@ -64,7 +65,7 @@ private fun rememberOpenChannels(live: LiveTv): List<LiveChannel> {
     val user by live.userState.collectAsStateWithLifecycle()
     val settings by live.prefs.settings.collectAsStateWithLifecycle(com.nuvio.app.livetv.model.LiveTvSettings())
     return remember(all, user, settings.parentalPin, settings.lockAdultContent) {
-        all.filter {
+        all.onePerProvider(com.nuvio.app.livetv.player.LivePlayback.autoBackup, user.hiddenPlaylists, user.favorites + user.recent).filter {
             it.sourceId !in user.hiddenPlaylists &&
             it.key !in user.hiddenChannels && it.groupId !in user.hiddenGroups && !user.hidesByGroupTag(it, user.keptChannelKeys) && it.groupId !in user.lockedGroups &&
                 !(settings.parentalPin.length >= 4 && settings.lockAdultContent && com.nuvio.app.livetv.parental.ParentalControls.isAdult(it.group))

@@ -15,6 +15,7 @@ import com.nuvio.app.livetv.LiveTv
 import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.onePerProvider
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.ZapMode
 import kotlinx.coroutines.delay
@@ -22,7 +23,7 @@ import kotlinx.coroutines.delay
 /** Your channels in list order, without the ones you've hidden. */
 private fun visibleChannels(live: LiveTv): List<LiveChannel> {
     val user = live.userState.value
-    return live.store.displayChannels.value.filter { it.sourceId !in user.hiddenPlaylists && it.key !in user.hiddenChannels && it.groupId !in user.hiddenGroups && !user.hidesByGroupTag(it, user.keptChannelKeys) }
+    return live.store.displayChannels.value.onePerProvider(com.nuvio.app.livetv.player.LivePlayback.autoBackup, user.hiddenPlaylists, user.favorites + user.recent).filter { it.sourceId !in user.hiddenPlaylists && it.key !in user.hiddenChannels && it.groupId !in user.hiddenGroups && !user.hidesByGroupTag(it, user.keptChannelKeys) }
 }
 
 /** What the player needs to open a channel. Also remembers the channel's protection details, if it has any. */

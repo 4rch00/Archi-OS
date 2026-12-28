@@ -1,5 +1,7 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.livetv.onePerProvider
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +70,7 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
     val now = System.currentTimeMillis()
     val channels = if (sosOnly) sos else remember(all, user, query, favoritesOnly, recentOnly) {
         // A quick switcher: what you watched lately comes first, and adult-named channels are left out.
-        val visible = all.filter {
+        val visible = all.onePerProvider(com.nuvio.app.livetv.player.LivePlayback.autoBackup, user.hiddenPlaylists, user.favorites + user.recent).filter {
             it.sourceId !in user.hiddenPlaylists &&
             it.key !in user.hiddenChannels && it.groupId !in user.hiddenGroups && !user.hidesByGroupTag(it, user.keptChannelKeys) && it.groupId !in user.lockedGroups && !(settings.parentalPin.length >= 4 && settings.lockAdultContent && com.nuvio.app.livetv.parental.ParentalControls.isAdult(it.group)) &&
                 !com.nuvio.app.livetv.parental.ParentalControls.isAdult(it.name) &&

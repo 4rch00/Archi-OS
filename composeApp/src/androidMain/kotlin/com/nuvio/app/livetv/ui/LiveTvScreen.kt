@@ -111,6 +111,7 @@ import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.onePerProvider
 import com.nuvio.app.livetv.player.liveTvHttpFactory
 import com.nuvio.app.livetv.model.PlaylistGroupOrder
 import nuvio.composeapp.generated.resources.*
@@ -269,7 +270,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         value = withContext(Dispatchers.Default) {
             // With one playlist picked, only its categories and channels are listed (the chips would otherwise
             // offer the other playlist's categories, and picking one left the screen blank).
-            val visible = allChannels.filter {
+            val visible = allChannels.onePerProvider(com.nuvio.app.livetv.player.LivePlayback.autoBackup && sourceFilter == null, user.hiddenPlaylists, user.favorites + user.recent).filter {
                 (sourceFilter == null || it.sourceId == sourceFilter) &&
                     it.sourceId !in user.hiddenPlaylists &&
                     it.key !in user.hiddenChannels && it.groupId !in user.hiddenGroups && !user.hidesByGroupTag(it, user.keptChannelKeys) &&
