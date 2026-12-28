@@ -1,8 +1,8 @@
-## 0.4.4 Beta
+## 0.4.5 Beta
 
 **Settings**
 - Windows: "Check for updates" is right in the list on the left.
-- "System" is always last, and what was called "Media" or "Watching" is now "Movies & Series".
+- "System" is always last, and "Media" is now called "Sources & Playback" (on TV: "Movies & Series").
 
 **Seerr**
 - Requesting films and series works without a TMDB key of your own: Seerr itself is asked for the title.
