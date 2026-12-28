@@ -3921,7 +3921,12 @@ class LiveTvRepository(
         var current = url
         var hops = 0
         while (true) {
-            val response = http.get(current) { configure() }
+            val (address, login) = splitLogin(current)
+            // The login goes to the server it was written for and to nobody it sends us on to.
+            val response = http.get(address) {
+                configure()
+                if (login != null) header("Authorization", login)
+            }
             val code = response.status.value
             if (code !in REDIRECT_CODES) return response
             val location = response.headers["Location"]
