@@ -182,3 +182,7 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
   - Abgleich: Nummer (IMDb/TMDB) vor Name; sonst Originaltitel + deutscher Titel + Jahr + Staffel/Folge; Treffer mit falschem Jahr/falscher Folge nach unten.
   - Tempo: Jellyfin-Verzeichnis auf dem Gerät merken (auch nach Neustart), beim Öffnen der Filmseite schon vergleichen, nur Neues nachladen. Kein Hintergrundabruf. Liste darf nicht springen, während man auswählt.
   - Rückmeldung 0.4.7: Jellyfin kommt am Fire TV Stick als Quelle, erster Film 4–5 s.
+- WUNSCH (28.12. 17:46), DONNERSTAG, alle Plattformen gleich: Jellyfin + Seerr als Hauptweg, Debrid/Torrent zurückbauen (erst abschaltbar und aus der Sicht, dann ganz raus; vorher klären: nur bei ihm oder in der App für alle).
+  - Filmseite: auf Jellyfin vorhanden → Abspielen; sonst ein Knopf „Anfordern“ statt leerer Quellenliste.
+  - Status nach der Anfrage als Leiste: Angefragt → Freigegeben → Wird geladen (Prozent, Restzeit) → Wird einsortiert → Bereit. Daten aus Seerr (mediaInfo.downloadStatus: size, sizeLeft, timeLeft, estimatedCompletionTime; nur wenn Seerr sie vom Server bekommt, sonst ohne Zeitangabe, nichts erfinden).
+  - Zu sehen: Filmseite, „Meine Wünsche“, kleine Kachel auf der Startseite. Abfrage nur solange die Ansicht offen ist (z. B. alle 30 s), kein Hintergrunddienst; Hinweis „Bereit“ beim nächsten Öffnen.
