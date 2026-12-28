@@ -250,5 +250,5 @@ read(file).then(function(t){return fetch(location.pathname.replace(/\/$/,'')+'/p
 .then(function(r){return r.json()}).then(function(j){msg(j.message,j.ok?'ok':'bad');if(j.ok){f.value='';picked.hidden=true;picked.textContent=''}})
 .catch(function(){msg(labels.unreachable,'bad')}).finally(function(){b.disabled=false})};
 </script>
-</body></html>"""
+${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
 }

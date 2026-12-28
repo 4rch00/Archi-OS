@@ -158,5 +158,5 @@ h1{font-size:24px;margin:0 0 6px}p{color:#a8a8b0;margin:0 0 22px}input{font-size
 input:focus{border-color:#9d7bff}</style></head><body><h1>Search on the TV</h1><p>Type here. The words appear on your TV as you type.</p>
 <input id="q" type="search" autocomplete="off" autocapitalize="none" autofocus placeholder="Songs, albums, artists">
 <script>var q=document.getElementById('q'),t=null;function send(){fetch('q',{method:'POST',body:JSON.stringify({q:q.value})}).catch(function(){})}
-q.addEventListener('input',function(){clearTimeout(t);t=setTimeout(send,120)});</script></body></html>"""
+q.addEventListener('input',function(){clearTimeout(t);t=setTimeout(send,120)});</script>${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
 }

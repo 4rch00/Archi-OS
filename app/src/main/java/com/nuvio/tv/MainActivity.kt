@@ -2546,6 +2546,7 @@ private fun LegacySidebarScaffold(
                     )
                     GlobalStatsOverlay()
                     com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
+                    com.nuvio.tv.ui.screens.settings.PhoneHub()
                     CurioRatingPromptHost()
                 }
             }
@@ -3084,6 +3085,7 @@ private fun ModernSidebarScaffold(
                     )
                     GlobalStatsOverlay()
                     com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
+                    com.nuvio.tv.ui.screens.settings.PhoneHub()
                     CurioRatingPromptHost()
                 }
             }

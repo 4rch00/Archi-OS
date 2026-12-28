@@ -3461,7 +3461,7 @@ if (addonUrlInput) {
 
 loadState();
 </script>
-</body>
+${com.nuvio.tv.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }

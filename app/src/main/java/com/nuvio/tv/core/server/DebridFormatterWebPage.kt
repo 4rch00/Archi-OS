@@ -508,7 +508,7 @@ document.getElementById('defaults').addEventListener('click',()=>{
 renderRules();
 load().catch(()=>{statusBox.textContent='${s(R.string.web_debrid_status_load_error, "Could not load Debrid settings").js()}';statusBox.className='status error';});
 </script>
-</body>
+${com.nuvio.tv.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }

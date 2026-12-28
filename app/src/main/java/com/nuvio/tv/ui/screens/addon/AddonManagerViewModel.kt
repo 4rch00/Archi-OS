@@ -407,6 +407,9 @@ class AddonManagerViewModel @Inject constructor(
         return ordered
     }
 
+    /** Several changes one after the other from the phone, without a new code each time. */
+    var staysOpen = false
+
     fun startQrMode(webConfigMode: AddonWebConfigMode = this.webConfigMode) {
         val ip = DeviceIpAddress.get(context)
         if (ip == null) {
@@ -830,6 +833,7 @@ class AddonManagerViewModel @Inject constructor(
             _uiState.update { it.copy(pendingChange = null) }
 
             delay(2500)
+            if (staysOpen) return@launch
 
             stopServerInternal()
             _uiState.update {

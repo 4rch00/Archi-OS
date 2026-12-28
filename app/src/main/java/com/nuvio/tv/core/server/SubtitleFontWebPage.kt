@@ -74,7 +74,7 @@ input.addEventListener('change',async()=>{
   input.value='';
 });
 </script>
-</body>
+${com.nuvio.tv.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }

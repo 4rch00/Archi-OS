@@ -121,5 +121,5 @@ function copyIt(id){
   if(navigator.clipboard&&!ok){navigator.clipboard.writeText(t.value).then(function(){document.getElementById('msg').textContent='Copied ('+t.value.length+' characters). Now paste it into your message.'});return}
   document.getElementById('msg').textContent=ok?'Copied ('+t.value.length+' characters). Now paste it into your message.':'Press and hold the text, choose Select all, then Copy.';
 }
-</script></body></html>"""
+</script>${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
 }

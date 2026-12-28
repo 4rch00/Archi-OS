@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2050).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2088).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -1011,6 +1011,28 @@ private fun german4() = mapOf(
         "Options" to "Optionen",
         "Type with the phone" to "Mit dem Handy schreiben",
         "Scan with the camera and write. Only needed once." to "Mit der Kamera scannen und losschreiben. Nur einmal nötig.",
+        "Remote" to "Fernbedienung",
+        "Set up" to "Einrichten",
+        "Paste sources" to "Quellen einfügen",
+        "Add-ons, plugins, Live TV logins, playlists and TV guides: paste anything, even a whole message. It is recognised and checked first." to "Add-ons, Plugins, Live-TV-Zugänge, Senderlisten und Programmführer: einfach alles einfügen, auch eine ganze Nachricht. Es wird erkannt und vorher geprüft.",
+        "Arrange the start page" to "Startseite ordnen",
+        "Sort and hide rows and add-ons, put collections together. Taken over on the TV at once." to "Reihen und Add-ons sortieren und ausblenden, Sammlungen zusammenstellen. Wird am Fernseher sofort übernommen.",
+        "Help" to "Hilfe",
+        "Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV." to "Es passiert nichts? Handy und Fernseher müssen im selben WLAN sein, nicht im Gäste-WLAN. Am Fernseher muss 4RCHI0S offen bleiben.",
+        "A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address." to "Eine Quelle wird abgelehnt? Kopier den ganzen Link noch einmal, ohne Leerzeichen. Für Zugänge brauchst du Server, Name und Passwort, für ein Portal die Adresse und die MAC-Adresse.",
+        "Changed something by mistake? Every added source can be taken back with one tap." to "Etwas aus Versehen geändert? Jede hinzugefügte Quelle lässt sich mit einem Tippen zurücknehmen.",
+        "One moment, the TV is getting it ready …" to "Einen Moment, der Fernseher macht es bereit …",
+)
+
+private fun german5() = mapOf(
+        "The TV does not answer. Is 4RCHI0S open there?" to "Der Fernseher antwortet nicht. Ist 4RCHI0S dort offen?",
+        "Last done" to "Zuletzt gemacht",
+        "Start page and add-ons taken over" to "Startseite und Add-ons übernommen",
+        "This add-on follows what you watch" to "Dieses Add-on verfolgt, was du schaust",
+        "Add it anyway" to "Trotzdem hinzufügen",
+        "Do not add it" to "Nicht hinzufügen",
+        "Set up with the phone" to "Am Handy einrichten",
+        "Scan and type nothing here." to "Scannen, hier nichts tippen.",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
@@ -1022,9 +1044,6 @@ private fun german4() = mapOf(
         "Choose" to "Auswählen",
         "My teams" to "Meine Mannschaften",
         "OK shows all their games, hold OK removes the team" to "OK zeigt alle Spiele, OK halten entfernt die Mannschaft",
-)
-
-private fun german5() = mapOf(
         "Find a team or league" to "Mannschaft oder Liga suchen",
         "Leagues" to "Ligen",
         "OK shows or hides a league" to "OK blendet eine Liga ein oder aus",

@@ -446,7 +446,7 @@ private class MusicShareServer(
                 render();
                 updateBar();
               </script>
-            </body>
+            ${com.nuvio.tv.games.ArchiTouch.html}</body>
             </html>
         """.trimIndent()
 

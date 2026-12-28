@@ -557,6 +557,8 @@ fun SettingsScreen(
                             // no longer composed, which is what the retry there is for.
                             .focusRestorer()
                             .fillMaxSize()
+                            // Below it the code for the phone has its own place.
+                            .padding(bottom = 124.dp)
                             .onFocusChanged { state ->
                                 val justGainedFocus = !railHadFocus && state.hasFocus
                                 railHadFocus = state.hasFocus
@@ -661,6 +663,7 @@ fun SettingsScreen(
                         }
                     }
                     SettingsVerticalScrollIndicators(state = railListState)
+                    SettingsPhoneCode(Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth())
                 }
 
                 Box(

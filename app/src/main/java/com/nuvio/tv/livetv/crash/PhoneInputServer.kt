@@ -143,6 +143,6 @@ $heroHtml
 <button type="submit">Send to TV</button>
 </form>
 <div id="msg">${esc(msg ?: "")}</div>
-</body></html>"""
+${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
     }
 }

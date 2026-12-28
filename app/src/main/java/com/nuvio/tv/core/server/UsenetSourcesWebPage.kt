@@ -288,7 +288,7 @@ document.querySelectorAll('.tab').forEach(tab => tab.onclick = () => {
 ${UsenetRankingWebPage.script(context)}
 load().catch(e => setStatus(e.message, true));
 </script>
-</body>
+${com.nuvio.tv.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }

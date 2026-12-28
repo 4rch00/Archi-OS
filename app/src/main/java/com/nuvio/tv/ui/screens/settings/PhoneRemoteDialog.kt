@@ -28,6 +28,78 @@ import com.nuvio.tv.core.qr.QrCodeGenerator
 import com.nuvio.tv.remote.PhoneRemote
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/**
+ * The pages a phone asked for: pasting sources, and add-ons with the rows of the start page. They work
+ * wherever the TV is right now, and what is done there is taken over without a question on the TV.
+ */
+@Composable
+internal fun PhoneHub() {
+    val wanted = PhoneRemote.wanted
+    if ("setup" in wanted) PastePage()
+    if ("home" in wanted) ArrangePage()
+}
+
+@Composable
+private fun PastePage() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var server by remember { mutableStateOf<com.nuvio.tv.core.phone.PhoneSetupServer?>(null) }
+    val noNetwork = androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.phone_setup_tv_no_network)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val setup = dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, com.nuvio.tv.ui.components.PhoneSetupEntryPoint::class.java).phoneSetup()
+        val running = com.nuvio.tv.core.phone.PhoneSetupServer.start(context, setup)
+        server = running
+        if (running == null) PhoneRemote.note(false, noNetwork) else PhoneRemote.opened("setup", running.url)
+        onDispose { running?.stop(); PhoneRemote.opened("setup", null) }
+    }
+    LaunchedEffect(server) { server?.added?.collect { names -> names.lastOrNull()?.let { PhoneRemote.note(true, it) } } }
+}
+
+@Composable
+private fun ArrangePage(viewModel: com.nuvio.tv.ui.screens.addon.AddonManagerViewModel = androidx.hilt.navigation.compose.hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val saved = tr("Start page and add-ons taken over")
+    androidx.compose.runtime.DisposableEffect(viewModel) {
+        viewModel.staysOpen = true
+        onDispose { viewModel.staysOpen = false; viewModel.stopQrMode(); PhoneRemote.opened("home", null) }
+    }
+    LaunchedEffect(viewModel) {
+        // The lists have to be there before the page shows them.
+        kotlinx.coroutines.delay(700)
+        viewModel.startQrMode()
+    }
+    LaunchedEffect(state.serverUrl) { PhoneRemote.opened("home", state.serverUrl) }
+    LaunchedEffect(state.error) { state.error?.let { PhoneRemote.note(false, it) } }
+    val pending = state.pendingChange
+    LaunchedEffect(pending?.changeId) { if (pending != null && !pending.isApplying && !pending.awaitingTrackingConsent) { viewModel.confirmPendingChange(); PhoneRemote.note(true, saved) } }
+    if (pending?.awaitingTrackingConsent == true) {
+        NuvioDialog(onDismiss = viewModel::rejectPendingChange, title = tr("This add-on follows what you watch"), subtitle = pending.trackingAddonNames.joinToString(", ")) {
+            SettingsActionRow(title = tr("Add it anyway"), subtitle = null, onClick = { viewModel.confirmPendingChange(trackingConsentGiven = true) })
+            SettingsActionRow(title = tr("Do not add it"), subtitle = null, onClick = viewModel::rejectPendingChange)
+        }
+    }
+}
+
+/** Always there in the settings: scan it and do everything on the phone. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun SettingsPhoneCode(modifier: Modifier = Modifier) {
+    val activity = LocalActivity.current ?: return
+    LaunchedEffect(activity) { while (PhoneRemote.address == null) { PhoneRemote.offer(activity); kotlinx.coroutines.delay(1_500) } }
+    val address = PhoneRemote.address ?: return
+    val code = remember(address) { runCatching { QrCodeGenerator.generate("$address#s", 420, margin = 1) }.getOrNull() } ?: return
+    Row(
+        modifier.background(NuvioTheme.colors.BackgroundCard, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(code.asImageBitmap(), contentDescription = address, modifier = Modifier.size(92.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(tr("Set up with the phone"), style = MaterialTheme.typography.titleSmall, color = NuvioTheme.colors.TextPrimary)
+            Text(tr("Scan and type nothing here."), style = MaterialTheme.typography.bodySmall, color = NuvioTheme.colors.TextSecondary)
+        }
+    }
+}
 
 /** Opens the code for the phone; from then on the phone is the remote and the keyboard. */
 @Composable

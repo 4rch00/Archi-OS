@@ -320,7 +320,7 @@ badgePlacementButtons.BOTTOM.addEventListener('click',()=>saveBadgePlacement('BO
 badgePlacementButtons.TOP.addEventListener('click',()=>saveBadgePlacement('TOP'));
 load().catch(()=>{statusBox.textContent=labels.loadError;statusBox.className='status error';});
 </script>
-</body>
+${com.nuvio.tv.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }

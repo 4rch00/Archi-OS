@@ -111,7 +111,7 @@ if(r.ok){msg('$clearedMsg',true);${'$'}t.value='';load()}else{msg('$errorClear',
 catch(e){msg('$errorConnection',false)}}
 load();
 </script>
-</body>
+${com.nuvio.tv.games.ArchiTouch.html}</body>
 </html>
 """.trimIndent()
     }

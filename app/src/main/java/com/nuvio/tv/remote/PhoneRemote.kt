@@ -43,6 +43,24 @@ object PhoneRemote {
     var connected by mutableStateOf(false)
         private set
 
+    /** The pages for setting up that a phone has asked for; [PhoneHub] opens them. */
+    var wanted by mutableStateOf(emptySet<String>())
+        private set
+    @Volatile private var pages: Map<String, String> = emptyMap()
+    @Volatile private var notes: List<Pair<Boolean, String>> = emptyList()
+    @Volatile private var edition = 0
+
+    fun opened(page: String, at: String?) {
+        pages = if (at == null) pages - page else pages + (page to at)
+        edition++
+    }
+
+    /** What worked and what did not, for the phone to read. */
+    fun note(ok: Boolean, text: String) {
+        notes = (listOf(ok to text) + notes).distinct().take(6)
+        edition++
+    }
+
     /** Whether a text field is open on this screen. */
     fun isTyping(activity: Activity): Boolean = runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
 
@@ -71,7 +89,13 @@ object PhoneRemote {
         val code = store.getString("code", null) ?: (GameHttp.newCode() + GameHttp.newCode() + GameHttp.newCode()).also { store.edit().putString("code", it).apply() }
         val words = mapOf(
             "type" to tr("Type here"), "hint" to tr("Text appears on the TV as you write."), "field" to tr("The TV is waiting for text."),
-            "back" to tr("Back"), "home" to tr("Home"), "menu" to tr("Options"), "touch" to "", "on" to tr("Connected"), "off" to tr("Not connected"),
+            "back" to tr("Back"), "home" to tr("Home"), "menu" to tr("Options"), "touch" to "",
+            "remote" to tr("Remote"), "set" to tr("Set up"), "add" to tr("Paste sources"), "addText" to tr("Add-ons, plugins, Live TV logins, playlists and TV guides: paste anything, even a whole message. It is recognised and checked first."),
+            "order" to tr("Arrange the start page"), "orderText" to tr("Sort and hide rows and add-ons, put collections together. Taken over on the TV at once."),
+            "help" to tr("Help"), "help1" to tr("Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV."),
+            "help2" to tr("A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address."),
+            "help3" to tr("Changed something by mistake? Every added source can be taken back with one tap."), "wait" to tr("One moment, the TV is getting it ready …"), "late" to tr("The TV does not answer. Is 4RCHI0S open there?"), "done" to tr("Last done"),
+            "on" to tr("Connected"), "off" to tr("Not connected"),
         )
         Thread({
             val made = runCatching { Server(code, words).start() }.getOrNull()
@@ -95,22 +119,25 @@ object PhoneRemote {
         server = null
         address = null
         connected = false
+        wanted = emptySet()
+        pages = emptyMap()
         Thread({ old.stop() }, "phone-remote-stop").start()
     }
 
     private fun store(context: Context) = context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
     private class Server(code: String, words: Map<String, String>) : GameHttp(code, listOf(8795, 8796, 8797)) {
-        override val page: String = RemotePage.of(words, pointer = false)
+        override val page: String = RemotePage.of(words, pointer = false, setUp = true)
         override val logo get() = GameLogo.QUIZ
         @Volatile private var typing = false
         @Volatile private var asked = 0L
         @Volatile private var looking = false
-        override val stamp: String get() = if (typing) "t" else "n"
+        override val stamp: String get() = (if (typing) "t" else "n") + edition
 
         override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? = when {
             post && what == "key" -> done(fields["k"].orEmpty().let { k -> k in KEYS || k == "hold" || k == "louder" || k == "quieter" }).also { main.post { press(fields["k"].orEmpty()) } }
             post && what == "text" -> done(true).also { main.post { write(fields["t"].orEmpty().take(2_000)) } }
+            post && what == "open" -> done(fields["w"] in PAGES).also { fields["w"]?.takeIf { it in PAGES }?.let { w -> main.post { wanted = wanted + w } } }
             what == "state" -> {
                 asked = SystemClock.elapsedRealtime()
                 if (!looking) {
@@ -122,7 +149,8 @@ object PhoneRemote {
                     main.post(look)
                 }
                 await(fields["v"])
-                json(JSONObject().put("v", stamp).put("typing", typing).put("secret", false).toString())
+                json(JSONObject().put("v", stamp).put("typing", typing).put("secret", false)
+                    .put("pages", JSONObject(pages)).put("notes", org.json.JSONArray(notes.map { org.json.JSONArray(listOf(it.first, it.second)) })).toString())
             }
             else -> null
         }
@@ -196,6 +224,7 @@ object PhoneRemote {
     }
 
     private const val LABEL = "4RCHI0S"
+    private val PAGES = setOf("setup", "home")
 
     /** The window in front: the app itself or a dialog above it. */
     private fun window(activity: Activity): View = runCatching { windows().lastOrNull { it.hasWindowFocus() } }.getOrNull() ?: activity.window.decorView

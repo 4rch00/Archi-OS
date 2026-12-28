@@ -419,7 +419,7 @@ private class SpotifyCallbackServer(
                 "display:grid;min-height:100vh;place-items:center;margin:0\">" +
                 "<main style=\"padding:24px;text-align:center;max-width:480px\">" +
                 "<h1 style=\"font-size:22px\">${escapeHtml(message)}</h1>" +
-                "<p style=\"color:#b8bdc9\">You can close this page.</p></main></body></html>"
+                "<p style=\"color:#b8bdc9\">You can close this page.</p></main>${com.nuvio.tv.games.ArchiTouch.html}</body></html>"
         ).apply {
             addHeader("Cache-Control", "no-store")
             addHeader("X-Content-Type-Options", "nosniff")
