@@ -189,3 +189,9 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - DONNERSTAG, alle Plattformen: Add-ons mehrfach markieren und auf einmal ausschalten/einschalten (Nutzer hat mindestens 23, rund 16 Quellensucher). Er lässt sie vorerst an, bis die App bei der Freundin installiert ist und dort nichts fehlt. Debrid/Torrent also noch nicht ausbauen.
 - WICHTIG für „Für wen?“ (28.12. 17:55): Der Nutzer verwaltet ZWEI Konten: 1) Freundin (Hauptprofil) + er, 2) drei Freunde + er. Er richtet alles am PC im Hauptprofil ein. Also: Einrichtung im Hauptprofil muss bei allen Geräten des Kontos ankommen, und die Einrichtung (Add-ons, Reihenfolge, Startseite, Einstellungen) soll sich als Datei ins andere Konto übernehmen lassen (gehört zu „Backup 1:1“), mit Auswahl was und für wen; Anmeldungen (Jellyfin, Seerr, Debrid) nie ungefragt mitnehmen.
 - Jellyfin/Seerr gehören NICHT dem Nutzer, sondern einem Betreiber; Grenze: 3 gleichzeitig. App: Wiedergabe beim Verlassen/Stoppen sauber beim Server abmelden (kein hängender Platz), bei voller Grenze klare Meldung „Gerade schauen schon alle Plätze“ statt allgemeinem Fehler, Vorausladen darf keinen Platz belegen.
+
+## Silvester, Donnerstag 31.12.: Party, auch Fremde testen (28.12. 18:06)
+- Früh anfangen, sobald das Limit frei ist. Reihenfolge: 1) Fire TV Stick/TV stabil und flott, 2) Quiz (Tempo, abwechslungsreicher, Punkte-klauen-Buzzer, Finale mit Fragen, Stimme-Schalter), 3) Jellyfin: Plätze freigeben, klare Meldung, Deutsch zuerst, 4) Irreführende Namen. Danach nur, was sicher ist.
+- Kleine Versionen statt einer großen. Letzte Version mit Neuem gegen 15 Uhr, danach nur Fehler beheben. 0.4.7 bleibt als Rückfall.
+- Vor dem Abend am echten Fernseher eine ganze Quizrunde mit mehreren Handys spielen.
+- Nicht für Silvester: Debrid-Rückbau, iPad, Zauberstab, Bibliothek neu, Backup zwischen Konten, große Bibliotheks-Updates (Media3, OkHttp).
