@@ -220,3 +220,4 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - Höchstens 5 Zugänge je Anbieter (jetzt ohne Grenze), gesperrte Zugänge ganz überspringen, freie Plätze vorher prüfen.
 - Zugänge im Abgleich selbst verschlüsseln oder abschaltbar machen: sie liegen beim Abgleich-Server von Nuvio One.
 - Uhr am PC: oben, unten, aus und fünf neue Zifferblätter sind drin; am TV noch nicht.
+- Nach Donnerstag: Controller (PS4, Xbox und alles, was sich verbinden lässt) für Bedienung und Spiele, später vielleicht Emulatoren einbinden.
