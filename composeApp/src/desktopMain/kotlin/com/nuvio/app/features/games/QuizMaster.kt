@@ -3,7 +3,7 @@ package com.nuvio.app.features.games
 import kotlin.random.Random
 
 /** How the show's host talks. */
-internal enum class QuizTone(val label: String) { NICE("Brav"), CHEEKY("Frech"), MERCILESS("Gnadenlos") }
+internal enum class QuizTone(val label: String) { NICE("Brav"), CHEEKY("Frech"), MERCILESS("Gnadenlos"), BRUTAL("Vernichtend") }
 
 /** What the host reacts to. PERSONAL goes to one phone only. */
 internal enum class QuizMoment { JOIN, START, LAST_QUESTION, ALL_RIGHT, ALL_WRONG, ONLY_ONE_RIGHT, WRONG, SLOW, STREAK, PRAISE, PERSONAL, NEW_LEADER, LAST_PLACE, PAUSE, BACK, WINNER, LOSER }
@@ -33,13 +33,17 @@ internal class QuizMaster(private val random: Random = Random.Default) {
      */
     fun remarks(view: QuizView, tone: QuizTone): Map<String, String> {
         val people = view.players.filter { !it.out }
+        if (tone == QuizTone.BRUTAL && view.task == null && view.estimate == null && view.special != QuizSpecial.POLL) {
+            val lost = people.filter { p -> !p.bot && (if (view.duel == null) p.choice != view.rightChoice && p.choice != QuizGame.PASS else view.duel.winner != null && p.id in view.duel && p.id != view.duel.winner) }
+            if (lost.isNotEmpty()) return lost.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
+        }
         if (view.nobodyKnew) return people.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
         return people.filter { it.choice == view.rightChoice && random.nextInt(3) == 0 }.associate { it.id to line(QuizMoment.PRAISE, tone, it.name) }
     }
 
     /** For the parts of the show that are no quiz. */
     fun extra(moment: QuizExtraMoment, tone: QuizTone, name: String = ""): String {
-        val lines = ExtraLines.getValue(moment).getValue(tone)
+        val lines = ExtraLines.getValue(moment).let { it[tone] ?: it.getValue(QuizTone.MERCILESS) }
         return lines[random.nextInt(lines.size)].replace("{a}", name)
     }
 
@@ -49,9 +53,15 @@ internal class QuizMaster(private val random: Random = Random.Default) {
         if (people.isEmpty()) return null
         fun pick(lines: List<String>, name: String) = lines[random.nextInt(lines.size)].replace("{a}", name)
         if (view.special == QuizSpecial.POLL) return view.choices.getOrNull(view.rightChoice ?: -1)?.let { extra(QuizExtraMoment.POLL, tone, it.substringAfter(' ')) }
+        view.duel?.let { d ->
+            val winner = people.firstOrNull { it.id == d.winner } ?: return null
+            val loser = people.firstOrNull { it.id in d && it.id != d.winner } ?: return null
+            return pick(DuelLines[tone] ?: DuelLines.getValue(QuizTone.MERCILESS), loser.name).replace("{b}", winner.name)
+        }
+        view.trap?.let { trap -> people.filter { it.choice == trap }.randomOrNull(random)?.let { return pick(TrapLines[tone] ?: TrapLines.getValue(QuizTone.MERCILESS), it.name) } }
         if (view.task != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { extra(QuizExtraMoment.PERFECT, tone, it.name) }
             ?: people.filter { !it.bot }.minByOrNull { it.lastPoints }?.let { extra(QuizExtraMoment.CLUELESS, tone, it.name) }
-        if (view.estimate != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { pick(GuessLines.getValue(tone), it.name) }
+        if (view.estimate != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { pick(GuessLines[tone] ?: GuessLines.getValue(QuizTone.MERCILESS), it.name) }
         val right = view.rightChoice?.let { view.choices.getOrNull(it) }.orEmpty()
         val hit = people.filter { it.choice == view.rightChoice }
         val missed = people.filter { it.choice != null && it.choice != QuizGame.PASS && it.choice != view.rightChoice }
@@ -160,13 +170,57 @@ internal class QuizMaster(private val random: Random = Random.Default) {
                 QuizTone.MERCILESS to listOf("Ohne Zeitdruck, und trotzdem so etwas. {a}, sag einfach, dass du müde bist.", "{a}, du hattest alle Zeit der Welt. Sie hat nicht gereicht.", "{a} hat Ordnung gemacht. So sieht es jetzt auch aus."),
             ),
         )
+        private val DuelLines = mapOf(
+            QuizTone.NICE to listOf("{b} gewinnt das Duell. Gut gekämpft, {a}!", "Knappe Sache! {b} war einen Hauch schneller."),
+            QuizTone.CHEEKY to listOf("{b} gewinnt. {a}, du warst auch da, das zählt.", "Duell vorbei. {a} sucht noch die Waffe."),
+            QuizTone.MERCILESS to listOf("{b} hat nicht gewonnen. {a} hat verloren.", "Das war kein Duell, {a}. Das war Müllabfuhr.", "{a} gegen {b}. Eine Schnecke gegen die Autobahn."),
+            QuizTone.BRUTAL to listOf("{a}, du hast ein Duell verloren, bei dem die Antworten dranstanden.", "{b} hat {a} zerlegt. Die Einzelteile liegen beim Fundbüro, abholen will sie keiner.", "{a}, gegen dich gewinnt auch eine Drehtür.", "Ruft wen an für {a}. Nicht die Rettung. Den Tierarzt."),
+        )
+        private val TrapLines = mapOf(
+            QuizTone.NICE to listOf("Oje, {a}, das war die Falle!", "Die Falle war gut versteckt, {a}."),
+            QuizTone.CHEEKY to listOf("{a} ist in die Falle getappt. Mit Anlauf.", "{a}, da stand quasi ein Schild davor."),
+            QuizTone.MERCILESS to listOf("Mäuse fallen auf so etwas nicht herein, {a}.", "{a} in der Falle. Der Käse war klüger."),
+            QuizTone.BRUTAL to listOf("{a} hat die Falle gefunden. Zum ersten Mal hat {a} überhaupt etwas gefunden.", "{a}, die Falle war für Tiere mit Hirn gedacht. Wie hast du das geschafft?", "Vier Antworten, eine Falle, und {a} rennt hinein wie ein Vogel gegen die Scheibe."),
+        )
         private val GuessLines = mapOf(
             QuizTone.NICE to listOf("Gut geschätzt, {a}!", "{a} hat ein feines Gefühl für Zahlen."),
             QuizTone.CHEEKY to listOf("{a} war am nächsten dran. Der Rest hat gewürfelt.", "{a}, gib zu, das war Glück!", "Bei {a} sitzt sogar das Bauchgefühl."),
             QuizTone.MERCILESS to listOf("{a} war am nächsten dran. Bei den anderen hoffe ich, dass sie keine Rechnungen schreiben.", "Nur {a} hat geschätzt. Der Rest hat Telefonnummern getippt.", "{a} gewinnt. Auch ein kaputter Taschenrechner hat gute Tage."),
         )
 
-        val Lines: Map<QuizTone, Map<QuizMoment, List<String>>> = mapOf(
+        /** The hardest one also knows everything the merciless one says. */
+        val Lines: Map<QuizTone, Map<QuizMoment, List<String>>> by lazy {
+            Own + (QuizTone.BRUTAL to QuizMoment.entries.associateWith { Own.getValue(QuizTone.BRUTAL)[it].orEmpty() + Own.getValue(QuizTone.MERCILESS)[it].orEmpty() })
+        }
+
+        private val Own: Map<QuizTone, Map<QuizMoment, List<String>>> = mapOf(
+            QuizTone.BRUTAL to mapOf(
+                QuizMoment.JOIN to listOf("{a} ist da. Die Putzfrau hatte gerade erst durchgewischt.", "{a} spielt mit. Wir haben den Schwierigkeitsgrad auf Zoo gestellt.", "Willkommen, {a}. Die Tür, durch die du gekommen bist, geht auch in die andere Richtung."),
+                QuizMoment.START to listOf("So viele Leute, und trotzdem ist es hier oben ganz still.", "Ich habe schon Quizrunden mit Obst moderiert. Das Obst war vorbereitet.", "Los geht's. Wer nichts weiß, muss nichts sagen. Also wird es ruhig."),
+                QuizMoment.ALL_WRONG to listOf("So viele Leute im Raum, und die klügste Antwort kam vom Kühlschrank.", "Alle falsch. Ihr seid der Grund, warum auf Shampoo eine Anleitung steht.", "Zusammen habt ihr den IQ von Zimmertemperatur. Im Keller.", "Alle falsch. Ich lösche den Abend aus meinem Lebenslauf.", "Richtig war {r}. Sogar der Teppich hat es geflüstert."),
+                QuizMoment.ONLY_ONE_RIGHT to listOf("Nur {a} hat es gewusst. Der Rest atmet nur mit.", "{a} richtig. Die anderen hat man offenbar beim Umzug fallen lassen.", "{a}, du bist nicht klug. Die anderen sind nur so."),
+                QuizMoment.WRONG to listOf(
+                    "{a}, du hast nicht falsch geraten. Du hast falsch gelebt.", "{a}, irgendwo da draußen produziert ein Baum Sauerstoff für dich. Geh dich entschuldigen.",
+                    "{a}, dein Handy ist smart. Einer von euch muss es ja sein.", "{a}, selbst raten kannst du nicht. Das kann eine Münze.", "{a}, dein Gehirn ist wie das WLAN im Zug. Theoretisch vorhanden.",
+                    "{a}, wenn du nachdenkst, hört man das Meer.", "{a}, du bist der lebende Beweis, dass man ohne Betriebssystem starten kann.", "{a} hat geantwortet. Bitte nicht füttern, sonst macht es {a} wieder.",
+                    "{a}, gegen dich wirkt Knäckebrot spannend und gebildet.", "{a}, dein Schulabschluss war eine Teilnahmebestätigung, oder?",
+                ),
+                QuizMoment.SLOW to listOf("{a}, Gletscher ziehen gerade an dir vorbei.", "{a}, sogar dein Bildschirmschoner war aktiver.", "{a} überlegt noch. Archäologen übernehmen dann.", "Wir warten noch auf {a}. Wie die Eltern, seit der ersten Klasse."),
+                QuizMoment.PRAISE to listOf("{a} richtig. Ich verlange einen Dopingtest.", "Richtig, {a}. Wer sitzt neben dir und hat geholfen?", "{a} hat es gewusst. Irgendwo ist gerade ein Schwein vorbeigeflogen."),
+                QuizMoment.PERSONAL to listOf(
+                    "Du bist nicht Letzter. Du bist die Warnung für die anderen.", "Leg das Handy weg. Es schämt sich.", "Schlafend hättest du genauso viele Punkte. Aber mit Würde.",
+                    "Dein Handy hat mehr Akku als du Hoffnung.", "Deine Antwort war so falsch, der Server hat kurz geweint.", "Dich hat man nicht überschätzt. Dich hat man übersehen.",
+                    "Ich habe dich gegoogelt. Google fragt: Meinten Sie jemand anderen?", "Wenn du die Antwort bist, will keiner mehr die Frage wissen.", "Dein Beitrag heute: Körperwärme.",
+                    "Du spielst, als hättest du gegen dich gewettet. Kluge Wette.", "Du hast das Gedächtnis eines Goldfischs. Der Goldfisch hat angerufen, er will nicht verglichen werden.",
+                    "Sogar deine Ausreden wären falsch gewesen.", "Dein Hirn läuft im Energiesparmodus. Seit immer.", "Tu uns einen Gefallen und halte das Handy verkehrt herum. Schlechter wird es nicht.",
+                    "Zieh die Jacke an. Das Niveau ist gerade im Keller, und du hast es hingebracht.", "Einer in dieser Runde weiß nichts. Kleiner Tipp: Er liest das gerade.",
+                    "Du hattest eine Aufgabe. Eine. Mit vier Knöpfen.", "Wäre Pech ansteckend, stündest du unter Quarantäne.", "Dein Daumen hat mehr Talent als du, und der ist nur zum Halten da.", "Diese Antwort hängen wir gerahmt auf. Als Abschreckung.",
+                ),
+                QuizMoment.NEW_LEADER to listOf("{a} führt. Das sagt weniger über {a} als über euch.", "{a} vorne. Der höchste Maulwurfshügel im flachen Land."),
+                QuizMoment.LAST_PLACE to listOf("{a}, dein Punktestand hat gerade Schutzstatus beantragt. Vom Aussterben bedroht.", "{a} ist so weit hinten, dort läuft noch das alte Jahr.", "{a}, wenn du Punkte wärst, wärst du Komma.", "{a} hält den letzten Platz warm. Es will ihn ja keiner nehmen."),
+                QuizMoment.WINNER to listOf("{a} gewinnt! Gegen diese Truppe ist das wie Schach gegen Tauben.", "Gratuliere, {a}. Du bist der Schnellste unter den Geparkten."),
+                QuizMoment.LOSER to listOf("Und {a}? Wir reden nicht darüber. Aber lachen werden wir noch lang.", "{a}, du hast heute allen gezeigt, wie es nicht geht. Danke dafür."),
+            ),
             QuizTone.NICE to mapOf(
                 QuizMoment.JOIN to listOf("Willkommen, {a}!", "Schön, dass du da bist, {a}.", "{a} ist dabei. Jetzt wird es spannend!"),
                 QuizMoment.START to listOf("Viel Glück euch allen!", "Los geht's. Möge der Klügste gewinnen!", "Handys bereit? Dann starten wir!"),

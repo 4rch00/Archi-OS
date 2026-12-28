@@ -10,18 +10,19 @@ internal object QuizPage {
 const topic=(key,title,now,...inside)=>{const b=el('button',null,'topic'+(part===key?' on':''));b.append(el('span',title),el('small',part===key?'▲':now));b.onclick=()=>{part=part===key?'':key;shown='';draw(cur)};
  if(part!==key)return[b];const d=el('div',null,'inside');d.append(...inside.flat().filter(x=>x!==''));return[b,d]};
 const line=(title,text,on,f)=>{const b=el('button',null,'opt'+(on?' on':'')),t=el('span');t.append(el('b',title),el('small',text));b.append(t,el('i'));b.setAttribute('aria-pressed',!!on);b.onclick=f;return b};
+const TEAMS=['🟡 Gold','⚪ Weiß','🔴 Rot','🔵 Blau'];
 function lead(s){
  const pick=(what,list,now,name)=>row(...list.map(n=>btn(name(n),()=>act(what,n),n===now?'on':'')));
  const flip=(what,on)=>()=>act(what,on?'0':'1');
  const people=s.people.map(([n,a,t,off,own])=>{const r=el('div',null,'man'+(off?' off':''));r.append(el('span',a+' '+n+(own?' 👑':'')));
-  if(s.teams)r.append(btn(t==='1'?'Weiß':'Gold',()=>act('team',n)));if(!own)r.append(btn('👑',()=>act('lead',n)),btn('✕',()=>act('remove',n)));return r});
- const levels=['Gemischt','Leicht','Mittel','Schwer'],tones=['Brav','Frech','Gnadenlos','Aus'],again=m.classList.contains('top'),y=scrollY;
+  if(s.teams)r.append(btn(TEAMS[t],()=>act('team',n)));if(!own)r.append(btn('👑',()=>act('lead',n)),btn('✕',()=>act('remove',n)));return r});
+ const levels=['Gemischt','Leicht','Mittel','Schwer'],tones=['Brav','Frech','Gnadenlos','Vernichtend','Aus'],again=m.classList.contains('top'),y=scrollY;
  show(el('h1','Du bist Spielleiter 👑'),btn("Los geht's!",()=>act('start'),'main'),
-  ...topic('people','Mitspieler',s.people.length+' dabei',...people,el('p','Mit 👑 gibst du die Leitung weiter.'),line('🧛 Alucard spielt mit','Allein ist er immer dabei.',s.bot,flip('bot',s.bot)),line('Zwei Teams','Es zählt der Schnitt der Punkte.',s.teams,flip('teams',s.teams))),
+  ...topic('people','Mitspieler',s.people.length+' dabei',...people,el('p','Mit 👑 gibst du die Leitung weiter.'),line('🧛 Alucard spielt mit','Allein ist er immer dabei.',s.bot,flip('bot',s.bot)),el('h3','Teams'),pick('teams',[0,2,3,4],s.teams,n=>n?n+' Teams':'Jeder für sich'),s.teams?btn('🎲 Neu mischen',()=>act('mix')):'',s.teams?el('p','Es zählt der Schnitt der Punkte, also ist jede Größe fair.'):''),
   ...topic('length','Runde',s.minutes?s.minutes+' Minuten':s.roundsSet?s.roundsSet+' Fragen':'Nur Finale',el('h3','Wie viele Fragen?'),pick('rounds',[5,10,15,20,0],s.minutes?-1:s.roundsSet,n=>n||'Nur Finale'),el('h3','Oder nach Zeit, mit Bestenliste'),pick('minutes',[10,20,45],s.minutes,n=>n+' Minuten'),el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,n=>n+' s')),
   ...topic('kinds','Spielarten',[s.forms,s.surprises,s.estimates,s.bombs].filter(Boolean).length+' an',line('🧩 Zuordnen und Sortieren','Ohne Zeitdruck.',s.forms,flip('forms',s.forms)),line('🎲 Sonderrunden','Punkteklau, Bombe, Rennen, „Wer von euch?“ und mehr. Wann, weiß keiner.',s.surprises,flip('surprises',s.surprises)),line('🔢 Viele Schätzfragen','Jede fünfte Frage ist eine Zahl.',s.estimates,flip('estimates',s.estimates)),line('💣 Oft Bombe','Alle drei Fragen.',s.bombs,flip('bomb',s.bombs)),el('p','Ein Finale kommt immer, und jedes Mal ein anderes.')),
   ...topic('topics','Fragen',levels[s.level],el('h3','Schwierigkeit'),row(...levels.map((n,i)=>btn(n,()=>act('level',i),i===s.level?'on':''))),el('h3','Kategorien'),row(btn('Alle',()=>act('category'),s.chosen.length?'':'on'),...s.categories.map(c=>btn(c,()=>act('category',c),s.chosen.includes(c)?'on':'')))),
-  ...topic('host','Showmaster',tones[s.tone],row(...tones.map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),el('p','Gnadenlos ist wirklich gnadenlos.')),
+  ...topic('host','Showmaster',tones[s.tone],row(...tones.map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),el('p','Vernichtend heißt: Wer falsch liegt, bekommt es persönlich aufs Handy.')),
   ...topic('rules','So geht’s','',rules(s)),
   btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
 // An answer goes out again until the game has it.
@@ -60,7 +61,7 @@ function finale(s){
  const n=x=>(x<0?'−':'+')+Math.abs(x),end=()=>duo(hold(),s.leader?stop():''),mine=++hunt;
  if(s.stage==='INTRO')return say1(el('p',s.final?'Das Finale':'Zwischendurch'),el('h1',s.finaleTitle,'gold pop'),rules(s));
  if(s.stage==='DONE')return say1(el('div',s.gain>0?'💰':s.gain<0?'🦇':'🤷','big pop'),el('h1',s.gain?n(s.gain)+' Punkte im Finale':'Außer Spesen nichts gewesen'),s.table?score(s.table):'',el('p','Gleich kommt die Siegerehrung.','tip'));
- if(s.stage==='SHOW'){if(navigator.vibrate)navigator.vibrate(s.mark<0?[200,60,300]:40);return say1(s.box?el('h1',s.box,'gold pop'):el('div',s.mark>0?'🎉':s.show==='HIGHER'&&!s.alive?'👋':s.show==='HIDE'?(s.alive?'🕯️':'👻'):s.mark<0?'😬':'🤷','big pop'),s.mark?el('h1',n(s.mark)+' Punkte'):'',el('p',s.found,'tip'),s.show==='HIDE'?el('p',s.alive?'Deine Kerzen: '+'🕯️'.repeat(s.candles):'Du bist ein Geist.','gold'):'')}
+ if(s.stage==='SHOW'){if(navigator.vibrate)navigator.vibrate(s.mark<0?[200,60,300]:40);return say1(s.box?el('h1',s.box,'gold pop'):el('div',s.mark>0?'🎉':(s.show==='HIGHER'||s.show==='LAST')&&!s.alive?'👋':s.show==='HIDE'?(s.alive?'🕯️':'👻'):s.mark<0?'😬':'🤷','big pop'),s.mark?el('h1',n(s.mark)+' Punkte'):'',el('p',s.found,'tip'),s.show==='HIDE'?el('p',s.alive?'Deine Kerzen: '+'🕯️'.repeat(s.candles):'Du bist ein Geist.','gold'):'')}
  if(s.show==='BATS'){
   let at=0,done=false;const pad=el('button','Warte …','pad');
   const tap=()=>{if(done)return;const t=at?Math.round(performance.now()-at):-1;if(t>2000)return;done=true;pad.className='pad '+(t<0?'bad':'ok');pad.textContent=t<0?'Zu früh!':t+' ms';if(navigator.vibrate)navigator.vibrate(30);sure('show',{step:s.turn,value:t})};
@@ -69,10 +70,11 @@ function finale(s){
   show(el('p','Nur bei der Fledermaus tippen!','gold'),pad,end());return}
  if(s.pick!==-9)return show(el('div','🤫','big pop'),el('h1','Ist notiert'),el('p','Verrat es niemandem! Die anderen überlegen noch.','tip'),end());
  if(s.show==='HIGHER'&&!s.alive)return show(el('div','🍿','big'),el('h1','Du bist raus'),el('p','Schau zu, wie die anderen auch noch danebenliegen.','tip'),end());
- let done=false;const g=el('div',null,s.show==='BOXES'?'g boxes':s.show==='BET'&&s.stage==='PLAY'?'g':'throw');
+ let done=false;const g=el('div',null,s.show==='BOXES'?'g boxes':s.show==='BET'&&s.stage==='PLAY'||s.show==='LAST'?'g':'throw');
  s.buttons.forEach((t,k)=>g.append(btn(t,()=>{if(done)return;done=true;[...g.children].forEach((x,i)=>x.classList.add(i===k?'pick':'dim'));sure('show',{step:s.turn,value:k})},'c'+k%4)));
  if(s.show==='HIDE')show(el('p',s.alive?'🕯️'.repeat(s.candles):'👻'),el('h1',s.alive?'Wo versteckst du dich?':'Du bist ein Geist. Wohin schickst du Alucard?'),g,end());
  else if(s.show==='HIGHER')show(el('p',s.category),el('p',s.question,'q'),g,end());
+ else if(s.show==='LAST')show(el('p',s.alive?'🪦 Falsch heißt raus!':'👻 Du bist raus. Rate mit und hol dir Punkte!','gold'),el('p',s.question,'q'),g,end());
  else if(s.show==='BOXES')show(el('div','🎁','big pop'),el('h1','Welche Kiste nimmst du?'),g,end());
  else if(s.stage==='BET')show(el('p','Frage '+s.turn+' von 3'),el('h1',s.category,'gold pop'),el('p','Wie viel setzt du?','tip'),g,end());
  else show(el('p','Dein Einsatz: '+s.bet,'gold'),el('p',s.question,'q'),g,end())}
@@ -128,7 +130,7 @@ function draw(s){
  if(s.phase==='LOBBY'||s.phase==='END')pend=null;
  if(s.phase==='QUESTION'&&!s.paused&&s.choice<0&&pend&&pend.round===s.round)send();
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
- who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Gold'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
+ who.textContent=s.avatar+' '+s.name+(s.teams?' · '+s.teamName:'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
  endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION'&&!s.relaxed||s.stage==='RUN'&&s.phase==='SPRINT'||s.stage==='CHOOSE'||s.stage==='BET'||s.stage==='PLAY'&&s.show!=='BATS';bar.style.visibility=hot?'visible':'hidden';
  if(s.paused){hot=false;bar.style.visibility='hidden'}
  const key=s.phase+s.round+[s.stage,s.turn,s.room,s.deeper,s.pick]+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.minutes,s.estimates,s.bombs,s.forms,s.surprises,s.bot,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
@@ -147,10 +149,10 @@ function draw(s){
  else if(s.phase==='REVEAL'&&s.form){const ok=s.choice===0,l=el('div',null,'rules');l.append(el('h3',s.form==='OUT'?'Das gehörte nicht dazu':'So stimmt es'),...s.solved.map(t=>el('p',t)));if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);
   show(el('div',ok?'🎉':s.gained?'👍':'😬','big pop'),el('h1',s.choice<0?'Nicht fertig geworden':ok?'Alles richtig! +'+s.gained:s.gained?'Teilweise richtig: +'+s.gained:'Leider nichts'),l,s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Weiter',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else if(s.phase==='REVEAL'&&s.kind==='POLL'){const ok=s.gained>0;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);show(el('div',ok?'🙌':'🤷','big pop'),el('h1',ok?'Mit der Mehrheit! +'+s.gained:s.choice<0?'Enthalten':'Ganz allein mit der Meinung'),el('p','Die meisten sagen: '+s.choices[s.right],'tip'),s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next),...(s.leader?[btn('Weiter',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
- else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':s.choice===9?'🐔':'😬'),'big pop'),el('h1',s.estimate&&s.choice>=0?(ok?'Am nächsten dran! +':'Geschätzt: +')+s.gained:ok?(s.gained?'Richtig! +'+s.gained:'Richtig, aber nicht als Erster'):s.choice<0?'Zu langsam':s.choice===9?'Gekniffen':'Leider falsch'+(s.gained<0?' −'+-s.gained:'')),
-  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):ok?'Du bist auf Platz '+s.rank+'.':(s.kind==='ODD'?'Das war das Bild: ':'Richtig war: ')+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
+ else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':s.choice===9?'🐔':'😬'),'big pop'),el('h1',s.estimate&&s.choice>=0?(ok?'Am nächsten dran! +':'Geschätzt: +')+s.gained:s.kind==='DUEL'&&s.right<0?'Keiner von beiden!':ok?(s.gained>0?'Richtig! +'+s.gained:s.gained<0?'Richtig, aber zu langsam! −'+-s.gained:'Richtig, aber nicht als Erster'):s.choice<0?'Zu langsam':s.choice===9?'Gekniffen':(s.kind==='TRAP'&&s.gained<0?'Mitten in die Falle!':'Leider falsch')+(s.gained<0?' −'+-s.gained:'')),
+  s.remark&&!ok?el('p',s.remark,'insult pop'):'',ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):ok?'Du bist auf Platz '+s.rank+'.':s.right<0?'Das Duell geht an niemanden.':(s.kind==='ODD'?'Das war das Bild: ':'Richtig war: ')+s.choices[s.right]),s.remark&&ok?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),s.table?score(s.table):'',...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}""",
-        style = """.throw{display:grid;gap:12px}.throw button{font-size:23px;padding:20px 14px;overflow-wrap:anywhere}.deeper{background:#5a1a1a;font-size:19px;padding:17px}
+        style = """.insult{background:#b3202c;color:#fff;font-weight:900;font-size:33px;line-height:1.15;border-radius:24px;padding:26px 20px;text-wrap:balance;overflow-wrap:anywhere;box-shadow:0 10px 40px #b3202c88}.throw{display:grid;gap:12px}.throw button{font-size:23px;padding:20px 14px;overflow-wrap:anywhere}.deeper{background:#5a1a1a;font-size:19px;padding:17px}
 .topic{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#17140ecc;border:1px solid #ffffff14;padding:18px;font-size:19px;text-align:left}.topic small{color:#ffc857;font-size:15px;font-weight:600}.topic.on{border-color:#ffc857}
 .inside{display:flex;flex-direction:column;gap:14px;padding:6px 4px 18px}.opt{display:flex;align-items:center;gap:14px;background:#2a251b;padding:15px 16px;text-align:left}.opt span{flex:1;display:flex;flex-direction:column;gap:3px}.opt small{color:#b5ad9c;font-size:14px;font-weight:500}
 .opt i{width:50px;height:30px;border-radius:99px;background:#4a4232;position:relative;flex:none;transition:background .2s}.opt i::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#f7f4ec;transition:left .2s}.opt.on i{background:#ffc857}.opt.on i::after{left:24px}

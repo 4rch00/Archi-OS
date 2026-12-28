@@ -581,6 +581,20 @@ class QuizTest {
     }
 
     @Test
+    fun upToFourTeamsAsBigAsEachOther() {
+        val game = game()
+        val ids = (1..8).map { game.join("P$it")!! }
+        game.change(QuizSettings(teams = true, teamCount = 4))
+        assertEquals(listOf(2, 2, 2, 2), (0..3).map { t -> game.view.players.count { it.team == t } })
+        game.mixTeams()
+        assertEquals(listOf(2, 2, 2, 2), (0..3).map { t -> game.view.players.count { it.team == t } })
+        repeat(4) { game.changeTeam(ids[0]) }
+        assertEquals(listOf(2, 2, 2, 2), (0..3).map { t -> game.view.players.count { it.team == t } })
+        game.change(game.view.settings.copy(teamCount = 2))
+        assertTrue(game.view.players.all { it.team < 2 })
+    }
+
+    @Test
     fun theFastestRightAnswerStealsFromSomebody() {
         var thefts = 0
         for (seed in 1..60) {
@@ -590,7 +604,7 @@ class QuizTest {
             game.start()
             while (game.view.phase != QuizPhase.END) {
                 val view = game.view
-                if (view.phase == QuizPhase.QUESTION && view.estimate == null && view.special != QuizSpecial.POLL) {
+                if (view.phase == QuizPhase.QUESTION && view.estimate == null && view.special != QuizSpecial.POLL && view.special != QuizSpecial.DUEL) {
                     time += 100
                     ids.reversed().forEach { game.answer(it, view.round, game.rightNow()); time += 100 }
                 } else if (view.phase == QuizPhase.STEAL && view.theft!!.victim == null) {
@@ -617,7 +631,7 @@ class QuizTest {
             game.start()
             while (game.view.phase != QuizPhase.END) {
                 if (game.view.phase == QuizPhase.QUESTION && game.view.special == kind) return game to ids
-                if (game.view.phase == QuizPhase.QUESTION && game.view.estimate == null && game.view.special != QuizSpecial.POLL) ids.forEach { game.answer(it, game.view.round, game.rightNow()) }
+                if (game.view.phase == QuizPhase.QUESTION && game.view.estimate == null && game.view.special != QuizSpecial.POLL && game.view.special != QuizSpecial.DUEL) ids.forEach { game.answer(it, game.view.round, game.rightNow()) }
                 else game.next()
             }
         }
@@ -771,7 +785,7 @@ class QuizTest {
                 if ((v.phase == QuizPhase.BOMB || v.phase == QuizPhase.SPRINT) && kinds.lastOrNull() != v.phase.name) kinds += v.phase.name
                 game.next()
             }
-            val special = kinds.filter { it != "plain" && it != "STEAL" }
+            val special = kinds.filter { it != "plain" && it != "STEAL" && it != "POT" }
             assertEquals(special.size, special.toSet().size, kinds.toString())
             assertEquals("plain", kinds.first())
             kinds.filter { it != "plain" }.toSet().size

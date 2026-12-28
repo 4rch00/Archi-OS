@@ -133,7 +133,6 @@ internal class ServerMatcher(
 
     private fun indexedAt(connection: ServerConnection, library: ServerLibrary): Long =
         synchronized(lock) { indexes["${connection.id}:${library.id}"]?.startedAtMs } ?: Long.MAX_VALUE
-    }
 
     private suspend fun lookupItemIds(
         connection: ServerConnection,
