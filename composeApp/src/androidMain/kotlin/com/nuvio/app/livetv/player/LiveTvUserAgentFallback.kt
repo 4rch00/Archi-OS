@@ -192,6 +192,13 @@ internal fun liveTvHttpFactory(
         ?: LiveTvRepository.DEFAULT_UA
     val requestHeaders = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
 
+    // With a login on board: this one keeps it to itself when the server sends us on to another one.
+    if (requestHeaders.keys.any { it.equals("Authorization", ignoreCase = true) }) {
+        return androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(loginClient)
+            .setUserAgent(userAgent)
+            .setDefaultRequestProperties(requestHeaders)
+    }
+
     fun build(agent: String): DefaultHttpDataSource.Factory = DefaultHttpDataSource.Factory()
         .setUserAgent(agent)
         .setDefaultRequestProperties(requestHeaders)
@@ -208,4 +215,11 @@ internal fun liveTvHttpFactory(
         build(LiveTvUserAgentFallback.FALLBACK_USER_AGENT),
         userAgent,
     )
+}
+
+private val loginClient by lazy {
+    okhttp3.OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
 }
