@@ -77,10 +77,12 @@ enum class ClockStyle(val key: String, internal val label: StringResource?, inte
     RING("ring", Res.string.clock_ring, 50.dp),
     LED("led", null, 30.dp, "Digital"),
     NEON("neon", null, 30.dp, "Neon"),
-    BLOOD("blood", null, 60.dp, "Blood moon"),
+    BLOOD("blood", null, 52.dp, "Blood moon"),
     FANGS("fangs", null, 52.dp, "Vampire teeth"),
     MAGIC("magic", null, 56.dp, "Magic circle"),
-    SAND("sand", null, 62.dp, "Hourglass"),
+    SAND("sand", null, 60.dp, "Hourglass"),
+    PILOT("pilot", null, 58.dp, "Cockpit"),
+    PLANET("planet", null, 52.dp, "Planet"),
     FILM("film", null, 52.dp, "Movie"),
     SERIES("series", null, 52.dp, "Series"),
     SPORT("sport", null, 52.dp, "Sports"),
@@ -238,15 +240,17 @@ private fun ClockFace(style: ClockStyle, now: Now) {
         }
         ClockStyle.LED -> LedClock(now.hour, now.minute, androidx.compose.ui.graphics.Color(0xFFFF3B30))
         ClockStyle.NEON -> LedClock(now.hour, now.minute, androidx.compose.ui.graphics.Color(0xFF3DF5E4))
-        ClockStyle.BLOOD -> BloodClock(now.hour, now.minute)
-        ClockStyle.FANGS -> FangsClock(now.hour, now.minute)
-        ClockStyle.FILM -> PictureClock.FILM.Face(now.hour, now.minute)
-        ClockStyle.SERIES -> PictureClock.SERIES.Face(now.hour, now.minute)
-        ClockStyle.SPORT -> PictureClock.SPORT.Face(now.hour, now.minute)
-        ClockStyle.COMIC -> PictureClock.COMIC.Face(now.hour, now.minute)
-        ClockStyle.ANIME -> PictureClock.ANIME.Face(now.hour, now.minute)
+        ClockStyle.BLOOD -> PictureClock.BLOOD.Face(now.time)
+        ClockStyle.FANGS -> PictureClock.FANGS.Face(now.time)
+        ClockStyle.FILM -> PictureClock.FILM.Face(now.time)
+        ClockStyle.SERIES -> PictureClock.SERIES.Face(now.time)
+        ClockStyle.SPORT -> PictureClock.SPORT.Face(now.time)
+        ClockStyle.COMIC -> PictureClock.COMIC.Face(now.time)
+        ClockStyle.ANIME -> PictureClock.ANIME.Face(now.time)
+        ClockStyle.PLANET -> PictureClock.PLANET.Face(now.time)
+        ClockStyle.PILOT -> PilotClock(now.time, now.minute)
         ClockStyle.MAGIC -> MagicClock(now.hour, now.minute)
-        ClockStyle.SAND -> SandClock(now.hour, now.minute, colors.textPrimary)
+        ClockStyle.SAND -> SandClock(now.time, now.minute, colors.textPrimary)
         ClockStyle.HANDS -> Canvas(Modifier.size(42.dp)) {
             val radius = size.minDimension / 2
             drawCircle(colors.surfaceElevated)

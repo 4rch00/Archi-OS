@@ -21,8 +21,7 @@ import kotlin.math.sin
 
 // The drawn clocks. They stand still between two minutes, so they cost nothing.
 
-private val Blood = Color(0xFFC1121F)
-private val DarkBlood = Color(0xFF5A0A12)
+private val Beam = Color(0xFF59D8FF)
 private val Glow = Color(0xFF9D7BFF)
 private val Gold = Color(0xFFE9C46A)
 private val Night = Color(0xFF0B0B0F)
@@ -30,7 +29,7 @@ private val Night = Color(0xFF0B0B0F)
 /** Which of the seven bars are lit: top, upper right, lower right, bottom, lower left, upper left, middle. */
 private val Bars = intArrayOf(0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110, 0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111)
 
-internal fun DrawScope.led(digit: Int, at: Offset, w: Float, h: Float, line: Float, on: Color, off: Color) {
+private fun DrawScope.led(digit: Int, at: Offset, w: Float, h: Float, line: Float, on: Color, off: Color) {
     val gap = line * 0.62f
     val m = h / 2
     val ends = listOf(
@@ -56,73 +55,6 @@ internal fun LedClock(hour: Int, minute: Int, on: Color) = Canvas(Modifier.size(
         led(digit, Offset(x.dp.toPx(), top), w, h, line, on, on.copy(alpha = 0.09f))
     }
     for (y in listOf(0.3f, 0.7f)) drawCircle(on, 1.2f.dp.toPx(), Offset(size.width / 2, top + h * y))
-}
-
-/** Digits that bleed, over a red moon. */
-@Composable
-internal fun BloodClock(hour: Int, minute: Int) = Canvas(Modifier.size(54.dp, 58.dp)) {
-    val moon = Offset(size.width / 2, 24.dp.toPx())
-    drawCircle(Brush.radialGradient(listOf(DarkBlood, Color.Transparent), moon, 28.dp.toPx()), 28.dp.toPx(), moon)
-    drawCircle(DarkBlood, 19.dp.toPx(), moon)
-    drawCircle(Color(0x33000000), 4.dp.toPx(), moon + Offset(-8.dp.toPx(), -9.dp.toPx()))
-    drawCircle(Color(0x33000000), 2.5f.dp.toPx(), moon + Offset(9.dp.toPx(), -11.dp.toPx()))
-    val h = 17.dp.toPx()
-    val top = moon.y - h / 2 + 2.dp.toPx()
-    val pale = Color(0xFFF4E9E9)
-    listOf(hour / 10 to 5f, hour % 10 to 16f, minute / 10 to 31f, minute % 10 to 42f).forEachIndexed { i, (digit, x) ->
-        led(digit, Offset(x.dp.toPx(), top), 7.dp.toPx(), h, 2.6f.dp.toPx(), pale, Color.Transparent)
-        // Every minute the drops hang a little differently.
-        val drop = (6 + (minute * 7 + i * 5) % 13).dp.toPx()
-        val from = Offset((x + if (i % 2 == 0) 7f else 1.5f).dp.toPx(), top + h)
-        drawLine(Blood, from, from + Offset(0f, drop), 2.2f.dp.toPx(), StrokeCap.Round)
-        drawCircle(Blood, 2.1f.dp.toPx(), from + Offset(0f, drop))
-    }
-    for (y in listOf(0.3f, 0.7f)) drawCircle(pale, 1.4f.dp.toPx(), Offset(size.width / 2, top + h * y))
-    bat(Offset(11.dp.toPx(), 6.dp.toPx()), 6.dp.toPx())
-    bat(Offset(45.dp.toPx(), 9.dp.toPx()), 4.5f.dp.toPx())
-}
-
-private fun DrawScope.bat(at: Offset, half: Float) = drawPath(
-    Path().apply {
-        moveTo(at.x, at.y + half * 0.5f)
-        quadraticTo(at.x - half * 0.4f, at.y + half * 0.05f, at.x - half, at.y + half * 0.35f)
-        quadraticTo(at.x - half * 0.8f, at.y - half * 0.4f, at.x - half * 0.2f, at.y - half * 0.15f)
-        lineTo(at.x - half * 0.14f, at.y - half * 0.42f)
-        lineTo(at.x, at.y - half * 0.22f)
-        lineTo(at.x + half * 0.14f, at.y - half * 0.42f)
-        lineTo(at.x + half * 0.2f, at.y - half * 0.15f)
-        quadraticTo(at.x + half * 0.8f, at.y - half * 0.4f, at.x + half, at.y + half * 0.35f)
-        quadraticTo(at.x + half * 0.4f, at.y + half * 0.05f, at.x, at.y + half * 0.5f)
-        close()
-    },
-    Color(0xFF8D8D96),
-)
-
-/** The time between a vampire's teeth. */
-@Composable
-internal fun FangsClock(hour: Int, minute: Int) = Canvas(Modifier.size(56.dp, 50.dp)) {
-    fun x(v: Float) = v.dp.toPx()
-    val mouth = Path().apply {
-        moveTo(x(3f), x(17f)); cubicTo(x(10f), x(6f), x(22f), x(4f), x(28f), x(9f)); cubicTo(x(34f), x(4f), x(46f), x(6f), x(53f), x(17f))
-        cubicTo(x(50f), x(40f), x(40f), x(47f), x(28f), x(47f)); cubicTo(x(16f), x(47f), x(6f), x(40f), x(3f), x(17f)); close()
-    }
-    drawPath(mouth, Color(0xFF16060A))
-    clipTo(mouth) {
-        for (i in 0 until 6) drawRoundRect(Color(0xFFE9E4DC), Offset(x(10.4f + i * 6f), x(5f)), Size(x(5.3f), x(12f)), CornerRadius(x(2f)))
-        for (left in listOf(12f, 36f)) drawPath(
-            Path().apply { moveTo(x(left), x(9f)); lineTo(x(left + 8f), x(9f)); quadraticTo(x(left + 7.4f), x(20f), x(left + 4f), x(27f)); quadraticTo(x(left + 0.6f), x(20f), x(left), x(9f)); close() },
-            Color.White,
-        )
-    }
-    drawPath(mouth, Blood, style = Stroke(x(3f)))
-    // One drop, a little further down every minute.
-    val drop = 29f + minute % 10 * 0.6f
-    drawLine(Blood, Offset(x(40f), x(26f)), Offset(x(40f), x(drop)), x(1.4f), StrokeCap.Round)
-    drawCircle(Blood, x(1.5f), Offset(x(40f), x(drop)))
-    listOf(hour / 10 to 14.5f, hour % 10 to 21.5f, minute / 10 to 31.5f, minute % 10 to 38.5f).forEach { (digit, at) ->
-        led(digit, Offset(x(at), x(31.5f)), x(4f), x(9f), x(1.5f), Color.White, Color.Transparent)
-    }
-    for (y in listOf(0.3f, 0.7f)) drawCircle(Color.White, x(0.8f), Offset(x(28.5f), x(31.5f + 9f * y)))
 }
 
 /** A magic circle: the long hand is a beam, the short one a star. */
@@ -172,9 +104,31 @@ private fun DrawScope.star(at: Offset, r: Float, color: Color) = drawPath(
     color,
 )
 
+/** The view of a pilot: the bright arc fills up over the hour. */
+@Composable
+internal fun PilotClock(time: String, minute: Int) {
+    val written = rememberTime(time, 12f, 600)
+    Canvas(Modifier.size(56.dp)) {
+        val r = size.minDimension / 2
+        fun arc(radius: Float, from: Float, by: Float, width: Float, color: Color) =
+            drawArc(color, from, by, false, Offset(center.x - radius, center.y - radius), Size(radius * 2, radius * 2), style = Stroke(width.dp.toPx(), cap = StrokeCap.Butt))
+        drawCircle(Brush.radialGradient(listOf(Beam.copy(alpha = 0.22f), Color.Transparent), center, r), r)
+        for (from in listOf(-80f, 10f, 100f, 190f)) arc(r - 1.5f.dp.toPx(), from, 70f, 1.6f, Beam.copy(alpha = 0.55f))
+        repeat(60) { mark ->
+            val on = mark <= minute
+            rotate(mark * 6f) { drawLine(if (on) Beam else Beam.copy(alpha = 0.2f), Offset(center.x, 4.5f.dp.toPx()), Offset(center.x, 7.5f.dp.toPx()), 1.dp.toPx()) }
+        }
+        rotate(minute * 6f) { drawCircle(Color.White, 1.7f.dp.toPx(), Offset(center.x, 6.dp.toPx())) }
+        for (from in listOf(-40f, 140f)) arc(r - 10.dp.toPx(), from, 80f, 1f, Beam.copy(alpha = 0.7f))
+        drawTime(written, Offset(28f, 28f), Color.White)
+    }
+}
+
 /** An hourglass for the hour that runs, with the time under it. */
 @Composable
-internal fun SandClock(hour: Int, minute: Int, text: Color) = Canvas(Modifier.size(54.dp, 60.dp)) {
+internal fun SandClock(time: String, minute: Int, text: Color) {
+    val written = rememberTime(time, 12.5f, 600)
+    Canvas(Modifier.size(54.dp, 58.dp)) {
     val x = size.width / 2
     val top = 3.dp.toPx()
     val end = 37.dp.toPx()
@@ -199,12 +153,8 @@ internal fun SandClock(hour: Int, minute: Int, text: Color) = Canvas(Modifier.si
     for (y in listOf(top, end)) drawLine(Gold, Offset(x - w - 2.dp.toPx(), y), Offset(x + w + 2.dp.toPx(), y), 2.4f.dp.toPx(), StrokeCap.Round)
     star(Offset(7.dp.toPx(), 12.dp.toPx()), 3.4f.dp.toPx(), Glow)
     star(Offset(47.dp.toPx(), 27.dp.toPx()), 2.8f.dp.toPx(), Gold)
-    val h = 9.5f.dp.toPx()
-    val down = 46.dp.toPx()
-    listOf(hour / 10 to 12f, hour % 10 to 19.5f, minute / 10 to 30f, minute % 10 to 37.5f).forEach { (digit, at) ->
-        led(digit, Offset(at.dp.toPx(), down), 4.4f.dp.toPx(), h, 1.4f.dp.toPx(), text, Color.Transparent)
+    drawTime(written, Offset(27f, 50f), text)
     }
-    for (y in listOf(0.3f, 0.7f)) drawCircle(text, 0.8f.dp.toPx(), Offset(size.width / 2, down + h * y))
 }
 
 private inline fun DrawScope.clipTo(path: Path, draw: DrawScope.() -> Unit) {
