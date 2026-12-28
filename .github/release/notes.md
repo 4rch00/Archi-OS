@@ -1,3 +1,29 @@
+## 0.4.8 Beta
+
+**Quiz & games**
+- Every game now has its own world: the background changes with the game.
+- Archi's Quiz Time has its team behind it — the showman on his throne, with Alucard watching from a huge painting.
+- All 24 players have their own drawn picture instead of an emoji, on the phone and on the big screen.
+- Up to 4 teams, wild special rounds (trap, pot, bounty, duel, last one standing), a harsher tone with big personal jabs on your phone.
+- The quiz waits at most 10 seconds for a missing phone when at least three are in; the crash when the last player left is gone.
+
+**Live TV**
+- Several logins of the same provider count as one list: if one drops or is blocked, another takes over by itself. The TV checks a live game's best channels while the highlight rests on it, so the first click opens one that works.
+- A channel that keeps freezing for five seconds (or three times in 90 seconds) makes way for the same station from elsewhere; after a few hops in a row it waits longer, since then it is the connection at home.
+- Playlists with the login written into the address (as Kodi takes them) work now, and that login never leaks into a report or on to another server.
+- On the phone, Live TV is reordered: a search that looks through all channels and shows, and clear buttons for Favorites, All, Groups and Recently watched.
+
+**Jellyfin & requests**
+- New films on Jellyfin show up after about ten minutes, and there is a clear message when every place on the server is taken.
+- A request shows how far it is and how long it still takes, under "My requests", with a note when something is ready.
+
+**Phone as remote**
+- For the TV and the PC, with a keyboard; at a text field on the TV the code comes by itself. A QR code in the TV settings leads to adding sources and arranging the start page from the phone, with help and error hints.
+
+**PC**
+- "To the TV" over HDMI, Miracast or a TV browser; starts faster, opens only once, with the settings tidied.
+- The clock can sit at the top, at the bottom or be hidden, and there are many new faces to choose from.
+
 ## 0.4.7 Beta
 
 **Jellyfin**
