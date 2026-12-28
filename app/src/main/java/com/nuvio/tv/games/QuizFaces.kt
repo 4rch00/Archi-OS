@@ -31,4 +31,18 @@ internal object QuizFaces {
     val all: List<String> = titles.keys.toList()
 
     fun title(face: String): String = titles[face].orEmpty()
+
+    /** The picture of a face, by its place in [all]; phones and screen show the same one. */
+    fun bytes(at: Int): ByteArray? = if (at !in all.indices) null else runCatching {
+        QuizFaces::class.java.getResourceAsStream("/assets/games/gesicht_$at.webp")?.use { it.readBytes() }
+    }.getOrNull()
+
+    private val pictures = java.util.concurrent.ConcurrentHashMap<Int, androidx.compose.ui.graphics.ImageBitmap>()
+
+    fun ready(face: String) = pictures[all.indexOf(face)]
+
+    fun picture(face: String): androidx.compose.ui.graphics.ImageBitmap? {
+        val at = all.indexOf(face)
+        return pictures[at] ?: bytes(at)?.let { runCatching { decodePicture(it) }.getOrNull() }?.also { pictures[at] = it }
+    }
 }

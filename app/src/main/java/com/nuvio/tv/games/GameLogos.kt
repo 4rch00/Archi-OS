@@ -75,3 +75,21 @@ internal fun Logo(logo: GameLogo, width: Int, modifier: Modifier = Modifier) {
         else -> androidx.compose.foundation.layout.Spacer(shape)
     }
 }
+
+/** The dumb picture of a player; the little sign it stands for until it is there. */
+@Composable
+internal fun FacePicture(face: String, size: Int, modifier: Modifier = Modifier) {
+    val picture by androidx.compose.runtime.produceState(QuizFaces.ready(face), face) { value = QuizFaces.ready(face) ?: withContext(Dispatchers.IO) { QuizFaces.picture(face) } }
+    androidx.compose.foundation.layout.Box(modifier.width(size.dp).aspectRatio(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        picture?.let { Image(it, contentDescription = QuizFaces.title(face), modifier = Modifier.width(size.dp).aspectRatio(1f)) } ?: ShowText(face, (size * 0.6f).toInt())
+    }
+}
+
+/** Picture and text side by side. */
+@Composable
+internal fun FaceText(face: String, text: String, size: Int, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = Light, weight: androidx.compose.ui.text.font.FontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) {
+    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        FacePicture(face, size * 2)
+        ShowText(text, size, color = color, weight = weight, lines = 1)
+    }
+}

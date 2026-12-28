@@ -438,7 +438,7 @@ internal fun PartyResult(view: PartyView, onAgain: () -> Unit, onLobby: () -> Un
         ShowText(view.ending, if (tall) 22 else 28, align = TextAlign.Center)
         view.said?.let { AlucardSays(it, if (tall) 104 else 140) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            view.ranking.forEach { seat -> ShowText("${seat.avatar} ${seat.name}  ${view.points[seat.id] ?: 0}", 22, Modifier.background(Raised, CircleShape).padding(horizontal = 20.dp, vertical = 10.dp), weight = FontWeight.SemiBold) }
+            view.ranking.forEach { seat -> FaceText(seat.avatar, "${seat.name}  ${view.points[seat.id] ?: 0}", 22, Modifier.background(Raised, CircleShape).padding(start = 8.dp, end = 20.dp, top = 6.dp, bottom = 6.dp)) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Noch ein Spiel", strong = true, large = true, start = true, onClick = onAgain)

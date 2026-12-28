@@ -105,6 +105,7 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
         val answer = when {
             path[0] != code -> null
             path.size == 1 -> Reply("text/html", page)
+            path[1] == "face" -> path.getOrNull(2)?.toIntOrNull()?.let(QuizFaces::bytes)?.let { Reply("image/webp", it) }
             path[1] == "logo" -> logo.bytes?.let { Reply("image/webp", it) }
             else -> handle(post, path[1], form(if (post) body else target.substringAfter('?', "")))
         }
@@ -118,7 +119,7 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
 
     private fun reply(client: Socket, status: Int, answer: Reply) {
         val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Not Found"}\r\nContent-Type: ${answer.type}\r\nContent-Length: ${answer.bytes.size}\r\n" +
-            "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
+            "Cache-Control: ${if (answer.type.startsWith("image/")) "private, max-age=86400" else "no-store"}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
         client.getOutputStream().apply {
             write(head.toByteArray(Charsets.US_ASCII))
             write(answer.bytes)
