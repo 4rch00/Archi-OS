@@ -112,7 +112,7 @@ object InAppLogger {
             val slashIndex = rest.indexOf('/')
             val authority = if (slashIndex >= 0) rest.take(slashIndex) else rest
             val path = if (slashIndex >= 0) rest.drop(slashIndex) else ""
-            prefix + authority.substringAfter('@') + path
+            prefix + authority.substringAfterLast('@') + path
         } else {
             withoutQuery
         }

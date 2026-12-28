@@ -13,7 +13,7 @@ data class DebugReport(
  */
 object DebugReportRedactor {
 
-    private val bearer = Regex("""(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{8,}""")
+    private val bearer = Regex("""(?i)\b((?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]{8,}""")
     private val keyValue = Regex(
         """(?i)\b(authorization|proxy-authorization|x-api-key|set-cookie|cookie|access[_-]?token|refresh[_-]?token|api[_-]?key|apikey|debrid[_-]?key|premiumize[_-]?key|torbox[_-]?key|rd[_-]?key|password|passwd|secret|token|auth)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s&,;]+)"""
     )
