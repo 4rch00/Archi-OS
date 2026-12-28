@@ -75,14 +75,14 @@ function draw(s){
   const gone=s.paused?s.missing:[],k='join'+gone+JSON.stringify(s.profiles||[]);
   if(shown!==k){shown=k;who.textContent=GAME;pts.textContent='';bar.style.visibility='hidden';join(gone,s.profiles)}return}
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
- who.textContent=s.avatar+' '+s.name;pts.textContent=s.phase==='LOBBY'?'':s.points+(s.points===1?' Punkt':' Punkte');
+ named(who,s.avatar,s.name);pts.textContent=s.phase==='LOBBY'?'':s.points+(s.points===1?' Punkt':' Punkte');
  const clock=s.phase==='PLAY'&&!s.paused&&s.total>0;endAt=performance.now()+s.left;total=s.total||1;hot=clock;bar.style.visibility=clock?'visible':'hidden';
  const {left:l,moves,v,total:tt,...rest}=s,key=JSON.stringify(rest);if(key===shown)return;const same=shown[0]==='{';shown=key;
  if(s.paused){turnOn=false;const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
   el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
- else if(s.phase==='LOBBY')show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p',s.needed?need(s.needed):'Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
+ else if(s.phase==='LOBBY')show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p',s.needed?need(s.needed):'Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
  else if(s.phase==='PLAY'){
   // Whoever is drawing keeps the pencil, whatever happens around it.
   const pen=(s.hand||[]).find(b=>b[0]==='drawing'&&!b[2]);if(pen&&same&&mineR===pen[1]&&m.querySelector('.draw'))return;
@@ -91,7 +91,7 @@ function draw(s){
   const own=(s.hand||[]).map(b=>b[0]),stage=(s.stage||[]).filter(b=>!own.includes(b[0])||b[0]==='line');
   show(...(s.watching?[el('p','Du schaust zu und bist beim nächsten Spiel dabei.','tip')]:(s.hand||[]).flatMap(part)),...(stage.length?[el('h3','Am Tisch'),...stage.flatMap(part)]:[]),s.said?el('div','🧛 '+s.said,'say'):'',duo(hold(),s.leader?stop():quit()));m.className='top';
   if(fi>=0){const i=m.querySelectorAll('input')[fi];if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}if(same)scrollTo(0,y)}
- else{texts={};show(el('div',s.won?'🏆':s.avatar,'big pop'),el('h1',s.won?'Du hast gewonnen!':'Das war’s!'),el('p',s.ending),s.table.length?score(s.table):'',s.said?el('div','🧛 '+s.said,'say'):'',
+ else{texts={};show(pic(s.won?'🏆':s.avatar,'big pop'),el('h1',s.won?'Du hast gewonnen!':'Das war’s!'),el('p',s.ending),s.table.length?score(s.table):'',s.said?el('div','🧛 '+s.said,'say'):'',
    ...(s.leader?[btn('Noch ein Spiel',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch ein Spiel.')]))}}""",
     )
 }

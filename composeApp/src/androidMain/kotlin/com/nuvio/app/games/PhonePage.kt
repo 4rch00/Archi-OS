@@ -28,7 +28,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 .main{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05;font-size:19px;padding:17px}
 .duo{display:flex;justify-content:center;gap:10px}
 .tip{color:#f4f4f6;font-weight:600}.say{background:#f7f3e8;color:#241a05;font-weight:700;font-size:19px;border-radius:18px;padding:14px 18px;text-wrap:balance}.rules{background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.rules h3{margin:0 0 6px}.rules p{margin:6px 0;font-size:15px}
-.faces{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.faces button{background:#2a251b;font-size:25px;padding:9px 0;border-radius:13px}.faces button.on{background:#ffc857}.faces button:disabled{opacity:.2}.bomb{background:#5a1a1a;color:#ffe3e3;border-radius:14px;padding:11px 14px;font-weight:700;font-size:16px}
+.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.faces button{background:none;padding:4px;border-radius:50%;line-height:0}.faces button img{width:100%;height:auto;aspect-ratio:1}.faces button.on{background:#ffc857}.face{display:inline-block;width:1.7em;height:1.7em;vertical-align:middle}.big.face{display:block;width:150px;height:150px;margin:0 auto}.faces button:disabled{opacity:.2}.bomb{background:#5a1a1a;color:#ffe3e3;border-radius:14px;padding:11px 14px;font-weight:700;font-size:16px}
 .q{color:#f5f5f7;font-size:22px;font-weight:700;line-height:1.3;text-wrap:balance;margin:0;overflow-wrap:anywhere}.score{display:flex;flex-direction:column;gap:5px}.score div{display:flex;gap:8px;background:#ffffff0d;border-radius:11px;padding:8px 13px;font-weight:600;text-align:left}.score div span{flex:1;overflow-wrap:anywhere}.score .me{background:#ffc857;color:#241a05}.score small{color:#5fd79a;font-size:14px}.score .me small{color:#1d6b3f}
 .logo{display:block;width:min(100%,320px);aspect-ratio:12/7;margin:0 auto}
 .link{background:none;color:#ffc857;font-size:16px}
@@ -54,13 +54,17 @@ const enter=(n,more)=>post('join',{name:n,key:id,avatar,...more}).then(r=>{if(!r
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 // The game's logo; if it does not arrive, its name does the job.
 const logo=()=>{const i=el('img',null,'logo pop');i.alt=GAME;i.src=base+'/logo';i.onerror=()=>i.replaceWith(el('div',ICON,'big'),el('h1',GAME,'gold'));return i};
+// Everybody's dumb picture instead of the little sign.
+const FACE='${QuizFaces.all.joinToString(" ")}'.split(' ');
+const pic=(a,c)=>{const n=FACE.indexOf(a);if(n<0)return el('div',a,c);const i=el('img',null,(c?c+' ':'')+'face');i.alt='';i.src=base+'/face/'+n;i.onerror=()=>i.replaceWith(el('div',a,c));return i};
+const named=(e,a,t)=>e.replaceChildren(pic(a),' '+t);
 const show=(...n)=>{m.className='';m.replaceChildren(...n)};
 // No request may hang: after two and a half seconds without an answer the next one goes out.
 const ask1=(u,o)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);return fetch(base+'/'+u,{...o,signal:c.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).finally(()=>clearTimeout(t))};
 const post=(p,d)=>ask1(p,{method:'POST',body:new URLSearchParams(d)});
 function picker(){
  const box=el('div',null,'faces'),say=el('p','');const mark=()=>{say.textContent=(faces.find(f=>f[0]===avatar)||[])[1]||'Such dir ein Gesicht aus.';[...box.children].forEach((b,i)=>b.classList.toggle('on',faces[i][0]===avatar))};
- faces.forEach(([f,t,taken])=>{const b=btn(f,()=>{avatar=f;save('avatar',f);mark()});b.disabled=!!taken;b.setAttribute('aria-label',t);box.append(b)});mark();return faces.length?[box,say]:[]}
+ faces.forEach(([f,t,taken])=>{const b=btn('',()=>{avatar=f;save('avatar',f);mark()});b.append(pic(f));b.disabled=!!taken;b.setAttribute('aria-label',t);box.append(b)});mark();return faces.length?[box,say]:[]}
 function join(gone,profiles){
  const back=editing,typed=m.querySelector('input')?.value;
  const i=el('input');i.maxLength=14;i.value=typed||name;i.placeholder='Dein Name';i.autocomplete='off';

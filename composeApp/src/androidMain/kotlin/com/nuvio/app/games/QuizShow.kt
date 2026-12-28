@@ -619,7 +619,7 @@ internal fun Modifier.popIn(key: Any, index: Int = 0): Modifier {
 @Composable
 internal fun Avatar(player: QuizPlayer, size: Int, ring: Color = Gold.copy(alpha = 0.6f)) {
     Box(Modifier.size(size.dp).background(Raised, CircleShape).border(2.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
-        ShowText(player.avatar, (size * 0.5f).toInt(), align = TextAlign.Center)
+        FacePicture(player.avatar, size)
     }
 }
 
@@ -1221,7 +1221,7 @@ private fun Guesses(view: QuizView, estimate: QuizEstimate, revealed: Boolean, s
                 Modifier.popIn("g${view.round}", place + 4).background(if (place == 0) GoldBrush else SolidColor(Raised), CircleShape).padding(horizontal = 18.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ShowText("${player.avatar} ${player.name}", 21, color = if (place == 0) Ink else Light, weight = FontWeight.SemiBold)
+                FaceText(player.avatar, player.name, 21, color = if (place == 0) Ink else Light)
                 ShowText(estimate.written(player.guess!!), 21, color = if (place == 0) Ink else Gold, weight = FontWeight.Bold)
             }
         }
@@ -1249,7 +1249,11 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
             // Who chose this one.
             if (revealed) {
                 val chosen = view.players.filter { it.choice == index }
-                if (chosen.isNotEmpty()) ShowText((if (view.special == QuizSpecial.POLL) "${chosen.size} × " else "") + chosen.take(9).joinToString(" ") { it.avatar } + if (chosen.size > 9) "  +${chosen.size - 9}" else "", 25, color = Color.White, lines = 1)
+                if (chosen.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (view.special == QuizSpecial.POLL) ShowText("${chosen.size} ×", 25, color = Color.White, lines = 1)
+                    chosen.take(8).forEach { FacePicture(it.avatar, 42) }
+                    if (chosen.size > 8) ShowText("+${chosen.size - 8}", 25, color = Color.White, lines = 1)
+                }
             }
         }
     }
@@ -1381,7 +1385,9 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
         if (best.isNotEmpty() && tall) Board(best.take(5), fresh, view.settings.minutes, Modifier.fillMaxWidth())
         if (said != null && (tall || best.isNotEmpty())) HostSays(said, 170)
         if (ranking.size > 3) {
-            ShowText(ranking.drop(3).mapIndexed { i, p -> "${i + 4}. ${p.avatar} ${p.name}  ${p.score}" }.joinToString("      "), 21, color = Soft, align = TextAlign.Center)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ranking.drop(3).forEachIndexed { i, p -> FaceText(p.avatar, "${i + 4}. ${p.name}  ${p.score}", 21, color = Soft) }
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Noch eine Runde", strong = true, large = true, start = true, onClick = onAgain)
@@ -1405,7 +1411,7 @@ private fun Board(best: List<QuizBest>, fresh: List<QuizBest>, minutes: Int, mod
             ) {
                 val color = if (new) Ink else Light
                 ShowText("${place + 1}", 21, Modifier.width(30.dp), color = color, weight = FontWeight.Black)
-                ShowText(entry.face, 25)
+                FacePicture(entry.face, 40)
                 Column(Modifier.weight(1f)) {
                     ShowText(entry.name, 21, color = color, weight = FontWeight.Bold, lines = 1)
                     ShowText("${entry.rate} % richtig · ${entry.date}", 14, color = if (new) Ink else Soft, lines = 1)

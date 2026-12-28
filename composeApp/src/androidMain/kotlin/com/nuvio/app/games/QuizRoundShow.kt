@@ -186,7 +186,7 @@ internal fun Race(view: QuizView, race: Sprint, said: String?, self: QuizPlayer?
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 ShowText(p.name, if (tall) 18 else 22, Modifier.weight(1f, fill = false), color = Ink, weight = FontWeight.Bold, lines = 1)
-                                ShowText(p.avatar, if (tall) 24 else 32)
+                                FacePicture(p.avatar, if (tall) 34 else 46)
                             }
                         }
                     }
@@ -428,7 +428,7 @@ private fun Boxes(view: QuizView, show: Showdown) {
                     } else {
                         ShowText(find.text, if (tall) 18 else 25, Modifier.popIn("b${view.round}", i * 2), weight = FontWeight.Black, align = TextAlign.Center)
                         if (find.points != 0) ShowText(signed(find.points), if (tall) 18 else 24, color = if (find.points < 0) Red else Gold, weight = FontWeight.Bold)
-                        if (who.isNotEmpty()) ShowText(who.joinToString(" ") { it.avatar }, if (tall) 20 else 28, lines = 1)
+                        if (who.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { who.take(6).forEach { FacePicture(it.avatar, if (tall) 28 else 42) } }
                     }
                 }
             }
