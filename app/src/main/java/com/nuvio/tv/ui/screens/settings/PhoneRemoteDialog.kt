@@ -74,7 +74,7 @@ private fun ArrangePage(viewModel: com.nuvio.tv.ui.screens.addon.AddonManagerVie
     val pending = state.pendingChange
     LaunchedEffect(pending?.changeId) { if (pending != null && !pending.isApplying && !pending.awaitingTrackingConsent) { viewModel.confirmPendingChange(); PhoneRemote.note(true, saved) } }
     if (pending?.awaitingTrackingConsent == true) {
-        NuvioDialog(onDismiss = viewModel::rejectPendingChange, title = tr("This add-on follows what you watch"), subtitle = pending.trackingAddonNames.joinToString(", ")) {
+        NuvioDialog(onDismiss = viewModel::rejectPendingChange, title = tr("This add-on follows what you watch"), subtitle = pending.trackingAddonNames.orEmpty().joinToString(", ")) {
             SettingsActionRow(title = tr("Add it anyway"), subtitle = null, onClick = { viewModel.confirmPendingChange(trackingConsentGiven = true) })
             SettingsActionRow(title = tr("Do not add it"), subtitle = null, onClick = viewModel::rejectPendingChange)
         }
