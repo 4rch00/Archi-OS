@@ -1,5 +1,11 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.i18n.tr
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -192,8 +198,10 @@ fun PluginsSettingsPageContent(
         sortedScrapers.groupBy { it.repositoryUrl }.let { byRepository -> (sortedRepos.map { it.manifestUrl } + byRepository.keys).distinct().map { it to byRepository[it].orEmpty() } }
             .forEach { (url, scrapers) ->
                 val repo = sortedRepos.firstOrNull { it.manifestUrl == url }
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                var open by androidx.compose.runtime.saveable.rememberSaveable(url) { mutableStateOf(true) }
                 SettingsGroup(isTablet = true) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 repo?.name ?: url.fallbackRepositoryLabel(repoFallbackLabel),
@@ -208,7 +216,16 @@ fun PluginsSettingsPageContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (repo?.errorMessage != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                         }
+                        val copied = tr("Address copied")
+                        NuvioIconActionButton(
+                            icon = Icons.Rounded.ContentCopy, contentDescription = tr("Copy address"), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                                NuvioToastController.show(copied)
+                            },
+                        )
                         if (repo != null) {
                             NuvioIconActionButton(
                                 icon = Icons.Rounded.Refresh, contentDescription = stringResource(Res.string.plugins_cd_refresh_repo), tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,8 +236,12 @@ fun PluginsSettingsPageContent(
                                 onClick = { PluginRepository.removeRepository(url) },
                             )
                         }
+                        NuvioIconActionButton(
+                            icon = if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = if (open) tr("Fold up") else tr("Unfold"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, onClick = { open = !open },
+                        )
                     }
-                    scrapers.forEach { scraper ->
+                    if (open) scrapers.forEach { scraper ->
                         SettingsGroupDivider(isTablet = true)
                         PluginRow(
                             scraper = scraper,

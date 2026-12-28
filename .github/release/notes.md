@@ -1,4 +1,13 @@
-## 0.4.1 Beta
+## 0.4.2 Beta
+
+**Seerr**
+- Requesting films and series works without a TMDB key of your own: Seerr itself is asked for the title.
+
+**Plugins**
+- The address of every plugin list is shown, and can be copied on Windows and the phone.
+- Plugin lists fold up and unfold.
+
+## New since 0.4.0
 
 **Channels on the home page**
 - One switch hides or shows the channel row, for each profile on its own: in the home page settings, and right at the row (on TV: hold OK on a channel).
