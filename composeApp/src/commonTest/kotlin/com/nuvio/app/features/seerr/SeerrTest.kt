@@ -10,6 +10,13 @@ class SeerrTest {
     private fun standing(text: String, series: Boolean) = standingOf(json.decodeFromString(SeerrDetails.serializer(), text), series)
 
     @Test
+    fun aTitleIsFoundWithoutAKeyForTmdb() {
+        val answer = json.decodeFromString(SeerrSearch.serializer(), """{"page":1,"results":[{"id":7,"mediaType":"movie"},{"id":64,"mediaType":"tv","mediaInfo":null}]}""")
+        assertEquals(64, numberIn(answer, series = true))
+        assertEquals(null, numberIn(SeerrSearch(), series = false))
+    }
+
+    @Test
     fun aFilmCanBeRequestedOnlyWhileNobodyHasIt() {
         assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"id": 1}""", false))
         assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"mediaInfo": {"status": 1}}""", false))
