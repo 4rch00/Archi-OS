@@ -65,9 +65,30 @@ Archi OS installs next to Nuvio One, so you can keep both.
 Scan the code and play. Nobody installs anything, and iPhones can join too.
 
 <img src="composeApp/src/desktopMain/resources/assets/games/quiz.webp" width="396" alt="Archi's Quiz Time">
-<img src="composeApp/src/desktopMain/resources/assets/games/karte.webp" width="396" alt="Die Arch-i-Karte">
 
-**Die Arch-i-Karte.** A mean little card game for up to eight. Your cards are on your phone, and Alucard has an opinion on everything.
+<img src="docs/brand/quiz-phones.jpg" width="800" alt="Four phones during the quiz: a duel, the bets on it, last one standing, and a personal line from the host">
+
+<sub>Real screens: two in a duel, the others bet on them, wrong means out, and the host gets personal.</sub>
+
+### Nine more games
+
+<table>
+<tr>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/karte.webp" width="230" alt="Die Arch-i-Karte"><br><b>2 to 8 players</b><br><sub>A mean little card game. Your cards are on your phone.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/stapel.webp" width="230" alt="Archi stapelt hoch"><br><b>2 to 6 players</b><br><sub>Get rid of your tower first. Stack from 1 to 10 and annoy the leader.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/golf.webp" width="230" alt="Knapp am Archi vorbei"><br><b>1 to 6 players</b><br><sub>Minigolf in Alucard's garden. Your phone is the club.</sub></td>
+</tr>
+<tr>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/wuerfel.webp" width="230" alt="Alucards Würfelbecher"><br><b>2 to 8 players</b><br><sub>Keep, risk it, or stop? The greedy lose everything.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/stadt.webp" width="230" alt="Stadt, Land, Alucard"><br><b>2 to 12 players</b><br><sub>One letter, a few categories, everybody writes at once.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/luegen.webp" width="230" alt="Wer lügt, gewinnt"><br><b>2 to 12 players</b><br><sub>A true sentence with a gap. Invent an answer the others fall for.</sub></td>
+</tr>
+<tr>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/kritzel.webp" width="230" alt="Kritzel im Dunkeln"><br><b>2 to 12 players</b><br><sub>One scribbles on the phone, the others guess against time.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/vollmond.webp" width="230" alt="Vollmond über Archidorf"><br><b>4 to 16 players</b><br><sub>Secret roles: vampires bite at night, the village hunts by day.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/wort.webp" width="230" alt="Ein Wort zu viel"><br><b>3 to 12 players</b><br><sub>Everybody knows the secret word, except one. Who talks their way out?</sub></td>
+</tr>
+</table>
 
 **No TV around?** The phone app runs the games by itself, and everyone plays on their own phone. **Alone?** Alucard takes you on.
 
@@ -86,11 +107,16 @@ Scan the code and play. Nobody installs anything, and iPhones can join too.
 | **Fair** | Every phone has the question at the same moment, and slow Wi-Fi costs no points |
 | **Forgiving** | If a phone drops out, the game waits a moment, goes on, and lets it back in with all its points |
 
-<sub>The games are in German only for now. Next up: a card stacking game, minigolf and film night.</sub>
+<sub>The games are in German only for now.</sub>
 
 <br>
 
 ## Made easy
+
+<img src="docs/brand/remote-phone.jpg" width="240" alt="The phone as remote control for the TV, with a text field">
+
+**Your phone is the remote.** Typing with arrow keys is over: open a text field on the TV,<br>
+scan the code once and write. Arrows, volume and playback are there too.
 
 <img src="docs/brand/card-phone.svg" width="262" alt="Set up by phone: scan the code, paste anything, the TV knows what it is">
 <img src="docs/brand/card-best.svg" width="262" alt="Best settings: one press sets everything up, one press takes it back">
