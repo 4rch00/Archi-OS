@@ -143,6 +143,7 @@ private fun ServerFailure.signInMessage(provider: ServerProvider): String = when
     ServerFailure.AUTH_REQUIRED -> stringResource(R.string.servers_error_auth)
     ServerFailure.NOT_FOUND -> stringResource(R.string.servers_error_address)
     ServerFailure.UNREACHABLE -> stringResource(R.string.servers_error_unreachable)
+    ServerFailure.BUSY -> stringResource(R.string.servers_failure_busy)
     ServerFailure.UNSUPPORTED -> stringResource(R.string.servers_error_unsupported, provider.displayName, provider.minimumVersion)
     ServerFailure.FORBIDDEN -> stringResource(R.string.servers_error_forbidden)
     ServerFailure.REMOTE_PLAYBACK_BLOCKED -> stringResource(R.string.servers_failure_remote_playback)

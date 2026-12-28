@@ -206,6 +206,8 @@ data class ServerPlaybackEvent(
 )
 
 enum class ServerFailure {
+    /** Everybody who may watch at once already does. */
+    BUSY,
     AUTH_REQUIRED,
     FORBIDDEN,
     UNREACHABLE,

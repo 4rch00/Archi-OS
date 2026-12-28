@@ -4284,4 +4284,5 @@
     <string name="live_source_add">Live-TV-Quelle hinzufügen</string>
     <string name="live_source_add_sub">Ein Link genügt: M3U, Xtream und Stalker werden von selbst erkannt</string>
     <string name="live_source_field">Link (bei Stalker dahinter die MAC-Adresse)</string>
+    <string name="servers_failure_busy">Gerade schauen schon alle Plätze auf diesem Server. Versuch es noch einmal, wenn jemand fertig ist.</string>
 </resources>

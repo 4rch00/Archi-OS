@@ -10,6 +10,7 @@ fun ServerFailure.messageRes(): Int = when (this) {
     ServerFailure.NOT_FOUND -> R.string.servers_failure_not_found
     ServerFailure.INCOMPLETE -> R.string.servers_failure_incomplete
     ServerFailure.FORBIDDEN -> R.string.servers_error_forbidden
+    ServerFailure.BUSY -> R.string.servers_failure_busy
     ServerFailure.UNSUPPORTED -> R.string.servers_failure_unsupported
     ServerFailure.REMOTE_PLAYBACK_BLOCKED -> R.string.servers_failure_remote_playback
     ServerFailure.FAILED -> R.string.servers_error_failed
