@@ -3,7 +3,9 @@ package com.nuvio.app.features.home
 import androidx.compose.runtime.snapshotFlow
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.nuvio.app.features.iptv.IptvFavoritesStore
@@ -167,6 +169,17 @@ internal actual object HomeLiveTvFavoritesSource {
 
     actual val items: StateFlow<List<HomeLiveTvFavoriteChannel>> = itemState
 
+    private val store = DesktopStorage.store("home_live_row")
+    private fun wanted() = store.getBoolean("shown_${ProfileRepository.activeProfileId}") ?: true
+    private val shownState = MutableStateFlow(wanted())
+    actual val shown: StateFlow<Boolean> = shownState
+
+    actual fun setShown(shown: Boolean) {
+        store.putBoolean("shown_${ProfileRepository.activeProfileId}", shown)
+        shownState.value = shown
+        if (shown) refresh() else itemState.value = emptyList()
+    }
+
     init {
         observeGuide()
         scope.launch {
@@ -178,6 +191,9 @@ internal actual object HomeLiveTvFavoritesSource {
     }
 
     actual fun refresh() {
+        shownState.value = wanted()
+        // A hidden row needs no channels.
+        if (!shownState.value) { itemState.value = emptyList(); return }
         // Playlists are read only once the account gate has let the user in. Signed out, the home
         // screen behind the sign-in page must not start reading them.
         if (AuthRepository.state.value is AuthState.Authenticated) {
@@ -195,18 +211,22 @@ internal actual object HomeLiveTvFavoritesSource {
         }
         // Every profile has its own favourites.
         scope.launch {
-            com.nuvio.app.features.profiles.ProfileRepository.state
+            ProfileRepository.state
                 .collect { publish() }
         }
     }
 
     private fun publish() {
+        shownState.value = wanted()
+        if (!shownState.value) { itemState.value = emptyList(); return }
         val guide = IptvSession.guide
         val ownFavorites = IptvFavoritesStore.load()
         val tvFavorites = IptvTvFavorites.load()
         val keys = (IptvTvFavorites.orderedMatches(guide.channels, tvFavorites) + ownFavorites).distinct()
         val byKey = guide.channels.associateBy { it.key }
-        val hiddenGroups = IptvSettingsStore.load().hiddenGroups.toSet()
+        val settings = IptvSettingsStore.load()
+        val hiddenGroups = settings.hiddenGroups.toSet()
+        val clock = java.text.SimpleDateFormat(if (settings.use24HourClock) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
         val now = System.currentTimeMillis()
         itemState.value = keys.mapNotNull { key ->
             val channel = byKey[key] ?: return@mapNotNull null
@@ -221,8 +241,8 @@ internal actual object HomeLiveTvFavoritesSource {
             val remaining = currentProgram?.let { program ->
                 val minutes = ((program.stopMs - now) / 60_000L).coerceAtLeast(0L)
                 when {
-                    minutes >= 60 -> "${minutes / 60}h ${minutes % 60}m left"
-                    else -> "$minutes min left"
+                    minutes >= 60 -> tr("{0} h {1} min left", minutes / 60, minutes % 60)
+                    else -> tr("{0} min left", minutes)
                 }
             }
             HomeLiveTvFavoriteChannel(
@@ -233,11 +253,8 @@ internal actual object HomeLiveTvFavoritesSource {
                 nowPlaying = currentProgram?.title,
                 remainingLabel = remaining,
                 progressFraction = progress,
-                nextProgramLabel = nextProgram?.let { "Next: ${timeLabel(it.startMs)} ${it.title}" },
+                nextProgramLabel = nextProgram?.let { tr("Next: {0} {1}", clock.format(java.util.Date(it.startMs)), it.title) },
             )
         }.take(30)
     }
-
-    private fun timeLabel(timestampMs: Long): String =
-        java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timestampMs))
 }

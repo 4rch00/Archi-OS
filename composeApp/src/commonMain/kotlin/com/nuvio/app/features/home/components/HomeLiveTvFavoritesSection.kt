@@ -23,6 +23,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +43,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.i18n.tr
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import com.nuvio.app.features.home.HomeLiveTvFavoritesSource
 import com.nuvio.app.features.home.HomeLiveTvFavoriteChannel
 
 @Composable
@@ -52,13 +59,20 @@ internal fun HomeLiveTvFavoritesSection(
     if (channels.isEmpty()) return
     val listState = rememberLazyListState()
     Column(modifier.fillMaxWidth()) {
-        Text(
-            "Live TV",
-            modifier = Modifier.padding(start = sectionPadding, end = sectionPadding, bottom = 10.dp),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-        )
+        Row(Modifier.padding(start = sectionPadding, end = sectionPadding, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Live TV",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
+            IconButton(onClick = {
+                HomeLiveTvFavoritesSource.setShown(false)
+                NuvioToastController.show(tr("Channels hidden from the home page"), actionLabel = tr("Undo"), onAction = { HomeLiveTvFavoritesSource.setShown(true) })
+            }) {
+                Icon(Icons.Rounded.VisibilityOff, contentDescription = tr("Hide this row"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        }
         LazyRow(
             state = listState,
             modifier = Modifier.nuvioDesktopDragScroll(listState),
@@ -158,7 +172,7 @@ private fun FavoriteLiveChannelCard(
                 }
             }
             Text(
-                channel.nextProgramLabel ?: "Favorite channel · Select to watch",
+                channel.nextProgramLabel.orEmpty(),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFFD0D4DA),
                 maxLines = 1,

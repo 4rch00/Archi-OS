@@ -1,8 +1,14 @@
 package com.nuvio.app.features.addons
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.auth.isAnonymous
+import com.nuvio.app.core.auth.AuthRepository
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.homeRowKey
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -48,6 +54,12 @@ private data class AddonPushItem(
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
 
+/**
+ * A profile that gets the main profile's add-ons can have single ones off (or on) for itself. Such a
+ * choice is a row in that profile's own list on the account, under this name, so every device knows it.
+ */
+private const val SHARED_CHOICE = "Archi OS: from the main profile"
+
 object AddonRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("AddonRepository")
@@ -56,6 +68,8 @@ object AddonRepository {
     val uiState: StateFlow<AddonsUiState> = _uiState.asStateFlow()
 
     private var initialized = false
+    /** The profile in use. [currentProfileId] is the one whose add-ons it has (the main profile's, when shared). */
+    private var ownProfileId = 1
     private var currentProfileId: Int = 1
     private val activeRefreshJobs = mutableMapOf<String, Job>()
     private val pushJobsByProfile = mutableMapOf<Int, Job>()
@@ -65,6 +79,7 @@ object AddonRepository {
         if (initialized) return
         initialized = true
         currentProfileId = effectiveProfileId
+        ownProfileId = ProfileRepository.activeProfileId
         log.d { "initialize() — loading local addons for profile $currentProfileId" }
 
         val storedUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
@@ -93,7 +108,18 @@ object AddonRepository {
 
     fun onProfileChanged(profileId: Int) {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
-        if (effectiveProfileId == currentProfileId && initialized) return
+        if (effectiveProfileId == currentProfileId && initialized) {
+            if (ownProfileId == profileId) return
+            // The same add-ons, only what is switched off can differ: nothing has to be loaded again.
+            ownProfileId = profileId
+            val states = loadLocalEnabledStates()
+            _uiState.update { current ->
+                current.copy(addons = current.addons.map { it.copy(enabled = states[it.manifestUrl] ?: true) })
+            }
+            _uiState.value.addons.filter { it.enabled && it.manifest == null && !it.isRefreshing }.forEach { refreshAddon(it.manifestUrl) }
+            return
+        }
+        ownProfileId = profileId
         cancelActiveRefreshes()
         currentProfileId = effectiveProfileId
         initialized = false
@@ -111,6 +137,7 @@ object AddonRepository {
 
     suspend fun pullFromServer(profileId: Int) {
         currentProfileId = resolveEffectiveProfileId(profileId)
+        ownProfileId = profileId
         log.i { "pullFromServer() — profileId=$profileId, initialized=$initialized" }
         runCatching {
             val rows = SupabaseProvider.client.postgrest
@@ -124,9 +151,14 @@ object AddonRepository {
             val rowsByUrl = linkedMapOf<String, AddonRow>()
             rows.forEach { row ->
                 val manifestUrl = ensureManifestSuffix(row.url)
-                if (!rowsByUrl.containsKey(manifestUrl)) {
+                // A choice about the main profile's list is none of this profile's own add-ons.
+                if (!rowsByUrl.containsKey(manifestUrl) && row.name != SHARED_CHOICE) {
                     rowsByUrl[manifestUrl] = row.copy(url = manifestUrl)
                 }
+            }
+            if (profileId != currentProfileId) {
+                val own = fetchRows(profileId).associate { ensureManifestSuffix(it.url) to it.enabled }
+                rowsByUrl.keys.toList().forEach { url -> own[url]?.let { rowsByUrl[url] = rowsByUrl.getValue(url).copy(enabled = it) } }
             }
 
             val urls = rowsByUrl.keys.toList()
@@ -266,6 +298,7 @@ object AddonRepository {
             )
         }
         if (!changed) return
+        keepForOthers(manifestUrl, had = !enabled)
         persist()
         pushToServer()
         if (shouldRefresh) {
@@ -313,7 +346,7 @@ object AddonRepository {
                                 result.fold(
                                     onSuccess = { manifest ->
                                         addon.copy(
-                                            manifest = manifest,
+                                            manifest = manifest.withoutRemovedCatalogs(),
                                             isRefreshing = false,
                                             errorMessage = null,
                                         )
@@ -400,14 +433,104 @@ object AddonRepository {
             currentProfileId,
             dedupeManifestUrls(addons.map { it.manifestUrl }),
         )
-        AddonStorage.saveAddonEnabledStates(
-            currentProfileId,
-            addons.associate { it.manifestUrl to it.enabled },
-        )
+        val states = addons.associate { it.manifestUrl to it.enabled }
+        // With the main profile's add-ons, what is on or off belongs to this profile alone.
+        AddonStorage.saveAddonEnabledStates(ownProfileId, if (ownProfileId == currentProfileId) states else AddonStorage.loadAddonEnabledStates(ownProfileId) + states)
+    }
+
+    /** After a catalog was removed or brought back, and for another profile's choice. */
+    internal fun applyRemovedCatalogs() {
+        if (_uiState.value.addons.isEmpty()) return
+        scope.launch {
+            val whole = _uiState.value.addons.filter { it.manifest != null }.associate { it.manifestUrl to (ManifestMemory.load(it.manifestUrl) ?: it.manifest) }
+            _uiState.update { current ->
+                current.copy(addons = current.addons.map { addon -> whole[addon.manifestUrl]?.let { addon.copy(manifest = it.withoutRemovedCatalogs()) } ?: addon })
+            }
+        }
+    }
+
+    // ---- The main profile decides which of its add-ons the others get.
+
+    private val sharingLock = Mutex()
+
+    private suspend fun fetchRows(profileId: Int): List<AddonRow> = SupabaseProvider.client.postgrest
+        .from("addons")
+        .select {
+            filter { eq("profile_id", profileId) }
+            order("sort_order", Order.ASCENDING)
+        }
+        .decodeList<AddonRow>()
+
+    private suspend fun statesOf(profileId: Int): Map<String, Boolean> =
+        (if (AuthRepository.state.value.isAnonymous) AddonStorage.loadAddonEnabledStates(profileId)
+        else fetchRows(profileId).associate { it.url to it.enabled })
+            .mapKeys { (url, _) -> ensureManifestSuffix(url) }
+
+    /** Whether each of these profiles has this add-on switched on. Asks the account, so it can fail. */
+    suspend fun sharedWith(manifestUrl: String, profiles: List<Int>): Map<Int, Boolean> {
+        val mine = _uiState.value.addons.firstOrNull { it.manifestUrl == manifestUrl }?.enabled ?: true
+        return profiles.associateWith { statesOf(it)[manifestUrl] ?: mine }
+    }
+
+    /** Switches one of the main profile's add-ons on or off for another profile only. */
+    suspend fun setSharedEnabled(profileId: Int, manifestUrl: String, enabled: Boolean, onlyIfOpen: Boolean = false): Unit = sharingLock.withLock {
+        if (!AuthRepository.state.value.isAnonymous) {
+            // Read first: the whole list is written back, and that profile's own add-ons are in it too.
+            val rows = fetchRows(profileId)
+            val known = rows.any { ensureManifestSuffix(it.url) == manifestUrl }
+            if (known && onlyIfOpen) return@withLock
+            val items = (if (known) rows.map { if (ensureManifestSuffix(it.url) == manifestUrl) it.copy(enabled = enabled) else it }
+            else rows + AddonRow(url = manifestUrl, name = SHARED_CHOICE, enabled = enabled))
+                .mapIndexed { index, row -> AddonPushItem(url = row.url, name = row.name.orEmpty(), enabled = row.enabled, sortOrder = index) }
+            pushRows(profileId, items)
+        }
+        val states = AddonStorage.loadAddonEnabledStates(profileId)
+        if (!onlyIfOpen || states.keys.none { ensureManifestSuffix(it) == manifestUrl }) {
+            AddonStorage.saveAddonEnabledStates(profileId, states.filterKeys { ensureManifestSuffix(it) != manifestUrl } + (manifestUrl to enabled))
+        }
+    }
+
+    private suspend fun pushRows(profileId: Int, items: List<AddonPushItem>) {
+        SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_addons", json.encodeToJsonElement(items))
+            putSyncOriginClientId()
+        })
+    }
+
+    /** The profile keeps everything it has from the main one, as a list of its own from now on. */
+    suspend fun giveOwnList(profileId: Int): Unit = sharingLock.withLock {
+        val account = !AuthRepository.state.value.isAnonymous
+        val rows = if (account) fetchRows(profileId) else AddonStorage.loadInstalledAddonUrls(profileId).map { AddonRow(url = it) }
+        val states = (if (account) rows.associate { it.url to it.enabled } else AddonStorage.loadAddonEnabledStates(profileId))
+            .mapKeys { (url, _) -> ensureManifestSuffix(url) }
+        val main = _uiState.value.addons.distinctBy { it.manifestUrl }.map {
+            AddonRow(url = it.manifestUrl, name = it.userSetName ?: it.manifest?.name, enabled = states[it.manifestUrl] ?: it.enabled)
+        }
+        val known = main.mapTo(HashSet()) { it.url }
+        val all = main + rows.filter { it.name != SHARED_CHOICE && ensureManifestSuffix(it.url) !in known }
+        if (account) pushRows(profileId, all.mapIndexed { index, row -> AddonPushItem(row.url, row.name.orEmpty(), row.enabled, index) })
+        AddonStorage.saveInstalledAddonUrls(profileId, dedupeManifestUrls(all.map { it.url }))
+        AddonStorage.saveAddonEnabledStates(profileId, all.associate { ensureManifestSuffix(it.url) to it.enabled })
+        val profile = ProfileRepository.state.value.profiles.first { it.profileIndex == profileId }
+        ProfileRepository.setSharesAddons(profile, false)
+    }
+
+    /** Switching an add-on in the main profile is about the main profile: the others keep what they had. */
+    private fun keepForOthers(manifestUrl: String, had: Boolean) {
+        if (ownProfileId != 1) return
+        val others = ProfileRepository.state.value.profiles.filter { it.profileIndex != 1 && it.usesPrimaryAddons }
+        if (others.isEmpty()) return
+        scope.launch {
+            others.forEach { profile ->
+                runCatching { setSharedEnabled(profile.profileIndex, manifestUrl, had, onlyIfOpen = true) }
+                    .onFailure { log.e(it) { "keepForOthers() failed for profile ${profile.profileIndex}" } }
+            }
+        }
     }
 
     private fun loadLocalEnabledStates(): Map<String, Boolean> =
-        AddonStorage.loadAddonEnabledStates(currentProfileId)
+        (AddonStorage.loadAddonEnabledStates(currentProfileId) + AddonStorage.loadAddonEnabledStates(ownProfileId))
             .mapKeys { (url, _) -> ensureManifestSuffix(url) }
 
     private fun cancelActiveRefreshes() {
@@ -426,6 +549,12 @@ object AddonRepository {
     }
 }
 
+/** A removed catalog is taken out right here, so no page of the app ever sees it. */
+private fun AddonManifest.withoutRemovedCatalogs(): AddonManifest {
+    val removed = HomeCatalogSettingsRepository.removedCatalogs()
+    return if (catalogs.none { homeRowKey(id, it) in removed }) this else copy(catalogs = catalogs.filterNot { homeRowKey(id, it) in removed })
+}
+
 private fun ManagedAddon?.toPendingAddon(
     manifestUrl: String,
     userSetName: String? = null,
@@ -434,7 +563,7 @@ private fun ManagedAddon?.toPendingAddon(
     when {
         this == null -> ManagedAddon(
             manifestUrl = manifestUrl,
-            manifest = ManifestMemory.load(manifestUrl),
+            manifest = ManifestMemory.load(manifestUrl)?.withoutRemovedCatalogs(),
             isRefreshing = enabled ?: true,
             userSetName = userSetName,
             enabled = enabled ?: true,

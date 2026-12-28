@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1914).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(1964).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -21,6 +21,7 @@ private fun german1() = mapOf(
         "Sports" to "Sport",
         "{0} days ago" to "vor {0} Tagen",
         "In {0} days" to "In {0} Tagen",
+        "Next: {0} {1}" to "Danach: {0} {1}",
         "Channels" to "Sender",
         "Search channels" to "Sender suchen",
         "Done" to "Fertig",
@@ -262,10 +263,10 @@ private fun german1() = mapOf(
         "How each movie and series page is sorted unless you pick another order" to "So sind Film- und Serienseiten sortiert, wenn du nichts anderes wählst",
         "Merge duplicates" to "Doppelte zusammenfassen",
         "Manage VOD groups" to "Film- und Seriengruppen verwalten",
-        "Show or hide, rename and reorder your movie and series groups" to "Film- und Seriengruppen ein- und ausblenden, umbenennen und sortieren",
 )
 
 private fun german2() = mapOf(
+        "Show or hide, rename and reorder your movie and series groups" to "Film- und Seriengruppen ein- und ausblenden, umbenennen und sortieren",
         "All shown" to "Alle sichtbar",
         "Guide layout" to "Aussehen des Guides",
         "Show program details" to "Infos zur Sendung zeigen",
@@ -515,10 +516,10 @@ private fun german2() = mapOf(
         "Search local tracks" to "Lokale Lieder suchen",
         "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
         "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
-        "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
 )
 
 private fun german3() = mapOf(
+        "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
         "No results for “{0}”." to "Nichts gefunden zu „{0}“.",
         "Show less" to "Weniger zeigen",
@@ -768,10 +769,10 @@ private fun german3() = mapOf(
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
         "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
         "Search failed." to "Die Suche hat nicht geklappt.",
-        "Search YouTube" to "YouTube durchsuchen",
 )
 
 private fun german4() = mapOf(
+        "Search YouTube" to "YouTube durchsuchen",
         "Type: {0}" to "Art: {0}",
         "Date: {0}" to "Datum: {0}",
         "Length: {0}" to "Länge: {0}",
@@ -960,6 +961,32 @@ private fun german4() = mapOf(
         "Under 4 min" to "Unter 4 Min.",
         "4-20 min" to "4 bis 20 Min.",
         "Over 20 min" to "Über 20 Min.",
+        "Share your add-ons" to "Add-ons weitergeben",
+        "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
+        "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
+        "Who has this add-on switched on?" to "Bei wem ist dieses Add-on eingeschaltet?",
+        "Who gets it" to "Wer es bekommt",
+        "With their own add-ons: {0}" to "Mit eigenen Add-ons: {0}",
+        "That needs the internet. Please try again." to "Dafür braucht es das Internet. Bitte noch einmal versuchen.",
+        "Me" to "Ich",
+        "{0} h {1} min left" to "noch {0} Std. {1} Min.",
+        "Hide this row" to "Diese Reihe ausblenden",
+        "Undo" to "Rückgängig",
+        "Channels hidden from the home page" to "Sender auf der Startseite ausgeblendet",
+        "Channels on the home page" to "Sender auf der Startseite",
+        "Your favorite and recent channels. Every profile decides for itself." to "Deine Favoriten und zuletzt gesehenen Sender. Jedes Profil entscheidet selbst.",
+        "Delete {0}?" to "{0} löschen?",
+        "It goes for everybody who gets it from you. Who may keep it? They have an add-on list of their own from then on." to "Es verschwindet bei allen, die es von dir haben. Wer darf es behalten? Diese Profile haben ab dann eine eigene Add-on-Liste.",
+        "Delete for everybody" to "Bei allen löschen",
+        "Mark several" to "Mehrere auswählen",
+        "To the top" to "Nach oben",
+        "To the end" to "Ans Ende",
+        "Hide" to "Ausblenden",
+        "Hidden rows only leave the home page. Removed ones are gone from the search and the categories too." to "Ausgeblendete Reihen fehlen nur auf der Startseite. Entfernte sind auch aus der Suche und den Kategorien weg.",
+        "Removed catalogs" to "Entfernte Kataloge",
+        "Removed ({0})" to "Entfernt ({0})",
+        "Bring back" to "Zurückholen",
+        "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",
         "Spanish" to "Spanisch",
@@ -975,8 +1002,6 @@ private fun german4() = mapOf(
         "The sequel ›" to "Die Fortsetzung ›",
         "Pick a group on the left, then drag channels. Mark several with Ctrl or Shift and they move together." to "Links eine Gruppe wählen, dann Sender ziehen. Mehrere mit Strg oder Umschalt markieren, sie wandern zusammen.",
         "{0} marked" to "{0} markiert",
-        "To the top" to "Nach oben",
-        "To the end" to "Ans Ende",
         "Unmark" to "Markierung aufheben",
         "Sort by name" to "Nach Name sortieren",
 )

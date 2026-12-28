@@ -133,3 +133,10 @@ Das Handy als Zauberstab für Archi OS (Idee vom 27.12.).
 - Ablauf: Zauberstab-Symbol am TV und PC, Klick zeigt den magischen QR-Code (Alucard daneben), scannen öffnet unsere App, schwingen.
 - Der Code gilt einmal und nur kurz. Öffnet die Kamera die App nicht direkt, hilft ein Scanner in der App.
 - Am Handy immer sichtbar: „Zauber beenden“. Trennt sofort, Sensor aus; auch beim Schließen der App und nach längerer Ruhe.
+
+## Gewünscht am 28.12. (nach 0.4.1)
+- Startseite: gezielt einzelne Sender oder Favoriten einblenden, ein- und ausschaltbar. TV und Handy können die Reihe schon auf Favoriten, zuletzt gesehen oder eine eigene Gruppe stellen; am PC fehlt das, und überall fehlt „Auf die Startseite“ direkt am Sender.
+- Kataloge: mehrere markieren und zusammen verschieben.
+- Kataloge ganz entfernen (nicht nur ausblenden): weg von Startseite, Suche und Kategorien, mit einer Liste zum Zurückholen.
+- Add-on im Hauptprofil löschen: fragen, ob bei allen löschen, oder wer es behalten darf (dort wird es ein eigenes Add-on des Profils).
+Davon in 0.4.1: Kataloge gemeinsam verschieben/entfernen (Entfernen gilt je Gerät und Profil, noch ohne Abgleich), Nachfrage beim Löschen, neues Logo. Offen: „Auf die Startseite“ direkt am Sender, Auswahl der Sender-Reihe am PC.

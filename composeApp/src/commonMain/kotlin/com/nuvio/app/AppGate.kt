@@ -64,6 +64,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -531,7 +532,8 @@ internal fun AppGate(
                             onTabTitles = onTabTitles,
                             appGateController = appGateController,
                             onRootContentReady = { ready ->
-                                if (ready) {
+                                if (ready && profileSelectionLoading) gateScope.launch {
+                                    awaitCalmFrames()
                                     profileSelectionLoading = false
                                 }
                                 onAppReady?.invoke(
@@ -572,7 +574,7 @@ internal fun AppGate(
             } else {
                 fadeIn(tween(400))
             },
-            exit = fadeOut(tween(400)),
+            exit = fadeOut(tween(520)),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(NuvioTokens.Z.dialog),
@@ -597,10 +599,13 @@ internal fun AppGate(
                             !profileSelectionLoading &&
                             (autoSkipProfileSelection || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
                         ) {
+                            // Whoever was chosen stands in the light from the first picture on.
+                            switchingProfile = profile
                             profileSelectionLoading = true
                             profileSelectionTransitionActive = true
                             skipProfileSelectionEnterAnimation = false
                             gateScope.launch {
+                                delay(PROFILE_COVER_MS.toLong())
                                 selectProfile(
                                     profile = profile,
                                     sync = authState is AuthState.Authenticated,
@@ -630,7 +635,7 @@ internal fun AppGate(
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = profileSelectionTransitionActive,
-                    enter = fadeIn(tween(180)),
+                    enter = fadeIn(tween(PROFILE_COVER_MS)),
                     exit = fadeOut(tween(180)),
                     modifier = Modifier.fillMaxSize(),
                 ) {

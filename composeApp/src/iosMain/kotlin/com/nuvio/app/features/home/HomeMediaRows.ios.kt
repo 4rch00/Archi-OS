@@ -16,5 +16,7 @@ internal actual object HomeYouTubeContinueWatchingSource {
 internal actual object HomeLiveTvFavoritesSource {
     private val itemState = MutableStateFlow(emptyList<HomeLiveTvFavoriteChannel>())
     actual val items: StateFlow<List<HomeLiveTvFavoriteChannel>> = itemState
+    actual val shown: StateFlow<Boolean> = MutableStateFlow(false)
+    actual fun setShown(shown: Boolean) = Unit
     actual fun refresh() = Unit
 }

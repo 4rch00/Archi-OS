@@ -43,5 +43,8 @@ internal expect object HomeYouTubeContinueWatchingSource {
 
 internal expect object HomeLiveTvFavoritesSource {
     val items: StateFlow<List<HomeLiveTvFavoriteChannel>>
+    /** Whether the row is wanted on Home; every profile decides for itself. */
+    val shown: StateFlow<Boolean>
+    fun setShown(shown: Boolean)
     fun refresh()
 }

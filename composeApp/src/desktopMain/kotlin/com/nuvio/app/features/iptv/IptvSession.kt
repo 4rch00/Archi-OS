@@ -31,6 +31,9 @@ internal object IptvSession {
         private set
     var progress by mutableStateOf<IptvLoadProgress?>(null)
         private set
+    /** The load in progress was asked for, so its progress is shown. One that runs by itself stays quiet. */
+    var askedFor by mutableStateOf(false)
+        private set
     var lastLoadedAt by mutableStateOf(0L)
         private set
     var loadCount by mutableStateOf(0)
@@ -39,6 +42,8 @@ internal object IptvSession {
     private var guideWindowKey: String? = null
     /** Bumped when the sources change; a load that started before that reloads when it ends. */
     @Volatile private var sourcesVersion = 0
+    /** Bumped when the guides change: what was saved before that is no longer right for any source. */
+    @Volatile private var guidesVersion = 0
     /** What the shown guide was loaded from, once it is complete: source id -> what that source reads. */
     private var loadedFrom: Map<String, String> = emptyMap()
     /** The last complete load, kept over a change of sources so unchanged add-on lists are not read again. */
@@ -65,7 +70,7 @@ internal object IptvSession {
     /** The same list added twice is read once, so only the entry that is read counts. */
     private fun keysOf(sources: List<IptvSource>) = IptvLoader.distinctSources(sources).associate { it.id to sourceKey(it) }
 
-    private fun sourceKey(source: IptvSource) = IptvLoader.sameSourceKey(source) + "\u0001" + source.epgUrl.trim()
+    internal fun sourceKey(source: IptvSource) = IptvLoader.sameSourceKey(source) + "\u0001" + source.epgUrl.trim()
 
     private fun reusable(sources: List<IptvSource>, window: GuideWindow): IptvReuse {
         val old = carried ?: return IptvReuse()
@@ -115,20 +120,27 @@ internal object IptvSession {
         if (loading) return
         val window = guideWindow()
         if (hasData) {
-            if (guideWindowKey != window.key || isStale(maxAgeMs)) refresh(sources)
+            if (guideWindowKey != window.key || isStale(maxAgeMs)) refresh(sources, byUser = false)
             return
         }
         loading = true
+        askedFor = false
         loadJob = scope.launch {
-            val cached = IptvGuideCache.load(sources, window.key)
+            // After a change of sources the unchanged ones are still here, there is nothing to look up.
+            val cached = if (carried?.addonsOnly == false) null else IptvGuideCache.load(sources, window.key)
+            val keys = keysOf(sources)
+            val whole = cached != null && cached.valid.containsAll(keys.keys)
             if (cached != null) {
-                guide = cached.guide
+                val same = keys.filterKeys { it in cached.valid }
+                guide = if (whole) cached.guide else cached.guide.only(sources.filter { it.id in same }.associate { it.id to it.name })
                 lastLoadedAt = cached.savedAtMs
                 guideWindowKey = window.key
-                loadedFrom = if (cached.complete) keysOf(sources) else emptyMap()
+                loadedFrom = if (cached.complete) same else emptyMap()
+                // Only what is new has to be read.
+                if (!whole && cached.complete) carried = Carried(guide, same, cached.savedAtMs, window.key, addonsOnly = false)
                 loadCount += 1
             }
-            if (cached == null || !cached.complete || isStale(maxAgeMs)) {
+            if (cached == null || !whole || !cached.complete || isStale(maxAgeMs)) {
                 loadNetwork(sources, window)
             } else {
                 loading = false
@@ -137,16 +149,20 @@ internal object IptvSession {
         }
     }
 
-    fun refresh(allSources: List<IptvSource>) {
+    fun refresh(allSources: List<IptvSource>, byUser: Boolean = true) {
         // Turned-off add-on lists are kept but never loaded, on any screen.
         val sources = allSources.filter { it.enabled }
         if (sources.isEmpty()) {
             clear()
             return
         }
-        if (loading) return
+        if (loading) {
+            if (byUser) askedFor = true
+            return
+        }
         val window = guideWindow()
         loading = true
+        askedFor = byUser
         loadJob = scope.launch {
             loadNetwork(sources, window)
         }
@@ -158,6 +174,7 @@ internal object IptvSession {
         if (loading || sources.none { it.id in ids }) return
         val window = guideWindow()
         loading = true
+        askedFor = true
         loadJob = scope.launch {
             val others = sources.filter { it.id !in ids }
             carried = Carried(guide, keysOf(others), lastLoadedAt, window.key, addonsOnly = false)
@@ -167,6 +184,7 @@ internal object IptvSession {
 
     private suspend fun loadNetwork(sources: List<IptvSource>, window: GuideWindow) {
         val startedAt = sourcesVersion
+        val guidesAt = guidesVersion
         leftOver = null
         readingFrom = keysOf(sources)
         fun left() = leftOver?.let { kept -> sources.filter { it.id in kept } } ?: sources
@@ -202,8 +220,8 @@ internal object IptvSession {
                     if (sourcesVersion == startedAt && (previous.channels.isEmpty() || partly) && channelsOnly.channels.isNotEmpty()) {
                         val kept = leftOver?.let { channelsOnly.only(it) } ?: channelsOnly
                         saving.withLock { IptvGuideCache.save(left(), window.key, kept, complete = false) }
-                        // The sources changed during the save: this list belongs to the old ones.
-                        if (sourcesVersion != startedAt) IptvGuideCache.clear()
+                        // The guides changed during the save: this list belongs to the old ones.
+                        if (guidesVersion != guidesAt) IptvGuideCache.clear()
                     }
                 },
                 reuse = reuse,
@@ -253,7 +271,7 @@ internal object IptvSession {
                 progress = null
             } else {
                 // The sources changed while this was loading: a newer load owns the state now.
-                refresh(IptvSourceStore.load())
+                refresh(IptvSourceStore.load(), byUser = false)
             }
         }
     }
@@ -299,12 +317,15 @@ internal object IptvSession {
     }
 
     /**
-     * Sources changed: drop the in-memory and on-disk cache. With [keep] (the sources there are now)
-     * the ones that did not change stay on screen and are not read again.
+     * The guides changed: drop the in-memory and on-disk cache. With [keep] (the sources there are now)
+     * only sources changed: those that did not stay on screen and on disk, and are not read again.
      */
     fun invalidate(keep: List<IptvSource>? = null) {
         if (keep != null && onlyRemoved(keep.filter { it.enabled })) return
+        // Still reading the saved list (a sync right after the start): it starts over with the new sources.
+        val fromDisk = keep != null && loading && !hasData && readingFrom.isEmpty()
         sourcesVersion++
+        if (keep == null) guidesVersion++
         readingFrom = emptyMap()
         leftOver = null
         // A change during a load keeps what was carried before it.
@@ -330,7 +351,9 @@ internal object IptvSession {
         loadCount += 1
         lastLoadedAt = 0L
         guideWindowKey = null
-        IptvGuideCache.clear()
+        // On disk every source stands for itself, so what did not change is good for the next start.
+        if (keep == null) IptvGuideCache.clear()
+        if (fromDisk) ensureLoaded(keep.orEmpty())
     }
 
     /**
@@ -366,10 +389,11 @@ internal object IptvSession {
     /** Writes the list for the next start, unless the sources changed again meanwhile. */
     private suspend fun save(sources: List<IptvSource>, windowKey: String, shown: IptvGuide, loadedAt: Long) {
         val version = sourcesVersion
+        val guides = guidesVersion
         saving.withLock {
             if (version != sourcesVersion) return
             IptvGuideCache.save(sources, windowKey, shown, loadedAt)
-            if (version != sourcesVersion) IptvGuideCache.clear()
+            if (guides != guidesVersion) IptvGuideCache.clear()
         }
     }
 

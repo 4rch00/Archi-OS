@@ -151,6 +151,7 @@ import com.nuvio.app.features.player.prepareExternalPlayerLaunch
 import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.HidePlayerSystemBars
 import com.nuvio.app.features.player.rememberExternalPlayerLauncher
+import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.AccountSettingsScreen
 import com.nuvio.app.features.settings.AddonsSettingsScreen
@@ -519,6 +520,7 @@ internal fun MainAppContent(
     }
 
     var profileSwitchLoading by remember { mutableStateOf(false) }
+    var enteringProfile by remember { mutableStateOf<NuvioProfile?>(null) }
 
     val rootContentReady = !ownsAppRuntime || (initialHomeReady && !profileSwitchLoading)
     val launchOverlayVisible = ownsAppRuntime && showLaunchOverlay && !rootContentReady
@@ -1575,17 +1577,19 @@ internal fun MainAppContent(
                         },
                         onTabSelected = ::handleRootTabClick,
                         onProfileSelected = { profile ->
+                            enteringProfile = profile
                             profileSwitchLoading = true
                             NativeTabBridge.publishTabBarVisible(false)
                             activateTab(AppScreenTab.Home)
                             coroutineScope.launch {
                                 try {
+                                    delay(PROFILE_COVER_MS.toLong())
                                     ProfileRepository.switchToProfile(profile.profileIndex)
                                     warmProfileBoundRepositories()
                                     withContext(Dispatchers.Default) {
                                         SyncManager.pullAllForProfile(profile.profileIndex)
                                     }
-                                    delay(300)
+                                    awaitCalmFrames()
                                 } finally {
                                     profileSwitchLoading = false
                                 }
@@ -2190,11 +2194,11 @@ internal fun MainAppContent(
 
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = launchOverlayState,
-                enter = fadeIn(),
-                exit = fadeOut(androidx.compose.animation.core.tween(400)),
+                enter = fadeIn(androidx.compose.animation.core.tween(PROFILE_COVER_MS)),
+                exit = fadeOut(androidx.compose.animation.core.tween(520)),
             ) {
                 AppLaunchOverlay(
-                    profile = launchOverlayProfile,
+                    profile = enteringProfile ?: launchOverlayProfile,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

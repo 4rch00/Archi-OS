@@ -260,6 +260,13 @@ object ProfileRepository {
         pushProfiles(allPayloads)
     }
 
+    /** Whether [profile] gets the main profile's add-ons; its plugins stay as they are when it leaves. */
+    suspend fun setSharesAddons(profile: NuvioProfile, shares: Boolean) = updateProfile(
+        profileIndex = profile.profileIndex, name = profile.name, avatarColorHex = profile.avatarColorHex, avatarId = profile.avatarId, avatarUrl = profile.avatarUrl,
+        profileBackgroundId = profile.profileBackgroundId, profileBackgroundUrl = profile.profileBackgroundUrl, usesPrimaryAddons = shares,
+        keepsPlugins = if (shares) true else profile.usesPrimaryPlugins,
+    )
+
     suspend fun updateProfile(
         profileIndex: Int,
         name: String,
@@ -269,6 +276,7 @@ object ProfileRepository {
         profileBackgroundId: String? = null,
         profileBackgroundUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
+        keepsPlugins: Boolean? = null,
     ) {
         val allPayloads = _state.value.profiles.map { profile ->
             if (profile.profileIndex == profileIndex) {
@@ -277,7 +285,7 @@ object ProfileRepository {
                     name = name,
                     avatarColorHex = avatarColorHex,
                     usesPrimaryAddons = usesPrimaryAddons,
-                    usesPrimaryPlugins = usesPrimaryAddons,
+                    usesPrimaryPlugins = if (usesPrimaryAddons == profile.usesPrimaryAddons) profile.usesPrimaryPlugins else keepsPlugins ?: usesPrimaryAddons,
                     avatarId = avatarId,
                     avatarUrl = avatarUrl,
                     profileBackgroundId = profileBackgroundId,

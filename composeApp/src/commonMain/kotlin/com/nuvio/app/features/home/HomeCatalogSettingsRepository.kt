@@ -44,6 +44,7 @@ data class HomeCatalogSettingsUiState(
     val heroEnabled: Boolean = true,
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
+    val removed: Map<String, String> = emptyMap(),
     val items: List<HomeCatalogSettingsItem> = emptyList(),
 ) {
     val signature: String
@@ -91,6 +92,8 @@ private data class StoredHomeCatalogSettingsPayload(
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
+    /** Catalogs taken out of the app altogether: key to name. */
+    val removed: Map<String, String> = emptyMap(),
 )
 
 object HomeCatalogSettingsRepository {
@@ -128,6 +131,49 @@ object HomeCatalogSettingsRepository {
     private var showCatalogType = true
     private var hideUnreleasedContent = false
 
+    @kotlin.concurrent.Volatile
+    private var removed: Map<String, String> = emptyMap()
+
+    /** Out of the app altogether: neither on Home nor in the search or the categories. */
+    internal fun removedCatalogs(): Set<String> {
+        ensureLoaded()
+        return removed.keys
+    }
+
+    fun removeCatalogs(keys: Set<String>) {
+        ensureLoaded()
+        setRemoved(removed + _uiState.value.items.filter { it.key in keys && !it.isCollection }.associate { it.key to "${it.displayTitle} · ${it.addonName}" })
+    }
+
+    fun restoreCatalog(key: String) {
+        ensureLoaded()
+        setRemoved(removed - key)
+    }
+
+    private fun setRemoved(next: Map<String, String>) {
+        removed = next
+        publish()
+        persist()
+        AddonRepository.applyRemovedCatalogs()
+    }
+
+    /** Moves these rows together, in the order they have, to the top or the end. */
+    fun moveTogether(keys: Set<String>, toTop: Boolean) {
+        ensureLoaded()
+        val pinned = collectionDefinitions.filter { it.isPinnedToTop }.mapTo(mutableSetOf()) { it.key }
+        val (fixed, free) = allOrderedKeys().partition { it in pinned }
+        val (chosen, others) = free.partition { it in keys }
+        val updated = preferences.toMutableMap()
+        (fixed + if (toTop) chosen + others else others + chosen).forEachIndexed { index, key ->
+            updated[key]?.let { updated[key] = it.copy(order = index) }
+        }
+        preferences = updated
+        publish()
+        persist()
+        HomeRepository.applyCurrentSettings()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
     fun onProfileChanged() {
         hasLoaded = false
         preferences = emptyMap()
@@ -140,7 +186,9 @@ object HomeCatalogSettingsRepository {
         lastPersistedPayload = null
         lastCatalogSync = null
         lastCollectionSync = null
+        removed = emptyMap()
         _uiState.value = HomeCatalogSettingsUiState()
+        AddonRepository.applyRemovedCatalogs()
     }
 
     fun clearLocalState() {
@@ -149,6 +197,7 @@ object HomeCatalogSettingsRepository {
         collectionDefinitions = emptyList()
         lastCatalogSync = null
         lastCollectionSync = null
+        removed = emptyMap()
         preferences = emptyMap()
         heroEnabled = true
         showCatalogType = true
@@ -362,6 +411,7 @@ object HomeCatalogSettingsRepository {
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             preferences = parsedPayload.items.associateBy { it.key }
+            removed = parsedPayload.removed
             publish()
             return
         }
@@ -475,6 +525,7 @@ object HomeCatalogSettingsRepository {
             heroEnabled = heroEnabled,
             showCatalogType = showCatalogType,
             hideUnreleasedContent = hideUnreleasedContent,
+            removed = removed,
             items = items,
         )
         if (_uiState.value != nextState) _uiState.value = nextState
@@ -486,6 +537,7 @@ object HomeCatalogSettingsRepository {
                 heroEnabled = heroEnabled,
                 showCatalogType = showCatalogType,
                 hideUnreleasedContent = hideUnreleasedContent,
+                removed = removed,
                 items = preferences.values.sortedBy { it.order },
             ),
         )

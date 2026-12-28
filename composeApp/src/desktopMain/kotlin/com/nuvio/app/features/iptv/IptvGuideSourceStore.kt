@@ -140,6 +140,7 @@ internal object IptvGuideAssignmentStore {
     fun clear() = write(emptyMap())
 
     private fun write(assignments: Map<String, String>) {
+        if (assignments == load()) return
         runCatching {
             val file = path()
             Files.createDirectories(file.parent)

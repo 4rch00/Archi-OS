@@ -70,6 +70,9 @@ class IptvGuideCacheTest {
             assertEquals(false, IptvGuideCache.load(listOf(source), "24:1")?.complete)
 
             assertNull(IptvGuideCache.load(listOf(source), "48:2"))
+            // A source more: the known one keeps its channels, only the new one has to be read.
+            val more = listOf(source, source.copy(id = "second", url = "http://example.com/second.m3u"))
+            assertEquals(setOf(source.id), IptvGuideCache.load(more, "24:1")?.valid)
             assertNull(IptvGuideCache.load(listOf(source.copy(url = "http://example.com/other.m3u")), "24:1"))
         } finally {
             IptvGuideCache.clear()
