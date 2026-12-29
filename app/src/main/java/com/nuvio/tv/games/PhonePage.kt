@@ -52,7 +52,7 @@ id=load('id');if(id)save('id',id);name=load('name');avatar=load('avatar');
 // Opened inside the app on the phone that runs the game: it plays with that device's own profile.
 const own=new URLSearchParams(location.hash.slice(1));if(own.get('me')){id=own.get('me');save('id',id);name=name||own.get('name')||''}
 if(!/^[a-z0-9]{16,40}${"$"}/.test(id)){id=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>(b%36).toString(36)).join('');save('id',id)}
-const enter=(n,more)=>post('join',{name:n,key:id,avatar,...more}).then(r=>{if(!r.id)return false;if(!more){name=n;save('name',n)}return true});
+const enter=(n,more)=>post('join',{name:n,key:id,avatar,...more}).then(r=>{if(r.pin)throw {pin:r.pin,wrong:r.wrong};if(!r.id)return false;if(!more||!more.profile&&!more.pass){name=n;save('name',n)}return true});
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 // The game's logo; if it does not arrive, its name does the job.
 const logo=()=>{const i=el('img',null,'logo pop');i.alt=GAME;i.src=base+'/logo';i.onerror=()=>i.replaceWith(el('div',ICON,'big'),el('h1',GAME,'gold'));return i};
@@ -67,20 +67,28 @@ const post=(p,d)=>ask1(p,{method:'POST',body:new URLSearchParams(d)});
 function picker(){
  const box=el('div',null,'faces'),say=el('p','');const mark=()=>{say.textContent=(faces.find(f=>f[0]===avatar)||[])[1]||'Such dir ein Gesicht aus.';[...box.children].forEach((b,i)=>b.classList.toggle('on',faces[i][0]===avatar))};
  faces.forEach(([f,t,taken])=>{const b=btn('',()=>{avatar=f;save('avatar',f);mark()});b.append(pic(f));b.disabled=!!taken;b.setAttribute('aria-label',t);box.append(b)});mark();return faces.length?[box,say]:[]}
+const digits=(hint)=>{const p=el('input');p.type='tel';p.inputMode='numeric';p.maxLength=4;p.autocomplete='off';p.placeholder=hint;p.setAttribute('aria-label',hint);p.oninput=()=>{p.value=p.value.replace(/\D/g,'');if(p.done&&p.value.length===4)p.done()};return p};
+// This phone is not known: four digits open the profile, so nobody plays as somebody else.
+function unlock(n,face,profile,wrong){
+ editing=true;const p=digits('Dein Code'),say=el('p',wrong?'Das war der falsche Code. Probier es noch einmal.':'Mit welchen 4 Ziffern hast du dein Profil geschützt?',wrong?'RED tip':'');
+ p.style.fontSize='34px';p.style.letterSpacing='.4em';
+ p.done=()=>{p.disabled=true;enter(n,{pin:p.value,...(profile?{profile}:{})}).then(ok=>{if(!ok){say.textContent='Die Runde ist leider voll.';p.disabled=false;return}name=n;save('name',n);editing=false;asked=true;shown='';tick()}).catch(e=>{if(e&&e.pin)unlock(n,face,profile||e.pin,true);else{say.textContent='Keine Verbindung. Bist du im selben WLAN?';p.disabled=false}})};
+ show(face?pic(face,'big'):el('div','🔒','big'),el('h1','Hallo '+n+'!'),say,p,btn('Das bin ich nicht',()=>{editing=false;asked=true;name='';shown='';tick()},'link'));p.focus()}
 function join(gone,profiles){
  const back=editing,typed=m.querySelector('input')?.value;
  const i=el('input');i.maxLength=14;i.value=typed||name;i.placeholder='Dein Name';i.autocomplete='off';
  const b=el('button','Mitspielen');b.id='go';
  const say=el('p',handy?'Gib deinen Namen ein, dann bist du dabei.':'Gib deinen Namen ein und schau dann auf den großen Bildschirm.');
- const go=async(n,more)=>{b.disabled=true;try{if(await enter(n,more)){editing=false;shown='';tick()}else say.textContent='Die Runde ist leider voll.'}
-  catch(e){say.textContent='Keine Verbindung. Bist du im selben WLAN?'}b.disabled=false};
+ const pin=digits(back?'Neuer Code (leer: bleibt, wie er ist)':'Eigener Code, 4 Ziffern (wenn du magst)');
+ const go=async(n,more)=>{if(!more){if(pin.value.length===4)more={pin:pin.value};else if(pin.value){say.textContent='Der Code braucht genau 4 Ziffern. Oder lass ihn einfach leer.';pin.focus();return}}b.disabled=true;try{if(await enter(n,more)){editing=false;shown='';tick()}else say.textContent='Die Runde ist leider voll.'}
+  catch(e){if(e&&e.pin)return unlock(n,'',e.pin,!!(more&&more.pin));say.textContent='Keine Verbindung. Bist du im selben WLAN?'}b.disabled=false};
  b.onclick=()=>i.value.trim()?go(i.value.trim()):i.focus();
  i.onkeydown=e=>{if(e.key==='Enter')b.click()};
  // Someone is missing: one tap takes the place back, with all points, also in another browser.
- const mine=(gone||[]).map(n=>btn('Ich bin '+n,()=>enter(n).then(()=>{shown='';tick()}).catch(()=>{}),'main'));
+ const mine=(gone||[]).map(n=>btn('Ich bin '+n,()=>enter(n).then(()=>{shown='';tick()}).catch(e=>{if(e&&e.pin)unlock(n,'',e.pin)}),'main'));
  // Known from before, but not on this phone: one tap brings the profile back.
- const known=!back&&!mine.length&&(profiles||[]).length?[el('h2','Wer bist du?'),row(...profiles.map(([p,n,a])=>btn((a?a+' ':'')+n,()=>go(n,{profile:p})))),el('p','Oder neu dabei:')]:[];
- show(logo(),...(mine.length?[el('p','Warst du gerade noch dabei?'),...mine,el('p','Oder neu einsteigen:')]:known),...(known.length||mine.length?[]:[say]),i,...picker(),b);
+ const known=!back&&!mine.length&&(profiles||[]).length?[el('h2','Warst du schon einmal dabei?'),row(...profiles.map(([p,n,a,has])=>btn((has?'🔒 ':'')+n,()=>has?unlock(n,a,p):go(n,{profile:p})))),el('p','Oder neu dabei:')]:[];
+ show(logo(),...(mine.length?[el('p','Warst du gerade noch dabei?'),...mine,el('p','Oder neu einsteigen:')]:known),...(known.length||mine.length?[]:[say]),i,pin,...picker(),b);
  if(known.length)m.append(say);
  if(back){const c=el('button','Abbrechen','link');c.onclick=()=>{editing=false;shown='';tick()};m.append(c)}
  else{const c=btn('Ich habe einen Spielerpass','','link');c.onclick=()=>{const t=el('input');t.placeholder='Pass hier einfügen';t.autocomplete='off';c.replaceWith(t,btn('Pass übernehmen',()=>t.value.trim()?go(name||'Gast',{pass:t.value.trim()}):t.focus(),'main'));t.focus()};m.append(c)}}
