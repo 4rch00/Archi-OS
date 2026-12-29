@@ -21,6 +21,11 @@
 
 **Updates**
 - All apps look for a new version every hour while they are open, not only when they start.
+- The message is a card of its own with a slim progress line.
+- On the PC an update installs itself without a wizard and opens the app again.
+
+**PC**
+- A picture greets you right after the double click, and from the second start on the window opens faster: the list of classes Java keeps for that was never written before.
 
 **TV**
 - All nineteen clocks of the PC are on the TV as well: digital, neon, blood moon, hourglass, cockpit, movie, sports, comic, anime and more.

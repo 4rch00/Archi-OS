@@ -178,7 +178,24 @@ actual object AppUpdaterPlatform {
         }
     }
 
+    /**
+     * Installs without a single question: waits until the app is closed, shows only the progress and opens the
+     * app again. The paths travel beside the command, so nothing in them can become part of it.
+     */
+    private fun launchWindowsUpdate(updateFile: File): Boolean = runCatching {
+        val app = System.getProperty(jpackageAppPathProperty)?.takeIf { File(it).isFile } ?: return false
+        val steps = "Wait-Process -Id \$env:ARCHI_PID -Timeout 20 -ErrorAction SilentlyContinue; " +
+            "Start-Process msiexec -Wait -ArgumentList ('/i \"' + \$env:ARCHI_MSI + '\" /passive /norestart'); " +
+            "Start-Process -FilePath \$env:ARCHI_APP"
+        ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", steps).apply {
+            environment()["ARCHI_PID"] = ProcessHandle.current().pid().toString()
+            environment()["ARCHI_MSI"] = updateFile.absolutePath
+            environment()["ARCHI_APP"] = app
+        }.start()
+    }.isSuccess
+
     private fun launchInstaller(updateFile: File) {
+        if (currentOs == DesktopUpdaterOs.WINDOWS && updateFile.extension.equals("msi", ignoreCase = true) && launchWindowsUpdate(updateFile)) return
         val command = when (currentOs) {
             DesktopUpdaterOs.WINDOWS -> windowsInstallerCommand(updateFile)
             DesktopUpdaterOs.MACOS -> listOf("open", updateFile.absolutePath)

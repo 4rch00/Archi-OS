@@ -1368,9 +1368,11 @@ compose.desktop {
             // bridge owns the process's GTK via initGtkEarly (skoruppa's fix).
             "-Djdk.gtk.version=0",
             // Java keeps its loaded classes from the first start on and opens faster every time after.
-            // The installation belongs to the user, so the file can lie beside the app.
+            // The app lies under Program Files, where it may not write: the file has a folder of its own, made at the first start.
             "-XX:+AutoCreateSharedArchive".takeIf { isWindowsHost },
-            "-XX:SharedArchiveFile=\$APPDIR/4rchi0s.jsa".takeIf { isWindowsHost },
+            "-XX:SharedArchiveFile=C:/ProgramData/4RCHI0S/start.jsa".takeIf { isWindowsHost },
+            // A picture right after the double click, long before the window can be there.
+            "-splash:\$APPDIR/resources/splash.png".takeIf { isWindowsHost },
             "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
             "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
             "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
@@ -1387,6 +1389,7 @@ compose.desktop {
             if (isMacHost) {
                 appResourcesRootDir.set(macosPlayerAppResourcesRoot)
             }
+            if (isWindowsHost) appResourcesRootDir.set(project.layout.projectDirectory.dir("desktopSplash"))
             modules(
                 "java.instrument",
                 "java.management",

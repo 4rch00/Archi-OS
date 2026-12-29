@@ -119,6 +119,8 @@ fun main(args: Array<String>) {
         runCatching { com.nuvio.app.features.iptv.sync.LiveTvDriveSync.start() }
         runCatching { com.nuvio.app.features.iptv.sync.LiveTvCloudSync.start() }
         runCatching { DiscordPresenceManager.start() }
+        // Java writes its list of classes here when the app closes; the next start is faster for it.
+        if (System.getProperty("os.name", "").startsWith("Windows")) runCatching { java.io.File("C:/ProgramData/4RCHI0S").mkdirs() }
     }
     com.nuvio.app.core.sync.SyncManager.onLook = com.nuvio.app.features.iptv.sync.LiveTvCloudSync::syncSoon
     // Provider copies join the standard stream lists as "On Demand" streams.
