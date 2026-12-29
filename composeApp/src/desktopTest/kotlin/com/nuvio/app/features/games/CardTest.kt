@@ -209,3 +209,17 @@ class CardTest {
         assertEquals(3, back.getValue("b").jsonArray.size)
     }
 }
+
+/** One name twice in a page's script and the phone stays blank: that happened to the cards. */
+class PagesTest {
+    @Test
+    fun noPageHasANameTwice() {
+        (PartyKinds.all.map { PartyPage.of(it) } + CardPage.html + QuizPage.html).forEach { page ->
+            val names = page.substringAfter("<script>").substringBefore("</script>").lines()
+                .mapNotNull { Regex("""^(?:const|let|(?:async )?function) ([A-Za-z_]\w*)""").find(it)?.groupValues?.get(1) } +
+                Regex("""^const .*""", RegexOption.MULTILINE).findAll(page).flatMap { line -> Regex(""",([A-Z]{3,})=""").findAll(line.value).map { it.groupValues[1] } }
+            val twice = names.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+            kotlin.test.assertEquals(emptySet<String>(), twice)
+        }
+    }
+}

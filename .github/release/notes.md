@@ -1,6 +1,7 @@
 ## 0.4.12 Beta
 
 **Sound**
+- **Die Arch-i-Karte works again.** The page on the phones stayed blank after scanning the code. Every party game was played through from start to finish with four phones.
 - On the TV, films with Dolby or DTS have sound everywhere: the app converts it itself. With an amplifier or soundbar that plays Atmos or DTS, a switch hands it on unchanged.
 - The PC app never starts silent any more.
 

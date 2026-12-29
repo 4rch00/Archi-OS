@@ -15,8 +15,8 @@ internal object CardPage {
 
     val html: String = PhonePage.of(
         title = TITLE, icon = "🃏", style = STYLE,
-        draw = """const SIGN=['★','●','▲','■'],COLOR=['Gold','Blau','Grün','Rot'],FACE={SKIP:'🚫',TURN:'🔄',TWO:'+2',WISH:'🎨',ARCHI:'+4',BITE:'🧛'},WORD={SKIP:'Aussetzen',TURN:'Kehrtwende',TWO:'Zieh zwei',WISH:'Farbwunsch',ARCHI:'Arch-i-Karte',BITE:'Alucard'};
-const paint=(kind,color,number,tag)=>{const c=el(tag||'div',kind==='NUMBER'?number:FACE[kind],'card '+(color<0?'kw':'k'+color));
+        draw = """const SIGN=['★','●','▲','■'],COLOR=['Gold','Blau','Grün','Rot'],PRINT={SKIP:'🚫',TURN:'🔄',TWO:'+2',WISH:'🎨',ARCHI:'+4',BITE:'🧛'},WORD={SKIP:'Aussetzen',TURN:'Kehrtwende',TWO:'Zieh zwei',WISH:'Farbwunsch',ARCHI:'Arch-i-Karte',BITE:'Alucard'};
+const paint=(kind,color,number,tag)=>{const c=el(tag||'div',kind==='NUMBER'?number:PRINT[kind],'card '+(color<0?'kw':'k'+color));
  c.append(el('i',color<0?'✦':SIGN[color]),el('b',color<0?'✦':SIGN[color]));c.setAttribute('aria-label',(kind==='NUMBER'?number:WORD[kind])+(color<0?'':' in '+COLOR[color]));return c};
 // Goes out once more if the answer gets lost; the game itself takes every card only once.
 const move=(p,d)=>{const go=()=>post(p,{id,...d});go().catch(go).then(()=>{shown='';tick()}).catch(()=>{});if(navigator.vibrate)navigator.vibrate(20)};
