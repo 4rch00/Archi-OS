@@ -360,7 +360,7 @@ internal abstract class MediaBrowserProvider(
                 "limit" to TITLE_LOOKUP_LIMIT.toString()
             ) + filter
         )
-        return result.items.map { ServerIndexEntry(itemId = it.id, ids = it.externalIds(), year = it.productionYear) }
+        return result.items.map { ServerIndexEntry(itemId = it.id, ids = it.externalIds(), year = it.productionYear, name = it.name) }
     }
 
     override suspend fun findEpisode(

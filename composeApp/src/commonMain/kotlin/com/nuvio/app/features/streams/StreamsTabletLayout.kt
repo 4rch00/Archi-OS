@@ -212,6 +212,7 @@ internal fun TabletStreamsLayout(
                                 selectedFilter = uiState.selectedFilter,
                                 onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                                 orderable = true,
+                                more = uiState.moreSources,
                                 onRefresh = onRefresh,
                             )
 

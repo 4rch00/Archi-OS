@@ -76,6 +76,7 @@ internal fun ProviderFilterRow(
     onFilterSelected: (String?) -> Unit,
     onRefresh: (() -> Unit)? = null,
     orderable: Boolean = false,
+    more: Int = 0,
     isRefreshing: Boolean = groups.any { it.isLoading },
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -116,6 +117,7 @@ internal fun ProviderFilterRow(
             refreshChip(isRefreshing, onRefresh)
         }
         if (orderable) OrderChip(onRefresh)
+        if (more > 0) FilterChip(label = com.nuvio.app.core.i18n.tr("+ {0} more sources", more), isSelected = false, onClick = StreamsRepository::loadMore)
         chip(null, selectedFilter == null) { onFilterSelected(null) }
         addonGroups.forEach { group ->
             chip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }

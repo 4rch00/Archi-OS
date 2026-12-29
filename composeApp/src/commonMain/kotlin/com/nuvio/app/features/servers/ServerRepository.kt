@@ -108,12 +108,17 @@ object ServerRepository {
         return ServerSession(connection, token)
     }
 
+    /** The list of servers was saved anew in the meantime (the account's sync does that): an answer still counts while its server is there. */
+    private fun stillThere(asked: ServerConnection, profile: Int?): Boolean = loadedProfileId == profile &&
+        connection(asked.id)?.let { it.enabled && it.address == asked.address && it.remoteUserId == asked.remoteUserId } == true
+
     suspend fun <T> call(
         connectionId: String,
         block: suspend (ServerProvider, ServerSession) -> T,
     ): T {
         val startedGeneration = generation
         val connection = connection(connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
+        val startedProfile = loadedProfileId
         if (!connection.enabled) throw ServerException(ServerFailure.UNREACHABLE)
         val session = session(connectionId) ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
@@ -126,7 +131,7 @@ object ServerRepository {
                 val renewed = renewed(provider, current, error) ?: throw error
                 block(provider, renewed)
             }.also {
-                if (startedGeneration != generation) throw CancellationException("Server scope changed")
+                if (startedGeneration != generation && !stillThere(connection, startedProfile)) throw CancellationException("Server scope changed")
                 setFailure(connectionId, null)
             }
         } catch (error: ServerException) {

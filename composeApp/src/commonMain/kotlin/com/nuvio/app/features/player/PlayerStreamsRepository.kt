@@ -286,14 +286,14 @@ object PlayerStreamsRepository {
         } else {
             emptyList()
         }
-        val pluginProviderGroups = pluginScrapers.toPluginProviderGroups(
+        val allPlugins = pluginScrapers.toPluginProviderGroups(
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
         // The same targets as the stream screen, so both share one search.
         val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (installedAddons.isEmpty() && allPlugins.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoAddonsInstalled,
@@ -301,7 +301,7 @@ object PlayerStreamsRepository {
             return
         }
 
-        val streamAddons = installedAddons
+        val allAddons = installedAddons
             .mapNotNull { addon ->
                 val manifest = addon.manifest ?: return@mapNotNull null
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
@@ -313,6 +313,11 @@ object PlayerStreamsRepository {
                     manifestUrl = addon.manifestUrl,
                 )
             }
+
+        // As many as the list before it, so both share one search.
+        val first = com.nuvio.app.features.streams.SourceSteps.of(type, videoId, serverSources.size, allAddons, allPlugins)
+        val streamAddons = first.addons
+        val pluginProviderGroups = first.plugins
 
         if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
             stateFlow.value = StreamsUiState(
