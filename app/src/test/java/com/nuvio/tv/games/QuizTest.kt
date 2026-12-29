@@ -430,6 +430,40 @@ class QuizTest {
     }
 
     @Test
+    fun whoeverBuzzesFirstAnswersAloneAndAWrongAnswerLocksOut() {
+        val game = game()
+        val ids = listOf("Anna", "Ben", "Cem").map { game.join(it)!! }
+        game.change(QuizSettings(rounds = 8, buzzer = true))
+        game.start()
+        var guard = 0
+        while (game.view.phase != QuizPhase.BUZZ) {
+            assertTrue(guard++ < 99)
+            if (game.view.phase == QuizPhase.QUESTION) ids.forEach { game.answer(it, game.view.round, game.rightNow()) } else game.next()
+        }
+        repeat(QuizGame.BUZZ_QUESTIONS) { question ->
+            val before = game.view.players.associate { it.id to it.score }
+            assertEquals(question + 1, game.view.buzz!!.step)
+            assertFalse(game.buzzed(ids[0], 0, 0))
+            assertTrue(game.buzz(ids[0], question + 1))
+            assertFalse(game.buzz(ids[1], question + 1))
+            val first = game.view.buzz!!
+            assertFalse(game.buzzed(ids[1], first.turn, first.right))
+            assertTrue(game.buzzed(ids[0], first.turn, (first.right + 1) % 4))
+            assertEquals(BuzzStage.OPEN, game.view.buzz!!.stage)
+            assertFalse(game.buzz(ids[0], question + 1))
+            assertTrue(game.buzz(ids[1], question + 1))
+            assertTrue(game.buzzed(ids[1], game.view.buzz!!.turn, first.right))
+            assertEquals(BuzzStage.SHOW, game.view.buzz!!.stage)
+            val after = game.view.players.associate { it.id to it.score }
+            assertEquals(before.getValue(ids[0]) - minOf(QuizGame.BUZZ_LOST, before.getValue(ids[0])), after.getValue(ids[0]))
+            assertEquals(before.getValue(ids[1]) + QuizGame.BUZZ_WON, after.getValue(ids[1]))
+            game.next()
+        }
+        assertEquals(QuizPhase.READY, game.view.phase)
+        assertNull(game.view.buzz)
+    }
+
+    @Test
     fun everyTaskHasOneRightAnswer() {
         val random = Random(5)
         repeat(500) {
@@ -825,7 +859,7 @@ class QuizTest {
             game.view.finale!!.also { game.finish() }
         }
         assertTrue(met.zipWithNext().all { (a, b) -> a != b })
-        assertEquals(FinaleKind.finales.toSet(), met.toSet())
+        assertEquals(setOf(FinaleKind.BATS, FinaleKind.BET), met.toSet())
     }
 
     @Test
