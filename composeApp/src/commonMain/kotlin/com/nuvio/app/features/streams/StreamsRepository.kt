@@ -552,12 +552,6 @@ object StreamsRepository {
                 }
             }
 
-            // The first sources have nothing at all: the others are asked without anybody pressing a button.
-            if (first.left > 0 && !_uiState.value.hasAnyStreams) {
-                scope.launch { if (activeRequestKey == requestKey) loadMore() }
-                return@launch
-            }
-
             // A search dropped before it finished leaves its remaining sources without a result.
             _uiState.update { it.withoutPendingGroups() }
 

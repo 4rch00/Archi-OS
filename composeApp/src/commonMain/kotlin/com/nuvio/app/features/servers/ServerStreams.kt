@@ -183,7 +183,7 @@ internal object ServerStreams {
     suspend fun ahead(type: String, videoId: String) {
         if (isNativeRequest(videoId)) return
         kotlinx.coroutines.coroutineScope {
-            sources(type, videoId, season = null, episode = null).forEach { source -> launch { runCatching { source.load() } } }
+            (if (type == "movie") sources(type, videoId, season = null, episode = null) else sources(type, videoId, season = 1, episode = 1)).forEach { source -> launch { runCatching { source.load() } } }
         }
     }
 }

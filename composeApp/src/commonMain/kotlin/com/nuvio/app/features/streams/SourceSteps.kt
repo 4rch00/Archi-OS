@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * The media servers and the first few sources in the chosen order are asked at once, the rest only when somebody
- * wants more or when the first ones have nothing.
+ * wants more.
  */
 internal object SourceSteps {
     private const val FIRST = 5

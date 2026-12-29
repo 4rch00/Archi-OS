@@ -10,15 +10,17 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(444).apply { putAll(german1()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(486).apply { putAll(german1()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
+        "Sports" to "Sport",
         "Next: {0}" to "Als Nächstes: {0}",
         "Next: {0} {1}" to "Danach: {0} {1}",
         "Channels" to "Sender",
         "Done" to "Fertig",
         "Clear" to "Leeren",
+        "Series" to "Serie",
         "Cancel" to "Abbrechen",
         "Close" to "Schließen",
         "Starting in a minute" to "Fängt in einer Minute an",
@@ -204,7 +206,20 @@ private fun german1() = mapOf(
         "Copy address" to "Adresse kopieren",
         "Fold up" to "Einklappen",
         "Unfold" to "Ausklappen",
+        "At the top" to "Oben",
+        "At the bottom" to "Unten",
+        "Digital" to "Digital",
+        "Neon" to "Neon",
+        "Blood moon" to "Blutmond",
+        "Magic circle" to "Magischer Kreis",
+        "Hourglass" to "Sanduhr",
         "Alucard" to "Alucard",
+        "Vampire teeth" to "Vampirzähne",
+        "Movie" to "Film",
+        "Comic" to "Comic",
+        "Anime" to "Anime",
+        "Cockpit" to "Cockpit",
+        "Planet" to "Planet",
         "Requested. Waiting for approval." to "Angefragt. Wartet auf Freigabe.",
         "Approved. Being looked for." to "Freigegeben. Wird gerade gesucht.",
         "Loading: {0} %" to "Wird geladen: {0} %",
@@ -235,4 +250,10 @@ private fun german1() = mapOf(
         "{0} channels" to "{0} Sender",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
+        "Checking and installing. The TV takes over in a moment, please do not switch it off." to "Wird geprüft und installiert. Gleich übernimmt der Fernseher, bitte nicht ausschalten.",
+        "Installing…" to "Wird installiert …",
+        "{0} of {1}" to "{0} von {1}",
+        "Hand Dolby and DTS on unchanged" to "Dolby und DTS unverändert weitergeben",
+        "Only for an amplifier or soundbar that can play Atmos or DTS. If a film has no sound, switch this off." to "Nur für Verstärker oder Soundbars, die Atmos oder DTS abspielen können. Hat ein Film keinen Ton, ausschalten.",
+        "Alucard asleep" to "Alucard schläft",
 )

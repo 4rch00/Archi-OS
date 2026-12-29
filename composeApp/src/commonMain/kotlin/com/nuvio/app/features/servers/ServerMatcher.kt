@@ -57,6 +57,7 @@ internal class ServerMatcher(
     },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val remembers: Boolean = false,
 ) {
     private val log = Logger.withTag("ServerMatcher")
     private val lock = SynchronizedObject()
@@ -110,7 +111,19 @@ internal class ServerMatcher(
         }
     }
 
+    /** A title keeps its number on a server for months: found once, the next time needs no search at all. */
     private suspend fun titleItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
+        val memory = ServerMemory.takeIf { remembers }
+        val key = "${connection.id}|${request.kind.contentType}|${request.parentId}|${connection.selectedLibraries(request.kind).joinToString(",") { it.id }.hashCode()}"
+        if (!forceRefresh) memory?.find(key)?.let { (at, ids) ->
+            // Looked at again beside it now and then: another copy may have arrived, or it moved.
+            if (nowMs() - at > MEMORY_NEWS_MS) scope.launch { runCatching { findItemIds(connection, request, forceRefresh = true) }.onSuccess { memory.keep(key, nowMs(), it) } }
+            return ids
+        }
+        return findItemIds(connection, request, forceRefresh).also { memory?.keep(key, nowMs(), it) }
+    }
+
+    private suspend fun findItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
         // Name and IMDb id are there: ask at once, without waiting for TMDB's number.
         if (request.name != null && request.ids.imdb != null && request.ids.tmdb == null) {
             val quick = lookupItemIds(connection, request.kind, ServerTitleQuery(request.ids, request.name, request.year), connection.selectedLibraries(request.kind), forceRefresh)
@@ -301,7 +314,7 @@ internal class ServerMatcher(
     }
 
     companion object {
-        val shared = ServerMatcher()
+        val shared = ServerMatcher(remembers = true)
         private val YEAR = Regex("""\b\d{4}\b""")
         private const val INDEX_PAGE_SIZE = 500
         private const val INDEX_TTL_MS = 120 * 60_000L
@@ -309,6 +322,7 @@ internal class ServerMatcher(
         private const val INDEX_WAIT_MS = 30_000L
         private const val LOOKUP_TTL_MS = 60 * 60_000L
         private const val LOOKUP_WAIT_MS = 22_000L
+        private const val MEMORY_NEWS_MS = 12 * 60 * 60_000L
         private const val LOOKUP_CACHE_SIZE = 300
         private const val META_WAIT_MS = 3_000L
         private const val TITLE_NAME_CACHE_SIZE = 200
