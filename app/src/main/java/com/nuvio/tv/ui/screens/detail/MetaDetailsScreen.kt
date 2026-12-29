@@ -81,6 +81,7 @@ import androidx.compose.runtime.State
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -1629,6 +1630,7 @@ private fun MetaDetailsContent(
     }
     var lastDetailDpadKey by rememberSaveable(meta.id) { mutableIntStateOf(0) }
     val tapScroll = remember { DetailTapScroll() }
+    val detailFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val episodeRowStayVerticalResponder = remember(pendingRestoreType) {
         object : BringIntoViewResponder {
             override fun calculateRectForParent(localRect: Rect): Rect {
@@ -2628,6 +2630,20 @@ private fun MetaDetailsContent(
                         }
                     }
                     false
+                }
+                // What "up" leads to can be scrolled away and gone for the moment; the remote seemed dead then.
+                // The page goes up a bit itself, and the focus follows.
+                .onKeyEvent { event ->
+                    val native = event.nativeKeyEvent
+                    if (native.keyCode != KeyEvent.KEYCODE_DPAD_UP || native.action != KeyEvent.ACTION_DOWN || native.repeatCount > 0) return@onKeyEvent false
+                    if (runCatching { detailFocusManager.moveFocus(FocusDirection.Up) }.getOrDefault(false)) return@onKeyEvent true
+                    if (!listState.canScrollBackward) return@onKeyEvent false
+                    coroutineScope.launch {
+                        listState.scroll { scrollBy(with(localDensity) { -240.dp.toPx() }) }
+                        repeat(2) { withFrameNanos { } }
+                        runCatching { detailFocusManager.moveFocus(FocusDirection.Up) }
+                    }
+                    true
                 }
                 .dpadVerticalFastScroll(
                     scrollableState = listState,
