@@ -91,7 +91,6 @@ object ContinueWatchingPreferencesRepository {
         _uiState.value = if (stored != null) {
             ContinueWatchingPreferencesUiState(
                 isVisible = stored.isVisible,
-                style = stored.style,
                 upNextFromFurthestEpisode = stored.upNextFromFurthestEpisode,
                 useEpisodeThumbnails = stored.useEpisodeThumbnails,
                 showUnairedNextUp = stored.showUnairedNextUp,
