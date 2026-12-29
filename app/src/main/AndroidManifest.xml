@@ -74,12 +74,13 @@
         android:required="false" />
 
     <!-- Fire TV's launcher only looks for icons/banners in drawable folders, not mipmap,
-         so the launcher artwork below points at the drawable copies. -->
+         so the launcher artwork below points at the drawable copies. Its tiles are wide and show the
+         icon, not the banner, of an app from outside Amazon's store: a square one got grey bars. -->
     <application
         android:name=".NuvioApplication"
         android:allowBackup="false"
         android:banner="@drawable/banner"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@drawable/banner"
         android:label="@string/app_name"
         android:largeHeap="true"
         android:extractNativeLibs="true"
@@ -215,7 +216,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/ic_launcher"
+            android:icon="@drawable/banner"
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
@@ -232,7 +233,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_arctic_blue"
+            android:icon="@drawable/banner_arctic_blue"
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
@@ -249,7 +250,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_emerald"
+            android:icon="@drawable/banner_emerald"
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
@@ -266,7 +267,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_rose_gold"
+            android:icon="@drawable/banner_rose_gold"
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
@@ -283,7 +284,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_copper"
+            android:icon="@drawable/banner_copper"
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">
@@ -300,7 +301,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden|navigation|layoutDirection|fontScale|locale"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_graphite"
+            android:icon="@drawable/banner_graphite"
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication.Launcher">

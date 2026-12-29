@@ -381,7 +381,7 @@ object LiveTvLauncherRows {
     }.getOrDefault(emptyList())
 
     private fun appLogo(context: Context): Bitmap {
-        val d = context.packageManager.getApplicationIcon(context.packageName)
+        val d = context.getDrawable(com.nuvio.tv.R.drawable.ic_launcher)!!
         val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         d.setBounds(0, 0, 160, 160)
