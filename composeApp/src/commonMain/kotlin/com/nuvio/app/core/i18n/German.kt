@@ -10,22 +10,9 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2058).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2096).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
-        "Digital" to "Digital",
-        "Neon" to "Neon",
-        "Blood moon" to "Blutmond",
-        "Vampire teeth" to "Vampirzähne",
-        "Magic circle" to "Magischer Kreis",
-        "Hourglass" to "Sanduhr",
-        "Cockpit" to "Cockpit",
-        "Planet" to "Planet",
-        "Movie" to "Film",
-        "Comic" to "Comic",
-        "Anime" to "Anime",
-        "At the top" to "Oben",
-        "At the bottom" to "Unten",
         "Upcoming" to "Demnächst",
         "Following" to "Folge ich",
         "Hidden" to "Ausgeblendet",
@@ -1029,15 +1016,28 @@ private fun german4() = mapOf(
         "For films: the TV symbol in the player sends the film itself to Chromecast and most smart TVs, sharper than any mirrored picture." to "Für Filme: Das TV-Symbol im Player schickt den Film selbst an Chromecast und die meisten Smart-TVs, schärfer als jedes gespiegelte Bild.",
         "The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was." to "Die Verbindung zum Fernseher ist abgerissen. Steck das Kabel wieder an oder such den Fernseher noch einmal, dann geht es dort weiter, wo ihr wart.",
         "Show the clock" to "Uhr einblenden",
+        "At the top" to "Oben",
+        "At the bottom" to "Unten",
+        "Digital" to "Digital",
+        "Neon" to "Neon",
+        "Blood moon" to "Blutmond",
+        "Magic circle" to "Magischer Kreis",
+)
+
+private fun german5() = mapOf(
+        "Hourglass" to "Sanduhr",
         "Alucard" to "Alucard",
+        "Vampire teeth" to "Vampirzähne",
+        "Movie" to "Film",
+        "Comic" to "Comic",
+        "Anime" to "Anime",
+        "Cockpit" to "Cockpit",
+        "Planet" to "Planet",
         "Requested. Waiting for approval." to "Angefragt. Wartet auf Freigabe.",
         "Approved. Being looked for." to "Freigegeben. Wird gerade gesucht.",
         "Loading: {0} %" to "Wird geladen: {0} %",
         "Loaded. Will be ready in a moment." to "Geladen. Gleich bereit.",
         "Ready to watch" to "Bereit zum Ansehen",
-)
-
-private fun german5() = mapOf(
         "Declined" to "Abgelehnt",
         "about {0} days left" to "noch etwa {0} Tage",
         "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
@@ -1067,4 +1067,10 @@ private fun german5() = mapOf(
         "{0} marked" to "{0} markiert",
         "Unmark" to "Markierung aufheben",
         "Sort by name" to "Nach Name sortieren",
+        "Checking and installing. The TV takes over in a moment, please do not switch it off." to "Wird geprüft und installiert. Gleich übernimmt der Fernseher, bitte nicht ausschalten.",
+        "Installing…" to "Wird installiert …",
+        "{0} of {1}" to "{0} von {1}",
+        "Hand Dolby and DTS on unchanged" to "Dolby und DTS unverändert weitergeben",
+        "Only for an amplifier or soundbar that can play Atmos or DTS. If a film has no sound, switch this off." to "Nur für Verstärker oder Soundbars, die Atmos oder DTS abspielen können. Hat ein Film keinen Ton, ausschalten.",
+        "Alucard asleep" to "Alucard schläft",
 )

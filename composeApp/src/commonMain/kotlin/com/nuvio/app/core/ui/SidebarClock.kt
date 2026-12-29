@@ -91,6 +91,8 @@ enum class ClockStyle(val key: String, internal val label: StringResource?, inte
     SPORT("sport", null, 52.dp, "Sports"),
     COMIC("comic", null, 52.dp, "Comic"),
     ANIME("anime", null, 52.dp, "Anime"),
+    /** Upside down at any hour. */
+    HANGING("hanging", null, 66.dp, "Alucard asleep"),
     /** His name needs no translation. */
     ALUCARD("alucard", null, 66.dp);
 
@@ -100,7 +102,7 @@ enum class ClockStyle(val key: String, internal val label: StringResource?, inte
 
     /** The colour the day is written in beside it; null for the clocks without one of their own. */
     internal val accent: Color? get() = when (this) {
-        LED, BLOOD, FANGS, ALUCARD -> Color(0xFFFF5A52)
+        LED, BLOOD, FANGS, ALUCARD, HANGING -> Color(0xFFFF5A52)
         NEON -> Color(0xFF3DF5E4)
         MAGIC, PLANET -> Color(0xFFB39BFF)
         SAND -> Color(0xFFE9C46A)
@@ -236,7 +238,7 @@ private fun ClockChoice(chosen: ClockStyle, now: Now) {
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Alucard goes first: he used to stand in the last row, where nobody saw him.
-        ClockStyle.entries.sortedBy { it != ClockStyle.ALUCARD }.forEach { style ->
+        ClockStyle.entries.sortedBy { it != ClockStyle.ALUCARD && it != ClockStyle.HANGING }.forEach { style ->
             val shape = RoundedCornerShape(16.dp)
             Column(
                 Modifier.width(112.dp).clip(shape).background(colors.surfaceCard)
@@ -307,8 +309,8 @@ private fun ClockFace(style: ClockStyle, now: Now) {
             Digits(now.time, 12, colors.textPrimary)
         }
         // At night he is awake, by day he hangs asleep, as a vampire should.
-        ClockStyle.ALUCARD -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val awake = now.hour >= 18 || now.hour < 7
+        ClockStyle.HANGING, ClockStyle.ALUCARD -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val awake = style == ClockStyle.ALUCARD && (now.hour >= 18 || now.hour < 7)
             Image(painterResource(if (awake) Res.drawable.alucard else Res.drawable.alucard_sleeping), contentDescription = null, modifier = Modifier.height(44.dp))
             Digits(now.time, 13, colors.textPrimary)
         }

@@ -244,8 +244,16 @@ private fun CoroutineScope.launchStreamSearchTasks(
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
+    // The media servers go first: the others leave them the line and the processor for a moment.
+    val servers = targets.serverSources.map { source ->
+        launch { onCompletion(StreamLoadCompletion.Addon(source.load())) }
+    }
+    suspend fun afterServers() {
+        kotlinx.coroutines.withTimeoutOrNull(1_500L) { servers.forEach { it.join() } }
+    }
     targets.streamAddons.forEach { addon ->
         launch {
+            afterServers()
             val url = buildAddonResourceUrl(
                 manifestUrl = addon.manifest.transportUrl,
                 resource = "stream",
@@ -275,13 +283,10 @@ private fun CoroutineScope.launchStreamSearchTasks(
         }
     }
 
-    targets.serverSources.forEach { source ->
-        launch { onCompletion(StreamLoadCompletion.Addon(source.load())) }
-    }
-
     targets.pluginProviderGroups.forEach { providerGroup ->
         providerGroup.scrapers.forEach { scraper ->
             launch {
+                afterServers()
                 val completion = PluginRepository.executeScraper(
                     scraper = scraper,
                     tmdbId = pluginContentId(
