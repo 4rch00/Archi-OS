@@ -68,6 +68,7 @@ class Seerr @Inject constructor(
     private val openOnes by lazy { ProtectedProfilePreferences(context, "seerr-open", "com.nuvio.tv.seerr.v1") }
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private var profile: Int? = null
+    private var seen = 0
     private val state = MutableStateFlow<SeerrAccount?>(null)
 
     val account: StateFlow<SeerrAccount?>
@@ -78,7 +79,9 @@ class Seerr @Inject constructor(
 
     private fun load(): SeerrAccount? {
         val active = profiles.activeProfileId.value
-        if (profile != active) {
+        val news = com.nuvio.tv.livetv.sync.SharedAccounts.arrived.value
+        if (profile != active || seen != news) {
+            seen = news
             state.value = runCatching { (storage.read(active) ?: storage.read(1))?.takeIf(String::isNotBlank)?.let { json.decodeFromString(SeerrAccount.serializer(), it) } }.getOrNull()
             profile = active
         }
@@ -88,7 +91,12 @@ class Seerr @Inject constructor(
     private fun save(account: SeerrAccount?) {
         state.value = account
         // Without a sign-in of its own a profile has the main one's; an empty entry means it wants none.
-        profile?.let { storage.write(it, account?.let { json.encodeToString(SeerrAccount.serializer(), it) } ?: "".takeIf { _ -> it != 1 }) }
+        // The first sign-in, whoever makes it, is the whole account's: every profile and device gets it.
+        val active = profile ?: return
+        val owner = if (account != null && storage.read(1).isNullOrBlank()) 1 else active
+        if (owner != active) storage.write(active, null)
+        storage.write(owner, account?.let { json.encodeToString(SeerrAccount.serializer(), it) }.orEmpty())
+        if (owner == 1) com.nuvio.tv.livetv.sync.SharedAccounts.changes.value++
     }
 
     fun signOut() = save(null)

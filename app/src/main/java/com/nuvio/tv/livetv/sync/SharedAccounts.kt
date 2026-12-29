@@ -1,0 +1,140 @@
+package com.nuvio.tv.livetv.sync
+
+import android.content.Context
+import com.nuvio.tv.core.profile.ProtectedProfilePreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What is entered once and then there on every device and in every profile of the account, beside the
+ * playlists: the Seerr sign-in (never the password, only the session Seerr gave) and the TMDB key. It travels in the
+ * same setup as the playlists' own logins. An empty value means "signed out on purpose"; a device that
+ * simply has nothing never says anything about it.
+ */
+internal object SharedAccounts {
+    const val SEERR = "archi_seerr"
+    const val TMDB = "archi_tmdb"
+    val KEYS = setOf(SEERR, TMDB)
+
+    /** Changes whenever something is entered here, so it goes out soon. */
+    val changes = MutableStateFlow(0)
+    /** Changes whenever something came in from another device. */
+    val arrived = MutableStateFlow(0)
+
+    private fun seerr(context: Context) = ProtectedProfilePreferences(context.applicationContext, "seerr", "com.nuvio.tv.seerr.v1")
+
+    fun export(context: Context, out: JSONObject) {
+        runCatching { seerr(context).read(1) }.getOrNull()?.let { out.put(SEERR, JSONObject().put("t", "str").put("v", it)) }
+        com.nuvio.tv.core.tmdb.TmdbKey.entered(context)?.let { out.put(TMDB, JSONObject().put("t", "str").put("v", it)) }
+    }
+
+    fun import(context: Context, data: JSONObject) {
+        data.optJSONObject(TMDB)?.optString("v")?.let { if (it != com.nuvio.tv.core.tmdb.TmdbKey.entered(context)) com.nuvio.tv.core.tmdb.TmdbKey.take(context, it) }
+        val value = data.optJSONObject(SEERR)?.optString("v") ?: return
+        val storage = seerr(context)
+        if (runCatching { storage.read(1) }.getOrNull() == value) return
+        runCatching { storage.write(1, value) }.onSuccess { arrived.value++ }
+    }
+
+    /** Another account's sign-ins are never carried over. */
+    fun clear(context: Context) {
+        runCatching { seerr(context).clear() }
+        com.nuvio.tv.core.tmdb.TmdbKey.take(context, null)
+        arrived.value++
+    }
+
+    /** Missing on one side is never a removal: the side that has it hands it on. */
+    fun combine(out: JSONObject, local: JSONObject, remote: JSONObject) = KEYS.forEach { key ->
+        if (!local.has(key) && remote.has(key)) out.put(key, remote.get(key))
+        else if (local.has(key) && !remote.has(key)) out.put(key, local.get(key))
+    }
+
+    fun any(data: JSONObject): Boolean = KEYS.any { !data.optJSONObject(it)?.optString("v").isNullOrBlank() }
+}
+
+/**
+ * Playlists and guides belong to the account, not to a profile. Older versions kept a list per profile
+ * ("playlists_p2"): what only such a list has moves to the shared one, and the channels a profile starred
+ * from it stay starred.
+ */
+internal object SharedSources {
+    private val PER_PROFILE = Regex("""^(playlists|epg_sources|addon_enabled_by_tv)_p(\d+)$""")
+    private val ADDON_CHANNEL = Regex("""^(addon_[0-9a-f]+)\|[^|]+\|(.+)$""")
+
+    fun isOld(name: String): Boolean = PER_PROFILE.matches(name)
+
+    /** Add-on channels have no guide id in their name; the PC wrote one, and no TV found them. */
+    fun favorites(raw: String): String = runCatching {
+        val list = JSONArray(raw)
+        val fixed = LinkedHashSet<String>()
+        for (i in 0 until list.length()) fixed += favorite(list.getString(i))
+        if (fixed.size == list.length() && (0 until list.length()).all { list.getString(it) in fixed }) raw else JSONArray(fixed.toList()).toString()
+    }.getOrDefault(raw)
+
+    private fun favorite(key: String): String = ADDON_CHANNEL.replace(key, "$1||$2")
+
+    private fun identity(o: JSONObject): String {
+        val portal = o.optJSONObject("stalkerConfig")
+        return listOf(
+            o.optString("url").trim().trimEnd('/'), o.optString("xtreamServer").trim().trimEnd('/'), o.optString("xtreamUsername"),
+            o.optString("addonCatalog"), o.optString("addonType"), portal?.toString().orEmpty(), o.optString("seriesId"), o.optString("seriesEntries"),
+        ).joinToString("\u0000").lowercase()
+    }
+
+    /**
+     * Folds the old lists in [values] (name to raw text) into the shared ones. [set] and [remove] write the
+     * result; [renames] gets a source's old id and the id it has now.
+     */
+    fun fold(values: Map<String, String>, set: (String, String) -> Unit, remove: (String) -> Unit): Map<Int, Map<String, String>> {
+        val old = values.keys.mapNotNull { PER_PROFILE.matchEntire(it) }.sortedBy { it.groupValues[2].toInt() }
+        if (old.isEmpty()) return emptyMap()
+        val renames = HashMap<Int, HashMap<String, String>>()
+        for (base in listOf("playlists", "epg_sources")) {
+            val lists = old.filter { it.groupValues[1] == base }
+            if (lists.isEmpty()) continue
+            val shared = runCatching { JSONArray(values[base]?.ifBlank { "[]" } ?: "[]") }.getOrNull() ?: continue
+            val ids = HashSet<String>()
+            val same = HashMap<String, String>()
+            for (i in 0 until shared.length()) shared.optJSONObject(i)?.let { ids += it.optString("id"); same.putIfAbsent(identity(it), it.optString("id")) }
+            var added = false
+            for (list in lists) {
+                val own = runCatching { JSONArray(values.getValue(list.value).ifBlank { "[]" }) }.getOrNull() ?: continue
+                for (i in 0 until own.length()) {
+                    val o = own.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    if (id.isBlank() || id in ids) continue
+                    val twin = same[identity(o)]
+                    if (twin != null) { renames.getOrPut(list.groupValues[2].toInt()) { HashMap() }[id] = twin; continue }
+                    ids += id
+                    same[identity(o)] = id
+                    shared.put(o)
+                    added = true
+                }
+            }
+            if (added) set(base, shared.toString())
+        }
+        old.forEach { remove(it.value) }
+        return renames
+    }
+
+    /** A whole setup with its sources in the shared lists. */
+    fun of(data: JSONObject): JSONObject {
+        val names = data.keys().asSequence().toList()
+        val favorites = names.filter { it == "favorites" || it.startsWith("favorites_p") }
+            .mapNotNull { k -> data.optJSONObject(k)?.optString("v")?.let { v -> favorites(v).takeIf { it != v }?.let { k to it } } }
+        if (favorites.isEmpty() && names.none(::isOld)) return data
+        val out = JSONObject(data.toString())
+        favorites.forEach { (k, v) -> out.getJSONObject(k).put("v", v) }
+        val values = names.filter { isOld(it) || it == "playlists" || it == "epg_sources" }.associateWith { data.optJSONObject(it)?.optString("v").orEmpty() }
+        val renames = fold(values, { k, v -> out.put(k, JSONObject().put("t", "str").put("v", v)) }, { out.remove(it) })
+        renames.forEach { (profile, ids) ->
+            names.filter { it.endsWith("_p$profile") && out.has(it) }.forEach { k ->
+                var text = out.get(k).toString()
+                ids.forEach { (from, to) -> text = text.replace(from, to) }
+                out.put(k, JSONObject(text))
+            }
+        }
+        return out
+    }
+}

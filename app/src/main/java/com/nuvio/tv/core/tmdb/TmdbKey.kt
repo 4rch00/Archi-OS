@@ -24,6 +24,16 @@ object TmdbKey {
         if (key.isNotEmpty() && !Regex("[0-9a-f]{32}").matches(key)) return false
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(KEY, key).apply()
         own = key
+        com.nuvio.tv.livetv.sync.SharedAccounts.changes.value++
         return true
+    }
+
+    /** For the other devices of the account; null while no key was ever entered here. */
+    internal fun entered(context: Context): String? = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null)
+
+    /** The key another device of the account entered, or null to forget it. */
+    internal fun take(context: Context, key: String?) {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(KEY, key).apply()
+        own = key.orEmpty()
     }
 }

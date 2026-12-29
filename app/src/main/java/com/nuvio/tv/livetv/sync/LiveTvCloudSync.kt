@@ -167,7 +167,7 @@ class LiveTvCloudSync @Inject constructor(
         }
         scope.launch {
             while (isActive) {
-                delay(60 * 60_000L)
+                delay(10 * 60_000L)
                 com.nuvio.tv.livetv.data.BackgroundWork.awaitLiveHold()
                 if (isOn()) syncNow()
             }
@@ -575,7 +575,8 @@ class LiveTvCloudSync @Inject constructor(
      * Must be called with the lock held.
      */
     private suspend fun decideFirstTime(uid: String, explicit: Boolean) {
-        if (!explicit && store.getBoolean(KEY_DECLINED + uid, false)) return
+        // "Later" once is no "never": only somebody who switched it off here keeps it off.
+        if (!explicit && store.getBoolean(KEY_DECLINED + uid, false) && store.contains(KEY_ENABLED + uid)) return
         val epoch = prefs.accountEpoch
         fun current() = stillMine(uid, epoch)
         runCatching {
@@ -599,16 +600,19 @@ class LiveTvCloudSync @Inject constructor(
                             message = text(R.string.iptv_status_sync_restored)
                         )
                     } else {
-                        _state.value = _state.value.copy(prompt = CloudPrompt.Choose)
+                        // One account, one setup: what only this TV has is added, the account decides the rest.
+                        val note = reconcile(uid, accountWins = true)
+                        if (!current()) return@runCatching
+                        setEnabled(uid, true)
+                        _state.value = _state.value.copy(lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L), message = note)
                     }
                 }
                 else -> {
                     // Nothing usable saved for this account (none, or one with no playlists or guides).
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when {
-                        !hasLocal -> if (explicit) setEnabled(uid, true)
-                        explicit -> backUpFirst(uid, savedRevision, parts.strip(local), epoch)
-                        else -> _state.value = _state.value.copy(prompt = CloudPrompt.BackUp)
+                        !hasLocal -> setEnabled(uid, true)
+                        else -> backUpFirst(uid, savedRevision, parts.strip(local), epoch)
                     }
                 }
             }
@@ -658,7 +662,7 @@ class LiveTvCloudSync @Inject constructor(
      * save what's new there. Tries again if another TV saved in between. Returns a message to
      * show, or null when there is nothing to say.
      */
-    private suspend fun reconcile(uid: String, updatedText: String = text(R.string.iptv_status_updated_other_tv)): String? {
+    private suspend fun reconcile(uid: String, updatedText: String = text(R.string.iptv_status_updated_other_tv), accountWins: Boolean = false): String? {
         val epoch = prefs.accountEpoch
         fun current() = userId == uid && prefs.accountEpoch == epoch
         repeat(3) {
@@ -677,7 +681,7 @@ class LiveTvCloudSync @Inject constructor(
                     val report = AddonMergeReport()
                     // First sync with no base: keep this TV's personal choices (favorites,
                     // hidden channels, group order) exactly like the Google Drive sync does.
-                    val merged = drive.merge(readBase(uid), parts.freshen(local, remoteView), remoteView, true, removedHere, report)
+                    val merged = drive.merge(readBase(uid), parts.freshen(local, remoteView), remoteView, !accountWins, removedHere, report)
                     val changedHere = merged.toString() != local.toString()
                     if (!current()) return null
                     if (changedHere) drive.applyLocallyAtEpoch(parts.keep(merged, localFull), epoch)

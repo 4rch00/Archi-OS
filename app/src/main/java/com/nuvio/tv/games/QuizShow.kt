@@ -255,7 +255,7 @@ private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: (
     val step = with(LocalDensity.current) { (TILE + 18).dp.roundToPx() }
     // The chosen tile stays in view, with a neighbour on either side.
     LaunchedEffect(at) { row.animateScrollTo(((at - 2) * step).coerceAtLeast(0)) }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().steps { by -> at = (at + by).coerceIn(choices.indices) }) {
         // Only the last choice loads its picture, so running through the row stays smooth.
         var world by remember { mutableStateOf(chosen.logo) }
         LaunchedEffect(chosen.logo) {
@@ -274,6 +274,7 @@ private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: (
                 Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Logo(game.logo, 540)
                     ShowText(game.text, 25, Modifier.width(660.dp))
+                    if (PicksByClick) Pill("Spielen", strong = true, large = true, onClick = game.open)
                 }
             }
         }
@@ -285,7 +286,7 @@ private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: (
                 val on = index == at
                 val shape = RoundedCornerShape(24.dp)
                 Box(
-                    Modifier.selects { at = index }.press(shape, start = index == first, onClick = { at = index; game.open() }).size(TILE.dp, 158.dp)
+                    Modifier.selects { at = index }.press(shape, start = index == first, onClick = { if (index == at) game.open() else at = index }).size(TILE.dp, 158.dp)
                         .background(Brush.linearGradient(listOf(game.glow.copy(alpha = if (on) 0.95f else 0.5f), Color(0xFF14141A))))
                         .border(3.dp, if (on) game.glow else Color(0x22FFFFFF), shape),
                     contentAlignment = Alignment.Center,

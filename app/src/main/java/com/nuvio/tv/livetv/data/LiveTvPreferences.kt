@@ -648,7 +648,7 @@ class LiveTvPreferences @Inject constructor(
             runCatching { turnOnPlaylistGroupsOnce() }
         }
         CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
-            runCatching { migrateSourcesPerProfile() }
+            runCatching { shareSources() }
         }
         CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             profileManager.activeProfileId.collect { id -> runCatching { seedProfile(id) } }
@@ -696,6 +696,7 @@ class LiveTvPreferences @Inject constructor(
             deviceStore.edit { it.clear() }
             withContext(Dispatchers.IO) {
                 deleteSettingsCopies(context)
+                com.nuvio.tv.livetv.sync.SharedAccounts.clear(context)
                 val filesDir = context.filesDir
                 File(filesDir, "livetv").deleteRecursively()
                 // Saved-copy merge state from the old account must not shape the next one's setup.
@@ -767,33 +768,33 @@ class LiveTvPreferences @Inject constructor(
         store.edit { p -> if (p[Keys.sports] == null) p[Keys.sports] = initialSportsJson }
     }
 
-    /**
-     * Playlists and guides used to be one list for the whole TV. Now each profile has its own. Every
-     * profile that already exists keeps a copy of the list it had, with the same sources (so the
-     * channel and guide files are shared, not downloaded again). A playlist that profile had switched
-     * off is copied as off. Profiles created later start with nothing. Runs once.
-     */
-    private suspend fun migrateSourcesPerProfile() {
-        if (store.data.first()[Keys.sourcesPerProfile] == true) return
-        // Nothing to go on until the profile list has loaded: try again on the next start.
-        val known = profileManager.knownProfileIds()
-        if (known.isEmpty()) return
-        val ids = (known + 1).distinct()
-        store.edit { p ->
-            val hiddenBy = ids.associateWith { id -> profileView(p, id)[Keys.hiddenPlaylists].orEmpty() }
-            val basePl = decodePlaylists(p[Keys.playlists])
-            val baseEpg = p[Keys.epgs]
-            for (id in ids) {
-                val hidden = hiddenBy[id].orEmpty()
-                val pl = basePl.map { if (it.id in hidden) it.copy(enabled = false) else it }
-                if (id <= 1) {
-                    if (basePl.isNotEmpty()) p[Keys.playlists] = encodePlaylists(pl)
-                } else {
-                    if (basePl.isNotEmpty() && p[own(Keys.playlists, id)] == null) p[own(Keys.playlists, id)] = encodePlaylists(pl)
-                    if (baseEpg != null && p[own(Keys.epgs, id)] == null) p[own(Keys.epgs, id)] = baseEpg
+    /** The lists an older version kept per profile become the one shared list (see SharedSources). */
+    private suspend fun shareSources() {
+        val before = store.data.first()
+        if (before.asMap().keys.none { com.nuvio.tv.livetv.sync.SharedSources.isOld(it.name) } && !hasForeignFavorites(before)) return
+        store.edit { shareSources(it) }
+    }
+
+    private fun favoriteEntries(p: Preferences): Map<String, String> =
+        p.asMap().entries.filter { it.key.name.replace(PROFILE_SUFFIX, "") == Keys.favorites.name && it.value is String }.associate { it.key.name to it.value as String }
+
+    private fun hasForeignFavorites(p: Preferences) = favoriteEntries(p).values.any { com.nuvio.tv.livetv.sync.SharedSources.favorites(it) != it }
+
+    private fun shareSources(p: MutablePreferences) {
+        val shared = com.nuvio.tv.livetv.sync.SharedSources
+        favoriteEntries(p).forEach { (name, raw) -> shared.favorites(raw).let { if (it != raw) p[stringPreferencesKey(name)] = it } }
+        val values = p.asMap().entries.filter { (it.key.name == Keys.playlists.name || it.key.name == Keys.epgs.name || shared.isOld(it.key.name)) && it.value is String }
+            .associate { it.key.name to it.value as String }
+        val renames = shared.fold(values, { k, v -> p[stringPreferencesKey(k)] = v }, { p.remove(stringPreferencesKey(it)) })
+        renames.forEach { (profile, ids) ->
+            fun moved(text: String) = ids.entries.fold(text) { t, (from, to) -> t.replace(from, to) }
+            p.asMap().entries.filter { it.key.name.endsWith("_p$profile") }.forEach { (key, value) ->
+                when (value) {
+                    is String -> p[stringPreferencesKey(key.name)] = moved(value)
+                    is Set<*> -> p[stringSetPreferencesKey(key.name)] = value.map { moved(it.toString()) }.toSet()
+                    else -> Unit
                 }
             }
-            p[Keys.sourcesPerProfile] = true
         }
     }
 
@@ -861,14 +862,14 @@ class LiveTvPreferences @Inject constructor(
     /** The active profile's id, each time it changes. */
     val profileChanges: Flow<Int> get() = profileManager.activeProfileId
 
-    /** The playlists of the active profile. Each profile has its own list. */
+    /** The playlists of the account: the same in every profile (see SharedSources). */
     val playlists: Flow<List<PlaylistSource>> = kotlinx.coroutines.flow.combine(store.data, profileManager.activeProfileId) { p, id ->
-        playlistsMemo.get(p, null, id) { decodePlaylists(p[own(Keys.playlists, id)]) }
+        playlistsMemo.get(p, null, id) { decodePlaylists(p[Keys.playlists]) }
     }.distinctUntilChanged()
 
-    /** The guide (EPG) sources of the active profile. Each profile has its own list. */
+    /** The guide (EPG) sources of the account, the same in every profile. */
     val epgSources: Flow<List<EpgSource>> = kotlinx.coroutines.flow.combine(store.data, profileManager.activeProfileId) { p, id ->
-        epgsMemo.get(p, null, id) { decodeEpgs(p[own(Keys.epgs, id)]) }
+        epgsMemo.get(p, null, id) { decodeEpgs(p[Keys.epgs]) }
     }.distinctUntilChanged()
 
     val addonChannelSources: Flow<List<AddonChannelSource>> = store.data
@@ -1185,7 +1186,7 @@ class LiveTvPreferences @Inject constructor(
     suspend fun currentEpgSources(): List<EpgSource> = epgSources.first()
     suspend fun currentAddonChannelSources(): List<AddonChannelSource> = addonChannelSources.first()
     val activeProfileId: Int get() = currentProfile
-    fun playlistsSyncKey(profileId: Int): String = own(Keys.playlists, profileId).name
+    fun playlistsSyncKey(@Suppress("UNUSED_PARAMETER") profileId: Int): String = Keys.playlists.name
     suspend fun currentSettings(profileId: Int = currentProfile): LiveTvSettings {
         val p = store.data.first()
         return settingsMemo.get(p, null, profileId) { settingsFor(p, profileId) }
@@ -1209,18 +1210,18 @@ class LiveTvPreferences @Inject constructor(
     ): List<PlaylistSource> = sourceMutations.withLock {
         var removed = emptySet<String>()
         var after = emptyList<PlaylistSource>()
-        val key = own(Keys.playlists, profileId)
+        val key = Keys.playlists
         store.edit { p ->
             val before = decodePlaylists(p[key])
             after = transform(before)
             removed = before.map { it.id }.toSet() - after.map { it.id }.toSet()
             p[key] = encodePlaylists(after)
         }
-        noteRemovedSources(removed, profileId)
+        noteRemovedSources(removed, 1)
         val presentIds = after.mapTo(HashSet()) { it.id }
         val toClear = (clearRemoved + clearRemovedAfter(after))
             .filterTo(HashSet()) { it.isNotBlank() && it in presentIds }
-        if (toClear.isNotEmpty()) clearRemovedSourcesLocked(profileId, toClear)
+        if (toClear.isNotEmpty()) clearRemovedSourcesLocked(1, toClear)
         after
     }
 
@@ -1257,14 +1258,14 @@ class LiveTvPreferences @Inject constructor(
 
     suspend fun updateEpgSources(transform: (List<EpgSource>) -> List<EpgSource>) {
         var removed = emptySet<String>()
-        val key = own(Keys.epgs, currentProfile)
+        val key = Keys.epgs
         store.edit { p ->
             val before = decodeEpgs(p[key])
             val after = transform(before)
             removed = before.map { it.id }.toSet() - after.map { it.id }.toSet()
             p[key] = encodeEpgs(after)
         }
-        noteRemovedSources(removed)
+        noteRemovedSources(removed, 1)
     }
 
     /**
@@ -1284,18 +1285,18 @@ class LiveTvPreferences @Inject constructor(
         val guide = p[Keys.epgOffset] ?: 0
         val catchup = p[Keys.catchupShift] ?: 0
         if (guide == 0 && catchup == 0) return false
-        val playlists = decodePlaylists(p[own(Keys.playlists, currentProfile)])
+        val playlists = decodePlaylists(p[Keys.playlists])
         if (playlists.isNotEmpty()) {
-            p[own(Keys.playlists, currentProfile)] = encodePlaylists(playlists.map {
+            p[Keys.playlists] = encodePlaylists(playlists.map {
                 it.copy(
                     guideShiftMinutes = if (it.guideShiftMinutes == 0) guide else it.guideShiftMinutes,
                     catchupShiftMinutes = if (it.catchupShiftMinutes == 0) catchup else it.catchupShiftMinutes
                 )
             })
         }
-        val epgs = decodeEpgs(p[own(Keys.epgs, currentProfile)])
+        val epgs = decodeEpgs(p[Keys.epgs])
         if (epgs.isNotEmpty() && guide != 0) {
-            p[own(Keys.epgs, currentProfile)] = encodeEpgs(epgs.map { if (it.shiftMinutes == 0) it.copy(shiftMinutes = guide) else it })
+            p[Keys.epgs] = encodeEpgs(epgs.map { if (it.shiftMinutes == 0) it.copy(shiftMinutes = guide) else it })
         }
         p[Keys.epgOffset] = 0
         p[Keys.catchupShift] = 0
@@ -2454,6 +2455,7 @@ class LiveTvPreferences @Inject constructor(
     /** Fires whenever anything in Live TV's stored data changes. */
     val changes: Flow<Unit> = kotlinx.coroutines.flow.merge(
         store.data.map { },
+        com.nuvio.tv.livetv.sync.SharedAccounts.changes.drop(1).map { },
         // The Music add-ons travel in the same setup (MusicAddonsSync).
         com.nuvio.tv.music.MusicAddonRegistry.edits.drop(1).map { },
         // So do Liked Songs and the Music playlists (MusicLibrarySync).
@@ -2500,6 +2502,7 @@ class LiveTvPreferences @Inject constructor(
             if (id <= 1 || id in profilesWithOwnDriveSync) continue
             bases.forEach { names += "${it}_p$id" }
         }
+        names.removeAll { com.nuvio.tv.livetv.sync.SharedSources.isOld(it) }
         return names
     }
 
@@ -2538,6 +2541,7 @@ class LiveTvPreferences @Inject constructor(
             // Older builds kept the phone's music list here as an unknown setting; the Music library has its own store.
             if (name in com.nuvio.tv.music.MusicLibrarySync.KEYS) return@forEach
             if (TvAddonEnabled.isKey(name)) return@forEach
+            if (com.nuvio.tv.livetv.sync.SharedSources.isOld(name) || name in com.nuvio.tv.livetv.sync.SharedAccounts.KEYS) return@forEach
             if (!inSyncScope(name, profileId)) return@forEach
             val entry = when (value) {
                 is Boolean -> JSONObject().put("t", "b").put("v", value)
@@ -2597,6 +2601,7 @@ class LiveTvPreferences @Inject constructor(
         SyncManifest.entry(knownSyncKeys(profileId), SyncManifest.PLAYLIST_FIELDS)?.let { out.put(SyncManifest.KEY, it) }
         // A single profile's own backup carries that profile's keys only, never the device's VPN setup.
         if (profileId != null) return out
+        com.nuvio.tv.livetv.sync.SharedAccounts.export(context, out)
         runCatching { com.nuvio.tv.music.MusicAddonsSync.export(context) }.getOrNull()?.let { out.put(com.nuvio.tv.music.MusicAddonsSync.KEY, it) }
         runCatching { com.nuvio.tv.music.MusicLibrarySync.export(context) }.getOrNull()?.forEach { (k, v) -> out.put(k, v) }
         val vpnKey = stringPreferencesKey(com.nuvio.vpn.android.VpnBackup.KEY)
@@ -2622,7 +2627,7 @@ class LiveTvPreferences @Inject constructor(
             }
         }
         return runCatching { (JSONObject(raw(com.nuvio.vpn.android.VpnBackup.KEY).orEmpty()).optJSONArray("profiles")?.length() ?: 0) > 0 }.getOrDefault(false) ||
-            hasSources ||
+            hasSources || com.nuvio.tv.livetv.sync.SharedAccounts.any(data) ||
             runCatching { decodeAddonChannels(raw(Keys.addonChannels.name)).isNotEmpty() }.getOrDefault(false)
 
     }
@@ -2663,7 +2668,7 @@ class LiveTvPreferences @Inject constructor(
                 // The Music add-ons are written to their own store below.
                 if (name == com.nuvio.tv.music.MusicAddonsSync.KEY || name in com.nuvio.tv.music.MusicLibrarySync.KEYS) return@forEach
                 // The add-on on/off map is written from this TV's own lists on every save, never stored.
-                if (TvAddonEnabled.isKey(name)) return@forEach
+                if (TvAddonEnabled.isKey(name) || name in com.nuvio.tv.livetv.sync.SharedAccounts.KEYS) return@forEach
                 // Custom 24/7 definitions live in their own files, applied below — never in this store.
                 if (name.replace(PROFILE_SUFFIX, "") == Keys.customChannels.name) return@forEach
                 if (!inSyncScope(name, profileId)) return@forEach
@@ -2735,7 +2740,9 @@ class LiveTvPreferences @Inject constructor(
             }
             // A setup from an older version: its one-for-everything time shifts onto each source.
             moveTimeShifts(p)
+            shareSources(p)
         }
+        if (profileId == null) com.nuvio.tv.livetv.sync.SharedAccounts.import(context, data)
         // Custom 24/7 definitions: write each in-scope profile's file from the payload, or delete
         // it when a sender that knows the key no longer carries it (the manifest's claim). A
         // sender that never knew the key leaves local files untouched.

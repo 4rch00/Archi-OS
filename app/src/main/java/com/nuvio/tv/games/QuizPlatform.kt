@@ -52,6 +52,11 @@ internal fun ShowText(
 }
 
 /** Chosen as soon as the remote rests on it. */
+/** The remote chooses by moving; there is no button of its own for it. */
+internal const val PicksByClick = false
+
+internal fun Modifier.steps(@Suppress("UNUSED_PARAMETER") onStep: (Int) -> Unit): Modifier = this
+
 internal fun Modifier.selects(onSelect: () -> Unit): Modifier = this.onFocusChanged { if (it.hasFocus) onSelect() }
 
 /** Clickable with the remote: a white ring shows where you are. [start]: the remote begins here. */

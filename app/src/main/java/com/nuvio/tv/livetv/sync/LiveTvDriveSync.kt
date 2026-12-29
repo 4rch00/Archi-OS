@@ -570,6 +570,21 @@ class LiveTvDriveSync @Inject constructor(
         /** The profile whose own Drive backup this is, or null for the main sync. */
         syncProfileId: Int? = null
     ): JSONObject {
+        if (syncProfileId != null) return mergeParts(base, local, remote, localWinsWithoutBase, removedHere, report, syncProfileId)
+        val out = mergeParts(base?.let(SharedSources::of), SharedSources.of(local), SharedSources.of(remote), localWinsWithoutBase, removedHere, report, null)
+        SharedAccounts.combine(out, local, remote)
+        return out
+    }
+
+    private fun mergeParts(
+        base: JSONObject?,
+        local: JSONObject,
+        remote: JSONObject,
+        localWinsWithoutBase: Boolean,
+        removedHere: Set<String>,
+        report: com.nuvio.tv.livetv.data.AddonMergeReport?,
+        syncProfileId: Int?
+    ): JSONObject {
         val localManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(local)
         val remoteManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(remote)
         val manifestFields = localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
