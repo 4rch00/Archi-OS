@@ -108,7 +108,7 @@ internal class QuizServer(
             put("phase", v.phase.name)
             put("known", me != null)
             // Whoever is not here yet can pick up the own profile.
-            if (me == null) put("profiles", JsonArray(book.open(v.players.map { it.id }.toSet()).map { p -> JsonArray(listOf(p.id, p.name, p.avatar).map(::JsonPrimitive)) }))
+            if (me == null) put("profiles", JsonArray(book.open(v.players.map { it.id }.toSet()).map { p -> JsonArray(listOf(p.id, p.name, p.avatar, if (p.pin.isEmpty()) "" else "1").map(::JsonPrimitive)) }))
             put("removed", game.wasRemoved(id))
             put("round", v.round)
             put("rounds", game.rounds)

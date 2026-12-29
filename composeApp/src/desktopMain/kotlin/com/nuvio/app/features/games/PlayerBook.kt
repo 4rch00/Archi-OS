@@ -17,6 +17,8 @@ internal data class PlayerProfile(
     val phones: Set<String> = emptySet(),
     /** By device and game. Every device only ever counts its own up, so two books can be put together without counting twice. */
     val scores: Map<Pair<String, String>, PlayerScore> = emptyMap(),
+    /** Fingerprint of the four digits that open this profile on a phone it does not know; empty: nobody has chosen any yet. */
+    val pin: String = "",
 ) {
     fun score(game: String): PlayerScore = scores.filterKeys { it.second == game }.values.fold(PlayerScore(), PlayerScore::plus)
 }
@@ -65,6 +67,21 @@ internal class PlayerBook(
         return people.values.filter { it.name.equals(name.trim(), ignoreCase = true) && it.id !in taken }.maxByOrNull { it.scores.values.sumOf(PlayerScore::games) }
     }
 
+    /** Wrong digits per profile, and until when it takes no more. */
+    private val tries = HashMap<String, Pair<Int, Long>>()
+
+    /** Null: come in. Otherwise "?" (the digits are needed) or "!" (they were wrong) and whose they are. */
+    private fun refused(who: PlayerProfile, key: String, pin: String?): String? {
+        if (who.pin.isEmpty() || mark(key) in who.phones) return null
+        if (pin == null) return "?${who.id}"
+        val (count, until) = tries[who.id] ?: (0 to 0L)
+        if (now() >= until && digits(who.id, pin) == who.pin) return null.also { tries -= who.id }
+        tries[who.id] = if (now() < until) count to until else if (count + 1 >= TRIES) 0 to now() + 60_000 else count + 1 to 0L
+        return "!${who.id}"
+    }
+
+    private fun digits(id: String, pin: String) = mark("pin-$id-$pin")
+
     /** Everyone whose place is free, the latest first. */
     @Synchronized
     fun open(playing: Set<String>): List<PlayerProfile> {
@@ -90,6 +107,9 @@ internal class PlayerBook(
             if (pass != null) merge(listOf(pass))
             (pass?.id ?: fields["profile"]?.takeIf { it.isNotBlank() })?.let { people[it] } ?: sameName(key, fields["name"].orEmpty(), playing)
         }
+        val pin = fields["pin"].orEmpty().takeIf(Digits::matches)
+        // The pass is a key of its own; everybody else has to know the four digits.
+        if (chosen != null && fields["pass"].isNullOrBlank()) synchronized(this) { refused(chosen, key, pin) }?.let { return it }
         val name = chosen?.name ?: fields["name"].orEmpty()
         val id = join(name, key, chosen?.avatar ?: fields["avatar"].orEmpty()) ?: return null
         synchronized(this) {
@@ -97,13 +117,13 @@ internal class PlayerBook(
             if (chosen != null) {
                 // This phone now belongs to that profile and to no other.
                 people.values.filter { mark in it.phones && it.id != chosen.id }.forEach { people[it.id] = it.copy(phones = it.phones - mark) }
-                people[chosen.id] = people.getValue(chosen.id).let { it.copy(phones = it.phones + mark, changed = now()) }
+                people[chosen.id] = people.getValue(chosen.id).let { it.copy(phones = it.phones + mark, changed = now(), pin = it.pin.ifEmpty { pin?.let { p -> digits(it.id, p) }.orEmpty() }) }
             } else {
                 val avatar = fields["avatar"].orEmpty()
                 val old = of(id)
                 val clean = name.filter { !it.isISOControl() }.trim().take(QuizGame.MAX_NAME)
                 people[old?.id ?: mark] = (old ?: PlayerProfile(mark, clean, avatar, now(), setOf(mark)))
-                    .copy(name = clean, avatar = avatar.ifEmpty { old?.avatar.orEmpty() }, changed = now())
+                    .let { it.copy(name = clean, avatar = avatar.ifEmpty { old?.avatar.orEmpty() }, changed = now(), pin = pin?.let { p -> digits(it.id, p) } ?: it.pin) }
             }
             save()
         }
@@ -139,7 +159,7 @@ internal class PlayerBook(
                 val b = other.scores[at] ?: PlayerScore()
                 PlayerScore(maxOf(a.games, b.games), maxOf(a.wins, b.wins), maxOf(a.points, b.points))
             }
-            people[own.id] = newest.copy(phones = (own.phones + other.phones).toList().takeLast(12).toSet(), scores = scores)
+            people[own.id] = newest.copy(pin = newest.pin.ifEmpty { own.pin.ifEmpty { other.pin } }, phones = (own.phones + other.phones).toList().takeLast(12).toSet(), scores = scores)
         }
     }
 
@@ -150,7 +170,7 @@ internal class PlayerBook(
     private fun save() = onSave(text())
 
     private fun write(p: PlayerProfile): String =
-        (listOf("P\t${p.id}\t${p.name}\t${p.avatar}\t${p.changed}\t${p.phones.sorted().joinToString(",")}") +
+        (listOf("P\t${p.id}\t${p.name}\t${p.avatar}\t${p.changed}\t${p.phones.sorted().joinToString(",")}\t${p.pin}") +
             p.scores.entries.sortedBy { it.key.first + it.key.second }.map { (at, s) -> "S\t${at.first}\t${at.second}\t${s.games}\t${s.wins}\t${s.points}" }).joinToString("\n")
 
     private fun read(text: String): List<PlayerProfile> {
@@ -162,7 +182,7 @@ internal class PlayerBook(
                 all += PlayerProfile(
                     part[1], part[2].filter { !it.isISOControl() }.take(QuizGame.MAX_NAME), part[3].takeIf { it in QuizFaces.all }.orEmpty(),
                     // A clock that runs ahead must not win forever.
-                    (part[4].toLongOrNull() ?: 0L).coerceIn(0L, now()), part[5].split(',').filter(Id::matches).toSet(),
+                    (part[4].toLongOrNull() ?: 0L).coerceIn(0L, now()), part[5].split(',').filter(Id::matches).toSet(), pin = part.getOrNull(6)?.takeIf(Id::matches).orEmpty(),
                 )
             } else if (part[0] == "S" && all.isNotEmpty() && Word.matches(part[1]) && Word.matches(part[2])) {
                 val score = PlayerScore(part[3].toIntOrNull()?.coerceAtLeast(0) ?: 0, part[4].toIntOrNull()?.coerceAtLeast(0) ?: 0, part[5].toLongOrNull()?.coerceAtLeast(0) ?: 0)
@@ -193,6 +213,8 @@ internal class PlayerBook(
         private const val PASS = "ARCHI-"
         private const val SHOWN = 24
         private const val KEPT = 80
+        private const val TRIES = 5
+        private val Digits = Regex("[0-9]{4}")
         private val Id = Regex("[a-f0-9]{16}")
         private val Word = Regex("[a-z0-9]{1,24}")
     }

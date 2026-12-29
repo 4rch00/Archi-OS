@@ -226,6 +226,27 @@ class NamesTest {
     }
 }
 
+class PinTest {
+    @Test
+    fun fourDigitsOpenAProfileOnAnotherPhone() {
+        val book = PlayerBook()
+        val join = { _: String, key: String, _: String -> key }
+        fun key(c: Char) = c.toString().repeat(24)
+        kotlin.test.assertEquals(key('a'), book.enter(mapOf("name" to "Larisa", "key" to key('a'), "pin" to "1234"), join = join))
+        val id = book.open(emptySet()).single().id
+        // Another phone: by name or from the list, the digits are needed.
+        kotlin.test.assertEquals("?$id", book.enter(mapOf("name" to "Larisa", "key" to key('b')), join = join))
+        kotlin.test.assertEquals("!$id", book.enter(mapOf("profile" to id, "key" to key('b'), "pin" to "9999"), join = join))
+        kotlin.test.assertEquals(key('b'), book.enter(mapOf("profile" to id, "key" to key('b'), "pin" to "1234"), join = join))
+        // From now on this phone is known, and the digits survive the way to another device.
+        kotlin.test.assertEquals(key('b'), book.enter(mapOf("name" to "Larisa", "key" to key('b')), join = join))
+        val other = PlayerBook(book.text())
+        kotlin.test.assertEquals("?$id", other.enter(mapOf("profile" to id, "key" to key('c')), join = join))
+        repeat(5) { other.enter(mapOf("profile" to id, "key" to key('c'), "pin" to "0000"), join = join) }
+        kotlin.test.assertEquals("!$id", other.enter(mapOf("profile" to id, "key" to key('c'), "pin" to "1234"), join = join), "too many tries")
+    }
+}
+
 /** One name twice in a page's script and the phone stays blank: that happened to the cards. */
 class PagesTest {
     @Test
