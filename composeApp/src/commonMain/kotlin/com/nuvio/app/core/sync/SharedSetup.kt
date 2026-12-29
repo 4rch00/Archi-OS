@@ -26,7 +26,9 @@ internal object SharedAccounts {
     const val LOOK = "archi_look"
     /** The buttons of the phone's bar: the same in every profile. */
     const val BAR = "archi_bar"
-    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK, BAR)
+    /** In which order the sources are asked and what they are called, by their own names. */
+    const val ORDER = "archi_order"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK, BAR, ORDER)
 
     /** Changes whenever something is entered here, so it goes out soon. */
     val changes = MutableStateFlow(0)
@@ -48,6 +50,7 @@ internal object SharedAccounts {
         SharedPlugins.raw()?.let { put(PLUGINS, entry(it)) }
         SeerrStorage.loadShared(LOOK)?.let { put(LOOK, entry(it)) }
         bar?.let { put(BAR, entry(it)) }
+        com.nuvio.app.features.streams.SourceOrder.shared()?.let { put(ORDER, entry(it)) }
     }
 
     fun import(data: JsonObject): Boolean {
@@ -58,6 +61,8 @@ internal object SharedAccounts {
             SeerrStorage.saveShared(PLUGINS, it)
             SharedPlugins.takeOver?.invoke()
         }
+        val order = data[ORDER].text()?.takeIf { it != SeerrStorage.loadShared(ORDER) }
+        order?.let { SeerrStorage.saveShared(ORDER, it) }
         val look = data[LOOK].text()?.takeIf { it != SeerrStorage.loadShared(LOOK) }
         look?.let {
             SeerrStorage.saveShared(LOOK, it)
@@ -68,7 +73,7 @@ internal object SharedAccounts {
             SeerrStorage.saveShared(BAR, it)
             com.nuvio.app.features.settings.ThemeSettingsRepository.onProfileChanged()
         }
-        if (seerr == null && key == null) return plugins != null || look != null || buttons != null
+        if (seerr == null && key == null) return plugins != null || order != null || look != null || buttons != null
         seerr?.let { SeerrStorage.saveFor(1, it) }
         key?.let {
             val first = tmdbKey.isNullOrBlank() && it.isNotBlank()

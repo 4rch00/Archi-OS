@@ -91,6 +91,8 @@ actual object PluginRepository {
         val shouldRefreshStoredRepos = !initialized || currentProfileId != effectiveProfileId
         ensureStateLoadedForProfile(effectiveProfileId)
         if (!shouldRefreshStoredRepos) return
+        // What another device switched often arrives before the plugins are read here: it counts all the same.
+        takeShared()
 
         val state = _uiState.value
         val nowEpochMs = currentEpochMillis()
@@ -122,6 +124,7 @@ actual object PluginRepository {
     actual suspend fun pullFromServer(profileId: Int) {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         ensureStateLoadedForProfile(effectiveProfileId)
+        takeShared()
         runCatching {
             val rows = SupabaseProvider.client.postgrest
                 .from("plugins")
