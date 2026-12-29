@@ -2124,6 +2124,46 @@ internal fun PlayerRuntimeController.initializePlayer(
                     }
                 })
 
+                // The sound can stop for good while the picture runs on, for example after a server was too slow
+                // for a moment. A jump to the same place opens the sound output anew.
+                addAnalyticsListener(object : AnalyticsListener {
+                    private val player = this@apply
+                    private var revivedAt = 0L
+                    private var watching = false
+
+                    private fun revive() {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - revivedAt < 20_000L || !player.isPlaying || player.isCurrentMediaItemLive) return
+                        revivedAt = now
+                        Log.w("PlayerAudio", "Sound stopped, opening the output again")
+                        player.seekTo(player.currentPosition)
+                    }
+
+                    override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) = watch()
+
+                    override fun onAudioCodecError(eventTime: AnalyticsListener.EventTime, audioCodecError: Exception) = watch()
+
+                    override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) = watch()
+
+                    /** Only when nothing was heard for four seconds although the picture went on. */
+                    private fun watch() {
+                        if (watching) return
+                        watching = true
+                        scope.launch {
+                            try {
+                                delay(1_500)
+                                val heard = player.audioDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount
+                                val at = player.currentPosition
+                                delay(4_000)
+                                val now = player.audioDecoderCounters?.also { it.ensureUpdated() }?.renderedOutputBufferCount
+                                if (heard != null && heard == now && player.currentPosition - at in 2_500L..8_000L) revive()
+                            } finally {
+                                watching = false
+                            }
+                        }
+                    }
+                })
+
                 addAnalyticsListener(object : AnalyticsListener {
                     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
                         playbackAnalyticsDiagnostics.onPlaybackStateChanged(eventTime, state)
