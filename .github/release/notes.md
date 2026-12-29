@@ -26,6 +26,7 @@
 
 **PC**
 - A picture greets you right after the double click, and from the second start on the window opens faster: the list of classes Java keeps for that was never written before.
+- With the menu open, the clock and the day are one card in the colour of the clock, and nothing is shown twice.
 
 **TV**
 - All nineteen clocks of the PC are on the TV as well: digital, neon, blood moon, hourglass, cockpit, movie, sports, comic, anime and more.

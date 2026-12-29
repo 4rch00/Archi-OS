@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -95,6 +96,19 @@ enum class ClockStyle(val key: String, internal val label: StringResource?, inte
         fun fromKey(key: String?): ClockStyle = entries.firstOrNull { it.key == key?.substringBefore('@') } ?: ALUCARD
     }
 
+    /** The colour the day is written in beside it; null for the clocks without one of their own. */
+    internal val accent: Color? get() = when (this) {
+        LED, BLOOD, FANGS, ALUCARD -> Color(0xFFFF5A52)
+        NEON -> Color(0xFF3DF5E4)
+        MAGIC, PLANET -> Color(0xFFB39BFF)
+        SAND -> Color(0xFFE9C46A)
+        PILOT, SERIES -> Color(0xFF59D8FF)
+        SPORT -> Color(0xFF5FCB8E)
+        COMIC -> Color(0xFFFFD60A)
+        ANIME -> Color(0xFFFF9AD5)
+        else -> null
+    }
+
     /** This clock, or the simple one where [room] is short; null when none fits. */
     internal fun fitting(room: Dp): ClockStyle? = listOf(this, SIMPLE).firstOrNull { it.height <= room }
 }
@@ -154,16 +168,31 @@ internal fun SidebarClock(expanded: Boolean, narrow: Dp, style: ClockStyle, hidd
         return
     }
     val now = rememberNow()
+    // Opened, clock and day are one card in the colour of the clock.
+    val card by androidx.compose.animation.core.animateFloatAsState(if (expanded) 1f else 0f, tween(140), label = "clockCard")
+    val ground = MaterialTheme.nuvio.colors.surfaceCard
+    val accent = style.accent ?: MaterialTheme.nuvio.colors.textPrimary
     Row(
-        modifier.height(style.height).clickable(onClickLabel = stringResource(Res.string.clock_change)) { choosing = true },
+        modifier.height(style.height).then(if (expanded) Modifier.fillMaxWidth() else Modifier)
+            .drawBehind {
+                if (card == 0f) return@drawBehind
+                val side = 8.dp.toPx()
+                val over = 5.dp.toPx()
+                val at = Offset(side, -over)
+                val area = androidx.compose.ui.geometry.Size((size.width - side * 2).coerceAtLeast(0f), size.height + over * 2)
+                val round = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx())
+                drawRoundRect(ground, at, area, round, alpha = card)
+                drawRoundRect(accent, at, area, round, Stroke(1.dp.toPx()), alpha = 0.28f * card)
+            }
+            .clickable(onClickLabel = stringResource(Res.string.clock_change)) { choosing = true },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(narrow), contentAlignment = Alignment.Center) { ClockFace(style, now) }
-        // The calendar shows the day itself.
-        AnimatedVisibility(expanded && style != ClockStyle.CALENDAR, enter = fadeIn(tween(160, delayMillis = 80)), exit = fadeOut(tween(80))) {
-            Column {
-                Text(now.weekday, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.nuvio.colors.textPrimary, maxLines = 1, softWrap = false)
-                Text(now.date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.nuvio.colors.textMuted, maxLines = 1, softWrap = false)
+        AnimatedVisibility(expanded, enter = fadeIn(tween(160, delayMillis = 80)), exit = fadeOut(tween(80))) {
+            Column(Modifier.padding(start = 4.dp, end = 14.dp)) {
+                Text(now.weekday, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = accent, maxLines = 1, softWrap = false)
+                // The calendar page has the day on it already: only the month is missing there.
+                Text(if (style == ClockStyle.CALENDAR) now.date.substringAfter(' ') else now.date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.nuvio.colors.textMuted, maxLines = 1, softWrap = false)
             }
         }
     }
