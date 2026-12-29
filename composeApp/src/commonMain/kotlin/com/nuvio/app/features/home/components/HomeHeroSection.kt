@@ -346,7 +346,9 @@ internal fun HomeHeroSection(
             }
 
             val platformContext = LocalPlatformContext.current
-            LaunchedEffect(pagerState.settledPage, items, effectiveArtworkSource) {
+            val aheadWidth = heroWidthPx.toInt().coerceAtLeast(1)
+            val aheadHeight = heroHeightPx.toInt().coerceAtLeast(1)
+            LaunchedEffect(pagerState.settledPage, items, effectiveArtworkSource, aheadWidth) {
                 val settled = pagerState.settledPage
                 val neighbours = listOf(settled + 1, settled - 1)
                     .filter { page -> page >= 0 && items.size > 1 }
@@ -356,7 +358,8 @@ internal fun HomeHeroSection(
                 neighbours.forEach { item ->
                     listOfNotNull(heroArtworkUrl(item, effectiveArtworkSource), item.logo?.takeIf { it.isNotBlank() })
                         .forEach { url ->
-                            imageLoader.enqueue(ImageRequest.Builder(platformContext).data(url).build())
+                            // In the size it is shown: a full 4K picture stood still the page while it went to the screen.
+                            imageLoader.enqueue(ImageRequest.Builder(platformContext).data(url).size(aheadWidth, aheadHeight).build())
                         }
                 }
                 neighbours.forEach { item ->

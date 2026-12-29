@@ -803,6 +803,9 @@ fun MetaDetailsScreen(
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
                 val shufflePoolEmpty = shuffleSettings.enabled && seriesAction == null
+                LaunchedEffect(meta.type, primaryVideoId) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.nuvio.app.features.servers.ServerStreams.ahead(meta.type, primaryVideoId) }
+                }
                 val isPrimaryPlayEnabled = shufflePoolEmpty || playbackAvailability.canPlay(
                     type = meta.type,
                     videoId = primaryVideoId,

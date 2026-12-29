@@ -27,6 +27,7 @@ object AndroidAppUpdaterPlatform {
     private const val preferencesName = "nuvio_updater"
     private const val ignoredTagKey = "ignored_release_tag"
     private const val updateChannelKey = "update_channel"
+    private const val reopenKey = "reopen_after_update"
     private const val whatsNewCacheKey = "whats_new_cache"
     private const val whatsNewSeenVersionKey = "whats_new_seen_version"
 
@@ -174,7 +175,18 @@ object AndroidAppUpdaterPlatform {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+        preferences().edit().putLong(reopenKey, System.currentTimeMillis()).commit()
         context.startActivity(intent)
+    }
+
+    /** After an update started here the app opens again by itself, where Android allows it; the installer's own button stays. */
+    fun reopenAfterUpdate(context: Context) {
+        val store = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+        val since = System.currentTimeMillis() - store.getLong(reopenKey, 0L)
+        store.edit().remove(reopenKey).apply()
+        if (since !in 0..600_000L) return
+        val start = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        runCatching { context.startActivity(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     private fun preferences() = requireContext().getSharedPreferences(preferencesName, Context.MODE_PRIVATE)

@@ -754,6 +754,8 @@ fun HomeScreen(
                 if (candidates.isEmpty()) return
 
                 val results = Channel<HomeNextUpCandidateResolution>(Channel.UNLIMITED)
+                var unshown = false
+                var shownAt: kotlin.time.TimeSource.Monotonic.ValueTimeMark? = null
                 candidates.forEach { completedEntry ->
                     launch {
                         val attempt = try {
@@ -797,7 +799,13 @@ fun HomeScreen(
                         }
                     }
 
-                    if (changed || resolution.attempt.isConclusive) {
+                    // Every update rebuilds the page: several together, or scrolling stands still on the first look.
+                    unshown = unshown || changed || resolution.attempt.isConclusive
+                    val nowMs = kotlin.time.TimeSource.Monotonic.markNow()
+                    val waited = shownAt?.let { (nowMs - it).inWholeMilliseconds >= 700 } ?: true
+                    if (unshown && waited) {
+                        unshown = false
+                        shownAt = nowMs
                         val resolvedResults = cachedResolvedNextUpItems + freshResults
                         val conclusiveContentIds = cachedResolvedNextUpItems.keys + processedFreshContentIds
                         val progressiveResults = mergeHomeNextUpItemsWithCache(

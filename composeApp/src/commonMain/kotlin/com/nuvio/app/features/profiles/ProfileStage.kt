@@ -50,6 +50,7 @@ import com.nuvio.app.core.ui.AlucardAwake
 import com.nuvio.app.core.ui.AlucardPeek
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.alucard_hands
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -74,7 +75,7 @@ internal fun ProfilePortrait(
 ) {
     val light by animateFloatAsState(if (lit) 1f else 0f, tween(220))
     Box(modifier) {
-        AlucardPeeking(peeking, Modifier.align(Alignment.TopEnd))
+        AlucardPeeking(peeking, Modifier.align(Alignment.TopCenter))
         Box(
             Modifier
                 .padding(top = PeekRoom)
@@ -126,6 +127,13 @@ internal fun ProfilePortrait(
                 }
             }
         }
+        // He holds the picture from above: his fingers lie over its edge.
+        AnimatedVisibility(
+            peeking, Modifier.align(Alignment.TopCenter).padding(top = PeekRoom - 6.dp),
+            enter = fadeIn(tween(160, delayMillis = 140)), exit = fadeOut(tween(100)),
+        ) {
+            androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(Res.drawable.alucard_hands), contentDescription = null)
+        }
     }
 }
 
@@ -156,9 +164,9 @@ private fun AlucardPeeking(visible: Boolean, modifier: Modifier) {
         visible = visible,
         enter = slideInVertically(tween(260)) { it } + fadeIn(tween(120)),
         exit = slideOutVertically(tween(160)) { it } + fadeOut(tween(160)),
-        modifier = modifier.padding(end = 18.dp),
+        modifier = modifier,
     ) {
-        AlucardPeek(height = 34.dp)
+        AlucardPeek(height = 36.dp)
     }
 }
 

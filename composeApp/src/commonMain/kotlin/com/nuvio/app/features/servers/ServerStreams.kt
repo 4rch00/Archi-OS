@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.sync.withLock
 
 internal class ServerStreamSource(
     val addonId: String,
@@ -63,11 +64,11 @@ internal object ServerStreams {
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {
                     try {
-                        ServerMatcher.shared.match(connection, request, forceRefresh).flatMap { candidates(it) }
+                        ServerMatcher.shared.match(connection, request, forceRefresh).flatMap { candidates(it, forceRefresh) }
                     } catch (error: ServerException) {
                         // A film that was replaced on the server has a new number there.
                         if (forceRefresh || error.failure != ServerFailure.NOT_FOUND) throw error
-                        ServerMatcher.shared.match(connection, request, forceRefresh = true).flatMap { candidates(it) }
+                        ServerMatcher.shared.match(connection, request, forceRefresh = true).flatMap { candidates(it, fresh = true) }
                     }
                 }
             } + listOfNotNull(onDemand)
@@ -105,10 +106,10 @@ internal object ServerStreams {
             loader = loader,
         )
 
-    suspend fun candidates(ref: ServerItemRef): List<StreamItem> {
+    suspend fun candidates(ref: ServerItemRef, fresh: Boolean = false): List<StreamItem> {
         val connection = ServerRepository.connection(ref.connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
         val label = label(connection)
-        return ServerRepository.call(ref.connectionId) { provider, session -> provider.candidates(session, ref.itemId) }
+        return ask(ref, fresh)
             .map { candidate ->
                 StreamItem(
                     name = candidate.title,
@@ -131,4 +132,33 @@ internal object ServerStreams {
 
     private const val GROUP_PREFIX = "server:"
     internal const val ON_DEMAND_ID = "ondemand"
+
+    /** What the servers have of a title, kept for a few minutes: asked when its page opens, ready when Play is pressed. */
+    private class Kept(val at: Long, val revision: Int, val list: List<ServerCandidate>)
+    private val guard = kotlinx.coroutines.sync.Mutex()
+    private val kept = LinkedHashMap<String, Kept>()
+
+    private suspend fun ask(ref: ServerItemRef, fresh: Boolean): List<ServerCandidate> {
+        val key = "${ref.connectionId}|${ref.itemId}"
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (!fresh) guard.withLock { kept[key]?.takeIf { it.revision == ServerRepository.uiState.value.revision && now - it.at in 0..180_000L } }?.let { return it.list }
+        val list = ServerRepository.call(ref.connectionId) { provider, session -> provider.candidates(session, ref.itemId) }
+        guard.withLock {
+            kept[key] = Kept(now, ServerRepository.uiState.value.revision, list)
+            while (kept.size > 24) kept.remove(kept.keys.first())
+        }
+        return list
+    }
+
+    /** Looks a title up before anybody asks to play it. */
+    suspend fun ahead(type: String, videoId: String) {
+        if (isNativeRequest(videoId)) return
+        for (source in sources(type, videoId, season = null, episode = null)) try {
+            source.load()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Playing asks again and says what is wrong.
+        }
+    }
 }
