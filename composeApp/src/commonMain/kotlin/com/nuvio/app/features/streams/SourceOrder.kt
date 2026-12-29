@@ -1,6 +1,5 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,11 +23,17 @@ internal data class SourceChoice(
     }
 }
 
-/** Every profile has its own choice. */
+/**
+ * One choice for the whole account: every profile and every device asks the sources in the same order. What is
+ * shared names the sources as they call themselves, because every app has ids of its own for them.
+ */
 internal object SourceOrder {
+    private const val KEY = com.nuvio.app.core.sync.SharedAccounts.ORDER
+    private const val FRESH_MS = 2_000L
     private val json = Json { ignoreUnknownKeys = true }
-    private var profile: Int? = null
     private val state = MutableStateFlow(SourceChoice())
+    private var known: String? = null
+    private var at = 0L
 
     val choice: StateFlow<SourceChoice>
         get() {
@@ -36,16 +41,41 @@ internal object SourceOrder {
             return state.asStateFlow()
         }
 
+    private fun read(raw: String?): SourceChoice = raw?.let { runCatching { json.decodeFromString(SourceChoice.serializer(), it) }.getOrNull() } ?: SourceChoice()
+
     fun current(): SourceChoice {
-        val active = ProfileRepository.activeProfileId
-        if (profile != active) {
-            state.value = runCatching { SourceOrderStorage.loadPayload()?.let { json.decodeFromString(SourceChoice.serializer(), it) } }.getOrNull() ?: SourceChoice()
-            profile = active
-        }
+        val raw = shared()
+        // Add-ons and plugins arrive one by one after the start: their names are looked up again now and then.
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (raw != null && raw == known && now - at in 0..FRESH_MS) return state.value
+        at = now
+        known = raw
+        val wanted = read(raw)
+        val ids = if (wanted.order.isEmpty() && wanted.names.isEmpty()) emptyMap() else sources().associate { it.own to it.id }
+        state.value = SourceChoice(wanted.order.map { ids[it] ?: it }, wanted.names.mapKeys { ids[it.key] ?: it.key })
         return state.value
     }
 
-    fun setOrder(ids: List<String>) = save(current().copy(order = ids))
+    private fun sources(): List<OrderedSource> = runCatching { allSources() }.getOrDefault(emptyList())
+
+    /** What the other devices get; null while nobody has chosen anything. */
+    fun shared(): String? = com.nuvio.app.features.seerr.SeerrStorage.loadShared(KEY) ?: run {
+        // It used to be a choice per profile and device: the first one found becomes everybody's.
+        val old = read(runCatching { SourceOrderStorage.loadPayload() }.getOrNull()).takeIf { it.order.isNotEmpty() || it.names.isNotEmpty() } ?: return null
+        val own = sources().associate { it.id to it.own }
+        // Too early: the sources are not there yet.
+        if (old.order.none { it in own } && old.names.keys.none { it in own }) return null
+        write(old, own)
+    }
+
+    private fun write(choice: SourceChoice, own: Map<String, String>): String {
+        val raw = json.encodeToString(SourceChoice.serializer(), SourceChoice(choice.order.map { own[it] ?: it }.distinct(), choice.names.mapKeys { own[it.key] ?: it.key }))
+        com.nuvio.app.features.seerr.SeerrStorage.saveShared(KEY, raw)
+        return raw
+    }
+
+    /** Sources only another device knows keep their place at the end. */
+    fun setOrder(ids: List<String>) = save(current().let { it.copy(order = ids + (it.order - ids.toSet())) })
 
     /** An empty name brings back the source's own. */
     fun rename(id: String, name: String) = save(current().let { it.copy(names = if (name.isBlank()) it.names - id else it.names + (id to name.trim())) })
@@ -53,8 +83,10 @@ internal object SourceOrder {
     fun reset() = save(SourceChoice())
 
     private fun save(choice: SourceChoice) {
+        known = write(choice, sources().associate { it.id to it.own })
+        at = kotlin.time.Clock.System.now().toEpochMilliseconds()
         state.value = choice
-        runCatching { SourceOrderStorage.savePayload(json.encodeToString(SourceChoice.serializer(), choice)) }
+        com.nuvio.app.core.sync.SharedAccounts.changes.value++
     }
 }
 

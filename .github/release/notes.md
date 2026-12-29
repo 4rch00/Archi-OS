@@ -7,6 +7,8 @@
 
 **Sources**
 - Your media servers and the first sources in your order load first, five in all. "+ more sources" fetches the rest; when the first ones have nothing, that happens by itself.
+- The order and names of your sources belong to the account now: arrange them once and it is the same in every profile on every device.
+- Plugins switched on another device are switched on the PC and the phone too, even when that news arrives right at the start.
 
 **Quiz**
 - Every new kind of game is explained first and starts when everybody has tapped "Got it".
