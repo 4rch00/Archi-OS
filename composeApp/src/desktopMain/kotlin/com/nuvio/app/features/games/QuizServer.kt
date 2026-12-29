@@ -29,6 +29,7 @@ internal class QuizServer(
             post && what == "show" -> done(game.show(id, fields["step"]?.toIntOrNull() ?: -1, fields["value"]?.toIntOrNull() ?: -9))
             post && what == "buzz" -> done(game.buzz(id, fields["step"]?.toIntOrNull() ?: -1))
             post && what == "buzzed" -> done(game.buzzed(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
+            post && what == "joker" -> done(QuizJoker.entries.firstOrNull { it.name == fields["joker"] }?.let { game.joker(id, fields["round"]?.toIntOrNull() ?: -1, it, fields["target"]) } == true)
             post && what == "okay" -> done(game.okay(id))
             post && what == "hot" -> done(game.hot(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "castle" -> done(game.castle(id, fields["room"]?.toIntOrNull() ?: -1, fields["go"] == "1"))
@@ -69,6 +70,7 @@ internal class QuizServer(
             "bot" -> game.change(s.copy(bot = value == "1"))
             "surprises" -> game.change(s.copy(surprises = value == "1"))
             "forms" -> game.change(s.copy(forms = value == "1"))
+            "jokers" -> game.change(s.copy(jokers = value == "1"))
             "buzzer" -> game.change(s.copy(buzzer = value == "1"))
             "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
@@ -262,6 +264,7 @@ internal class QuizServer(
                     put("estimates", v.settings.estimates)
                     put("bombs", v.settings.bomb)
                     put("buzzer", v.settings.buzzer)
+                    put("jokersOn", v.settings.jokers)
                     put("forms", v.settings.forms)
                     put("surprises", v.settings.surprises)
                     put("bot", v.players.any { it.bot })
@@ -277,6 +280,16 @@ internal class QuizServer(
                 put("avatar", me.avatar)
                 put("streak", if (v.phase == QuizPhase.QUESTION) 0 else me.streak)
                 put("team", me.team)
+                put("jokers", JsonArray(me.jokers.map { j -> JsonArray(listOf(j.name, j.icon + " " + j.title, j.text, if (j.needsTarget) "1" else "").map(::JsonPrimitive)) }))
+                if (v.phase == QuizPhase.QUESTION && !v.paused) {
+                    val own = v.played[id]
+                    put("joking", v.takesJokers && own == null)
+                    put("joked", own?.let { it.joker.icon + " " + it.joker.title }.orEmpty())
+                    put("hidden", JsonArray(own?.hidden.orEmpty().sorted().map(::JsonPrimitive)))
+                    put("others", JsonArray(v.players.filter { it.id != id && !it.out }.map { JsonPrimitive(it.name) }))
+                    // Only the spy learns what the others think.
+                    if (own?.joker == QuizJoker.SPY) put("spied", JsonArray(v.choices.indices.map { n -> v.players.filter { it.id != id && it.choice == n }.joinToString(", ") { it.name } }.map(::JsonPrimitive)))
+                }
                 put("score", me.score)
                 put("choice", me.choice?.let { if (it >= QuizGame.BET) it - QuizGame.BET else it } ?: -1)
                 // Whether it was right shows only together with everyone else's.

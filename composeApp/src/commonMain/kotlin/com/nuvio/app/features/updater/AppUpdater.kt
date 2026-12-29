@@ -80,7 +80,14 @@ class AppUpdaterController internal constructor(
             return
         }
         autoCheckStarted = true
-        checkForUpdates(force = false, showNoUpdateFeedback = false)
+        scope.launch {
+            // The app often stays open for days, so once at the start is not enough.
+            while (true) {
+                val now = _uiState.value
+                if (now.update == null && !now.isChecking && !now.isDownloading) checkForUpdates(force = false, showNoUpdateFeedback = false)
+                kotlinx.coroutines.delay(60 * 60_000L)
+            }
+        }
     }
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {

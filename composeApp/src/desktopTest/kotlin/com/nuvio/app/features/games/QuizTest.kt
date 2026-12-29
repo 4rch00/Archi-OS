@@ -546,6 +546,53 @@ class QuizTest {
     }
 
     @Test
+    fun everyJokerDoesWhatItSays() {
+        val game = game()
+        val ids = listOf("Anna", "Ben", "Cem").map { game.join(it)!! }
+        game.change(QuizSettings(rounds = 10, jokers = true))
+        val tried = mutableSetOf<QuizJoker>()
+        var games = 0
+        while (tried.size < QuizJoker.entries.size) {
+            assertTrue(games++ < 40)
+            game.start()
+            game.view.players.forEach { assertEquals(2, it.jokers.toSet().size) }
+            while (game.view.phase != QuizPhase.END) {
+                if (game.view.phase != QuizPhase.QUESTION) { game.next(); continue }
+                val v = game.view
+                val round = v.round
+                val me = v.players.first { it.id == ids[0] }
+                val right = game.rightNow()
+                val joker = me.jokers.firstOrNull { it !in tried && v.takesJokers }
+                if (joker == null || me.choice != null) { ids.forEach { game.answer(it, round, right) }; if (game.view.phase == QuizPhase.QUESTION) game.next(); continue }
+                if (joker.needsTarget) assertFalse(game.joker(ids[0], round, joker, "Anna"))
+                assertTrue(game.joker(ids[0], round, joker, "Ben"))
+                assertFalse(game.joker(ids[0], round, joker, "Ben"))
+                assertTrue(joker !in game.view.players.first { it.id == ids[0] }.jokers)
+                tried += joker
+                val wrong = (right + 1) % 4
+                when (joker) {
+                    QuizJoker.HALF -> { val gone = game.view.played.getValue(ids[0]).hidden; assertEquals(2, gone.size); assertFalse(right in gone); assertFalse(game.answer(ids[0], round, gone.first())) }
+                    QuizJoker.KICK -> { assertFalse(game.answer(ids[1], round, right)); assertTrue(game.answer(ids[0], round, wrong)) }
+                    QuizJoker.CHANCE -> { assertTrue(game.answer(ids[0], round, wrong)); assertNull(game.view.players.first { it.id == ids[0] }.choice); assertTrue(game.answer(ids[0], round, right)) }
+                    QuizJoker.DOUBLE -> { assertTrue(game.answer(ids[0], round, right)); assertTrue(game.view.players.first { it.id == ids[0] }.lastPoints >= 2_000) }
+                    QuizJoker.THIEF -> {
+                        assertTrue(game.answer(ids[1], round, right))
+                        val won = game.view.players.first { it.id == ids[1] }.lastPoints
+                        assertTrue(game.answer(ids[0], round, wrong)); assertTrue(game.answer(ids[2], round, wrong))
+                        assertEquals(won / 2, game.view.players.first { it.id == ids[0] }.lastPoints)
+                    }
+                    QuizJoker.SPY -> Unit
+                }
+                if (joker == QuizJoker.KICK) {
+                    game.answer(ids[2], round, right)
+                    while (game.view.phase != QuizPhase.END && !(game.view.phase == QuizPhase.QUESTION && game.view.takesJokers)) game.next()
+                    if (game.view.phase == QuizPhase.QUESTION) assertEquals(QuizGame.SAT_OUT, game.view.players.first { it.id == ids[0] }.choice)
+                }
+            }
+        }
+    }
+
+    @Test
     fun everyTaskHasOneRightAnswer() {
         val random = Random(5)
         repeat(500) {

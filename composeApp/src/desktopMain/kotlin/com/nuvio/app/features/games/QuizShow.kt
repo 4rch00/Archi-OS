@@ -193,6 +193,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.surprises != view.settings.surprises) memory.put("surprises", if (it.settings.surprises) "on" else "off")
             if (it.settings.buzzer != view.settings.buzzer) memory.put("buzzer", if (it.settings.buzzer) "on" else "off")
+            if (it.settings.jokers != view.settings.jokers) memory.put("jokers", if (it.settings.jokers) "on" else "off")
             if (it.settings.forms != view.settings.forms) memory.put("forms", if (it.settings.forms) "on" else "off")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
@@ -209,7 +210,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         // The host talks the way he did last time.
         game.handheld = handheld
         // Whoever is alone plays against Alucard.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", forms = memory.get("forms") != "off", bot = null))
+        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -542,6 +543,9 @@ internal fun QuizStage(
             }
             QuizPhase.END -> Podium(view, said, if (QuizBoard.counts(view.settings) && view.complete) board(view.settings.minutes) else emptyList(), fresh, onStart, onLobby, onClose)
         } }
+        if (view.phase == QuizPhase.QUESTION && !view.paused) view.jokerNews?.let {
+            ShowText(it, if (tall) 22 else 28, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).popIn(it).background(GoldBrush, CircleShape).padding(horizontal = 26.dp, vertical = 9.dp), color = Ink, weight = FontWeight.Black, lines = 1)
+        }
         // Beside the points there is room for a word; where people stand in a ring only the code fits.
         val beside = view.phase == QuizPhase.SPRINT || view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL || view.phase == QuizPhase.FINALE || view.phase == QuizPhase.SIDE
         if (wayBack != null) WayBack(wayBack, tall || beside, Modifier.align(Alignment.BottomEnd).then(if (tall) Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp) else Modifier.padding(end = 56.dp, bottom = 40.dp).then(if (beside) Modifier.width(370.dp) else Modifier)))
@@ -1017,6 +1021,7 @@ private fun LobbySettings(
             Switch("🧩 Zuordnen und Sortieren", "Paare finden, sortieren, heraussuchen, aussortieren. Ohne Zeitdruck.", s.forms) { onSettings(s.copy(forms = !s.forms)) }
             Switch("🎲 Sonderrunden", "Punkteklau, Duell, Kopfgeld, Topf, Falle, Bombe, Wahr-oder-falsch-Rennen, Letzter steht, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
             Switch("🔢 Viele Schätzfragen", "Jede fünfte Frage ist eine Zahl. Wer am nächsten dran ist, bekommt am meisten.", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
+            Switch("🃏 Joker", "Jeder bekommt am Anfang zwei von sechs, ausgelost, und spielt sie am Handy: 50:50, Rauswurf, Verdoppeln, Zweite Chance, Spion und Taschendieb.", s.jokers) { onSettings(s.copy(jokers = !s.jokers)) }
             Switch("🔴 Buzzer-Runden", "Immer wieder drei Fragen, bei denen der Schnellste am Handy buzzert und allein antwortet. Falsch kostet ${QuizGame.BUZZ_LOST} Punkte und sperrt bis zur nächsten Frage.", s.buzzer) { onSettings(s.copy(buzzer = !s.buzzer)) }
             Switch("💣 Bombenrunde", "Eine eigene Runde zur Halbzeit: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
             ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: ${FinaleKind.finales.joinToString(", ") { it.title }}", 18, color = Soft)

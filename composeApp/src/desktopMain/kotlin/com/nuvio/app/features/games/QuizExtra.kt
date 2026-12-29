@@ -103,6 +103,19 @@ internal object HotTasks {
     }
 }
 
+/** Two of these are dealt to everybody at the start; each works once, on an ordinary question, before the own answer. */
+internal enum class QuizJoker(val icon: String, val title: String, val text: String, val needsTarget: Boolean = false) {
+    HALF("⚖️", "50:50", "Zwei falsche Antworten verschwinden bei dir."),
+    KICK("🚫", "Rauswurf", "Ein Gegner darf diese Frage nicht beantworten. Aber liegst du selbst falsch, setzt du die nächste aus.", true),
+    DOUBLE("✌️", "Verdoppeln", "Liegst du richtig, zählen deine Punkte doppelt."),
+    CHANCE("🍀", "Zweite Chance", "Ist deine erste Antwort falsch, darfst du noch einmal."),
+    SPY("👀", "Spion", "Du siehst, was die anderen antippen."),
+    THIEF("🦝", "Taschendieb", "Hat dein Opfer recht, gehört die Hälfte seiner Punkte dir.", true),
+}
+
+/** A joker that was played on this question. [hidden]: answers that are gone for this player. */
+internal data class PlayedJoker(val joker: QuizJoker, val target: String? = null, val hidden: Set<Int> = emptySet())
+
 internal enum class BuzzStage { OPEN, ANSWER, SHOW }
 
 /** The real buzzer: whoever presses first answers alone. Wrong costs points, and the others may press again. */
