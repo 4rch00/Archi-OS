@@ -979,8 +979,8 @@ fun ContinueWatchingCard(
                                 val gradient = Brush.verticalGradient(
                                     colorStops = arrayOf(
                                         0.0f to Color.Transparent,
-                                        0.6f to bgColor.copy(alpha = 0.7f),
-                                        1.0f to bgColor.copy(alpha = 0.95f)
+                                        0.6f to bgColor.copy(alpha = 0.48f),
+                                        1.0f to bgColor.copy(alpha = 0.82f)
                                     ),
                                     startY = startYPos,
                                     endY = size.height
@@ -1025,6 +1025,7 @@ fun ContinueWatchingCard(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
+                            .fillMaxWidth()
                             .padding(NuvioTheme.spacing.md)
                     ) {
                         ContinueWatchingCardText(
@@ -1034,17 +1035,27 @@ fun ContinueWatchingCard(
                             titleMarqueeActive = titleMarqueeActive,
                             episodeTitle = episodeTitle
                         )
+                        // How far it is and how long it still takes belong together, on one line.
+                        if (progress != null) Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+                        ) {
+                            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.26f))) {
+                                Box(Modifier.fillMaxWidth(progressFraction.coerceIn(0.03f, 1f)).height(4.dp).clip(RoundedCornerShape(999.dp)).background(NuvioTheme.colors.Secondary))
+                            }
+                            Text(text = badgeText, style = MaterialTheme.typography.labelSmall, color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.86f), maxLines = 1)
+                        }
                     }
                 }
 
-                // Remaining time badge - hide progress labels in poster style (only show next-up/new episode badges)
-                val showBadgeInPoster = progress == null
-                if (!isPosterStyle || showBadgeInPoster) {
+                // Something new, or loading right now.
+                if (progress == null || isLoadingCard) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(NuvioTheme.spacing.sm)
-                            .clip(BadgeShape)
+                            .clip(RoundedCornerShape(999.dp))
                             .background(badgeBackground)
                             .padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs)
                     ) {
@@ -1060,7 +1071,7 @@ fun ContinueWatchingCard(
                     }
                 }
 
-                if (progress != null) {
+                if (progress != null && textBelowArtwork) {
                     // The poster card lifts its bar off the bottom edge and sits it on a pill, matching mobile.
                     val barInset =
                         if (isPosterStyle) NuvioTheme.spacing.sm else NuvioTheme.spacing.xs

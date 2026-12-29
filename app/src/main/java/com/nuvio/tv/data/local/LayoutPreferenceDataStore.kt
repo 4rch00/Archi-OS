@@ -198,14 +198,8 @@ class LayoutPreferenceDataStore @Inject constructor(
         prefs[continueWatchingEnabledKey] ?: true
     }
 
-    val continueWatchingCardStyle: Flow<ContinueWatchingCardStyle> = profileFlow { prefs ->
-        val styleName = prefs[continueWatchingCardStyleKey] ?: ContinueWatchingCardStyle.CARD.name
-        try {
-            ContinueWatchingCardStyle.valueOf(styleName)
-        } catch (e: IllegalArgumentException) {
-            ContinueWatchingCardStyle.CARD
-        }
-    }
+    /** One look on every device: the wide picture with everything on it. */
+    val continueWatchingCardStyle: Flow<ContinueWatchingCardStyle> = kotlinx.coroutines.flow.flowOf(ContinueWatchingCardStyle.CARD)
 
     val hasChosenLayout: Flow<Boolean> = profileFlow { prefs ->
         prefs[hasChosenKey] ?: false
