@@ -2,6 +2,7 @@ package com.nuvio.app.features.plugins
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.SharedPlugins
 import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -294,6 +295,31 @@ actual object PluginRepository {
         activeRefreshJobs[manifestUrl] = refreshJob
     }
 
+    private fun sharedName(scraper: PluginScraper) = SharedPlugins.nameOf(scraper.repositoryUrl, scraper.id.substringAfterLast(':'))
+
+    /** What another device switched, for the plugins that are here. */
+    private fun takeShared() {
+        if (!initialized || currentProfileId != 1) return
+        val before = _uiState.value
+        _uiState.update { state ->
+            state.copy(
+                pluginsEnabled = SharedPlugins.on ?: state.pluginsEnabled,
+                groupStreamsByRepository = SharedPlugins.grouped ?: state.groupStreamsByRepository,
+                scrapers = state.scrapers.map { it.copy(enabled = it.manifestEnabled && (SharedPlugins.wants(sharedName(it)) ?: it.enabled)) },
+            )
+        }
+        if (_uiState.value != before) persist()
+    }
+
+    private fun chosenBefore(): Map<String, Boolean> =
+        if (!initialized || currentProfileId != 1) emptyMap()
+        else _uiState.value.scrapers.filter { it.manifestEnabled && !it.enabled }.associate { sharedName(it) to false }
+
+    init {
+        SharedPlugins.takeOver = ::takeShared
+        SharedPlugins.chosenBefore = ::chosenBefore
+    }
+
     actual fun toggleScraper(scraperId: String, enabled: Boolean) {
         if (sharesMainPlugins()) return
         initialize()
@@ -309,6 +335,7 @@ actual object PluginRepository {
             )
         }
         persist()
+        if (currentProfileId == 1) _uiState.value.scrapers.find { it.id == scraperId }?.let { SharedPlugins.choose(sharedName(it), it.enabled) }
     }
 
     actual fun setPluginsEnabled(enabled: Boolean) {
@@ -316,6 +343,7 @@ actual object PluginRepository {
         initialize()
         _uiState.update { it.copy(pluginsEnabled = enabled) }
         persist()
+        if (currentProfileId == 1) SharedPlugins.chooseAll(enabled)
     }
 
     actual fun setGroupStreamsByRepository(enabled: Boolean) {
@@ -323,6 +351,7 @@ actual object PluginRepository {
         initialize()
         _uiState.update { it.copy(groupStreamsByRepository = enabled) }
         persist()
+        if (currentProfileId == 1) SharedPlugins.chooseGrouped(enabled)
     }
 
     actual fun setLocalPluginSearchPaused(paused: Boolean) {
@@ -443,7 +472,7 @@ actual object PluginRepository {
                         val enabled = when {
                             !info.enabled -> false
                             previous != null -> previous.enabled
-                            else -> info.enabled
+                            else -> SharedPlugins.wants(SharedPlugins.nameOf(manifestUrl, info.id)).takeIf { storageProfileId == 1 } ?: info.enabled
                         }
 
                         PluginScraper(

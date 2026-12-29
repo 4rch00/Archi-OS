@@ -1,3 +1,32 @@
+## 0.4.9 Beta
+
+**One account, the same everywhere**
+- Playlists, guides and add-on lists belong to the account now: every profile and every device has the same ones, down to the logins. Lists that only one profile had are kept and shared.
+- Sync for Live TV is on by itself, looks every ten minutes and whenever the app comes back, and fills in whatever is missing.
+- Sign in to Seerr or enter your TMDB key once; it is there on every device and in every profile. Jellyfin already was, for each server you add.
+- Plugins you switch on or off in the main profile are switched the same way everywhere.
+- Favorites from add-on lists starred on the PC were missing on the TV and the phone. They show up now, and stars from two devices are put together instead of replacing each other.
+
+**Jellyfin**
+- The app asks your servers as soon as you open a title, so the source is ready when you press Play.
+
+**TV**
+- Leaving Live TV with a channel on asks whether it goes on in a small window or stops.
+- While the phone is your keyboard, the TV's own keyboard stays out of the way.
+- The code in the settings is small and quiet now.
+
+**Phone**
+- A plain bar at the bottom, no glass. The start page loads its big pictures in the size of the screen and rebuilds itself far less often.
+
+**PC**
+- Games are chosen with a click or the mouse wheel; the row no longer slides away under the pointer.
+- The side menu opens faster and shows where the pointer is. Every clock fits over the profile picture.
+- Settings pages all have the same width and stand in the middle.
+
+**Everywhere**
+- Alucard holds the chosen profile's picture from above, right in the middle.
+- After an update the app opens again by itself where the system allows it.
+
 ## 0.4.8 Beta
 
 **Quiz & games**

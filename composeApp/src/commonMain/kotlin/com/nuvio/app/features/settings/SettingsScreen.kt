@@ -1043,17 +1043,17 @@ private fun TabletSettingsScreen(
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                // Rows as wide as the whole screen are hard to read; the sections bring pages of their own.
-                val end = if (page == SettingsPage.Section) 40.dp else maxOf(40.dp, maxWidth - 1040.dp)
+                // Every page has the same width and stands in the middle, the sections' pages too.
+                val side = maxOf(40.dp, (maxWidth - 960.dp) / 2)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(rootSearchRevealConnection),
                     contentPadding = PaddingValues(
-                        start = 40.dp,
+                        start = side,
                         top = topOffset,
-                        end = end,
+                        end = side,
                         bottom = 40.dp + bottomOverlayPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(18.dp),

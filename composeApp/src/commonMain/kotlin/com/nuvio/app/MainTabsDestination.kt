@@ -192,14 +192,19 @@ internal fun MainTabsDestination(
 
         val animatedSidebarWidth by animateDpAsState(
             targetValue = if (isSidebarExpanded) DesktopSidebarExpandedWidth else DesktopSidebarCollapsedWidth,
-            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
             label = "desktop_sidebar_width",
         )
 
         val isSidebarAlwaysExpanded = useDesktopSidebar && navBarStyleSetting == NavBarStyle.EXPANDED
         // The menu sits beside the page rather than over it: the page's left margin follows the menu's width,
         // so an embedded video is never covered (and never shrunk to a pixel) while the menu is open.
-        val contentStartPadding = if (useDesktopSidebar) animatedSidebarWidth else 0.dp
+        // It moves over in one step: laying the whole page out again for every frame made the menu drag.
+        val contentStartPadding = when {
+            !useDesktopSidebar -> 0.dp
+            isSidebarExpanded -> DesktopSidebarExpandedWidth
+            else -> DesktopSidebarCollapsedWidth
+        }
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
         val extraItems = if (!isDesktop || sectionNavigation == null) {

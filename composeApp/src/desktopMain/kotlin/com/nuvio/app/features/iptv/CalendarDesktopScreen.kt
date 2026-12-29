@@ -70,7 +70,7 @@ internal enum class CalendarTab(val label: String) {
 
 /** What the Upcoming/Recently aired rows are filtered to. */
 internal enum class CalendarFilter(val label: String) {
-    ALL("All"),
+    ALL(tr("All")),
     SHOWS(tr("Shows")),
     MOVIES(tr("Movies")),
     AIRING("On my TV"),

@@ -138,7 +138,7 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                 modifier = Modifier.height(if (isTablet) 10.dp else 8.dp),
             )
             Text(
-                text = "I love my Bubu ❤️",
+                text = "I love my Knuffelchen ❤️",
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,

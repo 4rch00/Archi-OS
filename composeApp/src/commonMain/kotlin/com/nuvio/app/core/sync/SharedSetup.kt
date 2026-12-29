@@ -22,7 +22,8 @@ private fun entry(value: String) = JsonObject(mapOf("t" to JsonPrimitive("str"),
 internal object SharedAccounts {
     const val SEERR = "archi_seerr"
     const val TMDB = "archi_tmdb"
-    val KEYS = setOf(SEERR, TMDB)
+    const val PLUGINS = "archi_plugins"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS)
 
     /** Changes whenever something is entered here, so it goes out soon. */
     val changes = MutableStateFlow(0)
@@ -41,12 +42,18 @@ internal object SharedAccounts {
     fun export(): Map<String, JsonObject> = buildMap {
         SeerrStorage.loadPayload(1)?.let { put(SEERR, entry(it)) }
         tmdbKey?.let { put(TMDB, entry(it)) }
+        SharedPlugins.raw()?.let { put(PLUGINS, entry(it)) }
     }
 
     fun import(data: JsonObject): Boolean {
         val seerr = data[SEERR].text()?.takeIf { it != SeerrStorage.loadPayload(1) }
         val key = data[TMDB].text()?.takeIf { it != tmdbKey }
-        if (seerr == null && key == null) return false
+        val plugins = data[PLUGINS].text()?.takeIf { it != SeerrStorage.loadShared(PLUGINS) }
+        plugins?.let {
+            SeerrStorage.saveShared(PLUGINS, it)
+            SharedPlugins.takeOver?.invoke()
+        }
+        if (seerr == null && key == null) return plugins != null
         seerr?.let { SeerrStorage.saveFor(1, it) }
         key?.let {
             val first = tmdbKey.isNullOrBlank() && it.isNotBlank()
@@ -71,7 +78,48 @@ internal object SharedAccounts {
         if (here == null && there != null) out[key] = there else if (here != null && there == null) out[key] = here
     }
 
-    fun any(data: JsonObject): Boolean = KEYS.any { !data[it].text().isNullOrBlank() }
+    fun any(data: JsonObject): Boolean = listOf(SEERR, TMDB).any { !data[it].text().isNullOrBlank() }
+}
+
+/**
+ * How the plugins of the main profile are switched, the same on every device. A plugin is named by its
+ * repository's address and its own id there, because every app numbers its repositories itself. Kept is what
+ * somebody chose, also for plugins this device has not fetched yet.
+ */
+internal object SharedPlugins {
+    private const val ALL = "*"
+    private const val GROUPED = "#"
+
+    /** Set by the plugins: takes over what came in, and tells what was switched before it was shared. */
+    var takeOver: (() -> Unit)? = null
+    var chosenBefore: (() -> Map<String, Boolean>)? = null
+
+    fun nameOf(repository: String, id: String): String =
+        repository.trim().substringBefore('?').trimEnd('/').removeSuffix("/manifest.json").lowercase() + "|" + id
+
+    private fun read(): Map<String, Boolean>? = SeerrStorage.loadShared(SharedAccounts.PLUGINS)?.let { raw ->
+        runCatching { (Json.parseToJsonElement(raw) as JsonObject).mapValues { (it.value as JsonPrimitive).content == "true" } }.getOrNull()
+    }
+
+    fun raw(): String? {
+        if (read() == null) chosenBefore?.invoke()?.takeIf { it.isNotEmpty() }?.let(::write)
+        return SeerrStorage.loadShared(SharedAccounts.PLUGINS)
+    }
+
+    private fun write(all: Map<String, Boolean>) =
+        SeerrStorage.saveShared(SharedAccounts.PLUGINS, JsonObject(all.toList().sortedBy { it.first }.associate { it.first to JsonPrimitive(it.second) }).toString())
+
+    fun wants(name: String): Boolean? = read()?.get(name)
+    val on: Boolean? get() = wants(ALL)
+    val grouped: Boolean? get() = wants(GROUPED)
+
+    fun choose(name: String, on: Boolean) {
+        raw()
+        write(read().orEmpty() + (name to on))
+        SharedAccounts.changes.value++
+    }
+    fun chooseAll(on: Boolean) = choose(ALL, on)
+    fun chooseGrouped(on: Boolean) = choose(GROUPED, on)
 }
 
 /**

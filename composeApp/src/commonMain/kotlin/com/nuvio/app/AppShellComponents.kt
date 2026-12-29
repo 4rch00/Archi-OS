@@ -807,7 +807,7 @@ internal fun DesktopHoverSidebar(
                 (AppScreenTab.entries.size + extraItems.size)
             val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
             // Over the profile picture the clock needs its own room above the icons.
-            val topClock = if (clockPlace == ClockPlace.TOP) clockStyle.fitting(centeredNavTop - statusBarPadding - DesktopSidebarItemHeight - 26.dp) else null
+            val topClock = if (clockPlace == ClockPlace.TOP) clockStyle.fitting(maxHeight - navColumnHeight - statusBarPadding - DesktopSidebarItemHeight - 34.dp) else null
             val profileTopPadding = statusBarPadding + 18.dp + (topClock?.let { it.height + 4.dp } ?: 0.dp)
             val profileStackRows = profiles.size + if (profiles.size < MAX_PROFILES) 1 else 0
             val profileStackHeight = if (profileStackRows > 0) {
@@ -819,6 +819,9 @@ internal fun DesktopHoverSidebar(
             val profileStackTop = profileTopPadding + DesktopSidebarItemHeight + DesktopSidebarProfileStackTopGap
             val minNavTop = if (profileStackVisible) {
                 profileStackTop + profileStackHeight + DesktopSidebarProfileStackNavGap
+            } else if (topClock != null) {
+                // The icons make room, so every clock shows in full and not a smaller one instead.
+                profileTopPadding + DesktopSidebarItemHeight + 8.dp
             } else {
                 0.dp
             }
@@ -1043,7 +1046,9 @@ private fun DesktopSidebarItem(
     icon: @Composable (Color) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val contentColor = if (selected || hovered) tokens.colors.textPrimary else tokens.colors.textMuted
     val iconColor = if (selected) tokens.colors.onAccent else contentColor
 
     Surface(
@@ -1052,8 +1057,9 @@ private fun DesktopSidebarItem(
             .height(DesktopSidebarItemHeight)
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
+            .hoverable(hover)
             .combinedClickable(onLongClick = onLongClick, onClick = onClick),
-        color = Color.Transparent,
+        color = if (hovered && !selected) tokens.colors.textPrimary.copy(alpha = 0.08f) else Color.Transparent,
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(
@@ -1076,16 +1082,9 @@ private fun DesktopSidebarItem(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(animationSpec = tween(160)) + expandHorizontally(
-                    expandFrom = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ),
-                exit = shrinkHorizontally(
-                    shrinkTowards = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ) + fadeOut(
-                    animationSpec = tween(80, delayMillis = 120),
-                ),
+                // The words only fade; the menu's own width uncovers them. One movement instead of nine.
+                enter = fadeIn(animationSpec = tween(110)),
+                exit = fadeOut(animationSpec = tween(70)),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(modifier = Modifier.width(10.dp))

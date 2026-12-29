@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alucard's hands on the edge of a picture, drawn for Archi OS. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="18dp"
+    android:viewportWidth="96"
+    android:viewportHeight="18">
+    <path android:pathData="M3 5a3 3 0 0 1 6 0v7a3 3 0 0 1 -6 0zM9 4a3 3 0 0 1 6 0v9a3 3 0 0 1 -6 0zM15 4a3 3 0 0 1 6 0v9a3 3 0 0 1 -6 0zM21 5a3 3 0 0 1 6 0v7a3 3 0 0 1 -6 0z" android:fillColor="#FFF2F2F2" android:strokeColor="#FF0B0B0C" android:strokeWidth="1.2" />
+    <path android:pathData="M69 5a3 3 0 0 1 6 0v7a3 3 0 0 1 -6 0zM75 4a3 3 0 0 1 6 0v9a3 3 0 0 1 -6 0zM81 4a3 3 0 0 1 6 0v9a3 3 0 0 1 -6 0zM87 5a3 3 0 0 1 6 0v7a3 3 0 0 1 -6 0z" android:fillColor="#FFF2F2F2" android:strokeColor="#FF0B0B0C" android:strokeWidth="1.2" />
+</vector>
