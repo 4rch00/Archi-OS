@@ -91,7 +91,7 @@ object ThemeSettingsRepository {
 
     private fun loadFromDisk() {
         hasLoaded = true
-        val stored = ThemeSettingsStorage.loadSelectedTheme()
+        val stored = com.nuvio.app.core.sync.SharedAccounts.themeOf(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) ?: ThemeSettingsStorage.loadSelectedTheme()
         val theme = if (stored != null) {
             try {
                 AppTheme.valueOf(stored)
@@ -129,6 +129,7 @@ object ThemeSettingsRepository {
         if (_selectedThemePreference.value == theme) return
         _selectedThemePreference.value = theme
         ThemeSettingsStorage.saveSelectedTheme(theme.name)
+        com.nuvio.app.core.sync.SharedAccounts.chooseTheme(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, theme.name.takeIf { theme != AppTheme.CUSTOM })
         applyEffectiveTheme()
     }
 
@@ -138,6 +139,7 @@ object ThemeSettingsRepository {
         val selectedColors = resolveCustomThemeColors(colors, access.tier)
         ThemeSettingsStorage.saveCustomThemeColors(selectedColors.encode())
         ThemeSettingsStorage.saveSelectedTheme(AppTheme.CUSTOM.name)
+        com.nuvio.app.core.sync.SharedAccounts.chooseTheme(com.nuvio.app.features.profiles.ProfileRepository.activeProfileId, null)
         _customThemePreference.value = selectedColors
         _selectedThemePreference.value = AppTheme.CUSTOM
         applyEffectiveTheme()

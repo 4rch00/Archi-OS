@@ -23,7 +23,8 @@ internal object SharedAccounts {
     const val SEERR = "archi_seerr"
     const val TMDB = "archi_tmdb"
     const val PLUGINS = "archi_plugins"
-    val KEYS = setOf(SEERR, TMDB, PLUGINS)
+    const val LOOK = "archi_look"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK)
 
     /** Changes whenever something is entered here, so it goes out soon. */
     val changes = MutableStateFlow(0)
@@ -43,6 +44,7 @@ internal object SharedAccounts {
         SeerrStorage.loadPayload(1)?.let { put(SEERR, entry(it)) }
         tmdbKey?.let { put(TMDB, entry(it)) }
         SharedPlugins.raw()?.let { put(PLUGINS, entry(it)) }
+        SeerrStorage.loadShared(LOOK)?.let { put(LOOK, entry(it)) }
     }
 
     fun import(data: JsonObject): Boolean {
@@ -53,7 +55,12 @@ internal object SharedAccounts {
             SeerrStorage.saveShared(PLUGINS, it)
             SharedPlugins.takeOver?.invoke()
         }
-        if (seerr == null && key == null) return plugins != null
+        val look = data[LOOK].text()?.takeIf { it != SeerrStorage.loadShared(LOOK) }
+        look?.let {
+            SeerrStorage.saveShared(LOOK, it)
+            com.nuvio.app.features.settings.ThemeSettingsRepository.onProfileChanged()
+        }
+        if (seerr == null && key == null) return plugins != null || look != null
         seerr?.let { SeerrStorage.saveFor(1, it) }
         key?.let {
             val first = tmdbKey.isNullOrBlank() && it.isNotBlank()
@@ -63,6 +70,20 @@ internal object SharedAccounts {
         }
         arrived.value++
         return true
+    }
+
+    private fun looks(): Map<String, String> = SeerrStorage.loadShared(LOOK)
+        ?.let { raw -> runCatching { (Json.parseToJsonElement(raw) as JsonObject).mapValues { (it.value as JsonPrimitive).content } }.getOrNull() }.orEmpty()
+
+    /** The colours a profile chose, on whichever device. Colours mixed by hand stay where they were mixed. */
+    fun themeOf(profileId: Int): String? = looks()[profileId.toString()]
+
+    fun chooseTheme(profileId: Int, name: String?) {
+        val now = looks()
+        val next = if (name == null) now - profileId.toString() else now + (profileId.toString() to name)
+        if (next == now) return
+        SeerrStorage.saveShared(LOOK, JsonObject(next.toList().sortedBy { it.first }.associate { it.first to JsonPrimitive(it.second) }).toString())
+        changes.value++
     }
 
     /** Another account's sign-ins are never carried over. */
