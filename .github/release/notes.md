@@ -28,6 +28,7 @@
 **TV**
 - The menu is part of the page now, no black box on top of it, and it no longer changes its size when you choose something.
 - An update shows how far it is, while downloading and while installing.
+- On the page of a title the remote always gets back up, also after a lot of scrolling.
 
 **PC**
 - The menu no longer twitches when a section opens.
