@@ -49,7 +49,7 @@ internal object IptvAddonChannels {
     /** Same limits as the TV app (AddonChannels): channels asked for per page, pages per genre, channels per list. */
     private const val LIST_PAGE_LIMIT = 2_000
     private const val MAX_LIST_PAGES = 150
-    private const val MAX_LIST_CHANNELS = 30_000
+    private const val MAX_LIST_CHANNELS = 80_000
     /** Channels read so far are shown at most this often while a long list is still loading. */
     private const val PARTIAL_INTERVAL_MS = 3_000L
     /**
