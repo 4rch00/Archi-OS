@@ -3167,8 +3167,21 @@ private fun ModernSidebarScaffold(
         }
 
         if (!atTop && showSidebar && (sidebarVisible || sidebarShowExpandedPanel)) {
-            val panelShape = RoundedCornerShape(sidebarTokens.panelRadius)
             val showExpandedPanel = isSidebarExpanded || sidebarShowExpandedPanel
+            val shade = androidx.compose.ui.graphics.lerp(NuvioTheme.colors.Background, NuvioTheme.palette.secondary, 0.05f)
+            val shadeBrush = remember(shade) {
+                Brush.horizontalGradient(0f to shade.copy(alpha = 0.98f), 0.55f to shade.copy(alpha = 0.92f), 0.8f to shade.copy(alpha = 0.55f), 1f to Color.Transparent)
+            }
+
+            // The menu is no box on top of the page: the page itself gets darker towards the edge.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxHeight()
+                    .width(openSidebarWidth * 1.7f)
+                    .graphicsLayer { alpha = sidebarExpandProgress }
+                    .background(shadeBrush)
+            )
 
             Box(
                 modifier = Modifier
@@ -3262,11 +3275,6 @@ private fun ModernSidebarScaffold(
                         sidebarLabelAlpha = sidebarLabelAlpha,
                         sidebarIconScale = sidebarIconScale,
                         sidebarExpandProgress = sidebarExpandProgress,
-                        isSidebarExpanded = isSidebarExpanded,
-                        sidebarCollapsePending = sidebarCollapsePending,
-                        blurEnabled = modernSidebarBlurEnabled,
-                        sidebarHazeState = sidebarHazeState,
-                        panelShape = panelShape,
                         drawerItemFocusRequesters = drawerItemFocusRequesters,
                         onDrawerItemFocused = { focusedDrawerIndex = it },
                         onDrawerItemClick = clickItem,
