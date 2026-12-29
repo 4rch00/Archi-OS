@@ -38,7 +38,7 @@ object MediaServerModule {
     ): ServerRepository {
         val http = OkHttpClient.Builder()
             .socketFactory(NoDelaySocketFactory)
-            .connectTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(45, TimeUnit.SECONDS)
             .build()

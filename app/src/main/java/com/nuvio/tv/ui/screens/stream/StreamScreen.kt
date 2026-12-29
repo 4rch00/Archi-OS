@@ -1131,7 +1131,7 @@ private fun RightStreamSection(
                 // Addon filter chips
                 Box(modifier = Modifier.height(NuvioTheme.spacing.huge)) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = sourceChips.isNotEmpty() || (!isLoading && availableAddons.isNotEmpty()),
+                        visible = moreSources > 0 || sourceChips.isNotEmpty() || (!isLoading && availableAddons.isNotEmpty()),
                         enter = fadeIn(animationSpec = tween(300)),
                         exit = fadeOut(animationSpec = tween(300))
                     ) {
@@ -1192,7 +1192,12 @@ private fun RightStreamSection(
                             )
                         }
                         sharedStream == null && streams.isEmpty() -> {
-                            EmptyState(request)
+                            EmptyState {
+                                if (moreLabel != null) {
+                                    androidx.tv.material3.Button(onClick = onMoreSources, modifier = Modifier.padding(bottom = NuvioTheme.spacing.md)) { Text(moreLabel) }
+                                }
+                                request()
+                            }
                         }
                         else -> {
                             StreamsList(

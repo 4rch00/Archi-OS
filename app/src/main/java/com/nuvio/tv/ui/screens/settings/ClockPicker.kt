@@ -57,7 +57,7 @@ internal fun ClockPickerDialog(chosen: ClockStyle, onChosen: (ClockStyle) -> Uni
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Alucard goes first, where everybody sees him.
-            ClockStyle.entries.sortedBy { it != ClockStyle.ALUCARD }.chunked(5).forEach { row ->
+            ClockStyle.entries.sortedBy { it != ClockStyle.ALUCARD && it != ClockStyle.HANGING }.chunked(5).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { style ->
                         ClockCard(style, style == chosen, Modifier.weight(1f).then(if (style == chosen) Modifier.focusRequester(focus) else Modifier)) { onChosen(style) }

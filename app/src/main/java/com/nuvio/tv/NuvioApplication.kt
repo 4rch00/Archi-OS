@@ -123,6 +123,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         MemoryBudget.init(this)
         com.nuvio.tv.core.tmdb.TmdbKey.init(this)
         com.nuvio.tv.data.local.BadStreamLinks.init(this)
+        com.nuvio.tv.data.mediaserver.ServerMemory.init(this)
         com.nuvio.tv.core.streams.SourceOrder.init(this) { startupEntryPoint().profileManager().activeProfileId.value }
         com.nuvio.tv.core.player.StreamThroughputStore.init(this)
         com.nuvio.tv.core.player.PlaybackDeviceSupport.init(this)

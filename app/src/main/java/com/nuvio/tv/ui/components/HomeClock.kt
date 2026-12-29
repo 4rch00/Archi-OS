@@ -74,6 +74,8 @@ enum class ClockStyle(@param:StringRes val label: Int?, internal val word: Strin
     SPORT(null, "Sports"),
     COMIC(null, "Comic"),
     ANIME(null, "Anime"),
+    /** Upside down at any hour. */
+    HANGING(null, "Alucard asleep"),
     /** His name needs no translation. */
     ALUCARD(null);
 
@@ -182,6 +184,10 @@ internal fun ClockFace(style: ClockStyle) {
         ClockStyle.PILOT -> PilotClock(now.time, now.minute)
         ClockStyle.MAGIC -> MagicClock(now.hour, now.minute)
         ClockStyle.SAND -> SandClock(now.time, now.minute, strong)
+        ClockStyle.HANGING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AlucardByTheClock(12, height = 42.dp)
+            Digits(now.time, 18, strong)
+        }
         ClockStyle.ALUCARD -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AlucardByTheClock(now.hour, height = 42.dp)
             Digits(now.time, 18, strong)

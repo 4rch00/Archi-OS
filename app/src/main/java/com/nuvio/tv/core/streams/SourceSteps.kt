@@ -8,7 +8,7 @@ data class SourcesLeft(val names: Set<String> = emptySet(), val count: Int = 0)
 
 /**
  * The media servers and the first few sources in the chosen order are asked at once, the rest only when somebody
- * wants more or when the first ones have nothing.
+ * wants more.
  */
 object SourceSteps {
     private const val FIRST = 5

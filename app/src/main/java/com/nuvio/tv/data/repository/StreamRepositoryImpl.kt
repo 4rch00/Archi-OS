@@ -64,6 +64,7 @@ import java.security.MessageDigest
 import javax.inject.Inject
 
 private const val TAG = "StreamRepositoryImpl"
+private const val SERVERS_FIRST_MS = 1_500L
 
 class StreamRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -174,19 +175,8 @@ class StreamRepositoryImpl @Inject constructor(
                         scraperIds.filter { it.id !in steps.scrapers || sourceName(sourceConfiguration, it) !in hadNames }.map { it.id }.toSet(),
                         servers = true
                     ).map { result -> if (had.isEmpty()) result else NetworkResult.Success(together(had, (result as? NetworkResult.Success)?.data.orEmpty())) }
-                    else -> flow {
-                        var found = false
-                        val own = all.filter { it.displayName in steps.addons }
-                        search(own, steps.scrapers, servers = true).collect { result ->
-                            if (result is NetworkResult.Success && result.data.any { it.streams.isNotEmpty() }) found = true
-                            if (found || result is NetworkResult.Loading) emit(result)
-                        }
-                        // The first ones have nothing at all: the others are asked without anybody pressing a button.
-                        if (!found) {
-                            SourceSteps.widen(type, videoId)
-                            emitAll(search(all - own.toSet(), scraperIds.map { it.id }.toSet() - steps.scrapers, servers = false))
-                        }
-                    }
+                    // The rest waits until somebody asks for more.
+                    else -> search(all.filter { it.displayName in steps.addons }, steps.scrapers, servers = true)
                 }
             }.map { result ->
                 // Cached results predate releases tried since: label and arrange them on every delivery.
@@ -369,9 +359,15 @@ class StreamRepositoryImpl @Inject constructor(
                     }
                 }
 
+                // The media servers go first: the others leave them the line and the processor for a moment.
+                val serversLeft = java.util.concurrent.atomic.AtomicInteger(serverSources.size)
+                val serversDone = kotlinx.coroutines.CompletableDeferred<Unit>().also { if (serverSources.isEmpty()) it.complete(Unit) }
+                suspend fun afterServers() = withTimeoutOrNull(SERVERS_FIRST_MS) { serversDone.await() }
+
                 // Launch addon jobs
                 streamAddons.forEach { addon ->
                     launch {
+                        afterServers()
                         // A slow addon gives its place to the next one after a moment and goes on by itself.
                         val place = addonSlots?.lease(this, 3_000L)
                         try {
@@ -451,6 +447,7 @@ class StreamRepositoryImpl @Inject constructor(
                                 detail = context.getString(e.serverFailure().messageRes())
                             )
                         } finally {
+                            if (serversLeft.decrementAndGet() == 0) serversDone.complete(Unit)
                             if (completedJobs.incrementAndGet() >= totalJobs) {
                                 resultChannel.close()
                             }
@@ -461,6 +458,7 @@ class StreamRepositoryImpl @Inject constructor(
                 launch {
                     try {
                         if (!hasCompatiblePlugins) return@launch
+                        if (!continuePluginOnly && !preferredPluginOnly) afterServers()
 
                         val tmdbId = tmdbService.ensureTmdbId(videoId, type)
                         Log.d(TAG, "Video ID: $videoId -> TMDB ID: $tmdbId (type: $type)")

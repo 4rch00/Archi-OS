@@ -143,7 +143,19 @@ class ServerMatcher internal constructor(
         }
     }
 
+    /** A title keeps its number on a server for months: found once, the next time needs no search at all. */
     private suspend fun titleItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
+        val memory = ServerMemory
+        val key = "${connection.id}|${request.kind.contentType}|${request.parentId}|${connection.selectedLibraries(request.kind).joinToString(",") { it.id }.hashCode()}"
+        if (!forceRefresh) memory.find(key)?.let { (at, ids) ->
+            // Looked at again beside it now and then: another copy may have arrived, or it moved.
+            if (System.currentTimeMillis() - at > MEMORY_NEWS_MS) scope.launch { runCatching { findItemIds(connection, request, forceRefresh = true) }.onSuccess { memory.keep(key, System.currentTimeMillis(), it) } }
+            return ids
+        }
+        return findItemIds(connection, request, forceRefresh).also { memory.keep(key, System.currentTimeMillis(), it) }
+    }
+
+    private suspend fun findItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
         // Name and IMDb id are there: ask at once, without waiting for TMDB's number.
         if (request.name != null && request.ids.imdb != null && request.ids.tmdb == null) {
             val quick = lookupItemIds(connection, request.kind, ServerTitleQuery(request.ids, request.name, request.year), connection.selectedLibraries(request.kind), forceRefresh)
@@ -336,6 +348,7 @@ class ServerMatcher internal constructor(
         const val INDEX_WAIT_MS = 30_000L
         const val LOOKUP_TTL_MS = 60 * 60_000L
         const val LOOKUP_WAIT_MS = 22_000L
+        const val MEMORY_NEWS_MS = 12 * 60 * 60_000L
         const val LOOKUP_CACHE_SIZE = 300
         const val CONVERSION_TIMEOUT_MS = 5_000L
         const val META_WAIT_MS = 3_000L
