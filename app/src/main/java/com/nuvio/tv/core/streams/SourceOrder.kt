@@ -27,19 +27,26 @@ data class SourceChoice(
     fun ranking(addons: List<String>): List<String> = if (order.isEmpty()) addons else (order + addons).distinct()
 }
 
-/** Every profile has its own choice. */
+/** One choice for the whole account: every profile and every device asks the sources in the same order. */
 object SourceOrder {
+    private const val ALL = "all"
     private val json = Json { ignoreUnknownKeys = true }
     private val state = MutableStateFlow(SourceChoice())
     private var preferences: SharedPreferences? = null
-    private var activeProfile: () -> Int = { 1 }
-    private var profile: Int? = null
+    private var loaded = false
 
     /** Call once at app start, before any stream is listed. */
     fun init(context: Context, activeProfile: () -> Int) {
-        preferences = context.applicationContext.getSharedPreferences("source_order", Context.MODE_PRIVATE)
-        this.activeProfile = activeProfile
+        val saved = context.applicationContext.getSharedPreferences("source_order", Context.MODE_PRIVATE)
+        preferences = saved
+        // It used to be a choice per profile: the main one's becomes everybody's, or the first there is.
+        if (!saved.contains(ALL)) {
+            val old = (listOf(1) + (2..12)).firstNotNullOfOrNull { number -> saved.getString("$number", null)?.takeIf { read(it).let { c -> c.order.isNotEmpty() || c.names.isNotEmpty() } } }
+            if (old != null) saved.edit().putString(ALL, old).apply()
+        }
     }
+
+    private fun read(raw: String?): SourceChoice = raw?.let { runCatching { json.decodeFromString(SourceChoice.serializer(), it) }.getOrNull() } ?: SourceChoice()
 
     val choice: StateFlow<SourceChoice>
         get() {
@@ -50,15 +57,34 @@ object SourceOrder {
     @Synchronized
     fun current(): SourceChoice {
         val saved = preferences ?: return state.value
-        val active = activeProfile()
-        if (profile != active) {
-            state.value = runCatching { saved.getString("$active", null)?.let { json.decodeFromString(SourceChoice.serializer(), it) } }.getOrNull() ?: SourceChoice()
-            profile = active
+        if (!loaded) {
+            state.value = read(saved.getString(ALL, null))
+            loaded = true
         }
         return state.value
     }
 
-    fun setOrder(names: List<String>) = save(current().copy(order = names))
+    /** What the other devices get; null while nobody has chosen anything. */
+    fun shared(): String? = preferences?.getString(ALL, null)
+
+    /** What another device chose. */
+    @Synchronized
+    fun take(raw: String) {
+        if (raw == shared() || runCatching { json.decodeFromString(SourceChoice.serializer(), raw) }.isFailure) return
+        preferences?.edit()?.putString(ALL, raw)?.apply()
+        state.value = read(raw)
+        loaded = true
+    }
+
+    /** Another account's order stays with it. */
+    @Synchronized
+    fun forget() {
+        preferences?.edit()?.clear()?.apply()
+        state.value = SourceChoice()
+    }
+
+    /** Sources only another device knows keep their place at the end. */
+    fun setOrder(names: List<String>) = save(current().let { it.copy(order = names + (it.order - names.toSet())) })
 
     /** An empty name brings back the source's own. */
     fun rename(own: String, name: String) =
@@ -69,6 +95,8 @@ object SourceOrder {
     @Synchronized
     private fun save(choice: SourceChoice) {
         state.value = choice
-        profile?.let { preferences?.edit()?.putString("$it", json.encodeToString(SourceChoice.serializer(), choice))?.apply() }
+        val saved = preferences ?: return
+        saved.edit().putString(ALL, json.encodeToString(SourceChoice.serializer(), choice)).apply()
+        com.nuvio.tv.livetv.sync.SharedAccounts.changes.value++
     }
 }

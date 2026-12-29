@@ -17,7 +17,9 @@ internal object SharedAccounts {
     const val TMDB = "archi_tmdb"
     const val PLUGINS = "archi_plugins"
     const val LOOK = "archi_look"
-    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK)
+    /** In which order the sources are asked and what they are called, by their own names. */
+    const val ORDER = "archi_order"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK, ORDER)
 
     /** The colours each profile chose, on whichever device: profile number to theme name. */
     @Volatile var app: Context? = null
@@ -47,6 +49,7 @@ internal object SharedAccounts {
 
     fun export(context: Context, out: JSONObject) {
         lookStore(context).getString("all", null)?.let { out.put(LOOK, JSONObject().put("t", "str").put("v", it)) }
+        com.nuvio.tv.core.streams.SourceOrder.shared()?.let { out.put(ORDER, JSONObject().put("t", "str").put("v", it)) }
         SharedPlugins.raw(context)?.let { out.put(PLUGINS, JSONObject().put("t", "str").put("v", it)) }
         runCatching { seerr(context).read(1) }.getOrNull()?.let { out.put(SEERR, JSONObject().put("t", "str").put("v", it)) }
         com.nuvio.tv.core.tmdb.TmdbKey.entered(context)?.let { out.put(TMDB, JSONObject().put("t", "str").put("v", it)) }
@@ -54,6 +57,7 @@ internal object SharedAccounts {
 
     fun import(context: Context, data: JSONObject) {
         data.optJSONObject(LOOK)?.optString("v")?.let { if (it != lookStore(context).getString("all", null)) { lookStore(context).edit().putString("all", it).apply(); looks.value = readLooks(it) } }
+        data.optJSONObject(ORDER)?.optString("v")?.let(com.nuvio.tv.core.streams.SourceOrder::take)
         data.optJSONObject(PLUGINS)?.optString("v")?.let { SharedPlugins.take(context, it) }
         data.optJSONObject(TMDB)?.optString("v")?.let { if (it != com.nuvio.tv.core.tmdb.TmdbKey.entered(context)) com.nuvio.tv.core.tmdb.TmdbKey.take(context, it) }
         val value = data.optJSONObject(SEERR)?.optString("v") ?: return
@@ -66,6 +70,7 @@ internal object SharedAccounts {
     fun clear(context: Context) {
         runCatching { seerr(context).clear() }
         SharedPlugins.clear(context)
+        com.nuvio.tv.core.streams.SourceOrder.forget()
         lookStore(context).edit().clear().apply()
         com.nuvio.tv.core.tmdb.TmdbKey.take(context, null)
         arrived.value++

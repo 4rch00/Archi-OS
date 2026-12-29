@@ -120,5 +120,5 @@ const bye=()=>{if(!left)navigator.sendBeacon(base+'/bye',new URLSearchParams({id
 document.addEventListener('visibilitychange',()=>document.hidden?bye():tick());addEventListener('pagehide',bye);addEventListener('pageshow',tick);addEventListener('online',tick);
 tick();
 (function f(){if(bar.style.visibility==='visible'){const l=endAt-performance.now();bar.classList.toggle('hot',hot&&l<5000);bar.firstChild.style.transform='scaleX('+Math.max(0,Math.min(1,l/total))+')'}requestAnimationFrame(f)})();
-</script>${com.nuvio.app.features.games.ArchiTouch.html}</body></html>"""
+</script>${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
 }
