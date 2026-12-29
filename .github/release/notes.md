@@ -1,3 +1,23 @@
+## 0.4.11 Beta
+
+**Jellyfin**
+- A source no longer disappears when the account syncs at the same moment, or when the server is slow for once: it is asked again, and what it had last stays.
+- Found faster: the app asks your servers right away instead of waiting for TMDB first, and all servers at the same time.
+- Films without any ids on the server are found by name and year.
+
+**Sources**
+- Your media servers and the first sources in your order load first, five in all. "+ more sources" fetches the rest; when the first ones have nothing, that happens by itself.
+
+**Quiz**
+- Every new kind of game is explained first and starts when everybody has tapped "Got it".
+- The bomb has a round of its own halfway through: three bombs, and you choose who gets it or leave it to chance.
+- Harder tasks for the bomb, and closer calls in higher or lower.
+- The host repeats himself far less.
+
+**TV**
+- The code for typing with the phone stands above every window now, and the phone has a key that deletes single letters.
+- Channel search says that it is searching until the results are there.
+
 ## 0.4.10 Beta
 
 **Live TV**

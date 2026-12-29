@@ -69,7 +69,8 @@ internal data class Showdown(
             "Zu früh getippt kostet auch. Die drei Schnellsten bekommen am meisten.",
         )
         FinaleKind.HIGHER -> listOf(
-            "Ist das Nächste größer oder kleiner? Wer falsch liegt, ist raus.",
+            "Links steht etwas mit seinem Wert, rechts etwas anderes ohne. Ist es mehr oder weniger? Tipp am Handy.",
+            "Wer falsch liegt, ist raus. Die Werte liegen oft knapp beisammen!",
             "Mit jedem Schritt gibt es mehr Punkte, und für den Letzten noch ${ShowdownRules.LAST_ONE} dazu.",
         )
         FinaleKind.LAST -> listOf(
@@ -94,6 +95,19 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
     private var scale = QuizScales.all[0]
     private var chain: List<Pair<String, Double>> = emptyList()
 
+    /** Always one that is close to the last one, so it is worth thinking about. */
+    private fun closely(items: List<Pair<String, Double>>): List<Pair<String, Double>> {
+        val open = items.sortedBy { it.second }.toMutableList()
+        var at = random.nextInt(open.size)
+        val chosen = mutableListOf(open.removeAt(at))
+        while (chosen.size <= HIGHER_STEPS && open.isNotEmpty()) {
+            val near = open.indices.sortedBy { minOf(kotlin.math.abs(it - at), kotlin.math.abs(it + 1 - at)) }.filter { open[it].second != chosen.last().second }.take(3)
+            at = near.ifEmpty { open.indices.toList() }.random(random)
+            chosen += open.removeAt(at)
+        }
+        return chosen
+    }
+
     private fun people(v: QuizView) = v.players.filter { !it.out }
 
     fun start(v: QuizView, kind: FinaleKind, now: Long): QuizView {
@@ -101,7 +115,7 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
         val final = kind in FinaleKind.finales
         val leader = if (final) v.leading else null
         scale = QuizScales.all.random(random)
-        chain = scale.items.shuffled(random).take(HIGHER_STEPS + 1)
+        chain = closely(scale.items)
         return v.copy(
             phase = if (final) QuizPhase.FINALE else QuizPhase.SIDE, finale = if (final) kind else null, endsAt = now + if (final) INTRO_MS else SIDE_INTRO_MS,
             showdown = Showdown(

@@ -72,7 +72,19 @@ object StreamsRepository {
         )
     }
 
-    private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, forceRefresh: Boolean) {
+    /** Collections of which only some plugins were asked. */
+    private var partly = emptySet<String>()
+    private var again: (() -> Unit)? = null
+
+    /** The sources that were left out at first. */
+    fun loadMore() {
+        val (type, videoId) = asked ?: return
+        SourceSteps.widen(type, videoId)
+        again?.invoke()
+    }
+
+    private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, forceRefresh: Boolean, widening: Boolean = false) {
+        again = { load(type, videoId, parentMetaId, season, episode, manualSelection, forceRefresh = false, widening = true) }
         val pluginUiState = if (AppFeaturePolicy.pluginsEnabled) {
             PluginRepository.initialize()
             PluginRepository.uiState.value
@@ -90,7 +102,7 @@ object StreamsRepository {
         val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
         val currentState = _uiState.value
         if (
-            !forceRefresh &&
+            !forceRefresh && !widening &&
             activeRequestKey == requestKey &&
             (currentState.groups.isNotEmpty() || currentState.emptyStateReason != null || currentState.isAnyLoading)
         ) {
@@ -165,20 +177,20 @@ object StreamsRepository {
         }
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
-        val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
-        val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
+        val allServers = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
+        val preferredGroupIds = allServers.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
             PluginRepository.getEnabledScrapersForType(type)
         } else {
             emptyList()
         }
-        val pluginProviderGroups = pluginScrapers.toPluginProviderGroups(
+        val allPlugins = pluginScrapers.toPluginProviderGroups(
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
+        if (installedAddons.isEmpty() && allPlugins.isEmpty() && allServers.isEmpty()) {
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 isAnyLoading = false,
@@ -188,7 +200,7 @@ object StreamsRepository {
             return
         }
 
-        val streamAddons = installedAddons
+        val allAddons = installedAddons
             .mapNotNull { addon ->
                 val manifest = addon.manifest ?: return@mapNotNull null
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
@@ -200,9 +212,18 @@ object StreamsRepository {
                 )
             }
 
+        val first = SourceSteps.of(type, videoId, allServers.size, allAddons, allPlugins)
+        // More was asked for: what is there already stays and is not asked again.
+        val kept = if (widening) currentState.groups.filter { !it.isLoading && it.streams.isNotEmpty() && it.addonId !in partly } else emptyList()
+        val keptIds = kept.map { it.addonId }.toSet()
+        partly = allPlugins.filter { all -> first.plugins.any { it.addonId == all.addonId && it.scrapers.size < all.scrapers.size } }.map { it.addonId }.toSet()
+        val streamAddons = first.addons.filter { it.addonId !in keptIds }
+        val pluginProviderGroups = first.plugins.filter { it.addonId !in keptIds }
+        val serverSources = allServers.filter { it.addonId !in keptIds }
+
         log.d { "Found ${streamAddons.size} addons for stream type=$type id=$videoId" }
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
+        if (kept.isEmpty() && streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 isAnyLoading = false,
@@ -237,10 +258,11 @@ object StreamsRepository {
                 streams = emptyList(),
                 isLoading = true,
             )
-        } + serverSources.map { it.loadingGroup() }, installedAddonOrder, preferredGroupIds)
+        } + serverSources.map { it.loadingGroup() } + kept, installedAddonOrder, preferredGroupIds)
         val isInitiallyLoading = initialGroups.any { it.isLoading }
         _uiState.value = StreamsUiState(
             requestToken = requestToken,
+            moreSources = first.left,
             groups = initialGroups,
             activeAddonIds = initialGroups.map { it.addonId }.toSet(),
             isAnyLoading = isInitiallyLoading,
@@ -543,6 +565,12 @@ object StreamsRepository {
                         else current.copy(groups = current.groups + presented, emptyStateReason = null)
                     }
                 }
+            }
+
+            // The first sources have nothing at all: the others are asked without anybody pressing a button.
+            if (first.left > 0 && !_uiState.value.hasAnyStreams) {
+                scope.launch { if (activeRequestKey == requestKey) loadMore() }
+                return@launch
             }
 
             // A search dropped before it finished leaves its remaining sources without a result.

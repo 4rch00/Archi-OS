@@ -471,10 +471,44 @@ class QuizTest {
                 assertEquals(if (p.id == thrown.holder) old - minOf(old, QuizGame.BOMB) else old + QuizGame.SURVIVED, p.score)
             }
             booms++
+            // The other bombs of the round follow at once, then the questions go on.
+            repeat(2) { lap ->
+                game.next()
+                assertEquals(HotStage.RUN, game.view.hot!!.stage)
+                assertEquals(lap + 2, game.view.hot!!.lap)
+                game.next()
+                assertEquals(HotStage.BOOM, game.view.hot!!.stage)
+            }
             game.next()
             assertEquals(QuizPhase.READY, game.view.phase)
         }
-        assertEquals(2, booms)
+        assertEquals(1, booms, "one round of its own")
+    }
+
+    @Test
+    fun aNewGameWaitsForEverybodysOkay() {
+        val game = QuizGame(now = { time }, random = kotlin.random.Random(5), explains = true)
+        val ids = listOf("Anna", "Ben", "Cem").map { game.join(it)!! }
+        game.change(QuizSettings(rounds = 10, bomb = true, surprises = true, forms = true))
+        game.start()
+        val seen = mutableListOf<String>()
+        while (game.view.phase != QuizPhase.END) {
+            val explain = game.view.explain
+            if (explain == null) { game.next(); continue }
+            assertEquals(QuizPhase.EXPLAIN, game.view.phase)
+            assertTrue(explain.title.isNotBlank() && explain.lines.isNotEmpty() && explain.lines.none { it.isBlank() }, explain.title)
+            seen += explain.title
+            assertTrue(game.okay(ids[0]))
+            assertTrue(game.okay(ids[1]))
+            game.tick()
+            assertEquals(QuizPhase.EXPLAIN, game.view.phase, "one is still reading")
+            assertEquals(listOf("Cem"), game.view.unclear.map { it.name })
+            assertTrue(game.okay(ids[2]))
+            assertTrue(game.view.phase != QuizPhase.EXPLAIN && game.view.explain == null)
+            assertFalse(game.okay(ids[2]))
+        }
+        assertEquals(seen.toSet().size, seen.size, "nothing is explained twice")
+        assertTrue(seen.any { "Bombenrunde" in it } && seen.any { "Finale" in it }, seen.toString())
     }
 
     @Test

@@ -248,12 +248,12 @@ object PlayerStreamsRepository {
         } else {
             emptyList()
         }
-        val pluginProviderGroups = pluginScrapers.toPluginProviderGroups(
+        val allPlugins = pluginScrapers.toPluginProviderGroups(
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
+        if (installedAddons.isEmpty() && allPlugins.isEmpty() && serverSources.isEmpty()) {
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoAddonsInstalled,
@@ -262,7 +262,7 @@ object PlayerStreamsRepository {
             return
         }
 
-        val streamAddons = installedAddons
+        val allAddons = installedAddons
             .mapNotNull { addon ->
                 val manifest = addon.manifest ?: return@mapNotNull null
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
@@ -273,6 +273,11 @@ object PlayerStreamsRepository {
                     manifest = manifest,
                 )
             }
+
+        // As many as the list before it, so both share one search.
+        val first = com.nuvio.app.features.streams.SourceSteps.of(type, videoId, serverSources.size, allAddons, allPlugins)
+        val streamAddons = first.addons
+        val pluginProviderGroups = first.plugins
 
         if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty()) {
             stateFlow.value = StreamsUiState(

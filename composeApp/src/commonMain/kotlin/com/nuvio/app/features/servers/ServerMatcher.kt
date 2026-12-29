@@ -111,6 +111,11 @@ internal class ServerMatcher(
     }
 
     private suspend fun titleItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
+        // Name and IMDb id are there: ask at once, without waiting for TMDB's number.
+        if (request.name != null && request.ids.imdb != null && request.ids.tmdb == null) {
+            val quick = lookupItemIds(connection, request.kind, ServerTitleQuery(request.ids, request.name, request.year), connection.selectedLibraries(request.kind), forceRefresh)
+            if (!quick.isNullOrEmpty()) return quick
+        }
         val ids = withConvertedIds(request)
         val libraries = connection.selectedLibraries(request.kind)
         val original = ids.tmdb?.let { originalTitle(it, request.kind) }?.takeIf { it.isNotBlank() }
@@ -302,7 +307,7 @@ internal class ServerMatcher(
         private const val INDEX_TTL_MS = 120 * 60_000L
         private const val INDEX_NEWS_MS = 10 * 60_000L
         private const val INDEX_WAIT_MS = 30_000L
-        private const val LOOKUP_TTL_MS = 10 * 60_000L
+        private const val LOOKUP_TTL_MS = 60 * 60_000L
         private const val LOOKUP_WAIT_MS = 12_000L
         private const val LOOKUP_CACHE_SIZE = 300
         private const val META_WAIT_MS = 3_000L

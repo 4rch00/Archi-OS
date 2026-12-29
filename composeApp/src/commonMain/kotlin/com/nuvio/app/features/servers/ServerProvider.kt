@@ -89,6 +89,7 @@ data class ServerIndexEntry(
     val itemId: String,
     val ids: TrackingExternalIds,
     val year: Int? = null,
+    val name: String? = null
 )
 
 data class ServerTitleQuery(
@@ -115,9 +116,13 @@ internal object ServerProviders {
 
 internal fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: ServerTitleQuery): List<String> {
     val byItem = entries.associateBy { it.itemId }
-    return LibraryIndex(entries).lookup(query.ids).filter { itemId ->
+    val byIds = LibraryIndex(entries).lookup(query.ids).filter { itemId ->
         val entry = byItem.getValue(itemId)
         (entry.ids.imdb != null && query.ids.imdb != null) ||
             query.year == null || entry.year == null || kotlin.math.abs(query.year - entry.year) <= 1
     }
+    if (byIds.isNotEmpty()) return byIds
+    // Badly kept libraries have no ids at all: then the same name in the same year is the film.
+    val names = listOfNotNull(query.name, query.originalName).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    return entries.filter { it.ids.catalogIds().isEmpty() && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
 }
