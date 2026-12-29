@@ -55,11 +55,21 @@ internal class PlayerBook(
         save()
     }
 
+    /**
+     * An iPhone opens the code in a window that forgets everything, so it comes with a new id every time.
+     * The same name is the same person then, unless that one is playing right now.
+     */
+    private fun sameName(key: String, name: String, playing: Set<String>): PlayerProfile? {
+        if (of(key) != null || name.isBlank()) return null
+        val taken = playing.mapNotNull { of(it)?.id }.toSet()
+        return people.values.filter { it.name.equals(name.trim(), ignoreCase = true) && it.id !in taken }.maxByOrNull { it.scores.values.sumOf(PlayerScore::games) }
+    }
+
     /** Everyone whose place is free, the latest first. */
     @Synchronized
     fun open(playing: Set<String>): List<PlayerProfile> {
         val taken = playing.mapNotNull { of(it)?.id }.toSet()
-        return people.values.filter { it.id !in taken }.sortedByDescending { it.changed }.take(SHOWN)
+        return people.values.filter { it.id !in taken }.sortedByDescending { it.changed }.distinctBy { it.name.lowercase() }.take(SHOWN)
     }
 
     /** "3 Siege in 7 Spielen", or nothing for someone new. */
@@ -73,12 +83,12 @@ internal class PlayerBook(
      * Someone comes in: with a profile chosen from the list, with a pass from elsewhere, or simply with
      * a name. [join] takes the place in the game and gives back its id.
      */
-    fun enter(fields: Map<String, String>, join: (name: String, key: String, avatar: String) -> String?): String? {
+    fun enter(fields: Map<String, String>, playing: Set<String> = emptySet(), join: (name: String, key: String, avatar: String) -> String?): String? {
         val key = fields["key"].orEmpty()
         val chosen = synchronized(this) {
             val pass = fields["pass"]?.takeIf { it.isNotBlank() }?.let(::unpack)
             if (pass != null) merge(listOf(pass))
-            (pass?.id ?: fields["profile"]?.takeIf { it.isNotBlank() })?.let { people[it] }
+            (pass?.id ?: fields["profile"]?.takeIf { it.isNotBlank() })?.let { people[it] } ?: sameName(key, fields["name"].orEmpty(), playing)
         }
         val name = chosen?.name ?: fields["name"].orEmpty()
         val id = join(name, key, chosen?.avatar ?: fields["avatar"].orEmpty()) ?: return null

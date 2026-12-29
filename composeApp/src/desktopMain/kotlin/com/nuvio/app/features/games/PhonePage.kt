@@ -45,8 +45,10 @@ const GAME='$title',ICON='$icon';
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
 let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false,left=false,pend=null,faces=[],handy=false,seen='',cur=null,curAt=0;
 // This phone's own lasting id, name and animal: it takes its place again by itself, also another day.
-const load=k=>{try{return localStorage.getItem('quiz-'+k)||''}catch(e){return ''}},save=(k,v)=>{try{localStorage.setItem('quiz-'+k,v)}catch(e){}};
-id=load('id');name=load('name');avatar=load('avatar');
+// Kept twice: every game may have another port, and only a cookie is the same for all of them.
+const load=k=>{let v='';try{v=localStorage.getItem('quiz-'+k)||''}catch(e){}if(k==='name'||k==='avatar'||!v){const c=document.cookie.split('; ').find(c=>c.startsWith('quiz-'+k+'='));if(c)v=decodeURIComponent(c.slice(k.length+6))}return v},
+ save=(k,v)=>{try{localStorage.setItem('quiz-'+k,v)}catch(e){}document.cookie='quiz-'+k+'='+encodeURIComponent(v)+';path=/;max-age=31536000;samesite=lax'};
+id=load('id');if(id)save('id',id);name=load('name');avatar=load('avatar');
 // Opened inside the app on the phone that runs the game: it plays with that device's own profile.
 const own=new URLSearchParams(location.hash.slice(1));if(own.get('me')){id=own.get('me');save('id',id);name=name||own.get('name')||''}
 if(!/^[a-z0-9]{16,40}${"$"}/.test(id)){id=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>(b%36).toString(36)).join('');save('id',id)}

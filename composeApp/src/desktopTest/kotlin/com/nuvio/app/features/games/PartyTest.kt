@@ -26,7 +26,6 @@ internal class PartyDemo(private val kind: PartyKind, private val seed: Int, peo
                     is Block.Dice -> b.dice.indices.filter { b.dice[it].enabled }.map { b.act to "$it" }
                     is Block.Ask -> listOf(b.act to listOf("Vampir", "Sarg", "Schnitzel", "Mond", "Käse").random(r))
                     is Block.Form -> listOf(b.act to b.fields.joinToString("\n") { "${('A'..'Z').random(r)}${listOf("ab", "nna", "ist", "ora").random(r)}" })
-                    is Block.Golf -> if (b.aiming) listOf("shot" to "${r.nextInt(360)},${10 + r.nextInt(90)}") else emptyList()
                     is Block.Drawing -> if (b.strokes == null) listOf("stroke" to "${r.nextInt(5)};14;" + (0..7).joinToString(",") { "${r.nextInt(1000)}" }) else emptyList()
                     else -> emptyList()
                 }
@@ -98,25 +97,6 @@ class PartyTest {
         assertEquals(0, PartyDice.score(listOf(1, 2)))
         assertEquals(1_000, PartyDice.score(listOf(2, 2, 3, 3, 4, 4)))
         assertEquals(0, PartyDice.best(listOf(2, 3, 4, 6)))
-    }
-
-    /** Every course can be played, also from where a bad shot ends. */
-    @Test
-    fun everyHoleCanBeReached() = Golf.courses.forEach { course ->
-        assertTrue(course.distance(course.startX, course.startY) < 3_000f, course.name)
-        val r = Random(3)
-        var x = course.startX
-        var y = course.startY
-        var strokes = 0
-        while (strokes < 12) {
-            strokes++
-            val best = (1..500).map { Golf.roll(course, x, y, r.nextFloat() * 360f, 10f + r.nextFloat() * 90f) }.filter { !it.drowned }.minBy { if (it.holed) -1f else course.distance(it.x, it.y) }
-            assertTrue(course.walls.none { GolfCourse.inside(it, best.x, best.y, 0f) }, course.name)
-            x = best.x
-            y = best.y
-            if (best.holed) return@forEach
-        }
-        throw AssertionError("${course.name}: nicht zu schaffen")
     }
 
     @Test

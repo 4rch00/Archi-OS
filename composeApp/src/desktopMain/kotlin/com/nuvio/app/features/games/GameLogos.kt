@@ -20,7 +20,6 @@ internal enum class GameLogo(val file: String, val title: String) {
     QUIZ("quiz", QuizPage.TITLE),
     CARDS("karte", CardPage.TITLE),
     STACK("stapel", "Archi stapelt hoch"),
-    GOLF("golf", "Knapp am Archi vorbei"),
     DICE("wuerfel", "Alucards Würfelbecher"),
     TOWN("stadt", "Stadt, Land, Alucard"),
     LIES("luegen", "Wer lügt, gewinnt"),

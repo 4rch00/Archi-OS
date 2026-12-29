@@ -44,6 +44,11 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     private val trials = ArrayDeque<Pair<String, Int>>()
     private val judged = HashSet<Pair<String, Int>>()
     private var talked = false
+    /** How the case just ended, shown for a moment. */
+    private var verdict: Boolean? = null
+    private var cases = 0
+    /** What every answer brought. */
+    private val worth = HashMap<Pair<String, Int>, Int>()
     private val voted = HashSet<String>()
 
     override fun begin() {
@@ -88,6 +93,8 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         asking = false
         trials.clear()
         judged.clear()
+        worth.clear()
+        verdict = null
         t.clock(t.option("seconds") * if (kind == Kind.BLITZ) 500L else 1000L)
     }
 
@@ -115,27 +122,28 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         }
     }
 
+    /** The internet has spoken: first everybody sees what it says, then only what is in doubt goes to the others. */
     private fun looked() {
         asking = false
-        fields.indices.forEach { f -> answers.keys.filter { found(it, f)?.state == WordState.UNKNOWN && it in t.active && t.active.size > 1 }.forEach { trials += it to f } }
-        while (trials.size > MOST_TRIALS) trials.removeLast()
-        trial()
+        if (t.active.size > 1) fields.indices.filter { fields[it].fits.isNotEmpty() }.forEach { f -> answers.keys.filter { it in t.active && open(it, f) }.distinctBy { really(it, f) }.forEach { trials += it to f } }
+        // What nobody has ever heard of comes first; at some point it is enough.
+        val sorted = trials.sortedBy { (who, f) -> if (found(who, f)?.state == WordState.UNKNOWN) 0 else 1 }.take(MOST_TRIALS)
+        trials.clear()
+        trials += sorted
+        cases = trials.size
+        t.clock(if (trials.isEmpty()) 5_000 else 9_000)
     }
 
     private fun trial() {
+        ready.clear()
+        verdict = null
         while (trials.isNotEmpty() && trials.first().first !in t.active) trials.removeFirst()
+        if (trials.isEmpty()) return score()
         voted.clear()
-        talked = false
-        if (trials.isNotEmpty()) {
-            step = Step.DEFEND
-            judged += trials.first()
-            t.clock(TALK)
-        } else if (nothingOpen()) {
-            score()
-        } else {
-            step = Step.CHECK
-            t.clock(12_000L + 6_000L * fields.size)
-        }
+        step = Step.DEFEND
+        // Only a word that exists nowhere needs an excuse; about the others it is enough to vote.
+        talked = trials.first().let { (who, f) -> found(who, f)?.state } != WordState.UNKNOWN
+        t.clock(if (talked) VOTE else TALK)
     }
 
     /** The talking is over; whoever has not voted yet gets a moment. */
@@ -147,15 +155,22 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     private fun allVoted() = t.active.all { it == trials.first().first || it in voted }
 
     private fun judge() {
+        val (who, field) = trials.first()
+        val counts = valid(who, field)
+        verdict = counts
+        // The same word in somebody else's list gets the same verdict.
+        answers.keys.filter { it != who && open(it, field) && really(it, field) == really(who, field) }.forEach { doubts["$it:$field"] = if (counts) mutableSetOf() else t.active.filter { other -> other != it }.toMutableSet() }
+        t.say(if (counts) PartyMoment.GOOD else PartyMoment.BAD, t.name(who))
+        t.clock(VERDICT)
+    }
+
+    private fun nextCase() {
         trials.removeFirst()
         trial()
     }
 
-    /** Everybody else has to say whether it counts. */
+    /** Not certain: the letter is right, but the internet does not know the word or knows it as something else. */
     private fun open(id: String, field: Int): Boolean = fits(answers.getValue(id)[field], field) && found(id, field)?.state != WordState.SURE
-
-    /** With everything certain nobody has to press anything. */
-    private fun nothingOpen() = answers.keys.none { id -> t.active.any { it != id } && fields.indices.any { open(id, it) && id to it !in judged } }
 
     private fun valid(id: String, field: Int): Boolean {
         if (!fits(answers[id]?.getOrNull(field).orEmpty(), field)) return false
@@ -177,8 +192,9 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             val longest = good.maxOfOrNull { plain(answers.getValue(it)[f]).length }
             good.forEach { id ->
                 val same = good.any { it != id && really(it, f) == really(id, f) }
-                val worth = (if (good.size == 1 && answers.size > 1) 20 else if (same) 5 else 10) + if (kind == Kind.LONG && plain(answers.getValue(id)[f]).length == longest) 10 else 0
-                sums[id] = (sums[id] ?: 0) + worth
+                val points = (if (good.size == 1 && answers.size > 1) 20 else if (same) 5 else 10) + if (kind == Kind.LONG && plain(answers.getValue(id)[f]).length == longest) 10 else 0
+                sums[id] = (sums[id] ?: 0) + points
+                worth[id to f] = points * if (kind == Kind.LAST) 2 else 1
             }
         }
         used.forEach { (id, jokers) ->
@@ -190,7 +206,7 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         gained = sums
         val best = sums.maxByOrNull { it.value }?.takeIf { it.value > 0 }
         if (best != null) t.say(PartyMoment.GOOD, t.name(best.key)) else t.say(PartyMoment.NOBODY)
-        t.clock(12_000L + 4_000L * fields.size)
+        t.clock(15_000L + 5_000L * fields.size)
     }
 
     private fun next() {
@@ -221,27 +237,20 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
                 if (joker == Joker.TIME) t.clock(t.left() + 20_000)
             }
             step == Step.DEFEND && what == "said" -> {
-                if (id != trials.first().first || talked) return false
+                if (id != trials.first().first || talked || verdict != null) return false
                 heard()
             }
             step == Step.DEFEND && what == "vote" -> {
                 val (who, field) = trials.first()
-                if (id == who || value != "0" && value != "1") return false
+                if (verdict != null || id == who || value != "0" && value != "1") return false
                 val against = doubts.getOrPut("$who:$field") { mutableSetOf() }
                 if (value == "0") against += id else against -= id
                 voted += id
                 if (talked && allVoted()) judge()
             }
-            step == Step.CHECK && what == "doubt" -> {
-                val target = value.substringBefore(':')
-                val field = value.substringAfter(':').toIntOrNull()?.takeIf { it in fields.indices } ?: return false
-                if (target == id || target !in answers || !open(target, field) || target to field in judged) return false
-                val all = doubts.getOrPut("$target:$field") { mutableSetOf() }
-                if (!all.remove(id)) all += id
-            }
             step == Step.CHECK && what == "ready" && !asking -> {
                 ready += id
-                if (everyone()) score()
+                if (everyone()) trial()
             }
             step == Step.SCORE && what == "ready" -> {
                 ready += id
@@ -254,15 +263,15 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
 
     override fun timeUp() = when (step) {
         Step.WRITE -> check()
-        Step.DEFEND -> if (talked) judge() else heard()
+        Step.DEFEND -> if (verdict != null) nextCase() else if (talked) judge() else heard()
         // The internet took too long: people decide.
-        Step.CHECK -> if (asking) looked() else score()
+        Step.CHECK -> if (asking) looked() else trial()
         Step.SCORE -> next()
     }
 
     override fun gone(id: String) {
         when {
-            step == Step.DEFEND -> if (trials.first().first == id) judge() else if (talked && allVoted()) judge()
+            step == Step.DEFEND -> if (verdict != null) Unit else if (trials.first().first == id) nextCase() else if (talked && allVoted()) judge()
             everyone() && !asking -> timeUp()
         }
     }
@@ -272,23 +281,32 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     private fun head() = Block.Title(if (over != null) "Das war’s" else "Runde $round von ${t.option("rounds")}")
     private fun special() = if (kind == Kind.NORMAL) null else Block.Line("${kind.title}: ${kind.text}", Tone.GOLD)
 
-    /** What Wikipedia says, in a few words. */
-    private fun note(id: String, field: Int): String {
-        val found = found(id, field) ?: return ""
-        return when (found.state) {
-            WordState.SURE -> "✓"
-            WordState.FOUND -> if (found.what.isEmpty() || "Begriffskl" in found.what) "gibt es" else found.what.take(48)
-            WordState.CLOSE -> "gemeint ist „${found.title}“?"
-            WordState.UNKNOWN -> "nicht gefunden"
-        }
-    }
-
+    /** Every category with everybody's word: ✓ is certain, ❓ is in doubt, ✕ does not count. */
     private fun sheet(solved: Boolean): List<Block> = fields.indices.flatMap { f ->
         listOf(Block.Line(shown(fields[f]), Tone.GOLD), Block.People(t.players.filter { it in answers }.map { id ->
             val text = answers.getValue(id)[f]
-            Person(t.name(id), text.ifEmpty { "–" } + if (solved && valid(id, f) && found(id, f)?.state == WordState.SURE) " ✓" else "", out = if (solved) !valid(id, f) else !fits(text, f))
+            val good = if (solved) valid(id, f) else fits(text, f)
+            val sign = if (text.isEmpty()) "" else if (!good) " ✕" else if (!solved && fields[f].fits.isNotEmpty() && open(id, f)) " ❓" else " ✓"
+            Person(t.name(id), text.ifEmpty { "–" } + sign + (worth[id to f]?.takeIf { solved }?.let { "  +$it" } ?: ""), on = solved && (worth[id to f] ?: 0) >= 20, out = !good)
         }))
     }
+
+    /** Why this word is on trial, in one sentence. */
+    private fun charge(who: String, field: Int): String {
+        val what = found(who, field)
+        val topic = fields[field].name
+        return when (what?.state) {
+            WordState.UNKNOWN -> "Alucard hat das nirgends gefunden."
+            WordState.CLOSE -> "Alucard kennt nur „${what.title}“. Ist das gemeint?"
+            WordState.FOUND -> if (what.what.isEmpty() || "Begriffskl" in what.what) "Das gibt es. Passt es zu „$topic“?" else "Alucard sagt, das ist: ${what.what.take(60)}. Passt das zu „$topic“?"
+            else -> "Alucard konnte es nicht nachschlagen. Passt es zu „$topic“?"
+        }
+    }
+
+    private fun trialHead(who: String, field: Int) = listOf(
+        Block.Line("Fall ${cases - trials.size + 1} von $cases", Tone.SOFT),
+        Block.Title("${t.name(who)} schreibt bei „${shown(fields[field])}“:"), Block.Big("„${answers.getValue(who)[field]}“"),
+    )
 
     override fun stage(): List<Block> = when (step) {
         Step.WRITE -> listOfNotNull(
@@ -298,17 +316,24 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             Block.People(t.active.map { Person(t.name(it), if (it in ready) "fertig" else "schreibt …", it in ready) }),
         )
         Step.DEFEND -> trials.first().let { (who, field) ->
-            listOf(
-                Block.Line(shown(fields[field]), Tone.GOLD), Block.Big("„${answers.getValue(who)[field]}“"),
-                Block.Title(if (talked) "Und, gilt das?" else "${t.name(who)}, rechtfertige dich!"),
-                Block.Line(if (talked) "Entscheidet leise am Handy." else "Alucard hat das nirgends gefunden. 10 Sekunden, laut und deutlich!", Tone.PLAIN),
-            ) + sheet(false)
+            trialHead(who, field) + (verdict?.let { listOf(Block.Title(if (it) "✅ Zählt!" else "❌ Zählt nicht!")) } ?: listOf(
+                Block.Line(charge(who, field), Tone.GOLD),
+                Block.Line(if (talked) "Stimmt am Handy ab: Zählt das?" else "${t.name(who)}, rechtfertige dich! 10 Sekunden, laut und deutlich.", Tone.PLAIN),
+                Block.People(t.active.filter { it != who }.map { Person(t.name(it), if (it in voted) "hat abgestimmt" else "überlegt …", it in voted) }),
+            ))
         }
-        Step.CHECK -> listOf(head(), Block.Line(if (asking) "Alucard schlägt nach …" else "Was gilt? Entscheidet leise am Handy.", Tone.PLAIN)) + sheet(false)
+        Step.CHECK -> listOf(head(), Block.Line(if (asking) "🧛 Alucard schlägt eure Wörter nach …" else if (trials.isEmpty()) "Alucard ist mit allem einverstanden." else "✓ ist bestätigt. Über ❓ stimmt ihr gleich ab, eines nach dem anderen.", if (asking) Tone.PLAIN else Tone.GOLD)) + sheet(false)
         Step.SCORE -> listOf(head(), Block.People(answers.keys.sortedByDescending { gained[it] ?: 0 }.map { id ->
             Person(t.name(id), "+${gained[id] ?: 0}" + used[id].orEmpty().joinToString("") { " " + it.label.substringBefore(' ') })
         })) + sheet(true)
     }
+
+    /** The own answers on the phone. */
+    private fun mine(id: String, solved: Boolean): List<Block> = if (id !in answers) emptyList() else listOf(Block.People(fields.indices.map { f ->
+        val text = answers.getValue(id)[f]
+        val good = if (solved) valid(id, f) else fits(text, f)
+        Person(fields[f].name, text.ifEmpty { "–" } + if (text.isEmpty()) "" else if (!good) " ✕" else if (solved) "  +${worth[id to f] ?: 0}" else if (fields[f].fits.isNotEmpty() && open(id, f)) " ❓" else " ✓", out = !good)
+    }))
 
     override fun hand(id: String): List<Block> = when (step) {
         Step.WRITE -> {
@@ -324,34 +349,25 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             )
         }
         Step.DEFEND -> trials.first().let { (who, field) ->
-            val word = "„${answers.getValue(who)[field]}“"
             val against = id in doubts["$who:$field"].orEmpty()
-            if (id == who) listOf(
-                Block.Title(if (talked) "Die anderen entscheiden …" else "Rechtfertige dich!"), Block.Big(word), Block.Line(shown(fields[field]), Tone.GOLD),
-                if (talked) Block.Line("Daumen drücken.") else Block.Choices("said", listOf(Choice("1", "Mehr sage ich dazu nicht"))),
-            ) else listOf(
-                Block.Title(if (talked) "Gilt das?" else "${t.name(who)} rechtfertigt sich"), Block.Big(word), Block.Line(shown(fields[field]), Tone.GOLD),
-                Block.Choices("vote", listOf(Choice("1", "Gilt", on = id in voted && !against), Choice("0", "Gilt nicht", on = id in voted && against)), 2),
-                Block.Line("Niemand erfährt, wie du entscheidest."),
-            )
-        }
-        Step.CHECK -> if (asking) listOf(Block.Big("🧛"), Block.Title("Alucard schlägt nach …")) else {
-            val list = fields.indices.flatMap { f ->
-                val others = answers.keys.filter { it != id && open(it, f) && it to f !in judged }
-                if (others.isEmpty()) emptyList() else listOf(
-                    Block.Line(shown(fields[f]), Tone.GOLD),
-                    Block.Choices("doubt", others.map { o ->
-                        val no = id in doubts["$o:$f"].orEmpty()
-                        val note = note(o, f)
-                        Choice("$o:$f", (if (no) "✕ " else "") + answers.getValue(o)[f] + if (note.isEmpty()) "" else " · $note", color = if (no) 3 else -1)
-                    }),
+            trialHead(who, field) + when {
+                verdict != null -> listOf(Block.Title(if (verdict == true) "✅ Zählt!" else "❌ Zählt nicht!"))
+                id == who -> listOf(
+                    Block.Line(charge(who, field), Tone.GOLD), Block.Line(if (talked) "Das ist dein Wort. Die anderen entscheiden." else "Das ist dein Wort. Überzeug die anderen, laut!"),
+                ) + if (talked) emptyList() else listOf(Block.Choices("said", listOf(Choice("1", "Mehr sage ich dazu nicht"))))
+                else -> listOf(
+                    Block.Line(charge(who, field), Tone.GOLD),
+                    Block.Choices("vote", listOf(Choice("1", "👍 Zählt", on = id in voted && !against, color = 2), Choice("0", "👎 Zählt nicht", on = id in voted && against, color = 3)), 2),
+                    Block.Line(if (id in voted) "Danke! Du kannst es dir noch anders überlegen." else "Niemand erfährt, wie du entscheidest."),
                 )
             }
-            listOf(Block.Title(if (list.isEmpty()) "Für dich gibt es nichts zu prüfen" else "Lasst ihr das gelten?"), Block.Line(if (list.isEmpty()) "Alles andere ist schon bestätigt." else "Tipp an, was für dich nicht zählt. Niemand erfährt, wer es war.")) +
-                list + if (id in ready) Block.Line("Warte auf die anderen …", Tone.PLAIN) else Block.Choices("ready", listOf(Choice("1", "Fertig geprüft", on = true)))
         }
+        Step.CHECK -> if (asking) listOf(Block.Big("🧛"), Block.Title("Alucard schlägt nach …")) else listOf(
+            Block.Title(if (cases == 0) "Alles bestätigt!" else if (cases == 1) "1 Wort ist strittig" else "$cases Wörter sind strittig"),
+            Block.Line(if (cases == 0) "Es gibt nichts abzustimmen." else "Gleich stimmt ihr darüber ab, eines nach dem anderen."),
+        ) + mine(id, false) + if (id in ready) Block.Line("Warte auf die anderen …") else Block.Choices("ready", listOf(Choice("1", "Weiter", on = true)))
         Step.SCORE -> listOf(Block.Title("+${gained[id] ?: 0} Punkte")) +
-            (if (id in answers) listOf(Block.People(fields.indices.map { f -> Person(fields[f].name, answers.getValue(id)[f].ifEmpty { "–" }, out = !valid(id, f)) })) else emptyList()) +
+            mine(id, true) +
             if (id in ready) Block.Line("Warte auf die anderen …", Tone.PLAIN) else Block.Choices("ready", listOf(Choice("1", "Weiter", on = true)))
     }
 
@@ -359,8 +375,9 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         const val LAST_CALL = 15_000L
         const val LOOK_UP = 12_000L
         const val TALK = 10_000L
-        const val VOTE = 8_000L
-        const val MOST_TRIALS = 8
+        const val VOTE = 15_000L
+        const val VERDICT = 3_500L
+        const val MOST_TRIALS = 6
         const val CLASSIC = 0
         const val OWN = 2
         /** Without the ones that lead nowhere. */
@@ -415,12 +432,12 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
 
         val kind = PartyKind(
             "town", GameLogo.TOWN, "📝", 2, 12, false,
-            "Ein Buchstabe, ein paar Kategorien, und alle schreiben gleichzeitig. Alucard schlägt nach, und über Zweifelhaftes wird leise abgestimmt. Ab 2 Leuten.",
+            "Ein Buchstabe, ein paar Kategorien, und alle schreiben gleichzeitig. Alucard schlägt alles nach, und nur über das Strittige stimmt ihr ab. Ab 2 Leuten.",
             listOf(
                 "Zu jeder Kategorie ein Wort mit dem gezeigten Buchstaben. Alle schreiben gleichzeitig.",
                 "Hat jemand alles ausgefüllt, bleiben den anderen höchstens noch 15 Sekunden.",
-                "Was Wikipedia kennt und passt, zählt sofort. Bei Tippfehlern entscheiden die anderen leise am Handy. Ist die Hälfte dagegen, zählt es nicht.",
-                "Findet Alucard ein Wort gar nicht, hast du 10 Sekunden, um dich laut zu rechtfertigen. Danach wird leise abgestimmt.",
+                "Danach schlägt Alucard alle Wörter nach. Was passt, zählt sofort.",
+                "Was strittig ist, kommt einzeln auf den Bildschirm, und die anderen stimmen am Handy ab. Ist die Hälfte dagegen, zählt es nicht. Kennt Alucard ein Wort gar nicht, darfst du dich vorher 10 Sekunden lang rechtfertigen.",
                 "Als Einziger etwas gefunden 20 Punkte, eigene Antwort 10, gleiche Antwort 5.",
                 "Jeder hat drei Joker, jeden einmal pro Spiel: ⭐ deine Punkte der Runde zählen doppelt, ⏳ 20 Sekunden mehr für alle, 🚪 ein leeres oder ungültiges Feld bringt trotzdem 10 Punkte.",
             ),

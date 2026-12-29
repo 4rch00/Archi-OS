@@ -11,9 +11,19 @@
 
 **Games**
 - Die Arch-i-Karte works again: the page on the phones stayed blank after scanning the code.
+- One profile per person: the same name is the same person, also on an iPhone that forgets who it is, and moving from game to game keeps it.
+- Quiz: more time to see what was right and what was wrong, little breaks with something to laugh about, and five new rounds: puzzles, a stage for somebody brave, against the current, catching up, all or nothing. Everything is on from the start, there is music throughout, and the host repeats himself less.
+- Buzzer rounds are harder: a wrong answer costs 800 points and the next question too.
+- Stadt, Land, Alucard: words are looked up first, and only what is in doubt goes to the others, one after the other, saying what it is about.
+- Archi stapelt hoch: a tidier page on the phone, and cards lie down by themselves or by hand.
+- Wer lügt, gewinnt: every answer is written the same way, so nobody is given away by their spelling.
+- Drawing needs three people now, minigolf is gone, and leaving a game leads back to where it was in the row.
 
 **TV**
 - An update shows how far it is, while downloading and while installing.
+
+**PC**
+- The menu no longer twitches when a section opens, and Continue watching takes its colours from the film.
 
 **Clocks**
 - Alucard asleep: he hangs upside down, day and night.

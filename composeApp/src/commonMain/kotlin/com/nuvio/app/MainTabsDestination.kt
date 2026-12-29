@@ -181,7 +181,13 @@ internal fun MainTabsDestination(
         val homeCatalogSettingsUiState by remember { HomeCatalogSettingsRepository.uiState }.collectAsStateWithLifecycle()
 
         val sidebarHoverSource = remember { MutableInteractionSource() }
-        val isSidebarHovered by sidebarHoverSource.collectIsHoveredAsState()
+        val hoveredNow by sidebarHoverSource.collectIsHoveredAsState()
+        // Opening a section can take the mouse away for a moment; the menu must not twitch because of that.
+        var isSidebarHovered by remember { mutableStateOf(false) }
+        LaunchedEffect(hoveredNow) {
+            if (!hoveredNow) kotlinx.coroutines.delay(260)
+            isSidebarHovered = hoveredNow
+        }
         var isProfileStackVisible by remember { mutableStateOf(false) }
 
         val isSidebarExpanded = when (navBarStyleSetting) {

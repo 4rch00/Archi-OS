@@ -161,7 +161,7 @@ class CardTest {
         val old = "a".repeat(20)
         val new = "c".repeat(20)
         val join = { _: String, key: String, _: String -> key }
-        tv.enter(mapOf("name" to "Anna", "key" to old, "avatar" to QuizFaces.all[1]), join)
+        tv.enter(mapOf("name" to "Anna", "key" to old, "avatar" to QuizFaces.all[1]), join = join)
         tv.played(old, PlayerBook.CARDS, won = true)
         tv.played(old, PlayerBook.CARDS, won = false)
         assertEquals("1 Sieg in 2 Spielen", tv.record(old, PlayerBook.CARDS))
@@ -178,17 +178,17 @@ class CardTest {
         val anna = tv.open(emptySet()).single()
         assertEquals("Anna", anna.name)
         assertTrue(tv.open(setOf(old)).isEmpty(), "somebody who is playing was offered to others")
-        tv.enter(mapOf("profile" to anna.id, "key" to new), join)
+        tv.enter(mapOf("profile" to anna.id, "key" to new), join = join)
         assertEquals("2 Siege in 3 Spielen", tv.record(new, PlayerBook.CARDS))
 
         // At a friend's place: the pass brings name, face and record along, and coming home counts nothing twice.
         val friend = PlayerBook(device = "friend", now = { time })
         val pass = Json.parseToJsonElement(tv.passJson(new)).jsonObject.getValue("pass").jsonPrimitive.content
-        friend.enter(mapOf("pass" to pass, "key" to new), join)
+        friend.enter(mapOf("pass" to pass, "key" to new), join = join)
         assertEquals("2 Siege in 3 Spielen", friend.record(new, PlayerBook.CARDS))
         friend.played(new, PlayerBook.CARDS, won = false)
         val back = Json.parseToJsonElement(friend.passJson(new)).jsonObject.getValue("pass").jsonPrimitive.content
-        tv.enter(mapOf("pass" to back, "key" to new), join)
+        tv.enter(mapOf("pass" to back, "key" to new), join = join)
         assertEquals("2 Siege in 4 Spielen", tv.record(new, PlayerBook.CARDS))
         // Nonsense changes nothing.
         assertFalse(tv.learn("P\tx\nS\t\t\t\t\t\nHallo"))
@@ -207,6 +207,22 @@ class CardTest {
         val back = Json.parseToJsonElement(text).jsonObject
         assertEquals("x\"\\\n<b>", back.getValue("a").jsonPrimitive.content)
         assertEquals(3, back.getValue("b").jsonArray.size)
+    }
+}
+
+/** An iPhone forgets who it is; the same name is the same person, as long as that one is not playing. */
+class NamesTest {
+    @Test
+    fun theSameNameKeepsItsProfile() {
+        val book = PlayerBook()
+        val join = { _: String, key: String, _: String -> key }
+        fun key(c: Char) = c.toString().repeat(24)
+        book.enter(mapOf("name" to "Larisa", "key" to key('a')), join = join)
+        book.enter(mapOf("name" to "larisa ", "key" to key('b')), join = join)
+        kotlin.test.assertEquals(1, book.open(emptySet()).size)
+        // Two of the same name at one table stay two.
+        book.enter(mapOf("name" to "Larisa", "key" to key('c')), setOf(key('b')), join)
+        kotlin.test.assertEquals(emptyList(), book.open(setOf(key('b'), key('c'))))
     }
 }
 

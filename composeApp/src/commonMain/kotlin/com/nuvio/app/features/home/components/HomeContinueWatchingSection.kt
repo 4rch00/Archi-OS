@@ -748,8 +748,8 @@ private fun ContinueWatchingCard(
                         val gradient = Brush.verticalGradient(
                             colorStops = arrayOf(
                                 0.0f to Color.Transparent,
-                                0.60f to backgroundColor.copy(alpha = 0.70f),
-                                1.0f to backgroundColor.copy(alpha = 0.95f),
+                                0.60f to backgroundColor.copy(alpha = 0.48f),
+                                1.0f to backgroundColor.copy(alpha = 0.80f),
                             ),
                             startY = startY,
                             endY = size.height,
@@ -898,19 +898,31 @@ private fun ContinueWatchingWideCard(
     onLongClick: (() -> Unit)?,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
-    Row(
+    val ambientUrl = item.continueWatchingArtworkUrl(useEpisodeThumbnails)
+    Box(
         modifier = Modifier
             .posterCardClickable(onClick = onClick, onLongClick = onLongClick)
             .width(layout.wideCardWidth)
             .height(layout.wideCardHeight)
             .clip(RoundedCornerShape(cornerRadius))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(
-                width = 1.5.dp,
-                color = Color.White.copy(alpha = 0.15f),
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(cornerRadius),
             ),
     ) {
+        // The film's own colours light the card instead of a black box.
+        if (ambientUrl != null) {
+            AsyncImage(
+                model = cloudLibraryDisplayArtworkUrl(ambientUrl),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().blur(36.dp),
+                contentScale = ContentScale.Crop,
+            )
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.62f)))))
+        }
+        Row(Modifier.fillMaxSize()) {
         val artworkUrl = item.continueWatchingArtworkUrl(useEpisodeThumbnails)
         val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
             blurUnwatchedEpisodes = blurNextUp,
@@ -948,7 +960,7 @@ private fun ContinueWatchingWideCard(
                             fontSize = layout.wideTitleSize,
                             fontWeight = FontWeight.Bold,
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (ambientUrl != null) Color.White else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -974,7 +986,7 @@ private fun ContinueWatchingWideCard(
                         fontSize = layout.wideMetaSize,
                         fontWeight = FontWeight.Medium,
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (ambientUrl != null) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -985,7 +997,7 @@ private fun ContinueWatchingWideCard(
                             fontSize = layout.wideMetaSize,
                             fontWeight = FontWeight.Medium,
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (ambientUrl != null) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1009,11 +1021,12 @@ private fun ContinueWatchingWideCard(
                             fontSize = layout.progressLabelSize,
                             fontWeight = FontWeight.Medium,
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (ambientUrl != null) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
+    }
     }
 }
 

@@ -65,9 +65,9 @@ internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, 
         Modifier.fillMaxSize().padding(if (tall) 28.dp else 64.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (tall) 16.dp else 24.dp, Alignment.CenterVertically),
     ) {
-        ShowText("Neues Spiel", if (tall) 22 else 28, color = Soft, weight = FontWeight.SemiBold)
+        if (!explain.pause) ShowText("Neues Spiel", if (tall) 22 else 28, color = Soft, weight = FontWeight.SemiBold)
         ShowText(explain.title, if (tall) 40 else 62, Modifier.popIn(explain.title), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
-        explain.lines.forEachIndexed { i, line -> ShowText("${i + 1}.  $line", if (tall) 22 else 32, Modifier.popIn("e$i", i * 4), weight = FontWeight.SemiBold, align = TextAlign.Center) }
+        explain.lines.forEachIndexed { i, line -> ShowText(if (explain.pause) line else "${i + 1}.  $line", if (tall) 22 else 32, Modifier.popIn("e$i", i * 4), weight = FontWeight.SemiBold, align = TextAlign.Center) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             view.players.filter { !it.out && !it.bot }.forEach { p ->
                 val ready = p.id in explain.ready
@@ -77,8 +77,8 @@ internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, 
                 }
             }
         }
-        ShowText("Alles klar? Dann tippt am Handy auf „Verstanden“.", if (tall) 22 else 28, color = Gold, weight = FontWeight.SemiBold, align = TextAlign.Center)
-        if (self != null && !self.out && self.id !in explain.ready) Pill("👍 Verstanden", strong = true, large = true, start = true, onClick = onOkay)
+        ShowText(if (explain.pause) "Weiter geht es, wenn alle am Handy „Weiter“ tippen, oder gleich von selbst." else "Alles klar? Dann tippt am Handy auf „Verstanden“.", if (tall) 22 else 28, color = Gold, weight = FontWeight.SemiBold, align = TextAlign.Center)
+        if (self != null && !self.out && self.id !in explain.ready) Pill(if (explain.pause) "👍 Weiter" else "👍 Verstanden", strong = true, large = true, start = true, onClick = onOkay)
         else Pill("Nicht warten", start = true, onClick = onNext)
     }
 }

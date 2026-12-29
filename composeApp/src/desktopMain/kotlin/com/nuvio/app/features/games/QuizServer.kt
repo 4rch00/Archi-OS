@@ -19,7 +19,7 @@ internal class QuizServer(
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
         return when {
-            post && what == "join" -> joined(book.enter(fields) { name, key, avatar -> game.join(name, key, avatar) })
+            post && what == "join" -> joined(book.enter(fields, game.view.players.filter { !it.away }.map { it.id }.toSet()) { name, key, avatar -> game.join(name, key, avatar) })
             post && what == "pass" -> json(book.passJson(id))
             post && what == "answer" -> done(game.answer(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1, fields["took"]?.toLongOrNull()))
             post && what == "guess" -> done(game.guess(id, fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1, fields["took"]?.toLongOrNull()))
@@ -148,6 +148,7 @@ internal class QuizServer(
             }
             v.explain?.let { e ->
                 put("title", e.title)
+                put("pause", e.pause)
                 put("rules", JsonArray(e.lines.map(::JsonPrimitive)))
                 put("okay", id in e.ready)
                 put("unclear", JsonArray(v.unclear.map { JsonPrimitive(it.name) }))
