@@ -107,18 +107,6 @@ internal fun LazyListScope.continueWatchingSettingsContent(
         }
     }
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_continue_watching_section_card_style),
-            isTablet = isTablet,
-        ) {
-            ContinueWatchingStyleSelector(
-                isTablet = isTablet,
-                selectedStyle = style,
-                onStyleSelected = ContinueWatchingPreferencesRepository::setStyle,
-            )
-        }
-    }
-    item {
         var showClickActionSheet by remember { mutableStateOf(false) }
         SettingsSection(
             title = stringResource(Res.string.settings_continue_watching_section_up_next_behavior),

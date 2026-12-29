@@ -19,11 +19,18 @@
 - Wer lügt, gewinnt: every answer is written the same way, so nobody is given away by their spelling.
 - Drawing needs three people now, minigolf is gone, and leaving a game leads back to where it was in the row.
 
+**Player and home, PC**
+- Subtitles and sound stand right beside play; size, bold and colour of the subtitles are one tap away. What is rarely used waits behind the three dots.
+
+**Everywhere**
+- Continue watching looks the same on every device, and the time left stands beside the progress bar.
+
 **TV**
+- The menu is part of the page now, no black box on top of it.
 - An update shows how far it is, while downloading and while installing.
 
 **PC**
-- The menu no longer twitches when a section opens, and Continue watching takes its colours from the film.
+- The menu no longer twitches when a section opens.
 
 **Clocks**
 - Alucard asleep: he hangs upside down, day and night.

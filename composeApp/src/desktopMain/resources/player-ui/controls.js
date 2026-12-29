@@ -1333,8 +1333,50 @@ const renderTrackBar = () => {
   renderTrackBarRow(trackBarRows.subtitles, state.subtitlesPanelTitle || "Subtitles", subtitles, "subtitles");
 };
 
+// The looks of the subtitles, one tap away: the same buttons as in the full panel.
+const trackBarStyle = document.getElementById("trackBarStyle");
+const renderTrackBarStyle = () => {
+  renderSubtitleStylePanel();
+  trackBarStyle.textContent = "";
+  const name = document.createElement("span");
+  name.className = "track-bar-name";
+  name.textContent = "Aussehen";
+  const list = document.createElement("div");
+  list.className = "track-bar-items";
+  const add = (label, title, original, className = "") => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.className = className;
+    button.setAttribute("aria-label", title);
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      original.click();
+      window.setTimeout(renderTrackBarStyle, 60);
+    });
+    list.appendChild(button);
+    return button;
+  };
+  add("A−", "Kleiner", fontSizeMinus);
+  add("A+", "Größer", fontSizePlus);
+  add("Fett", "Fett", boldToggle, boldToggle.classList.contains("primary") ? "selected" : "");
+  Array.from(subtitleColorSwatches.querySelectorAll("button")).forEach((swatch, index) => {
+    const button = add("", `Farbe ${index + 1}`, swatch, `track-bar-color${swatch.classList.contains("selected") ? " chosen" : ""}`);
+    button.style.background = swatch.style.getPropertyValue("--swatch");
+  });
+  trackBarStyle.append(name, list);
+};
+
+const moreActions = document.getElementById("moreActions");
+moreActions.addEventListener("click", event => {
+  event.stopPropagation();
+  const open = moreActions.parentElement.classList.toggle("more-open");
+  moreActions.setAttribute("aria-expanded", String(open));
+});
+
 const openTrackBar = row => {
   openPlayerModal("tracks");
+  renderTrackBarStyle();
   const start = trackBarRows[row].querySelector("button.selected") || trackBarRows[row].querySelector("button");
   window.requestAnimationFrame(() => {
     start?.focus({ preventScroll: true });
@@ -1343,7 +1385,7 @@ const openTrackBar = row => {
 };
 
 const moveInTrackBar = code => {
-  const rows = [trackBarRows.audio, trackBarRows.subtitles];
+  const rows = [trackBarRows.audio, trackBarRows.subtitles, trackBarStyle];
   const rowIndex = Math.max(0, rows.findIndex(row => row.contains(document.activeElement)));
   const step = { ArrowLeft: -1, ArrowRight: 1 }[code];
   if (step) {

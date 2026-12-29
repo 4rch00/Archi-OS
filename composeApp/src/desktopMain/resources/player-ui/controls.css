@@ -3896,3 +3896,53 @@ svg {
 .player.native-hidden > * {
   display: none !important;
 }
+
+/* Only what people use stands in the row; the rest waits behind the three dots. */
+.action-pill:not(.more-open) .secondary {
+  display: none;
+}
+
+.action-pill.more-open .more-toggle {
+  background: rgba(255, 255, 255, .16);
+}
+
+.action[data-command="subtitles"],
+.action[data-command="audio"] {
+  order: 0;
+}
+
+/* A thin line that grows under the mouse. */
+.scrub::-webkit-slider-runnable-track {
+  height: 5px;
+  transition: height var(--motion-fast) var(--ease-out);
+}
+
+.scrub:hover::-webkit-slider-runnable-track,
+.scrub:focus-visible::-webkit-slider-runnable-track {
+  height: 9px;
+}
+
+.scrub::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -3px;
+  background: #fff;
+}
+
+.scrub:hover::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.track-bar .track-bar-color {
+  width: 30px;
+  height: 30px;
+  margin: 4px 3px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, .3);
+  border-radius: 50%;
+}
+
+.track-bar .track-bar-color.chosen {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .45);
+}
