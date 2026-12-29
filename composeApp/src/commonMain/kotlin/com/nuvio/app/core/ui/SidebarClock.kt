@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -230,10 +232,11 @@ private fun ClockSheet(chosen: ClockStyle, now: Now, onDismiss: () -> Unit) {
 private fun ClockChoice(chosen: ClockStyle, now: Now) {
     val colors = MaterialTheme.nuvio.colors
     FlowRow(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ClockStyle.entries.forEach { style ->
+        // Alucard goes first: he used to stand in the last row, where nobody saw him.
+        ClockStyle.entries.sortedBy { it != ClockStyle.ALUCARD }.forEach { style ->
             val shape = RoundedCornerShape(16.dp)
             Column(
                 Modifier.width(112.dp).clip(shape).background(colors.surfaceCard)
