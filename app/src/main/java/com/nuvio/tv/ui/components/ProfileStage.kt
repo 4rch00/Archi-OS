@@ -124,7 +124,7 @@ internal fun ProfilePortrait(
         // He holds the picture from above: his fingers lie over its edge.
         if (peeking) androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(com.nuvio.tv.R.drawable.alucard_hands), contentDescription = null,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = PeekRoom - 6.dp).graphicsLayer { alpha = light() },
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = PeekRoom - 3.dp).graphicsLayer { alpha = light() },
         )
     }
 }
