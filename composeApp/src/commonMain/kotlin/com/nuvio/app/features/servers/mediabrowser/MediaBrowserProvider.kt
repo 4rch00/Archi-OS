@@ -337,8 +337,26 @@ internal abstract class MediaBrowserProvider(
         if (verifiedTitleMatches(found, query).isNotEmpty()) return found
         val retried = titleRetryQuery(query)?.let { found + titleEntries(session, library, it) } ?: found
         // The server may know the film by another name altogether: then its ids have to be compared.
-        if (asksByName && verifiedTitleMatches(retried, query).isEmpty()) return null
-        return retried
+        if (!asksByName || verifiedTitleMatches(retried, query).isNotEmpty()) return retried
+        // A German title is unknown to a server that keeps its films in English. The year is the same in every
+        // language: everything of that time is compared by its ids.
+        val sameYears = query.year?.let { entriesOfYear(session, library, it) } ?: return null
+        return retried + sameYears
+    }
+
+    private class YearEntries(val key: String, val entries: List<ServerIndexEntry>)
+
+    /** The last few answers, for several titles of one year. Replaced as a whole, so nobody sees half of it. */
+    private var years: List<YearEntries> = emptyList()
+
+    /** All titles of [year] and the ones beside it; null when they are too many to be sure of having all. */
+    private suspend fun entriesOfYear(session: ServerSession, library: ServerLibrary, year: Int): List<ServerIndexEntry>? {
+        val key = "${session.connection.id}|${library.id}|$year"
+        years.firstOrNull { it.key == key }?.let { return it.entries }
+        val found = titleEntries(session, library, mapOf("years" to "${year - 1},$year,${year + 1}", "limit" to YEAR_LIMIT.toString()))
+        if (found.size >= YEAR_LIMIT) return null
+        years = (listOf(YearEntries(key, found)) + years.filter { it.key != key }).take(4)
+        return found
     }
 
     private suspend fun titleEntries(
@@ -651,6 +669,7 @@ internal abstract class MediaBrowserProvider(
         const val API_KEY = "api_key"
         const val MAX_STREAMING_BITRATE = 1_000_000_000L
         const val TITLE_LOOKUP_LIMIT = 20
+        const val YEAR_LIMIT = 3_000
         const val LIST_FIELDS = "Overview,Genres,ProviderIds,PremiereDate"
         const val DETAIL_FIELDS = "Overview,Genres,ProviderIds,People,Studios,PremiereDate,EndDate"
         val TEXT_SUBTITLES = listOf("srt", "subrip", "ass", "ssa", "vtt", "webvtt")
