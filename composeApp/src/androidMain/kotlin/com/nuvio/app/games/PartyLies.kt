@@ -33,11 +33,14 @@ internal class PartyLies(table: PartyTable) : PartyRules(table), PartyGame.Retur
     private fun guess() {
         step = Step.GUESS
         // The same lie told twice is one offer of both.
-        val made = lies.entries.groupBy { plain(it.value) }.values.map { same -> Offer(same.first().value, same.map { it.key }, false) }
+        // Capitals, articles and full stops would give away who wrote it, so everything is written the same way.
+        val made = lies.entries.groupBy { plain(it.value) }.values.map { same -> Offer(even(same.first().value), same.map { it.key }, false) }
         val fillers = story.lies.filter { lie -> made.none { alike(it.text, lie) } }.shuffled(t.random).take((LEAST - made.size - 1).coerceAtLeast(if (t.option("alucard") == 1) 1 else 0))
-        offers = (made + fillers.map { Offer(it, emptyList(), false) } + Offer(story.answer, emptyList(), true)).shuffled(t.random)
+        offers = (made + fillers.map { Offer(even(it), emptyList(), false) } + Offer(even(story.answer), emptyList(), true)).shuffled(t.random)
         t.clock(40_000)
     }
+
+    private fun even(text: String): String = text.trim { !it.isLetterOrDigit() }.let { it.replace(Articles, "").ifBlank { it } }.uppercase()
 
     private fun show() {
         step = Step.SHOW
@@ -126,6 +129,7 @@ internal class PartyLies(table: PartyTable) : PartyRules(table), PartyGame.Retur
     companion object {
         /** So many answers are always there. */
         const val LEAST = 4
+        private val Articles = Regex("^(der|die|das|den|dem|des|ein|eine|einen|einem|einer) ", RegexOption.IGNORE_CASE)
         val kind = PartyKind(
             "lies", GameLogo.LIES, "🤥", 2, 12, false,
             "Ein schräger, aber wahrer Satz mit einer Lücke. Erfinde eine Antwort, auf die die anderen hereinfallen. Ab 2 Leuten, mit mehr wird es lustiger.",

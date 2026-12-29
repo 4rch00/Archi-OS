@@ -36,6 +36,6 @@ internal class QuizBoard(private val memory: QuizMemory) {
     companion object {
         const val PLACES = 10
         val MINUTES = listOf(10, 20, 45)
-        fun counts(s: QuizSettings): Boolean = s.minutes > 0 && s.categories.isEmpty() && s.level == 0 && !s.bomb
+        fun counts(s: QuizSettings): Boolean = s.minutes > 0 && s.categories.isEmpty() && s.level == 0
     }
 }

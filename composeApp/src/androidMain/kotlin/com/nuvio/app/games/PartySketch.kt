@@ -137,8 +137,8 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
         const val MOST_STROKES = 400
         val Stroke = Regex("[0-4];\\d{1,2};\\d{1,4}(,\\d{1,4}){1,1100}")
         val kind = PartyKind(
-            "sketch", GameLogo.SKETCH, "🎨", 2, 12, false,
-            "Einer kritzelt am Handy, die anderen raten. Je schneller, desto mehr Punkte. Ab 2 Leuten, ab 3 wird es richtig lustig.",
+            "sketch", GameLogo.SKETCH, "🎨", 3, 12, false,
+            "Einer kritzelt am Handy, die anderen raten. Je schneller, desto mehr Punkte. Ab 3 Leuten, zu zweit würde nur geschummelt.",
             listOf(
                 "Reihum sucht sich jeder eines von drei Wörtern aus und zeichnet es am eigenen Handy.",
                 "Alle anderen tippen, was sie sehen. Kleine Tippfehler machen nichts.",

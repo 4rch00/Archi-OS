@@ -14,9 +14,11 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
     /** What lies in the middle, by the number it stands for. */
     private val piles = List(PILES) { ArrayList<Int>() }
     private var turn = ""
-    /** The player is choosing a card to put away, and then where. */
+    /** The next card tapped is to be put away, not played. */
     private var putting = false
-    private var card: Int? = null
+    /** The card in the fingers: "t", "s1" or "h3". */
+    private var chosen: String? = null
+    private val manual get() = t.option("auto") == 0
     private var news = ""
 
     override fun begin() {
@@ -43,7 +45,7 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
     private fun next(id: String) {
         turn = id
         putting = false
-        card = null
+        chosen = null
         fill()
         if (t.isBot(id)) {
             t.clock(0)
@@ -60,7 +62,16 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
 
     private fun wanted(pile: Int): Int = piles[pile].size + 1
 
+    private fun goes(value: Int, pile: Int): Boolean = value == 0 || wanted(pile) == value
+
     private fun pileFor(value: Int): Int? = if (value == 0) piles.indices.maxByOrNull { p -> if (piles[p].size == TOP - 1) -1 else piles[p].size } else piles.indices.firstOrNull { wanted(it) == value }
+
+    private fun top(from: String?): Int? = when {
+        from == null -> null
+        from == "t" -> towers.getValue(turn).lastOrNull()
+        from.startsWith("s") -> sides.getValue(turn).getOrNull(from.drop(1).toIntOrNull() ?: -1)?.lastOrNull()
+        else -> hands.getValue(turn).getOrNull(from.drop(1).toIntOrNull() ?: -1)
+    }
 
     /** Alucard cards last: they are worth most when nothing else goes. */
     private fun play(from: String, wish: Int? = null): Boolean {
@@ -72,7 +83,9 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
         }
         val at = if (from.startsWith("h")) from.drop(1).toIntOrNull() ?: return false else source.lastIndex
         val value = source.getOrNull(at) ?: return false
-        val pile = wish?.takeIf { value == 0 && it in piles.indices } ?: pileFor(value) ?: return false
+        val pile = (if (wish == null) pileFor(value) else wish.takeIf { it in piles.indices && goes(value, it) }) ?: return false
+        chosen = null
+        putting = false
         source.removeAt(at)
         piles[pile] += value
         val who = t.name(turn)
@@ -112,19 +125,22 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
         if (id != turn) return false
         when (what) {
             "play" -> {
-                if (putting) {
-                    card = value.removePrefix("h").toIntOrNull()?.takeIf { value.startsWith("h") && it in hands.getValue(id).indices } ?: return false
-                    return true
-                }
-                // Alucard can go anywhere; with a choice, the player decides.
-                return play(value)
-            }
-            "put" -> {
-                putting = value == "1"
-                card = null
+                val held = chosen
+                // A card from the hand goes onto one of the own piles, and that ends the turn.
+                if (held != null && held.startsWith("h") && value.startsWith("s")) return put(held.drop(1).toInt(), value.drop(1).toIntOrNull() ?: return false)
+                val number = top(value) ?: return false
+                val hand = value.startsWith("h")
+                if (!manual && !(hand && putting) && pileFor(number) != null) return play(value)
+                if (!hand && !manual) return false
+                chosen = value.takeIf { it != held }
                 return true
             }
-            "side" -> return put(card ?: return false, value.toIntOrNull() ?: return false)
+            "pile" -> return play(chosen ?: return false, value.toIntOrNull() ?: return false)
+            "put" -> {
+                putting = value == "1"
+                chosen = null
+                return true
+            }
         }
         return false
     }
@@ -166,7 +182,11 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
         else -> Tile(where, "$value", small, (value - 1) / 3, enabled, on)
     }.let { if (value == null) it.copy(color = -1, enabled = enabled) else it }
 
-    private fun middle() = Block.Tiles("", piles.map { pile -> if (pile.isEmpty()) Tile("", "", "ab 1", -1) else tile(pile.size, "", small = if (pile.last() == 0) "🧛" else "") }, "In der Mitte")
+    /** [held]: the card that is looking for a place; where it fits can be tapped. */
+    private fun middle(held: Int? = null) = Block.Tiles(if (held == null) "" else "pile", piles.mapIndexed { i, pile ->
+        val fits = held != null && goes(held, i)
+        if (pile.isEmpty()) Tile("$i", "", "hier die 1", -1, fits, fits) else tile(pile.size, "$i", fits, fits, small = "jetzt die ${pile.size + 1}")
+    }, "In der Mitte")
 
     override fun stage(): List<Block> = listOf(
         Block.Title(if (over == null) "${t.name(turn)} ist dran" else "Fertig gestapelt"),
@@ -180,21 +200,29 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
         val hand = hands.getValue(id)
         val side = sides.getValue(id)
         val tower = towers.getValue(id)
-        fun fits(value: Int?) = mine && !putting && value != null && pileFor(value) != null
-        if (mine && putting && card != null) {
-            return listOf(
-                Block.Title("Wohin damit?"),
-                Block.Choices("side", side.indices.map { i -> Choice("$i", if (side[i].isEmpty()) "Neuer Stapel" else "Auf die ${if (side[i].last() == 0) "🧛" else side[i].last()} · ${side[i].size} Karten") }),
-                Block.Choices("put", listOf(Choice("0", "Doch nicht"))),
-            )
-        }
+        val held = if (mine) top(chosen) else null
+        val away = mine && chosen?.startsWith("h") == true
+        fun fits(value: Int?) = mine && value != null && pileFor(value) != null
+        fun usable(value: Int?) = if (manual) mine && value != null else fits(value)
         return listOfNotNull(
-            Block.Title(if (!mine) "${t.name(turn)} ist dran" else if (putting) "Welche Karte legst du weg?" else "Du bist dran!"),
-            middle(),
-            Block.Tiles("play", listOf(tile(tower.lastOrNull(), "t", fits(tower.lastOrNull()), small = "Turm · ${tower.size}")) +
-                side.mapIndexed { i, s -> tile(s.lastOrNull(), "s$i", fits(s.lastOrNull()), small = if (s.isEmpty()) "leer" else "Stapel · ${s.size}") }, "Dein Turm und deine Stapel"),
-            Block.Tiles("play", hand.mapIndexed { i, v -> tile(v, "h$i", if (putting) mine else fits(v)) }, "Deine Hand"),
-            if (mine) Block.Choices("put", listOf(if (putting) Choice("0", "Doch nicht") else Choice("1", "Karte weglegen und fertig"))) else null,
+            Block.Title(if (!mine) "${t.name(turn)} ist dran" else "Du bist dran!"),
+            if (!mine) null else Block.Line(
+                when {
+                    away && held != null && pileFor(held) != null -> "Tipp in die Mitte zum Ausspielen oder auf einen deiner Stapel zum Weglegen."
+                    away -> "Tipp auf einen deiner drei Stapel. Damit endet dein Zug."
+                    held != null -> "Und wohin damit? Tipp in die Mitte."
+                    putting -> "Welche Handkarte willst du weglegen?"
+                    manual -> "Tipp eine Karte an, dann den Platz."
+                    fits(tower.lastOrNull()) || side.any { fits(it.lastOrNull()) } || hand.any(::fits) -> "Tipp eine Karte mit ✓ an. Sie legt sich von selbst hin."
+                    else -> "Nichts passt. Tipp eine Handkarte an und leg sie auf einen deiner Stapel."
+                }, Tone.GOLD,
+            ),
+            middle(held),
+            Block.Tiles("play", listOf(tile(tower.lastOrNull(), "t", usable(tower.lastOrNull()), chosen == "t" && mine, "Turm: ${tower.size}" + if (fits(tower.lastOrNull())) " ✓" else "")) +
+                side.mapIndexed { i, s -> tile(s.lastOrNull(), "s$i", away || usable(s.lastOrNull()), away || mine && chosen == "s$i", if (s.isEmpty()) "Stapel ${i + 1}" else "${s.size} Karten" + if (fits(s.lastOrNull())) " ✓" else "") }, "Dein Turm und deine drei Stapel"),
+            Block.Tiles("play", hand.mapIndexed { i, v -> tile(v, "h$i", mine, mine && chosen == "h$i", if (fits(v)) "✓" else "") }, "Deine Hand"),
+            if (mine && !manual && hand.any(::fits)) Block.Choices("put", listOf(if (putting) Choice("0", "Doch nicht weglegen") else Choice("1", "Karte weglegen und Zug beenden"))) else null,
+            Block.People(t.players.filter { it != id }.map { Person(t.name(it), "Turm: noch ${towers.getValue(it).size}", it == turn) }),
         )
     }
 
@@ -215,6 +243,7 @@ internal class PartyStack(table: PartyTable) : PartyRules(table), PartyGame.Retu
                 "Wer einen Stapel voll macht, schiebt dem mit dem kleinsten Turm eine Karte unter.",
             ),
             listOf(
+                PartyOption("auto", "Karten legen", listOf(1 to "Automatisch", 0 to "Selbst hinlegen"), 1),
                 PartyOption("tower", "Karten im Turm", listOf(6 to "6 · schnell", 10 to "10", 15 to "15", 20 to "20 · lang"), 10),
                 PartyOption("seconds", "Sekunden pro Zug", listOf(45 to "45", 60 to "60", 90 to "90"), 60),
                 PartyOption("mean", "Karte unterschieben", listOf(1 to "Ja", 0 to "Nein"), 1),

@@ -23,7 +23,13 @@ internal data class HotBomb(
     val lockedUntil: Long = 0L,
     val passes: Int = 0,
     val lost: Int = 0,
+    /** Which bomb of the round this is, from 1 on. */
+    val lap: Int = 1,
 ) {
+    /** Where it can go; with several of them chance may choose, too. */
+    fun buttons(players: List<QuizPlayer>): List<String> =
+        targets(players).map { it.avatar + " " + it.name }.let { if (it.size > 1) it + "🎲 Zufall" else it }
+
     fun targets(players: List<QuizPlayer>): List<QuizPlayer> {
         val others = players.filter { it.id != holder && !it.out }
         return others.filter { it.id != from }.ifEmpty { others }
@@ -31,43 +37,105 @@ internal data class HotBomb(
 }
 
 internal object HotTasks {
+    /** What belongs together, and what only looks as if it did. */
     private val groups = listOf(
-        "Tier" to listOf("Hund", "Katze", "Pferd", "Igel", "Ente", "Fuchs", "Kuh", "Maus"),
-        "Obst" to listOf("Apfel", "Birne", "Kirsche", "Banane", "Traube", "Pflaume", "Mango"),
-        "Farbe" to listOf("Rot", "Blau", "Grün", "Gelb", "Lila", "Braun", "Grau"),
-        "Stadt" to listOf("Wien", "Berlin", "Rom", "Paris", "Graz", "Madrid", "London"),
-        "Werkzeug" to listOf("Hammer", "Zange", "Säge", "Bohrer", "Feile", "Hobel"),
-        "Getränk" to listOf("Kaffee", "Tee", "Milch", "Saft", "Bier", "Wasser"),
-        "Möbel" to listOf("Tisch", "Sessel", "Kasten", "Sofa", "Bett", "Regal"),
-    )
+        "Welche Stadt ist keine Hauptstadt?" to ("Wien,Rom,Madrid,Oslo,Bern,Ankara,Canberra,Ottawa,Prag,Lissabon,Warschau,Budapest" to "Istanbul,Sydney,Zürich,Mailand,Barcelona,New York,Toronto,Rio de Janeiro,Hamburg,Krakau"),
+        "Was ist kein Säugetier?" to ("Delfin,Fledermaus,Wal,Igel,Robbe,Schnabeltier,Biber,Känguru" to "Hai,Pinguin,Krokodil,Schildkröte,Rochen,Strauß,Frosch,Seepferdchen"),
+        "Was ist kein Planet?" to ("Merkur,Venus,Mars,Jupiter,Saturn,Uranus,Neptun" to "Pluto,Titan,Europa,Ganymed,Sirius,Io,Ceres"),
+        "Welches Land liegt nicht in Europa?" to ("Island,Malta,Albanien,Estland,Slowenien,Moldau,Portugal,Lettland" to "Marokko,Israel,Tunesien,Jordanien,Libanon,Usbekistan,Uruguay,Nepal"),
+        "Was ist kein Saiteninstrument?" to ("Geige,Harfe,Cello,Banjo,Laute,Gitarre,Zither,Mandoline" to "Oboe,Fagott,Triangel,Posaune,Klarinette,Xylofon,Tuba"),
+        "Was ist kein Metall?" to ("Eisen,Gold,Zink,Kupfer,Quecksilber,Nickel,Titan,Blei" to "Schwefel,Kohlenstoff,Helium,Jod,Phosphor,Neon"),
+        "Welche Zahl ist keine Primzahl?" to ("11,13,17,19,23,29,31,37,41,43,47,53" to "21,27,33,39,49,51,57,63,69,87,91"),
+        "Was liegt nicht am Meer?" to ("Lissabon,Kopenhagen,Athen,Neapel,Marseille,Barcelona,Helsinki" to "Madrid,Paris,Prag,Mailand,München,Budapest,Zürich"),
+    ).map { (text, both) -> Triple(text, both.first.split(','), both.second.split(',')) }
 
-    fun next(random: Random): HotTask = when (random.nextInt(4)) {
+    /** Right first. */
+    private val spelling = listOf(
+        "Rhythmus,Rythmus,Rhytmus", "Standard,Standart,Standartt", "Terrasse,Terasse,Terrase", "Karussell,Karusell,Karrussell", "Akquise,Aquise,Akkquise", "Reflexion,Reflektion,Reflecktion",
+        "Satellit,Sattelit,Satelit", "nämlich,nähmlich,nemlich", "Voraussetzung,Vorraussetzung,Vorausetzung", "Dilettant,Dilletant,Diletant", "Portemonnaie,Portmonaie,Portemonaie", "seit gestern,seid gestern,seitt gestern",
+        "Gelatine,Gellatine,Gelantine", "Galerie,Gallerie,Galleri", "Ingenieur,Ingeneur,Ingenör", "Libyen,Lybien,Libien",
+    ).map { it.split(',') }
+
+    private val words = "REGAL,LAMPE,WINTER,BUTTER,KERZE,SCHLOSS,VAMPIR,MONSTER,GITARRE,PINGUIN,KAFFEE,TOMATE,RAKETE,BANANE,FLASCHE,KNOCHEN".split(',')
+
+    fun next(random: Random): HotTask = when (random.nextInt(7)) {
         0 -> {
-            val a = 3 + random.nextInt(17)
-            val b = 2 + random.nextInt(9)
-            number("$a + $b = ?", a + b, random)
+            val a = 6 + random.nextInt(8)
+            val b = 6 + random.nextInt(4)
+            number("$a × $b = ?", a * b, listOf(-a, a, -b, b, -10, 10), random)
         }
         1 -> {
-            val b = 2 + random.nextInt(8)
-            val sum = b + 3 + random.nextInt(15)
-            number("$sum − $b = ?", sum - b, random)
+            val a = 26 + random.nextInt(64)
+            val b = 17 + random.nextInt(60)
+            number("$a + $b = ?", a + b, listOf(-10, 10, -1, 1, -11, 9), random)
         }
         2 -> {
-            val three = (11..99).shuffled(random).take(3)
-            HotTask("Welche Zahl ist die größte?", three.map { "$it" }, three.indexOf(three.max()))
+            val b = 17 + random.nextInt(50)
+            val rest = 14 + random.nextInt(50)
+            number("${b + rest} − $b = ?", rest, listOf(-10, 10, -2, 2, -1, 1), random)
+        }
+        3 -> {
+            // Three little sums whose results lie close together.
+            val base = 24 + random.nextInt(40)
+            val three = listOf(base, base + 1 + random.nextInt(3), base - 1 - random.nextInt(3)).map { sum -> (7 + random.nextInt(12)).let { "$it + ${sum - it}" to sum } }.shuffled(random)
+            HotTask("Was ist am meisten?", three.map { it.first }, three.indices.maxBy { three[it].second })
+        }
+        4 -> spelling.random(random).let { all -> all.shuffled(random).let { HotTask("Was ist richtig geschrieben?", it, it.indexOf(all[0])) } }
+        5 -> {
+            val word = words.random(random)
+            val back = word.reversed()
+            // The same letters, two neighbours in the middle exchanged.
+            val wrong = (1 until word.length - 2).filter { back[it] != back[it + 1] }.shuffled(random).take(2).map { i -> back.toCharArray().also { c -> c[i] = back[i + 1]; c[i + 1] = back[i] }.concatToString() }
+            val shown = (wrong + back).shuffled(random)
+            HotTask("$word rückwärts?", shown, shown.indexOf(back))
         }
         else -> {
-            val (one, other) = groups.shuffled(random)
-            val odd = other.second.random(random)
-            val shown = (one.second.shuffled(random).take(2) + odd).shuffled(random)
-            HotTask("Was gehört nicht dazu?", shown, shown.indexOf(odd))
+            val (text, belongs, odd) = groups.random(random)
+            val one = odd.random(random)
+            val shown = (belongs.shuffled(random).take(2) + one).shuffled(random)
+            HotTask(text, shown, shown.indexOf(one))
         }
     }
 
-    private fun number(text: String, right: Int, random: Random): HotTask {
-        val shown = (listOf(-3, -2, -1, 1, 2, 3, 10).shuffled(random).map { right + it }.filter { it >= 0 }.take(2) + right).shuffled(random)
+    private fun number(text: String, right: Int, off: List<Int>, random: Random): HotTask {
+        val shown = (off.distinct().shuffled(random).map { right + it }.filter { it >= 0 }.take(2) + right).shuffled(random)
         return HotTask(text, shown.map { "$it" }, shown.indexOf(right))
     }
+}
+
+/** Two of these are dealt to everybody at the start; each works once, on an ordinary question, before the own answer. */
+internal enum class QuizJoker(val icon: String, val title: String, val text: String, val needsTarget: Boolean = false) {
+    HALF("⚖️", "50:50", "Zwei falsche Antworten verschwinden bei dir."),
+    KICK("🚫", "Rauswurf", "Ein Gegner darf diese Frage nicht beantworten. Aber liegst du selbst falsch, setzt du die nächste aus.", true),
+    DOUBLE("✌️", "Verdoppeln", "Liegst du richtig, zählen deine Punkte doppelt."),
+    CHANCE("🍀", "Zweite Chance", "Ist deine erste Antwort falsch, darfst du noch einmal."),
+    SPY("👀", "Spion", "Du siehst, was die anderen antippen."),
+    THIEF("🦝", "Taschendieb", "Hat dein Opfer recht, gehört die Hälfte seiner Punkte dir.", true),
+}
+
+/** A joker that was played on this question. [hidden]: answers that are gone for this player. */
+internal data class PlayedJoker(val joker: QuizJoker, val target: String? = null, val hidden: Set<Int> = emptySet())
+
+internal enum class BuzzStage { OPEN, ANSWER, SHOW }
+
+/** The real buzzer: whoever presses first answers alone. Wrong costs points, and the others may press again. */
+internal data class Buzz(
+    val question: QuizQuestion,
+    val answers: List<String>,
+    /** Which question of the round, from 1 on. */
+    val step: Int = 1,
+    val stage: BuzzStage = BuzzStage.OPEN,
+    val holder: String? = null,
+    /** Everybody who guessed wrong at this question: they sit out the next one too. */
+    val wrong: Set<String> = emptySet(),
+    /** Not allowed to press now. */
+    val locked: Set<String> = emptySet(),
+    val picked: Int = -1,
+    val gained: Int = 0,
+    /** Counts every change, so a tap that comes too late does nothing. */
+    val turn: Int = 0,
+) {
+    val right: Int get() = answers.indexOf(question.right)
 }
 
 internal enum class CastleStage { INTRO, SHOW, CHOOSE, DONE }

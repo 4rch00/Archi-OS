@@ -54,6 +54,77 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
+/* ---------------------------------------------------------------- a new game */
+
+/** What it is about, big enough for the sofa, and whose OK is still missing. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, onOkay: () -> Unit, onNext: () -> Unit) {
+    val tall = LocalTallStage.current
+    Column(
+        Modifier.fillMaxSize().padding(if (tall) 28.dp else 64.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (tall) 16.dp else 24.dp, Alignment.CenterVertically),
+    ) {
+        if (!explain.pause) ShowText("Neues Spiel", if (tall) 22 else 28, color = Soft, weight = FontWeight.SemiBold)
+        ShowText(explain.title, if (tall) 40 else 62, Modifier.popIn(explain.title), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+        explain.lines.forEachIndexed { i, line -> ShowText(if (explain.pause) line else "${i + 1}.  $line", if (tall) 22 else 32, Modifier.popIn("e$i", i * 4), weight = FontWeight.SemiBold, align = TextAlign.Center) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            view.players.filter { !it.out && !it.bot }.forEach { p ->
+                val ready = p.id in explain.ready
+                Column(Modifier.alpha(if (ready) 1f else 0.5f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(p, if (tall) 58 else 76, if (ready) Gold else Soft)
+                    ShowText(if (ready) "✅ ${p.name}" else p.name, 19, weight = FontWeight.Bold, lines = 1)
+                }
+            }
+        }
+        ShowText(if (explain.pause) "Weiter geht es, wenn alle am Handy „Weiter“ tippen, oder gleich von selbst." else "Alles klar? Dann tippt am Handy auf „Verstanden“.", if (tall) 22 else 28, color = Gold, weight = FontWeight.SemiBold, align = TextAlign.Center)
+        if (self != null && !self.out && self.id !in explain.ready) Pill(if (explain.pause) "👍 Weiter" else "👍 Verstanden", strong = true, large = true, start = true, onClick = onOkay)
+        else Pill("Nicht warten", start = true, onClick = onNext)
+    }
+}
+
+/* ---------------------------------------------------------------- the buzzer */
+
+@Composable
+internal fun BuzzerStage(view: QuizView, buzz: Buzz, self: QuizPlayer?, onBuzz: (Int) -> Unit) {
+    val tall = LocalTallStage.current
+    val holder = view.players.firstOrNull { it.id == buzz.holder }
+    val own = self != null && !self.out
+    Column(
+        Modifier.fillMaxSize().padding(if (tall) 28.dp else 56.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (tall) 18.dp else 26.dp, Alignment.CenterVertically),
+    ) {
+        ShowText("🔴 Buzzer-Frage ${buzz.step} von ${QuizGame.BUZZ_QUESTIONS}", if (tall) 24 else 32, color = Gold, weight = FontWeight.Bold)
+        ShowText(buzz.question.text, if (tall) 32 else 52, Modifier.popIn("q${buzz.step}"), weight = FontWeight.Black, align = TextAlign.Center)
+        when (buzz.stage) {
+            BuzzStage.OPEN -> {
+                ShowText(if (buzz.locked.isEmpty()) "Wer weiß es? Jetzt buzzern!" else "${holder?.name.orEmpty()} lag falsch: ${buzz.gained}. Wer weiß es besser?", if (tall) 26 else 38, color = Light, weight = FontWeight.Bold, align = TextAlign.Center)
+                if (own && self!!.id !in buzz.locked) Pill("🔴 BUZZER", strong = true, large = true, start = true) { onBuzz(-1) }
+                TimeLeft(view, if (buzz.locked.isEmpty()) QuizGame.BUZZ_OPEN_MS else QuizGame.BUZZ_AGAIN_MS, Modifier.fillMaxWidth(0.7f))
+            }
+            BuzzStage.ANSWER -> if (holder != null) {
+                Avatar(holder, if (tall) 110 else 150, Red)
+                ShowText("${holder.name} war zuerst!", if (tall) 36 else 56, Modifier.popIn("b${buzz.turn}"), color = Gold, weight = FontWeight.Black)
+                if (own && self!!.id == holder.id) OwnButtons(buzz.answers, onBuzz)
+                TimeLeft(view, QuizGame.BUZZ_ANSWER_MS, Modifier.fillMaxWidth(0.7f))
+            }
+            BuzzStage.SHOW -> {
+                ShowText("Richtig ist: ${buzz.question.right}", if (tall) 32 else 48, Modifier.popIn("s${buzz.turn}"), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+                ShowText(if (holder != null && buzz.gained > 0) "${holder.name} bekommt +${buzz.gained}" else "Das wusste keiner.", if (tall) 24 else 34, color = Light, weight = FontWeight.Bold)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            view.players.filter { !it.out }.take(if (tall) 6 else 12).forEach { p ->
+                Column(Modifier.alpha(if (p.id in buzz.locked) 0.4f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(p, if (tall) 50 else 66, if (p.id == buzz.holder && buzz.stage == BuzzStage.ANSWER) Red else Soft)
+                    ShowText((if (p.id in buzz.locked) "🔒 " else "") + p.name, 17, weight = FontWeight.Bold, lines = 1)
+                    ShowText("${p.score}", 16, color = Soft)
+                }
+            }
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- the bomb */
 
 /** Everybody stands in a ring, and the bomb flies from one to the next. */
@@ -67,7 +138,7 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
     Row(Modifier.fillMaxSize().padding(if (tall) 24.dp else 40.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
     if (!tall && view.settings.tone != null) StandingHost(said, Modifier.width(320.dp).fillMaxHeight())
     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ShowText(if (hot.stage == HotStage.BOOM) "Bumm!" else "Die Bombe!", if (tall) 54 else 72, Modifier.popIn("t${hot.stage == HotStage.BOOM}"), color = if (hot.stage == HotStage.BOOM) Red else Gold, weight = FontWeight.Black)
+        ShowText(if (hot.stage == HotStage.BOOM) "Bumm!" else "Bombe ${hot.lap} von ${QuizGame.HOT_LAPS}", if (tall) 54 else 72, Modifier.popIn("t${hot.stage == HotStage.BOOM}"), color = if (hot.stage == HotStage.BOOM) Red else Gold, weight = FontWeight.Black)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val face = if (people.size > 10) 84 else if (tall) 100 else 116
             val across = (maxWidth.value / 2 - face * 0.8f).coerceAtMost(if (tall) 250f else 480f)
@@ -87,12 +158,12 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
             val x by animateFloatAsState(spot.x * 0.72f, spring(0.75f, Spring.StiffnessLow), label = "x")
             val y by animateFloatAsState(spot.y * 0.60f, spring(0.55f, Spring.StiffnessLow), label = "y")
             if (hot.stage != HotStage.BOOM) Bomb(hot.stage == HotStage.RUN, Modifier.offset(x.dp, y.dp).size(if (tall) 110.dp else 140.dp))
-            else Blast("${view.round}", Modifier.fillMaxSize())
+            else Blast("${view.round}.${hot.lap}", Modifier.fillMaxSize())
             Column(Modifier.width(if (tall) 330.dp else 560.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     own && self != null -> {
                         ShowText(if (hot.solved) "Wem wirfst du sie zu?" else hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
-                        OwnButtons(if (hot.solved) hot.targets(view.players).map { it.avatar + " " + it.name } else hot.task.choices, onHot)
+                        OwnButtons(if (hot.solved) hot.buttons(view.players) else hot.task.choices, onHot)
                     }
                     hot.stage == HotStage.INTRO -> ShowText("Wer sie hat, löst am Handy schnell eine kleine Aufgabe und wirft sie jemandem zu. ${holder.name} fängt an!", if (tall) 23 else 30, color = Light, weight = FontWeight.SemiBold, align = TextAlign.Center)
                     hot.stage == HotStage.RUN -> {

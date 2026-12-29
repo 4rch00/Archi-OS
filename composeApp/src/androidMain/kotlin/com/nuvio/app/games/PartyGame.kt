@@ -22,7 +22,6 @@ internal sealed interface Block {
     data class Dice(val act: String, val dice: List<Die>) : Block
     /** [strokes]: what is there; null: this phone draws. */
     data class Drawing(val round: Int, val strokes: List<String>?) : Block
-    data class Golf(val hole: Int, val course: GolfCourse, val balls: List<GolfBall>, val shot: GolfShot? = null, val aiming: Boolean = false) : Block
     data class People(val rows: List<Person>) : Block
     /** Nobody else may see it: shown only while a finger is on it. */
     data class Secret(val title: String, val text: String) : Block

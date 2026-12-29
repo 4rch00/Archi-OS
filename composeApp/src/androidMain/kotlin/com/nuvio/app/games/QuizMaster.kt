@@ -18,13 +18,20 @@ internal enum class QuizExtraMoment { BOMB, BOOM, CASTLE, AWAKE, MIRROR, THEFT, 
 internal class QuizMaster(private val random: Random = Random.Default) {
     private val lately = ArrayDeque<String>()
 
+    /** Everything once before anything comes again, and then what was said longest ago. */
+    private fun rested(lines: List<String>): List<String> =
+        lines.filter { it !in lately }.ifEmpty { lines.sortedBy(lately::lastIndexOf).take((lines.size / 2).coerceAtLeast(1)) }
+
+    /** His own lines, and those of the one a bit milder: twice as many before anything comes again. */
+    private fun voices(tone: QuizTone): List<QuizTone> = listOfNotNull(tone, QuizTone.entries.getOrNull(tone.ordinal - 1)?.takeIf { it != QuizTone.NICE })
+
+    private fun chosen(lines: List<String>): String = rested(lines).random(random).also {
+        lately += it
+        while (lately.size > 300) lately.removeFirst()
+    }
+
     fun line(moment: QuizMoment, tone: QuizTone, a: String = "", b: String = "", right: String = ""): String {
-        val own = Lines.getValue(tone)[moment].orEmpty().ifEmpty { Lines.getValue(QuizTone.CHEEKY).getValue(moment) }
-        val fresh = own.filter { it !in lately }.ifEmpty { own }
-        val chosen = fresh[random.nextInt(fresh.size)]
-        lately += chosen
-        while (lately.size > 40) lately.removeFirst()
-        return chosen.replace("{a}", a).replace("{b}", b).replace("{r}", right)
+        return chosen(voices(tone).flatMap { Lines.getValue(it)[moment].orEmpty() }.ifEmpty { Lines.getValue(QuizTone.CHEEKY).getValue(moment) }).replace("{a}", a).replace("{b}", b).replace("{r}", right)
     }
 
     /**
@@ -33,7 +40,7 @@ internal class QuizMaster(private val random: Random = Random.Default) {
      */
     fun remarks(view: QuizView, tone: QuizTone): Map<String, String> {
         val people = view.players.filter { !it.out }
-        if (tone == QuizTone.BRUTAL && view.task == null && view.estimate == null && view.special != QuizSpecial.POLL) {
+        if (tone == QuizTone.BRUTAL && view.task == null && view.estimate == null && !view.voting) {
             val lost = people.filter { p -> !p.bot && (if (view.duel == null) p.choice != view.rightChoice && p.choice != QuizGame.PASS else view.duel.winner != null && p.id in view.duel && p.id != view.duel.winner) }
             if (lost.isNotEmpty()) return lost.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
         }
@@ -43,15 +50,16 @@ internal class QuizMaster(private val random: Random = Random.Default) {
 
     /** For the parts of the show that are no quiz. */
     fun extra(moment: QuizExtraMoment, tone: QuizTone, name: String = ""): String {
-        val lines = ExtraLines.getValue(moment).let { it[tone] ?: it.getValue(QuizTone.MERCILESS) }
-        return lines[random.nextInt(lines.size)].replace("{a}", name)
+        val lines = ExtraLines.getValue(moment)
+        return chosen(voices(tone).flatMap { lines[it].orEmpty() }.ifEmpty { lines.getValue(QuizTone.MERCILESS) }).replace("{a}", name)
     }
 
     /** What is worth saying about a question that was just answered; the rarest thing wins. */
     fun afterQuestion(before: QuizView?, view: QuizView, tone: QuizTone): String? {
         val people = view.players.filter { !it.out }
         if (people.isEmpty()) return null
-        fun pick(lines: List<String>, name: String) = lines[random.nextInt(lines.size)].replace("{a}", name)
+        fun pick(lines: List<String>, name: String) = chosen(lines).replace("{a}", name)
+        if (view.special == QuizSpecial.STAGE || view.special == QuizSpecial.MINORITY) return null
         if (view.special == QuizSpecial.POLL) return view.choices.getOrNull(view.rightChoice ?: -1)?.let { extra(QuizExtraMoment.POLL, tone, it.substringAfter(' ')) }
         view.duel?.let { d ->
             val winner = people.firstOrNull { it.id == d.winner } ?: return null
@@ -82,6 +90,8 @@ internal class QuizMaster(private val random: Random = Random.Default) {
             options.isNotEmpty() -> options[random.nextInt(options.size)]
             // Now and then a kind word, or what he takes for one.
             hit.isNotEmpty() && random.nextInt(3) == 0 -> QuizMoment.PRAISE to one(hit)
+            // He does not have to say something every time.
+            random.nextInt(3) == 0 -> return null
             slow.isNotEmpty() && random.nextBoolean() -> QuizMoment.SLOW to one(slow)
             missed.isNotEmpty() && (last !in missed || random.nextInt(3) > 0) -> QuizMoment.WRONG to one(missed)
             people.size > 2 && view.round >= 2 -> QuizMoment.LAST_PLACE to last.name
@@ -350,7 +360,7 @@ internal class QuizMaster(private val random: Random = Random.Default) {
                     "Doppelte Punkte. Die letzte Rettung, bevor ich das Testament verlese.",
                 ),
                 QuizMoment.ALL_RIGHT to listOf(
-                    "Alle richtig. Auch eine kaputte Uhr geht zweimal am Tag richtig.", "Alle richtig. Ich rufe die Presse an, so etwas erlebe ich nie wieder.", "Gut, die Frage war offenbar für Topfpflanzen.",
+                    "Alle richtig. Wer hat euch die Lösung gesteckt?", "Alle richtig. Ich lasse das nachzählen.", "Alle richtig? Dann war die Frage zu billig.", "Alle richtig. Rahmt euch das ein, es kommt nicht wieder.", "Alle richtig. Jetzt bitte aufhören, solange es gut läuft.", "Alle richtig. Ich rufe die Presse an, so etwas erlebe ich nie wieder.", "Gut, die Frage war offenbar für Topfpflanzen.",
                 ),
                 QuizMoment.ALL_WRONG to listOf(
                     "Ihr habt zusammen ein ganzes Hirn. Leider hat es heute frei.", "Alle falsch. Ich würde ja lachen, aber ich werde dafür bezahlt, euch zuzuschauen.",
@@ -373,7 +383,8 @@ internal class QuizMaster(private val random: Random = Random.Default) {
                 ),
                 QuizMoment.PRAISE to listOf(
                     "{a} richtig. Der Leichenbeschauer spricht von einem Wunder.",
-                    "Richtig, {a}. Auch eine kaputte Uhr hat ihre zwei Minuten.",
+                    "Richtig, {a}. Ich habe es auch nicht kommen sehen.",
+                    "Richtig, {a}. Der Zufall lässt grüßen.",
                     "{a}, sehr gut. Damit hast du dein Wissen für dieses Jahr verbraucht.",
                     "Applaus für {a}. Leise bitte, wir wollen niemanden ermutigen.",
                     "{a} lag richtig. Ich nehme eine Beleidigung zurück. Eine.",

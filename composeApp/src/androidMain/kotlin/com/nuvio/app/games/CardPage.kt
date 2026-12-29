@@ -15,8 +15,8 @@ internal object CardPage {
 
     val html: String = PhonePage.of(
         title = TITLE, icon = "🃏", style = STYLE,
-        draw = """const SIGN=['★','●','▲','■'],COLOR=['Gold','Blau','Grün','Rot'],FACE={SKIP:'🚫',TURN:'🔄',TWO:'+2',WISH:'🎨',ARCHI:'+4',BITE:'🧛'},WORD={SKIP:'Aussetzen',TURN:'Kehrtwende',TWO:'Zieh zwei',WISH:'Farbwunsch',ARCHI:'Arch-i-Karte',BITE:'Alucard'};
-const paint=(kind,color,number,tag)=>{const c=el(tag||'div',kind==='NUMBER'?number:FACE[kind],'card '+(color<0?'kw':'k'+color));
+        draw = """const SIGN=['★','●','▲','■'],COLOR=['Gold','Blau','Grün','Rot'],PRINT={SKIP:'🚫',TURN:'🔄',TWO:'+2',WISH:'🎨',ARCHI:'+4',BITE:'🧛'},WORD={SKIP:'Aussetzen',TURN:'Kehrtwende',TWO:'Zieh zwei',WISH:'Farbwunsch',ARCHI:'Arch-i-Karte',BITE:'Alucard'};
+const paint=(kind,color,number,tag)=>{const c=el(tag||'div',kind==='NUMBER'?number:PRINT[kind],'card '+(color<0?'kw':'k'+color));
  c.append(el('i',color<0?'✦':SIGN[color]),el('b',color<0?'✦':SIGN[color]));c.setAttribute('aria-label',(kind==='NUMBER'?number:WORD[kind])+(color<0?'':' in '+COLOR[color]));return c};
 // Goes out once more if the answer gets lost; the game itself takes every card only once.
 const move=(p,d)=>{const go=()=>post(p,{id,...d});go().catch(go).then(()=>{shown='';tick()}).catch(()=>{});if(navigator.vibrate)navigator.vibrate(20)};
@@ -56,7 +56,7 @@ function draw(s){
   el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
- else if(s.phase==='LOBBY')show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
+ else if(s.phase==='LOBBY')show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',GAME,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
  else if(s.phase==='PLAY')table(s);
  else{const end=s.phase==='END',t=el('div',null,'rules');t.append(...s.table.map(([n,w])=>el('p',n+' · '+w+(w===1?' Sieg':' Siege'))));
   show(el('div',s.won?(end?'🏆':'🎉'):s.loser?'🃏':s.avatar,'big pop'),el('h1',s.won?(end?'Du hast gewonnen!':'Die Runde gehört dir!'):s.loser?'Tja, du hast die Arch-i-Karte!':s.winner?s.winner+' gewinnt'+(end?'!':' die Runde.'):'Das war’s!'),t,
