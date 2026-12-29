@@ -42,7 +42,7 @@ object AddonChannels {
     private const val PREFIX = "addon-ref:"
 
     /** At most this many channels from one list (a runaway add-on can't fill the TV's memory). */
-    private const val MAX_CHANNELS = 30_000
+    private const val MAX_CHANNELS = 80_000
     /** Pages read per group (or per list, when it has no groups): enough for a 30,000 list at 200 a page. */
     private const val MAX_PAGES = 150
     /** Channels asked for per page from add-ons whose lists take a "limit" (PenguPlay's 200 otherwise). */
