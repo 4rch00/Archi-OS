@@ -100,6 +100,7 @@ internal object LiveTvCloudSync {
         started = true
         _state.value = _state.value.copy(available = available)
         if (!available) return
+        scope.launch { com.nuvio.app.core.sync.SharedAccounts.changes.drop(1).collect { LiveTvSyncLocal.noteAccountChange() } }
         LiveTvDriveSync.importListener = { scope.launch { runImport() } }
         scope.launch { AuthRepository.state.collect { onAuthState(it) } }
         scope.launch {
@@ -109,7 +110,7 @@ internal object LiveTvCloudSync {
         }
         scope.launch {
             while (isActive) {
-                delay(60 * 60_000L)
+                delay(10 * 60_000L)
                 if (isOn()) syncNow()
             }
         }
@@ -357,6 +358,7 @@ internal object LiveTvCloudSync {
         val empty = JsonObject(emptyMap())
         applying = true
         try {
+            com.nuvio.app.core.sync.SharedAccounts.clear()
             apply(incoming ?: empty)
             if (incoming == null) {
                 // Nothing of this account's on this computer yet: clear what the other account left.
@@ -388,7 +390,8 @@ internal object LiveTvCloudSync {
     }
 
     private suspend fun decideFirstTime(uid: String, explicit: Boolean) {
-        if (!explicit && store.getBoolean(KEY_DECLINED + uid) == true) return
+        // "Later" once is no "never": only somebody who switched it off here keeps it off.
+        if (!explicit && store.getBoolean(KEY_DECLINED + uid) == true && store.getBoolean(KEY_ENABLED + uid) != null) return
         runCatching {
             val local = LiveTvSyncLocal.exportForSync()
             val hasLocal = LiveTvSyncLocal.syncHasSources(local)
@@ -404,15 +407,17 @@ internal object LiveTvCloudSync {
                         setEnabled(uid, true)
                         _state.value = _state.value.copy(lastSyncMs = lastSync(), message = "Restored your Live TV setup from your Nuvio account.")
                     } else {
-                        _state.value = _state.value.copy(prompt = CloudPrompt.Choose)
+                        // One account, one setup: what only this computer has is added, the account decides the rest.
+                        val note = reconcile(uid, accountWins = true)
+                        setEnabled(uid, true)
+                        _state.value = _state.value.copy(lastSyncMs = lastSync(), message = note)
                     }
                 }
                 else -> {
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when {
-                        !hasLocal -> if (explicit) setEnabled(uid, true)
-                        explicit -> backUpFirst(uid, savedRevision, local)
-                        else -> _state.value = _state.value.copy(prompt = CloudPrompt.BackUp)
+                        !hasLocal -> setEnabled(uid, true)
+                        else -> backUpFirst(uid, savedRevision, local)
                     }
                 }
             }
@@ -451,7 +456,7 @@ internal object LiveTvCloudSync {
         )
     }
 
-    private suspend fun reconcile(uid: String): String? {
+    private suspend fun reconcile(uid: String, accountWins: Boolean = false): String? {
         repeat(3) {
             val remote = fetch()
             val local = LiveTvSyncLocal.exportForSync()
@@ -462,7 +467,7 @@ internal object LiveTvCloudSync {
                     // Add-on lists' on/off: the most recent change wins ("addon_enabled_by_tv" map
                     // plus each list's enabledAt). Duplicate add-on lists are taken out and noted as removed.
                     val report = AddonMergeReport()
-                    val merged = LiveTvMerge.merge(readBase(uid), local, remote.data, true, removedHere, report)
+                    val merged = LiveTvMerge.merge(readBase(uid), local, remote.data, !accountWins, removedHere, report)
                     val changedHere = merged.toString() != local.toString() && apply(merged)
                     keepReport(report)
                     val news = if (changedHere) UPDATED_TEXT else null

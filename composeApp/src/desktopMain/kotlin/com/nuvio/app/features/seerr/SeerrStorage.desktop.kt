@@ -10,9 +10,16 @@ internal actual object SeerrStorage {
     actual fun loadPayload(profileId: Int): String? =
         store.getString(ProfileScopedKey.of(payloadKey, profileId))
 
-    actual fun savePayload(payload: String) {
-        store.putString(ProfileScopedKey.of(payloadKey), payload)
+    actual fun saveFor(profileId: Int, payload: String?) {
+        val key = ProfileScopedKey.of(payloadKey, profileId)
+        if (payload == null) store.remove(key) else store.putString(key, payload)
     }
+
+    actual fun loadShared(name: String): String? = store.getString("shared_$name")
+
+    actual fun saveShared(name: String, value: String) { store.putString("shared_$name", value) }
+
+    actual fun clearShared() { store.clear() }
 
     actual fun loadOpen(): String? = store.getString(ProfileScopedKey.of("seerr_open"))
 

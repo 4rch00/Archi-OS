@@ -26,7 +26,7 @@ internal object IptvTvFavorites {
         val f = path(profile)
         // First run with this feature: start from the favourites already in the synced setup.
         if (!Files.isRegularFile(f)) LiveTvSyncLocal.sharedFavorites(profile)
-        else json.parseToJsonElement(Files.readString(f)).jsonArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        else json.parseToJsonElement(Files.readString(f)).jsonArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.map(com.nuvio.app.core.sync.SharedSources::favorite).distinct()
     }.getOrDefault(emptyList())
 
     /** Whether the list was ever kept here: an empty one was emptied on purpose. */
@@ -43,7 +43,10 @@ internal object IptvTvFavorites {
     }
 
     /** This channel as the TV would name it. */
-    fun keyFor(channel: LiveChannel): String = "${channel.sourceId}|${channel.tvgId.orEmpty()}|${channel.name}"
+    fun keyFor(channel: LiveChannel): String =
+        // An add-on's channel has no guide id there; written with one, no TV and no phone found the favourite.
+        if (channel.addonManifestUrl.isNullOrBlank()) "${channel.sourceId}|${channel.tvgId.orEmpty()}|${channel.name}"
+        else "${channel.sourceId}||${channel.name.replace('\n', ' ').replace('\r', ' ')}"
 
     private data class Parts(val playlist: String, val tvgId: String, val name: String)
 

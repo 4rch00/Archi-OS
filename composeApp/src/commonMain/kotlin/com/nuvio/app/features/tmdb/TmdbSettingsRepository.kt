@@ -59,6 +59,7 @@ object TmdbSettingsRepository {
         apiKey = normalized
         publish()
         TmdbSettingsStorage.saveApiKey(normalized)
+        com.nuvio.app.core.sync.SharedAccounts.setTmdbKey(normalized)
         invalidateMetadata()
     }
 
@@ -166,7 +167,11 @@ object TmdbSettingsRepository {
         val previousApiKey = apiKey
         hasLoaded = true
         enabled = TmdbSettingsStorage.loadEnabled() ?: false
-        apiKey = TmdbSettingsStorage.loadApiKey()?.trim().orEmpty()
+        // One key for the whole account. One that a profile entered before it was shared becomes that key.
+        val shared = com.nuvio.app.core.sync.SharedAccounts
+        val own = TmdbSettingsStorage.loadApiKey()?.trim().orEmpty()
+        if (shared.tmdbKey == null && own.isNotEmpty()) shared.setTmdbKey(own)
+        apiKey = shared.tmdbKey ?: own
         val storedLanguage = TmdbSettingsStorage.loadLanguage()
         language = if (storedLanguage == null) "en" else normalizeLanguage(storedLanguage)
         useTrailers = TmdbSettingsStorage.loadUseTrailers() ?: true

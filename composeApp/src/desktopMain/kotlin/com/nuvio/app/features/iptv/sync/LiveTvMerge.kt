@@ -37,6 +37,40 @@ internal object LiveTvMerge {
         removedHere: Set<String>,
         report: AddonMergeReport? = null,
     ): JsonObject {
+        val here = com.nuvio.app.core.sync.SharedSources.of(local)
+        val there = com.nuvio.app.core.sync.SharedSources.of(remote)
+        val out = LinkedHashMap<String, JsonElement>(
+            mergeParts(base?.let(com.nuvio.app.core.sync.SharedSources::of), here, there, localWinsWithoutBase, removedHere, report),
+        )
+        com.nuvio.app.core.sync.SharedAccounts.combine(out, here, there)
+        // A device without a list of favourites never had one; that takes nobody else's away.
+        (here.keys + there.keys).filter { it.replace(PROFILE_SUFFIX, "") == "favorites" && it !in out }
+            .forEach { k -> (here[k] ?: there[k])?.let { out[k] = it } }
+        return JsonObject(out)
+    }
+
+    /** The other device's list without what was taken out here since the last sync, plus what was added here. */
+    private fun mergeItems(base: List<String>, local: List<String>, remote: List<String>): List<String> {
+        val before = base.toHashSet()
+        val now = local.toHashSet()
+        val kept = LinkedHashSet<String>()
+        remote.forEach { if (it in now || it !in before) kept += it }
+        local.forEach { if (it !in before) kept += it }
+        if (base.filter { it in now } == local.filter { it in before }) return kept.toList()
+        return (local.filter { it in kept } + kept).distinct()
+    }
+
+    private fun items(entry: JsonElement?): List<String> = (entry as? JsonObject)?.str("v")
+        ?.let { raw -> runCatching { json.parseToJsonElement(raw).jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull } }.getOrNull() }.orEmpty()
+
+    private fun mergeParts(
+        base: JsonObject?,
+        local: JsonObject,
+        remote: JsonObject,
+        localWinsWithoutBase: Boolean,
+        removedHere: Set<String>,
+        report: AddonMergeReport?,
+    ): JsonObject {
         if (base == null) {
             val (first, second) = if (localWinsWithoutBase) local to remote else remote to local
             val out = LinkedHashMap(first)
@@ -74,6 +108,9 @@ internal object LiveTvMerge {
             } else null
             val shell = (local[k] as? JsonObject) ?: (remote[k] as? JsonObject)
             when {
+                // Starred on the phone and on this computer: both stay, entry by entry, as the TV does it.
+                k.replace(PROFILE_SUFFIX, "") == "favorites" && local.containsKey(k) && remote.containsKey(k) ->
+                    out[k] = JsonObject((local.getValue(k) as JsonObject) + ("v" to JsonPrimitive(JsonArray(mergeItems(items(base[k]), items(local[k]), items(remote[k])).map(::JsonPrimitive)).toString())))
                 listMerged != null && shell != null -> out[k] = JsonObject(shell + ("v" to JsonPrimitive(listMerged)))
                 local.containsKey(k) -> out[k] = local.getValue(k)
                 else -> out.remove(k)

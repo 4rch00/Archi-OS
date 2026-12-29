@@ -41,10 +41,29 @@ internal fun ShowText(
     Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
-/** Chosen by the pointer resting on it. */
-internal fun Modifier.selects(onSelect: () -> Unit): Modifier = this.pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) if (awaitPointerEvent().type == androidx.compose.ui.input.pointer.PointerEventType.Enter) onSelect()
+/** A click chooses, a second one or the button starts. Choosing by hovering made the row slide under the pointer and choose again. */
+internal const val PicksByClick = true
+
+internal fun Modifier.selects(@Suppress("UNUSED_PARAMETER") onSelect: () -> Unit): Modifier = this
+
+/** The mouse wheel goes one game on or back; a fast spin does not race through all of them. */
+@Composable
+internal fun Modifier.steps(onStep: (Int) -> Unit): Modifier {
+    val step = androidx.compose.runtime.rememberUpdatedState(onStep)
+    return this.pointerInput(Unit) {
+        var last = 0L
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
+                val change = event.changes.first()
+                val by = change.scrollDelta.y + change.scrollDelta.x
+                change.consume()
+                if (by == 0f || change.uptimeMillis - last < 140) continue
+                last = change.uptimeMillis
+                step.value(if (by > 0) 1 else -1)
+            }
+        }
     }
 }
 

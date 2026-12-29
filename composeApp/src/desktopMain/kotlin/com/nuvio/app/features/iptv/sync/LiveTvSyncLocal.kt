@@ -54,6 +54,9 @@ internal object LiveTvSyncLocal {
     private val _changes = MutableStateFlow(0)
     val changes: StateFlow<Int> = _changes
 
+    /** Something entered elsewhere in the app that travels in this setup (Seerr, the TMDB key). */
+    fun noteAccountChange() = noteChanged()
+
     /** Bumped after a synced copy was written here: Live TV reloads what it shows. */
     var appliedCount by mutableIntStateOf(0)
         private set
@@ -99,7 +102,8 @@ internal object LiveTvSyncLocal {
         val out = LinkedHashMap<String, JsonElement>()
         // Everything the last shared copy had (TV-only settings), minus what we map below. This
         // carries the add-on on/off map ("addon_enabled_by_tv") through; merges update it (see LiveTvMerge).
-        shadow?.forEach { (k, v) -> if (k !in MAPPED_KEYS && !k.startsWith(DESKTOP_PREFIX)) out[k] = v }
+        shadow?.forEach { (k, v) -> if (k !in MAPPED_KEYS && !k.startsWith(DESKTOP_PREFIX) && !com.nuvio.app.core.sync.SharedSources.isOld(k) && k !in com.nuvio.app.core.sync.SharedAccounts.KEYS) out[k] = v }
+        out.putAll(com.nuvio.app.core.sync.SharedAccounts.export())
 
         val sources = IptvSourceStore.load()
         val guides = IptvGuideSourceStore.load()
@@ -233,14 +237,15 @@ internal object LiveTvSyncLocal {
     fun syncHasSources(data: JsonObject?): Boolean {
         if (data == null) return false
         fun count(key: String) = LiveTvMerge.readSources((data[key] as? JsonObject)?.str("v")).size
-        return count(KEY_PLAYLISTS) > 0 || count(KEY_EPGS) > 0 || LiveTvMusicSync.hasMusic(data)
+        return count(KEY_PLAYLISTS) > 0 || count(KEY_EPGS) > 0 || LiveTvMusicSync.hasMusic(data) || com.nuvio.app.core.sync.SharedAccounts.any(data)
     }
 
     // ------------------------------------------------------------------ import
 
     /** Writes a shared copy here. Returns true when something on this desktop changed. */
-    fun importFromSync(data: JsonObject): Boolean {
-        var changed = false
+    fun importFromSync(saved: JsonObject): Boolean {
+        val data = com.nuvio.app.core.sync.SharedSources.of(saved)
+        var changed = com.nuvio.app.core.sync.SharedAccounts.import(data)
         applying = true
         try {
             val playlists = LiveTvMerge.readSources((data[KEY_PLAYLISTS] as? JsonObject)?.str("v"))
