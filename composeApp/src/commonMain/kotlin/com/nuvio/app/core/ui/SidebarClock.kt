@@ -159,7 +159,8 @@ internal fun SidebarClock(expanded: Boolean, narrow: Dp, style: ClockStyle, hidd
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(narrow), contentAlignment = Alignment.Center) { ClockFace(style, now) }
-        AnimatedVisibility(expanded, enter = fadeIn(tween(160, delayMillis = 80)), exit = fadeOut(tween(80))) {
+        // The calendar shows the day itself.
+        AnimatedVisibility(expanded && style != ClockStyle.CALENDAR, enter = fadeIn(tween(160, delayMillis = 80)), exit = fadeOut(tween(80))) {
             Column {
                 Text(now.weekday, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.nuvio.colors.textPrimary, maxLines = 1, softWrap = false)
                 Text(now.date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.nuvio.colors.textMuted, maxLines = 1, softWrap = false)
