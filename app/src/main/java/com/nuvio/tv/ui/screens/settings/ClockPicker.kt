@@ -2,6 +2,9 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,8 +52,12 @@ internal fun ClockPickerDialog(chosen: ClockStyle, onChosen: (ClockStyle) -> Uni
         suppressFirstKeyUp = false,
         usePlatformDefaultWidth = false,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ClockStyle.entries.chunked(5).forEach { row ->
+        Column(
+            Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Alucard goes first, where everybody sees him.
+            ClockStyle.entries.sortedBy { it != ClockStyle.ALUCARD }.chunked(5).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { style ->
                         ClockCard(style, style == chosen, Modifier.weight(1f).then(if (style == chosen) Modifier.focusRequester(focus) else Modifier)) { onChosen(style) }
