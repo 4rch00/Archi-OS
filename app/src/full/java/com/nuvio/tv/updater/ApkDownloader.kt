@@ -38,7 +38,7 @@ class ApkDownloader @Inject constructor(
 
                 body.byteStream().use { input ->
                     FileOutputStream(destinationFile).use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        val buffer = ByteArray(64 * 1024)
                         var downloaded = 0L
                         // Progress is passed on a few times a second, not per chunk: redrawing the banner
                         // thousands of times a download starved the app on slower boxes.

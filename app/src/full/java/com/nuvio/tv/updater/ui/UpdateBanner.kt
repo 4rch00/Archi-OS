@@ -2,15 +2,21 @@
 
 package com.nuvio.tv.updater.ui
 
+import com.nuvio.tv.core.i18n.tr
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
 import android.os.Build
 import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,9 +56,10 @@ internal fun UpdateBanner(
 ) {
     val context = LocalContext.current
     val progress = (state.downloadProgress ?: 0f).coerceIn(0f, 1f)
+    val percent = (progress * 100).toInt().coerceIn(0, 100)
     val actionFocus = remember { FocusRequester() }
 
-    LaunchedEffect(update.tag, isInstalledUpdate, state.isDownloading, state.downloadedApkPath) {
+    LaunchedEffect(update.tag, isInstalledUpdate, state.isDownloading, state.downloadedApkPath, state.isInstalling) {
         actionFocus.requestFocusAfterFrames()
     }
 
@@ -70,10 +77,10 @@ internal fun UpdateBanner(
     val status = when {
         isInstalledUpdate -> stringResource(R.string.update_installed_message)
         state.errorMessage != null -> state.errorMessage.orEmpty()
-        state.isDownloading && state.downloadProgress != null -> stringResource(
-            R.string.update_downloading_progress,
-            (progress * 100).toInt().coerceIn(0, 100)
-        )
+        state.isInstalling -> tr("Checking and installing. The TV takes over in a moment, please do not switch it off.")
+        state.isDownloading && state.downloadProgress != null -> update.assetSizeBytes?.let {
+            tr("{0} of {1}", Formatter.formatShortFileSize(context, state.downloadedBytes), Formatter.formatShortFileSize(context, it))
+        } ?: stringResource(R.string.update_downloading_progress, percent)
         state.isDownloading -> stringResource(R.string.update_preparing_download)
         // An optimized install closes the app with no installer screen left up, which reads as a crash unless said.
         state.downloadedApkPath != null && state.optimizeDuringInstall && state.optimizeDuringInstallSupported ->
@@ -100,10 +107,15 @@ internal fun UpdateBanner(
         )
 
         if (state.isDownloading || state.downloadedApkPath != null) {
-            UpdateProgressBar(
-                progress = if (state.isDownloading) state.downloadProgress else 1f,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                UpdateProgressBar(
+                    progress = if (state.isInstalling) null else if (state.isDownloading) state.downloadProgress else 1f,
+                    modifier = Modifier.weight(1f)
+                )
+                if (state.isDownloading && state.downloadProgress != null) {
+                    Text("$percent %", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = NuvioTheme.colors.TextPrimary)
+                }
+            }
         }
 
         Row(
@@ -115,7 +127,7 @@ internal fun UpdateBanner(
                 Button(
                     onClick = {
                         when {
-                            state.isDownloading -> Unit
+                            state.isDownloading || state.isInstalling -> Unit
                             state.downloadedApkPath != null -> onInstall()
                             else -> onDownload()
                         }
@@ -131,6 +143,7 @@ internal fun UpdateBanner(
                 ) {
                     Text(
                         text = when {
+                            state.isInstalling -> tr("Installing…")
                             state.isDownloading -> stringResource(R.string.update_downloading_ellipsis)
                             state.downloadedApkPath != null -> stringResource(R.string.update_install)
                             state.errorMessage != null -> stringResource(R.string.action_retry)
@@ -141,7 +154,7 @@ internal fun UpdateBanner(
                 }
             }
 
-            if (!state.isDownloading || isInstalledUpdate) {
+            if (!state.isDownloading && !state.isInstalling || isInstalledUpdate) {
                 Button(
                     onClick = onDismiss,
                     modifier = if (isInstalledUpdate) Modifier.focusRequester(actionFocus) else Modifier,
@@ -173,24 +186,21 @@ internal fun UpdateBanner(
 
 @Composable
 private fun UpdateProgressBar(progress: Float?, modifier: Modifier = Modifier) {
-    val target = (progress ?: 0f).coerceIn(0f, 1f)
-    val animated by animateFloatAsState(
-        targetValue = target,
-        animationSpec = tween(durationMillis = 180),
+    val filled by animateFloatAsState(
+        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 260),
         label = "updateCardProgress"
     )
-    Box(
-        modifier = modifier
-            .height(8.dp)
-            .clip(RoundedCornerShape(50))
-            .background(NuvioTheme.colors.BackgroundCard)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(animated)
-                .background(NuvioTheme.colors.Secondary)
-        )
+    // Nobody knows how long it takes: a light runs along the bar, so it is clear that something happens.
+    val run = if (progress != null) null else rememberInfiniteTransition(label = "updateWaiting")
+        .animateFloat(-0.3f, 1f, infiniteRepeatable(tween(1_300, easing = LinearEasing)), label = "run")
+    val track = NuvioTheme.colors.TextPrimary.copy(alpha = 0.16f)
+    val light = NuvioTheme.colors.TextPrimary
+    Canvas(modifier.height(12.dp).clip(RoundedCornerShape(50))) {
+        drawRect(track)
+        val from = run?.value ?: 0f
+        val width = if (run != null) 0.3f else filled
+        drawRoundRect(light, Offset(size.width * from, 0f), Size(size.width * width, size.height), CornerRadius(size.height / 2))
     }
 }
 

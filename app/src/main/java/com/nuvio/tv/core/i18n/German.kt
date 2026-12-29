@@ -10,22 +10,9 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2126).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2158).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
-        "Digital" to "Digital",
-        "Neon" to "Neon",
-        "Blood moon" to "Blutmond",
-        "Vampire teeth" to "Vampirzähne",
-        "Magic circle" to "Magischer Kreis",
-        "Hourglass" to "Sanduhr",
-        "Cockpit" to "Cockpit",
-        "Planet" to "Planet",
-        "Movie" to "Film",
-        "Comic" to "Comic",
-        "Anime" to "Anime",
-        "At the top" to "Oben",
-        "At the bottom" to "Unten",
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
         "Bell turned off for {0}" to "Glocke aus für {0}",
         "Bell on: new episodes of {0} will show on Home and in your Calendar" to "Glocke an: Neue Folgen von {0} erscheinen auf der Startseite und im Kalender",
@@ -1046,6 +1033,19 @@ private fun german5() = mapOf(
         "Add it anyway" to "Trotzdem hinzufügen",
         "Do not add it" to "Nicht hinzufügen",
         "Set up with the phone" to "Am Handy einrichten",
+        "At the top" to "Oben",
+        "At the bottom" to "Unten",
+        "Digital" to "Digital",
+        "Neon" to "Neon",
+        "Blood moon" to "Blutmond",
+        "Magic circle" to "Magischer Kreis",
+        "Hourglass" to "Sanduhr",
+        "Vampire teeth" to "Vampirzähne",
+        "Movie" to "Film",
+        "Comic" to "Comic",
+        "Anime" to "Anime",
+        "Cockpit" to "Cockpit",
+        "Planet" to "Planet",
         "Requested. Waiting for approval." to "Angefragt. Wartet auf Freigabe.",
         "Approved. Being looked for." to "Freigegeben. Wird gerade gesucht.",
         "Loading: {0} %" to "Wird geladen: {0} %",
@@ -1101,4 +1101,7 @@ private fun german5() = mapOf(
         "Maybe" to "Vielleicht",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
+        "Checking and installing. The TV takes over in a moment, please do not switch it off." to "Wird geprüft und installiert. Gleich übernimmt der Fernseher, bitte nicht ausschalten.",
+        "Installing…" to "Wird installiert …",
+        "{0} of {1}" to "{0} von {1}",
 )

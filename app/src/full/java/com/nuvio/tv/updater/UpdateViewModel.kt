@@ -35,6 +35,9 @@ data class UpdateUiState(
     val isUpdateAvailable: Boolean = false,
     val isDownloading: Boolean = false,
     val downloadProgress: Float? = null,
+    val downloadedBytes: Long = 0L,
+    /** From the press on install until the system takes over. */
+    val isInstalling: Boolean = false,
     val downloadedApkPath: String? = null,
     val showBanner: Boolean = false,
     val showUnknownSourcesDialog: Boolean = false,
@@ -278,13 +281,15 @@ class UpdateViewModel @Inject constructor(
             }
 
             val result = withContext(Dispatchers.IO) {
-                downloadStore.download(update) { downloaded, total ->
+                downloadStore.download(update) { downloaded, sent ->
+                    // Not every server says how big the file is; the release does.
+                    val total = sent ?: update.assetSizeBytes
                     val progress = if (total != null && total > 0) {
                         (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                     } else {
                         null
                     }
-                    _uiState.update { it.copy(downloadProgress = progress) }
+                    _uiState.update { it.copy(downloadProgress = progress, downloadedBytes = downloaded) }
                 }
             }
 
@@ -327,6 +332,8 @@ class UpdateViewModel @Inject constructor(
             return
         }
 
+        if (_uiState.value.isInstalling) return
+        _uiState.update { it.copy(isInstalling = true, errorMessage = null, showBanner = true) }
         viewModelScope.launch {
             val verification = withContext(Dispatchers.IO) {
                 UpdateApkVerifier.verify(context, apkFile)
@@ -335,12 +342,12 @@ class UpdateViewModel @Inject constructor(
                 val message = verification.exceptionOrNull()?.message
                     ?: context.getString(R.string.update_error_download_failed)
                 _uiState.update {
-                    it.copy(errorMessage = message, showUnknownSourcesDialog = false, showBanner = true)
+                    it.copy(isInstalling = false, errorMessage = message, showUnknownSourcesDialog = false, showBanner = true)
                 }
                 return@launch
             }
             if (!ApkInstaller.canRequestPackageInstalls(context)) {
-                _uiState.update { it.copy(showUnknownSourcesDialog = true, showBanner = true) }
+                _uiState.update { it.copy(isInstalling = false, showUnknownSourcesDialog = true, showBanner = true) }
                 return@launch
             }
 
@@ -361,6 +368,9 @@ class UpdateViewModel @Inject constructor(
                             .onFailure { error -> Log.w(TAG, "System installer failed", error) }
                     }
             }
+            // Still here a while later: the install was called off, so it can be started again.
+            kotlinx.coroutines.delay(if (useSystemInstaller) 6_000L else 90_000L)
+            _uiState.update { it.copy(isInstalling = false) }
         }
     }
 
