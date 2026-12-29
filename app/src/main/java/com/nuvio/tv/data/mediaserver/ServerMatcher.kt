@@ -335,7 +335,7 @@ class ServerMatcher internal constructor(
         const val INDEX_NEWS_MS = 10 * 60_000L
         const val INDEX_WAIT_MS = 30_000L
         const val LOOKUP_TTL_MS = 60 * 60_000L
-        const val LOOKUP_WAIT_MS = 12_000L
+        const val LOOKUP_WAIT_MS = 22_000L
         const val LOOKUP_CACHE_SIZE = 300
         const val CONVERSION_TIMEOUT_MS = 5_000L
         const val META_WAIT_MS = 3_000L
