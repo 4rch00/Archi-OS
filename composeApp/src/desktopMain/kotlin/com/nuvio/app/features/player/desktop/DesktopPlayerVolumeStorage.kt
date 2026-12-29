@@ -20,8 +20,9 @@ internal object DesktopPlayerVolumeStorage {
         isRepeats = false
     }
 
+    /** Silence does not outlive the app: it would look like broken sound the next day. */
     fun loadVolumeLevel(): Float? =
-        store.getFloat(VolumeLevelKey)?.coerceDesktopPlayerVolumeLevel()
+        store.getFloat(VolumeLevelKey)?.coerceDesktopPlayerVolumeLevel()?.takeIf { it > 0.03f }
 
     fun saveVolumeLevel(level: Float) {
         pendingVolumeLevel = level.coerceDesktopPlayerVolumeLevel()
