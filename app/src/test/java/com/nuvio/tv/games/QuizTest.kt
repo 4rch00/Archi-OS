@@ -294,6 +294,7 @@ class QuizTest {
         val master = QuizMaster(Random(5))
         QuizTone.entries.forEach { tone ->
             QuizMoment.entries.forEach { moment ->
+                val master = QuizMaster(Random(5))
                 val lines = QuizMaster.Lines.getValue(tone).getValue(moment)
                 assertEquals(lines.size, lines.toSet().size)
                 val said = (1..lines.size).map { master.line(moment, tone, "Anna", "Ben", "42") }
@@ -441,22 +442,26 @@ class QuizTest {
             if (game.view.phase == QuizPhase.QUESTION) ids.forEach { game.answer(it, game.view.round, game.rightNow()) } else game.next()
         }
         repeat(QuizGame.BUZZ_QUESTIONS) { question ->
+            // Whoever was wrong sits out the next one, so it is somebody else every time.
+            val wrong = ids[question]
+            val next = ids[(question + 1) % 3]
+            if (question > 0) assertFalse(game.buzz(ids[question - 1], question + 1))
             val before = game.view.players.associate { it.id to it.score }
             assertEquals(question + 1, game.view.buzz!!.step)
-            assertFalse(game.buzzed(ids[0], 0, 0))
-            assertTrue(game.buzz(ids[0], question + 1))
-            assertFalse(game.buzz(ids[1], question + 1))
+            assertFalse(game.buzzed(wrong, 0, 0))
+            assertTrue(game.buzz(wrong, question + 1))
+            assertFalse(game.buzz(next, question + 1))
             val first = game.view.buzz!!
-            assertFalse(game.buzzed(ids[1], first.turn, first.right))
-            assertTrue(game.buzzed(ids[0], first.turn, (first.right + 1) % 4))
+            assertFalse(game.buzzed(next, first.turn, first.right))
+            assertTrue(game.buzzed(wrong, first.turn, (first.right + 1) % 4))
             assertEquals(BuzzStage.OPEN, game.view.buzz!!.stage)
-            assertFalse(game.buzz(ids[0], question + 1))
-            assertTrue(game.buzz(ids[1], question + 1))
-            assertTrue(game.buzzed(ids[1], game.view.buzz!!.turn, first.right))
+            assertFalse(game.buzz(wrong, question + 1))
+            assertTrue(game.buzz(next, question + 1))
+            assertTrue(game.buzzed(next, game.view.buzz!!.turn, first.right))
             assertEquals(BuzzStage.SHOW, game.view.buzz!!.stage)
             val after = game.view.players.associate { it.id to it.score }
-            assertEquals(before.getValue(ids[0]) - minOf(QuizGame.BUZZ_LOST, before.getValue(ids[0])), after.getValue(ids[0]))
-            assertEquals(before.getValue(ids[1]) + QuizGame.BUZZ_WON, after.getValue(ids[1]))
+            assertEquals(before.getValue(wrong) - minOf(QuizGame.BUZZ_LOST, before.getValue(wrong)), after.getValue(wrong))
+            assertEquals(before.getValue(next) + QuizGame.BUZZ_WON, after.getValue(next))
             game.next()
         }
         assertEquals(QuizPhase.READY, game.view.phase)

@@ -100,6 +100,7 @@ internal fun CardHost(room: CardRoom, memory: QuizMemory, onClose: () -> Unit) {
     }
     val count = view.seats.count { !it.bot }
     LaunchedEffect(count) { if (count > 0 && view.phase == CardPhase.LOBBY && room.sound) playSound(QuizSound.JOIN) }
+    QuizMusicLoop(if (!room.sound || view.paused) null else if (view.phase == CardPhase.PLAY) QuizMusic.THINK else QuizMusic.LOBBY)
     LaunchedEffect(view.said) { view.said?.let { if (room.voice) speak(it) } }
 
     QuizBack { if (view.phase == CardPhase.LOBBY) onClose() else game.lobby() }

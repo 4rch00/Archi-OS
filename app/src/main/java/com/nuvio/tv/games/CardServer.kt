@@ -14,7 +14,7 @@ internal class CardServer(
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
         return when {
-            post && what == "join" -> joined(book.enter(fields) { name, key, avatar -> game.join(name, key, avatar) })
+            post && what == "join" -> joined(book.enter(fields, game.view.seats.filter { !it.away }.map { it.id }.toSet()) { name, key, avatar -> game.join(name, key, avatar) })
             post && what == "pass" -> json(book.passJson(id))
             post && what == "play" -> done(game.play(id, fields["card"]?.toIntOrNull() ?: -1, fields["wish"]?.toIntOrNull()?.let { CardColor.entries.getOrNull(it) }))
             post && what == "draw" -> done(game.draw(id))

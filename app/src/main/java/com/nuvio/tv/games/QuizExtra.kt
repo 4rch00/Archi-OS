@@ -126,7 +126,9 @@ internal data class Buzz(
     val step: Int = 1,
     val stage: BuzzStage = BuzzStage.OPEN,
     val holder: String? = null,
-    /** Wrong already: they are back with the next question. */
+    /** Everybody who guessed wrong at this question: they sit out the next one too. */
+    val wrong: Set<String> = emptySet(),
+    /** Not allowed to press now. */
     val locked: Set<String> = emptySet(),
     val picked: Int = -1,
     val gained: Int = 0,

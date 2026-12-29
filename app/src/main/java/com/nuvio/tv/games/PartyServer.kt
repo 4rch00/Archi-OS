@@ -16,7 +16,7 @@ internal class PartyServer(
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
         return when {
-            post && what == "join" -> joined(book.enter(fields) { name, key, avatar -> game.join(name, key, avatar) })
+            post && what == "join" -> joined(book.enter(fields, game.view.seats.filter { !it.away }.map { it.id }.toSet()) { name, key, avatar -> game.join(name, key, avatar) })
             post && what == "pass" -> json(book.passJson(id))
             // Sent twice because the answer got lost: it still only counts once.
             post && what == "act" -> done(fields["n"].orEmpty().let { n -> n.isNotEmpty() && sent.put(id, n) == n } || game.act(id, fields["do"].orEmpty(), fields["value"].orEmpty()))
@@ -105,7 +105,7 @@ internal class PartyServer(
             }
             PartyPhase.PLAY -> if (!v.paused) {
                 all["hand"] = game.hand(id).map(::block)
-                // The little golf balls are only worth watching where there is no other screen.
+                // What lies on the table is only worth watching where there is no other screen.
                 if (handheld || me.out) {
                     all["stage"] = v.stage.map(::block)
                     all["said"] = v.said
@@ -121,8 +121,6 @@ internal class PartyServer(
         return GameJson.write(all)
     }
 
-    private fun Float.short() = toInt()
-
     private fun block(b: Block): List<Any?> = when (b) {
         is Block.Title -> listOf("title", b.text)
         is Block.Line -> listOf("line", b.text, b.tone.name)
@@ -135,12 +133,5 @@ internal class PartyServer(
         is Block.Drawing -> listOf("drawing", b.round, b.strokes)
         is Block.People -> listOf("people", b.rows.map { listOf(it.name, it.text, it.on, it.out) })
         is Block.Secret -> listOf("secret", b.title, b.text)
-        is Block.Golf -> b.course.let { c ->
-            fun all(shapes: List<FloatArray>) = shapes.map { s -> s.map { it.short() } }
-            listOf(
-                "golf", b.hole, listOf(all(c.walls), all(c.bumpers), all(c.sand), all(c.blood), listOf(c.holeX.short(), c.holeY.short())),
-                b.balls.map { listOf(it.x.short(), it.y.short(), it.color, it.turn, it.done) }, b.shot?.let { s -> listOf(s.ball, s.id, s.path.map { it.short() }) }, b.aiming,
-            )
-        }
     }
 }

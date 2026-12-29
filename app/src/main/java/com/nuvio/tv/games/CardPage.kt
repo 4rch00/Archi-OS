@@ -56,7 +56,7 @@ function draw(s){
   el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
- else if(s.phase==='LOBBY')show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
+ else if(s.phase==='LOBBY')show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',GAME,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
  else if(s.phase==='PLAY')table(s);
  else{const end=s.phase==='END',t=el('div',null,'rules');t.append(...s.table.map(([n,w])=>el('p',n+' · '+w+(w===1?' Sieg':' Siege'))));
   show(el('div',s.won?(end?'🏆':'🎉'):s.loser?'🃏':s.avatar,'big pop'),el('h1',s.won?(end?'Du hast gewonnen!':'Die Runde gehört dir!'):s.loser?'Tja, du hast die Arch-i-Karte!':s.winner?s.winner+' gewinnt'+(end?'!':' die Runde.'):'Das war’s!'),t,

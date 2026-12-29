@@ -1,6 +1,5 @@
 package com.nuvio.tv.games
 
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
@@ -195,6 +194,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
             if (it.settings.buzzer != view.settings.buzzer) memory.put("buzzer", if (it.settings.buzzer) "on" else "off")
             if (it.settings.jokers != view.settings.jokers) memory.put("jokers", if (it.settings.jokers) "on" else "off")
             if (it.settings.forms != view.settings.forms) memory.put("forms", if (it.settings.forms) "on" else "off")
+            if (it.settings.bomb != view.settings.bomb) memory.put("bomb", if (it.settings.bomb) "on" else "off")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
                 fresh = board.add(it)
@@ -209,8 +209,13 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
     init {
         // The host talks the way he did last time.
         game.handheld = handheld
+        // Every kind of game is there from the start; who wants less turns it off, and that stays.
+        if (memory.get("modes") != "2") {
+            listOf("estimates", "surprises", "buzzer", "jokers", "forms", "bomb").forEach { memory.put(it, "on") }
+            memory.put("modes", "2")
+        }
         // Whoever is alone plays against Alucard.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
+        game.change(game.view.settings.copy(estimates = memory.get("estimates") != "off", bomb = memory.get("bomb") != "off", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -227,7 +232,6 @@ private fun glowOf(logo: GameLogo) = Color(
         GameLogo.QUIZ -> 0xFF9B6BFF
         GameLogo.CARDS -> 0xFF3FCF86
         GameLogo.STACK -> 0xFFFF9A4D
-        GameLogo.GOLF -> 0xFF58D68D
         GameLogo.DICE -> 0xFFFF5C6E
         GameLogo.TOWN -> 0xFF59C8F0
         GameLogo.LIES -> 0xFFFFC94D
@@ -248,10 +252,13 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyK
     if (LocalTallStage.current) TallHome(choices, handheld, onHandheld) else WideHome(choices, handheld, onHandheld)
 }
 
+/** Where in the row somebody was; coming back from a game leads there again. */
+private val HomePlace = mutableIntStateOf(0)
+
 /** The chosen game fills the screen; the others wait in the row below. */
 @Composable
 private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
-    var at by rememberSaveable { mutableIntStateOf(0) }
+    var at by HomePlace
     val first = remember { at }
     val chosen = choices[at.coerceIn(choices.indices)]
     val row = rememberScrollState()
@@ -445,7 +452,6 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     QuizMusicLoop(
         when {
             !room.music || view.paused -> null
-            view.phase == QuizPhase.LOBBY && view.players.isNotEmpty() -> QuizMusic.LOBBY
             view.phase == QuizPhase.QUESTION -> if (hurry) QuizMusic.HURRY else QuizMusic.THINK
             view.hot?.stage == HotStage.RUN -> QuizMusic.FUSE
             view.sprint?.stage == SprintStage.RUN -> QuizMusic.HURRY
@@ -453,7 +459,8 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
             view.showdown?.kind == FinaleKind.BATS -> QuizMusic.FUSE
             view.phase == QuizPhase.SIDE -> QuizMusic.THINK
             view.phase == QuizPhase.FINALE -> QuizMusic.CASTLE
-            else -> null
+            view.phase == QuizPhase.BUZZ || view.phase == QuizPhase.STEAL -> QuizMusic.THINK
+            else -> QuizMusic.LOBBY
         },
     )
 
@@ -1014,15 +1021,15 @@ private fun LobbySettings(
             Block("Zeit pro Frage") { Choices(listOf(10, 20, 30).map { it to "$it Sekunden" }, s.seconds) { onSettings(s.copy(seconds = it)) } }
             if (s.minutes > 0) {
                 if (QuizBoard.counts(s)) board(s.minutes).takeIf { it.isNotEmpty() }?.let { Board(it, emptyList(), s.minutes, Modifier.fillMaxWidth()) }
-                else ShowText("Auf die Bestenliste kommen nur Runden mit allen Kategorien, gemischter Schwierigkeit und ohne „Oft Bombe“. Das Finale zählt dort nicht mit.", 18, color = Soft)
+                else ShowText("Auf die Bestenliste kommen nur Runden mit allen Kategorien und gemischter Schwierigkeit. Das Finale zählt dort nicht mit.", 18, color = Soft)
             }
         }
         2 -> {
             Switch("🧩 Zuordnen und Sortieren", "Paare finden, sortieren, heraussuchen, aussortieren. Ohne Zeitdruck.", s.forms) { onSettings(s.copy(forms = !s.forms)) }
-            Switch("🎲 Sonderrunden", "Punkteklau, Duell, Kopfgeld, Topf, Falle, Bombe, Wahr-oder-falsch-Rennen, Letzter steht, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
+            Switch("🎲 Sonderrunden", "Punkteklau, Duell, Kopfgeld, Topf, Falle, Bombe, Wahr-oder-falsch-Rennen, Letzter steht, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Rätselspaß, Bühne frei, Gegen den Strom, Aufholjagd, Alles oder nichts, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
             Switch("🔢 Viele Schätzfragen", "Jede fünfte Frage ist eine Zahl. Wer am nächsten dran ist, bekommt am meisten.", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
             Switch("🃏 Joker", "Jeder bekommt am Anfang zwei von sechs, ausgelost, und spielt sie am Handy: 50:50, Rauswurf, Verdoppeln, Zweite Chance, Spion und Taschendieb.", s.jokers) { onSettings(s.copy(jokers = !s.jokers)) }
-            Switch("🔴 Buzzer-Runden", "Immer wieder drei Fragen, bei denen der Schnellste am Handy buzzert und allein antwortet. Falsch kostet ${QuizGame.BUZZ_LOST} Punkte und sperrt bis zur nächsten Frage.", s.buzzer) { onSettings(s.copy(buzzer = !s.buzzer)) }
+            Switch("🔴 Buzzer-Runden", "Immer wieder drei Fragen, bei denen der Schnellste am Handy buzzert und allein antwortet. Falsch kostet ${QuizGame.BUZZ_LOST} Punkte und sperrt auch noch für die nächste Frage.", s.buzzer) { onSettings(s.copy(buzzer = !s.buzzer)) }
             Switch("💣 Bombenrunde", "Eine eigene Runde zur Halbzeit: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
             ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: ${FinaleKind.finales.joinToString(", ") { it.title }}", 18, color = Soft)
         }
@@ -1189,8 +1196,8 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (view.duel != null && self != null && self.id !in view.duel && self.choice == null && !revealed) view.duelNames.forEachIndexed { i, name -> Pill("⚔️ $name") { onAnswer(i) } }
-                if (view.special == QuizSpecial.RISK && self != null && self.choice == null && !revealed) Pill("🐔 Kneifen") { onAnswer(QuizGame.PASS) }
-                Pill(if (revealed) "Überspringen" else "Auflösen", start = true, onClick = onNext)
+                if (view.mayPass && self != null && self.choice == null && !revealed) Pill("🐔 Kneifen") { onAnswer(QuizGame.PASS) }
+                Pill(if (revealed) "Weiter" else "Auflösen", start = true, onClick = onNext)
                 Pill("Pause", onClick = onPause)
                 Pill("Runde abbrechen", onClick = onStop)
                 if (revealed && !tall) NextIn(view, rounds, Modifier.weight(1f))
@@ -1254,7 +1261,7 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
     val tall = LocalTallStage.current
     val right = revealed && index == view.rightChoice
     val scale by animateFloatAsState(if (right) 1.04f else 1f, spring(0.45f, Spring.StiffnessLow), label = "right")
-    val fade by animateFloatAsState(if (revealed && !right) 0.25f else 1f, tween(350), label = "wrong")
+    val fade by animateFloatAsState(if (revealed && !right) 0.55f else 1f, tween(350), label = "wrong")
     val color = AnswerColors[index]
     Row(
         modifier.scale(scale).alpha(fade).then(if (onClick != null) Modifier.press(RoundedCornerShape(26.dp), onClick = onClick) else Modifier).heightIn(min = if (tall) 92.dp else 124.dp)
@@ -1263,7 +1270,7 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.size(60.dp).background(Color(0x40000000), CircleShape), contentAlignment = Alignment.Center) {
-            ShowText("ABCD"[index].toString(), 30, color = Color.White, weight = FontWeight.Black)
+            ShowText(if (revealed && !view.voting) (if (right) "✓" else "✕") else "ABCD"[index].toString(), 30, color = Color.White, weight = FontWeight.Black)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ShowText(text, if (tall) 27 else 32, color = Color.White, weight = FontWeight.Bold)
@@ -1271,7 +1278,7 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
             if (revealed) {
                 val chosen = view.players.filter { it.choice == index }
                 if (chosen.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (view.special == QuizSpecial.POLL) ShowText("${chosen.size} ×", 25, color = Color.White, lines = 1)
+                    if (view.voting) ShowText("${chosen.size} ×", 25, color = Color.White, lines = 1)
                     chosen.take(8).forEach { FacePicture(it.avatar, 42) }
                     if (chosen.size > 8) ShowText("+${chosen.size - 8}", 25, color = Color.White, lines = 1)
                 }

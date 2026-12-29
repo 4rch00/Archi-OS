@@ -52,7 +52,6 @@ import kotlinx.coroutines.delay
 
 /** The same as on the phones: blue, gold, green, red, and black for the special one. */
 private val TileColors = listOf(Color(0xFF2F6FD6), Color(0xFFC98A12), Color(0xFF219A63), Color(0xFFCF3F4C), Color(0xFF2C2A2C))
-private val BallColors = listOf(Color(0xFF5B9BFF), Color(0xFFFFC857), Color(0xFF4FD38C), Color(0xFFFF6B78), Color(0xFFC792FF), Color(0xFF7FE3EF))
 private val Inks = listOf(Color(0xFF1D1D22), Color(0xFFD23B46), Color(0xFF2563C9), Color(0xFF1F8A55), Color(0xFFC98A12))
 
 /** One of the small games. It outlives its screen, like the quiz. */
@@ -104,6 +103,7 @@ internal fun PartyHost(room: PartyRoom, onClose: () -> Unit) {
     LaunchedEffect(title) { if (title != null && view.phase == PartyPhase.PLAY && room.sound) playSound(QuizSound.LOCK) }
     val count = view.seats.count { !it.bot }
     LaunchedEffect(count) { if (count > 0 && view.phase == PartyPhase.LOBBY && room.sound) playSound(QuizSound.JOIN) }
+    QuizMusicLoop(if (!room.sound || view.paused) null else if (view.phase != PartyPhase.PLAY) QuizMusic.LOBBY else if (room.kind.key == "night") QuizMusic.CASTLE else QuizMusic.THINK)
     LaunchedEffect(view.said) { view.said?.let { if (room.voice) speak(it) } }
 
     QuizBack { if (view.phase == PartyPhase.LOBBY) onClose() else game.lobby() }
@@ -287,7 +287,6 @@ private fun PartyBlock(block: Block, tall: Boolean) {
             }
         }
         is Block.Drawing -> block.strokes?.let { Sketch(it, if (tall) 540 else 560) }
-        is Block.Golf -> GolfField(block, if (tall) 584 else 1000)
         // Only for the phones.
         is Block.Choices, is Block.Ask, is Block.Form, is Block.Secret -> Unit
     }
@@ -340,54 +339,6 @@ private fun Sketch(strokes: List<String>, width: Int) {
             for (i in 2 until points.size - 1 step 2) path.lineTo(points[i] * k, points[i + 1] * k)
             drawPath(path, color, style = Stroke(thick * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-    }
-}
-
-@Composable
-private fun GolfField(golf: Block.Golf, width: Int) {
-    val shot = golf.shot
-    var at by remember(shot?.id) { mutableStateOf(if (shot == null) -1f else 0f) }
-    LaunchedEffect(shot?.id) {
-        if (shot == null) return@LaunchedEffect
-        val start = withFrameMillis { it }
-        val last = shot.path.size / 2 - 1f
-        while (at < last) at = withFrameMillis { ((it - start) / Golf.SAMPLE_MS.toFloat()).coerceAtMost(last) }
-        at = -1f
-    }
-    Canvas(Modifier.width(width.dp).aspectRatio(1000f / 560f)) {
-        val k = size.width / 1000f
-        val round = CornerRadius(10f * k)
-        fun box(r: FloatArray, color: Color) = drawRoundRect(color, Offset(r[0] * k, r[1] * k), Size((r[2] - r[0]) * k, (r[3] - r[1]) * k), round)
-        fun disc(x: Float, y: Float, radius: Float, color: Color) = drawCircle(color, radius * k, Offset(x * k, y * k))
-        val course = golf.course
-        drawRoundRect(Color(0xFF1D5A37), cornerRadius = CornerRadius(24f * k))
-        course.sand.forEach { box(it, Color(0xFFC9A861)) }
-        course.blood.forEach { box(it, Color(0xFF7D1420)) }
-        disc(course.holeX, course.holeY, Golf.HOLE, Color(0xFF08130C))
-        course.walls.forEach { box(it, Color(0xFF4B3323)) }
-        course.bumpers.forEach { (x, y, r) ->
-            disc(x, y, r, Color(0xFF17171B))
-            disc(x - r * 0.33f, y - r * 0.1f, r * 0.13f, Color(0xFFE5484D))
-            disc(x + r * 0.33f, y - r * 0.1f, r * 0.13f, Color(0xFFE5484D))
-        }
-        golf.balls.forEachIndexed { i, ball ->
-            val rolling = shot != null && shot.ball == i && at >= 0f
-            if (ball.done && !rolling) return@forEachIndexed
-            var x = ball.x
-            var y = ball.y
-            if (rolling) {
-                val path = shot!!.path
-                val from = at.toInt().coerceAtMost(path.size / 2 - 1)
-                val to = (from + 1).coerceAtMost(path.size / 2 - 1)
-                val part = at - from
-                x = path[2 * from] + (path[2 * to] - path[2 * from]) * part
-                y = path[2 * from + 1] + (path[2 * to + 1] - path[2 * from + 1]) * part
-            }
-            disc(x + 2, y + 3, Golf.BALL, Color(0x66000000))
-            disc(x, y, Golf.BALL, BallColors[ball.color % BallColors.size])
-            if (ball.turn) drawCircle(Color.White, 17f * k, Offset(x * k, y * k), style = Stroke(3f * k))
-        }
-        drawRoundRect(Color(0xFF6B4A33), cornerRadius = CornerRadius(24f * k), style = Stroke(8f * k))
     }
 }
 
