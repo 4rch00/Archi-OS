@@ -4040,7 +4040,7 @@ class LiveTvRepository(
         val digits = if (negative) s.substring(1) else s
         val out = StringBuilder()
         for ((i, ch) in digits.withIndex()) {
-            if (i > 0 && (digits.length - i) % 3 == 0) out.append(',')
+            if (i > 0 && (digits.length - i) % 3 == 0) out.append('.')
             out.append(ch)
         }
         return if (negative) "-$out" else out.toString()

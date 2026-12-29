@@ -1540,6 +1540,17 @@ private fun ChannelRow(
     }
 }
 
+/** The same live channel as HLS instead of a plain stream, or the other way round, as Xtream servers offer both. */
+private fun otherForm(url: String): String {
+    val path = url.substringBefore('?')
+    if (!path.contains("/live/")) return url
+    return when {
+        path.endsWith(".ts") -> path.removeSuffix(".ts") + ".m3u8" + url.removePrefix(path)
+        path.endsWith(".m3u8") -> path.removeSuffix(".m3u8") + ".ts" + url.removePrefix(path)
+        else -> url
+    }
+}
+
 /**
  * The tapped channel playing small inside the Now card (portrait): buffering spins, a dead
  * stream says so and frees the tap state again shortly after; Full screen hands the same
@@ -1557,6 +1568,8 @@ private fun InlineChannelPlayer(
     val context = LocalContext.current
     var buffering by remember(request.channelKey, request.url) { mutableStateOf(true) }
     var failed by remember(request.channelKey, request.url) { mutableStateOf(false) }
+    // The first no is often a connection the provider has not let go of yet, or the wrong form of the address.
+    var attempt by remember(request.channelKey, request.url) { mutableStateOf(0) }
     var chromeVisible by remember(request.channelKey, request.url) { mutableStateOf(true) }
     var chromeTouch by remember(request.channelKey, request.url) { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(chromeTouch, failed) {
@@ -1572,13 +1585,15 @@ private fun InlineChannelPlayer(
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_500, 3_000).build())
             .build()
     }
-    LaunchedEffect(player, request.channelKey, request.url) {
+    LaunchedEffect(player, request.channelKey, request.url, attempt) {
+        if (attempt > 0) kotlinx.coroutines.delay(900L * attempt)
+        val address = if (attempt == 2) otherForm(request.url) else request.url
         val http = liveTvHttpFactory(request.headers).let { com.nuvio.app.livetv.player.StalkerPlayback.wrap(it) }
         // The old connection ends first; some providers allow only one.
         player.stop()
         player.apply {
                 setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(
-                    MediaItem.Builder().setUri(request.url)
+                    MediaItem.Builder().setUri(address)
                         .apply { com.nuvio.app.livetv.data.StalkerLinks.mimeHint(request.url).takeIf { com.nuvio.app.livetv.data.StalkerLinks.isStalker(request.url) }?.let { setMimeType(it) } }
                         .build()
                 ))
@@ -1592,7 +1607,9 @@ private fun InlineChannelPlayer(
     DisposableEffect(player, request.channelKey, request.url) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING }
-            override fun onPlayerError(error: PlaybackException) { failed = true; buffering = false }
+            override fun onPlayerError(error: PlaybackException) {
+                if (attempt < 2) { attempt++; buffering = true } else { failed = true; buffering = false }
+            }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }

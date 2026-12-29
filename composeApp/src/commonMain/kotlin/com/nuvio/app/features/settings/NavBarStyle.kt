@@ -33,8 +33,8 @@ enum class NavBarStyle(
          *  CLASSIC is a plain Material bar in our colours (no glass), the calm default. */
         val DEFAULT: NavBarStyle = CLASSIC
 
-        fun fromKey(key: String?): NavBarStyle =
-            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: DEFAULT
+        /** There is one bar, also for whoever had picked one of the glass ones before. */
+        fun fromKey(@Suppress("UNUSED_PARAMETER") key: String?): NavBarStyle = CLASSIC
     }
 }
 

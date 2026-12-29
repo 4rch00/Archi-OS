@@ -144,7 +144,7 @@ internal fun NavigationBarSettingsSheet(
                 )
             }
             if (!isTablet) {
-                NavBarStyle.entries.forEach { style ->
+                listOf(NavBarStyle.CLASSIC).filter { NavBarStyle.DEFAULT != it }.forEach { style ->
                     item(key = style.key) {
                         NuvioBottomSheetActionRow(
                             title = stringResource(style.labelRes),

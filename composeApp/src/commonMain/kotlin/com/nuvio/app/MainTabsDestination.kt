@@ -897,6 +897,7 @@ internal fun MainClassicNavigationBar(
         NavItem(
             selected = highlightedTab == AppScreenTab.Settings,
             onClick = { onTabSelected(AppScreenTab.Settings) },
+            label = stringResource(Res.string.compose_nav_profile),
         ) {
             ProfileSwitcherTab(
                 selected = highlightedTab == AppScreenTab.Settings,

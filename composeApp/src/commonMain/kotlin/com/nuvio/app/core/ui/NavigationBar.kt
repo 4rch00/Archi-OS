@@ -38,6 +38,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
@@ -393,30 +394,21 @@ private fun NavItemLabel(
 }
 
 
-/**
- * Classic flat navigation bar — the original pre-pill implementation.
- * No floating pill, no labels, no scroll behavior. Simple icon row with a top divider.
- */
+/** The bar at the bottom, in the way of Material 3: solid, a pill behind the chosen icon, a word under each. */
 @Composable
 fun NuvioClassicNavigationBar(
     modifier: Modifier = Modifier,
     content: @Composable NuvioNavigationBarScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    Column(modifier.fillMaxWidth()) {
-        androidx.compose.material3.HorizontalDivider(
-            thickness = NuvioTokens.Space.hairline,
-            color = tokens.colors.borderDefault,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(nuvioBottomNavigationBarInsets().asPaddingValues())
-                .padding(horizontal = NuvioTokens.Space.s4, vertical = nuvioBottomNavigationExtraVerticalPadding),
-            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap, Alignment.CenterHorizontally),
-        ) {
-            NuvioClassicNavigationBarScopeImpl(this).content()
-        }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(tokens.colors.surfaceCard)
+            .padding(nuvioBottomNavigationBarInsets().asPaddingValues())
+            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+    ) {
+        NuvioClassicNavigationBarScopeImpl(this).content()
     }
 }
 
@@ -425,108 +417,40 @@ private class NuvioClassicNavigationBarScopeImpl(
 ) : NuvioNavigationBarScope {
 
     @Composable
-    override fun NavItem(
-        selected: Boolean,
-        onClick: () -> Unit,
-        icon: ImageVector,
-        contentDescription: String?,
-        modifier: Modifier,
-        label: String?,
-    ) {
-        val tokens = MaterialTheme.nuvio
-        val palette = MaterialTheme.themePalette
-        val iconColor by animateColorAsState(
-            targetValue = if (selected) tokens.colors.accent else tokens.colors.textMuted,
-            label = "classic_nav_icon_color",
-        )
+    private fun Item(selected: Boolean, onClick: () -> Unit, modifier: Modifier, word: String?, icon: @Composable (Color) -> Unit) {
+        val colors = MaterialTheme.nuvio.colors
+        val pill by animateColorAsState(if (selected) colors.accent.copy(alpha = 0.22f) else Color.Transparent, label = "bar_pill")
+        val ink = if (selected) colors.textPrimary else colors.textMuted
         with(rowScope) {
-            Icon(
+            Column(
                 modifier = modifier
-                    .widthIn(max = tokens.components.navItemMaxWidth)
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .clip(tokens.components.navItemShape)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
-                    )
-                    .padding(NuvioTokens.Space.s10)
-                    .size(tokens.components.navIconSize)
-                    .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (selected) Color.White else iconColor,
-            )
-        }
-    }
-
-    @Composable
-    override fun NavItem(
-        selected: Boolean,
-        onClick: () -> Unit,
-        icon: DrawableResource,
-        contentDescription: String?,
-        modifier: Modifier,
-        label: String?,
-    ) {
-        val tokens = MaterialTheme.nuvio
-        val palette = MaterialTheme.themePalette
-        val iconColor by animateColorAsState(
-            targetValue = if (selected) tokens.colors.accent else tokens.colors.textMuted,
-            label = "classic_nav_icon_color",
-        )
-        with(rowScope) {
-            Icon(
-                modifier = modifier
-                    .widthIn(max = tokens.components.navItemMaxWidth)
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .clip(tokens.components.navItemShape)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
-                    )
-                    .padding(NuvioTokens.Space.s10)
-                    .size(tokens.components.navIconSize)
-                    .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
-                painter = painterResource(icon),
-                contentDescription = contentDescription,
-                tint = if (selected) Color.White else iconColor,
-            )
-        }
-    }
-
-    @Composable
-    override fun NavItem(
-        selected: Boolean,
-        onClick: () -> Unit,
-        modifier: Modifier,
-        label: String?,
-        content: @Composable () -> Unit,
-    ) {
-        val tokens = MaterialTheme.nuvio
-        with(rowScope) {
-            Box(
-                modifier = modifier
-                    .widthIn(max = tokens.components.navItemMaxWidth)
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .clip(tokens.components.navItemShape)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
-                    )
-                    .padding(NuvioTokens.Space.s10),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .selectable(selected = selected, enabled = true, role = Role.Tab, onClick = onClick),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                content()
+                Box(
+                    Modifier.fillMaxWidth().widthIn(max = 56.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(pill),
+                    contentAlignment = Alignment.Center,
+                ) { icon(ink) }
+                Text(
+                    word.orEmpty(), Modifier.padding(top = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                    color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+                )
             }
         }
     }
+
+    @Composable
+    override fun NavItem(selected: Boolean, onClick: () -> Unit, icon: ImageVector, contentDescription: String?, modifier: Modifier, label: String?) =
+        Item(selected, onClick, modifier, label ?: contentDescription) { Icon(icon, contentDescription = null, Modifier.size(23.dp), tint = it) }
+
+    @Composable
+    override fun NavItem(selected: Boolean, onClick: () -> Unit, icon: DrawableResource, contentDescription: String?, modifier: Modifier, label: String?) =
+        Item(selected, onClick, modifier, label ?: contentDescription) { Icon(painterResource(icon), contentDescription = null, Modifier.size(23.dp), tint = it) }
+
+    @Composable
+    override fun NavItem(selected: Boolean, onClick: () -> Unit, modifier: Modifier, label: String?, content: @Composable () -> Unit) =
+        Item(selected, onClick, modifier, label) { content() }
 }

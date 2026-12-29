@@ -133,7 +133,7 @@ internal object AddonChannelRepository {
     /** Channels asked for per page from add-ons whose lists take a "limit". */
     private const val PAGE_LIMIT = 2000
     /** At most this many channels from one list (a runaway add-on can't fill the phone's memory). */
-    private const val MAX_CHANNELS = 30_000
+    private const val MAX_CHANNELS = 80_000
     /** Groups of one list read at the same time, as the TV app (paced requests still wait their turn). */
     private const val PARALLEL = 4
     private const val CACHE_MS = 10 * 60_000L
@@ -144,44 +144,50 @@ internal object AddonChannelRepository {
     /** A saved copy of the channels is used at start-up for this long before the add-ons are read again. */
     private const val SAVED_MAX_AGE_MS = 24 * 60 * 60_000L
     /** Bump when the saved format, or what it is built from, changes. */
-    private const val SAVED_VERSION = 1
+    private const val SAVED_VERSION = 2
 
     private val channelLock = SynchronizedObject()
 
     private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
-    /** The saved copy, when it was made from the same lists and is recent enough; otherwise null. */
-    private fun readSaved(savedName: String, key: String, now: Long): Loaded? {
+    /** [fresh]: made from exactly these lists and recent. Otherwise it is only shown until the add-ons were read again. */
+    private class Saved(val loaded: Loaded, val fresh: Boolean)
+
+    /**
+     * The saved copy, as far as its lists are still switched on. One channel per line, because reading tens of
+     * thousands as one document needed more memory than a phone gives, and then every start began from nothing.
+     */
+    private fun readSaved(savedName: String, key: String, ids: Set<String>, now: Long): Saved? {
         if (!LiveTvFiles.exists(savedName)) return null
         return runCatching {
-            val text = LiveTvFiles.read(savedName) ?: return@runCatching null
-            val root = liveTvJson.parseToJsonElement(text) as? JsonObject ?: return@runCatching null
-            if (root.jsonString("key") != key || now - root.jsonLong("at") > SAVED_MAX_AGE_MS) return@runCatching null
-            val array = root.jsonArray("channels") ?: error("Missing channels")
-            // An empty copy is never trusted: it can be left from a load that didn't finish.
-            if (array.isEmpty()) return@runCatching null
-            val channels = ArrayList<LiveChannel>(array.size)
-            for (element in array) {
-                val item = element as? JsonObject ?: error("Bad channel entry")
-                channels += channelFromJson(item)
+            val lines = (LiveTvFiles.read(savedName) ?: return@runCatching null).lineSequence().iterator()
+            val head = liveTvJson.parseToJsonElement(lines.next()) as? JsonObject ?: return@runCatching null
+            val texts = HashMap<String, String>()
+            val channels = ArrayList<LiveChannel>()
+            while (lines.hasNext()) {
+                val line = lines.next()
+                if (line.isBlank()) continue
+                val c = channelFromJson(liveTvJson.parseToJsonElement(line) as? JsonObject ?: error("Bad channel entry"))
+                if (c.sourceId !in ids) continue
+                // Texts that repeat on every channel are kept once.
+                fun one(t: String) = texts.getOrPut(t) { t }
+                channels += c.copy(sourceId = one(c.sourceId), sourceName = one(c.sourceName), group = one(c.group), groupId = one(c.groupId))
             }
-            val countsJson = root.jsonObject("counts") ?: error("Missing counts")
-            val counts = countsJson.keys.associateWith { countsJson.jsonInt(it) }
-            Loaded(channels, counts, emptyMap())
+            // An empty copy is never trusted: it can be left from a load that didn't finish.
+            if (channels.isEmpty()) return@runCatching null
+            val fresh = head.jsonString("key") == key && now - head.jsonLong("at") in 0..SAVED_MAX_AGE_MS
+            Saved(Loaded(channels, channels.groupingBy { it.sourceId }.eachCount(), emptyMap()), fresh)
         }.onFailure { InAppLogger.warn(TAG, "Saved add-on channel list unreadable: ${it.message}") }.getOrNull()
     }
 
+    /** [now] 0: kept to be shown at the next start, but read again then. */
     private fun writeSaved(savedName: String, key: String, loaded: Loaded, now: Long) {
         runCatching {
-            val array = buildJsonArray { loaded.channels.forEach { add(channelToJson(it)) } }
-            val root = buildJsonObject {
-                put("key", key)
-                put("at", now)
-                put("counts", JsonObject(loaded.counts.mapValues { JsonPrimitive(it.value) }))
-                put("channels", array)
-            }
+            val text = StringBuilder(loaded.channels.size * 300)
+            text.append(buildJsonObject { put("key", key); put("at", now) }).append('\n')
+            loaded.channels.forEach { text.append(channelToJson(it)).append('\n') }
             // LiveTvFiles writes through a temporary file first, so a stop in the middle leaves the old copy whole.
-            if (!LiveTvFiles.write(savedName, root.toString())) error("Could not write $savedName")
+            if (!LiveTvFiles.write(savedName, text.toString())) error("Could not write $savedName")
         }.onFailure { InAppLogger.warn(TAG, "Could not save the add-on channel list: ${it.message}") }
     }
 
@@ -294,14 +300,15 @@ internal object AddonChannelRepository {
         if (enabled.isEmpty()) return@withContext Loaded(emptyList(), emptyMap(), emptyMap())
         val key = "v$SAVED_VERSION|" + enabled.joinToString("|") { it.id }
         val now = nowMs()
-        // A saved copy made from these same lists and still recent is shown at once, without waiting for the add-ons.
-        if (!force && savedFileName != null) {
-            readSaved(savedFileName, key, now)?.let { saved ->
-                cached = saved
+        // A saved copy is shown at once, without waiting for the add-ons; an older one until they were read again.
+        val shown = savedFileName?.let { readSaved(it, key, enabled.mapTo(HashSet()) { s -> s.id }, now) }
+        if (shown != null) {
+            onChannels?.invoke(shown.loaded.channels)
+            if (shown.fresh && !force) {
+                cached = shown.loaded
                 cacheKey = key
                 cacheAt = now
-                onChannels?.invoke(saved.channels)
-                return@withContext saved
+                return@withContext shown.loaded
             }
         }
         // Lists are matched by the add-on's address (the form the TV saves), so this works before the
@@ -340,8 +347,8 @@ internal object AddonChannelRepository {
             runCatching {
                 readCatalog(addon, catalog, source, channels, keys) {
                     // Told after each page, under the same lock the pages are added under, so each copy is whole.
-                    val shown = synchronized(channelLock) { ArrayList(channels).also { onChannels?.invoke(it) } }
-                    onProgress?.invoke(source, shown.size)
+                    if (shown == null) onChannels?.let { tell -> synchronized(channelLock) { tell(ArrayList(channels)) } }
+                    onProgress?.invoke(source, synchronized(channelLock) { channels.size })
                 }
             }
                 .onFailure {
@@ -352,12 +359,22 @@ internal object AddonChannelRepository {
             InAppLogger.info(TAG, "Catalog ${source.addonName}/${source.catalogName}: ${counts[source.id]} channels")
         }
 
+        // A list that broke off keeps what is known of it: the longer of the two.
+        val kept = shown?.loaded?.channels.orEmpty().groupBy { it.sourceId }
+        errors.keys.forEach { id ->
+            val before = kept[id].orEmpty()
+            if (before.size > (counts[id] ?: 0)) {
+                channels.removeAll { it.sourceId == id }
+                channels += before
+                counts[id] = before.size
+            }
+        }
         Loaded(channels, counts, errors).also { loaded ->
             cached = loaded
             cacheKey = key.takeIf { errors.isEmpty() }
             cacheAt = if (errors.isEmpty()) now else 0L
-            // Only a complete read is kept, so a failed or partial read never replaces the saved copy.
-            if (errors.isEmpty() && savedFileName != null && channels.isNotEmpty()) writeSaved(savedFileName, key, loaded, now)
+            // An incomplete read is kept as well: shown at the next start, and read again then.
+            if (savedFileName != null && channels.isNotEmpty()) writeSaved(savedFileName, key, loaded, if (errors.isEmpty()) now else 0L)
         }
     }
 
