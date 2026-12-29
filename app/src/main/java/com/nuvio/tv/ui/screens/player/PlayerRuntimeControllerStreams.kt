@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.streams.isOnlyLive
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -461,7 +462,7 @@ private suspend fun PlayerRuntimeController.updateSourceChipsForFetchStart(
     installedAddons: List<com.nuvio.tv.domain.model.Addon>
 ) {
     val addonNames = installedAddons
-        .filter { it.supportsStreamResourceForChip(type, videoId) }
+        .filter { it.supportsStreamResourceForChip(type, videoId) && !it.isOnlyLive(type, videoId) }
         .map { it.displayName }
 
     val pluginNames = try {
@@ -472,7 +473,7 @@ private suspend fun PlayerRuntimeController.updateSourceChipsForFetchStart(
             }
             val groupByRepository = pluginManager.groupStreamsByRepository.first()
             val scrapers = pluginManager.enabledScrapers.first()
-                .filter { it.supportsType(mediaType) }
+                .filter { it.supportsType(mediaType) && !com.nuvio.tv.core.streams.isSportSource(it.name) }
             if (groupByRepository) {
                 val repositoriesById = pluginManager.repositories.first().associateBy { it.id }
                 scrapers
@@ -555,7 +556,7 @@ private suspend fun PlayerRuntimeController.updateEpisodeSourceChipsForFetchStar
     installedAddons: List<com.nuvio.tv.domain.model.Addon>
 ) {
     val addonNames = installedAddons
-        .filter { it.supportsStreamResourceForChip(type, videoId) }
+        .filter { it.supportsStreamResourceForChip(type, videoId) && !it.isOnlyLive(type, videoId) }
         .map { it.displayName }
 
     val pluginNames = try {
@@ -566,7 +567,7 @@ private suspend fun PlayerRuntimeController.updateEpisodeSourceChipsForFetchStar
             }
             val groupByRepository = pluginManager.groupStreamsByRepository.first()
             val scrapers = pluginManager.enabledScrapers.first()
-                .filter { it.supportsType(mediaType) }
+                .filter { it.supportsType(mediaType) && !com.nuvio.tv.core.streams.isSportSource(it.name) }
             if (groupByRepository) {
                 val repositoriesById = pluginManager.repositories.first().associateBy { it.id }
                 scrapers

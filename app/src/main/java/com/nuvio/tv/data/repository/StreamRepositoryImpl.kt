@@ -34,6 +34,7 @@ import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBehaviorHints
 import com.nuvio.tv.core.streams.SourceSteps
 import com.nuvio.tv.core.streams.SourcesLeft
+import com.nuvio.tv.core.streams.isSportSource
 import com.nuvio.tv.core.streams.supportsStreamResource
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
@@ -166,7 +167,8 @@ class StreamRepositoryImpl @Inject constructor(
                 )
                 val all = sourceConfiguration.addons
                 when {
-                    steps == null || steps.left.count == 0 -> search(all, null, servers = true)
+                    steps == null -> search(all, null, servers = true)
+                    steps.left.count == 0 -> search(all, scraperIds.map { it.id }.toSet(), servers = true)
                     isWide -> search(
                         all.filter { it.displayName !in hadNames },
                         scraperIds.filter { it.id !in steps.scrapers || sourceName(sourceConfiguration, it) !in hadNames }.map { it.id }.toSet(),
@@ -276,7 +278,7 @@ class StreamRepositoryImpl @Inject constructor(
             val profileId = profileManager.activeProfileId.value
             val addons = addonRepository.getInstalledAddons().first().enabledAddons()
             val pluginsEnabled = pluginManager.pluginsEnabled.first()
-            val enabledScrapers = if (pluginsEnabled) pluginManager.enabledScrapers.first() else emptyList()
+            val enabledScrapers = if (pluginsEnabled) pluginManager.enabledScrapers.first().filterNot { isSportSource(it.name) } else emptyList()
             val groupPluginsByRepository = pluginsEnabled && pluginManager.groupStreamsByRepository.first()
             val pluginRepositories = if (groupPluginsByRepository) pluginManager.repositories.first() else emptyList()
             val debridSettings = debridSettingsDataStore.settings.first()

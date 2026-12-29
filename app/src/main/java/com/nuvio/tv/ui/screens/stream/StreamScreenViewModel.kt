@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.stream
 
+import com.nuvio.tv.core.streams.isOnlyLive
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
@@ -1444,14 +1445,14 @@ class StreamScreenViewModel @Inject constructor(
         alreadySucceededNames: Set<String> = emptySet()
     ) {
         val addonNames = installedAddons
-            .filter { it.supportsStreamResourceForChip(contentType) }
+            .filter { it.supportsStreamResourceForChip(contentType) && !it.isOnlyLive(contentType, videoId) }
             .map { it.displayName }
 
         val pluginNames = try {
             if (includePlugins && pluginManager.pluginsEnabled.first()) {
                 val groupByRepository = pluginManager.groupStreamsByRepository.first()
                 val scrapers = pluginManager.enabledScrapers.first()
-                    .filter { it.supportsType(contentType) }
+                    .filter { it.supportsType(contentType) && !com.nuvio.tv.core.streams.isSportSource(it.name) }
                 if (groupByRepository) {
                     val repositoriesById = pluginManager.repositories.first().associateBy { it.id }
                     scrapers

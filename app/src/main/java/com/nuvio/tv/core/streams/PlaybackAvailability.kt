@@ -6,8 +6,20 @@ import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.domain.model.Video
 
+private val SPORT_NAME = Regex("""(?i)sport|football|fu(ß|ss)ball|soccer|\b(f1|nba|nfl|nhl|mlb|ufc|wwe)\b""")
+private val TITLE_IDS = listOf("tt", "tmdb:", "tvdb:", "kitsu:", "mal:", "anilist:")
+
+/** A source for live sports has nothing for a film or a series, whatever it says about itself. */
+internal fun isSportSource(name: String): Boolean = SPORT_NAME.containsMatchIn(name)
+
+/** Its own pages (a match has an id of its own) still play from it. */
+internal fun Addon.isOnlyLive(type: String, videoId: String): Boolean =
+    (type.equals("movie", true) || type.equals("series", true)) && TITLE_IDS.any { videoId.startsWith(it) } &&
+        (isSportSource(displayName) || catalogs.isNotEmpty() && catalogs.none { it.rawType.equals("movie", true) || it.rawType.equals("series", true) || it.rawType.equals("anime", true) } &&
+            catalogs.any { it.rawType.lowercase() in setOf("tv", "channel", "events", "sport", "sports") })
+
 internal fun Addon.supportsStreamResource(type: String, videoId: String): Boolean =
-    supportsResource("stream", type, videoId)
+    supportsResource("stream", type, videoId) && !isOnlyLive(type, videoId)
 
 internal fun Addon.supportsResource(name: String, type: String, id: String): Boolean =
     resources.any { resource ->
