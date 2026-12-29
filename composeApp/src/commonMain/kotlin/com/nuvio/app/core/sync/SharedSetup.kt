@@ -24,7 +24,9 @@ internal object SharedAccounts {
     const val TMDB = "archi_tmdb"
     const val PLUGINS = "archi_plugins"
     const val LOOK = "archi_look"
-    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK)
+    /** The buttons of the phone's bar: the same in every profile. */
+    const val BAR = "archi_bar"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK, BAR)
 
     /** Changes whenever something is entered here, so it goes out soon. */
     val changes = MutableStateFlow(0)
@@ -45,6 +47,7 @@ internal object SharedAccounts {
         tmdbKey?.let { put(TMDB, entry(it)) }
         SharedPlugins.raw()?.let { put(PLUGINS, entry(it)) }
         SeerrStorage.loadShared(LOOK)?.let { put(LOOK, entry(it)) }
+        bar?.let { put(BAR, entry(it)) }
     }
 
     fun import(data: JsonObject): Boolean {
@@ -60,7 +63,12 @@ internal object SharedAccounts {
             SeerrStorage.saveShared(LOOK, it)
             com.nuvio.app.features.settings.ThemeSettingsRepository.onProfileChanged()
         }
-        if (seerr == null && key == null) return plugins != null || look != null
+        val buttons = data[BAR].text()?.takeIf { it != bar }
+        buttons?.let {
+            SeerrStorage.saveShared(BAR, it)
+            com.nuvio.app.features.settings.ThemeSettingsRepository.onProfileChanged()
+        }
+        if (seerr == null && key == null) return plugins != null || look != null || buttons != null
         seerr?.let { SeerrStorage.saveFor(1, it) }
         key?.let {
             val first = tmdbKey.isNullOrBlank() && it.isNotBlank()
@@ -70,6 +78,14 @@ internal object SharedAccounts {
         }
         arrived.value++
         return true
+    }
+
+    val bar: String? get() = SeerrStorage.loadShared(BAR)
+
+    fun setBar(value: String) {
+        if (bar == value) return
+        SeerrStorage.saveShared(BAR, value)
+        changes.value++
     }
 
     private fun looks(): Map<String, String> = SeerrStorage.loadShared(LOOK)

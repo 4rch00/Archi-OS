@@ -208,8 +208,14 @@ object ThemeSettingsRepository {
         _musicTabEnabled.value = ThemeSettingsStorage.loadMusicTabEnabled() ?: true
         _youtubeTabEnabled.value = ThemeSettingsStorage.loadYouTubeTabEnabled() ?: true
         _liveTvTabEnabled.value = ThemeSettingsStorage.loadLiveTvTabEnabled() ?: true
-        _navMoreHidden.value = ThemeSettingsStorage.loadNavMoreHidden() ?: false
-        parseNavPins(ThemeSettingsStorage.loadNavPinnedTabs()).let { pins ->
+        // One bar for every profile. What a profile had chosen before becomes everybody's.
+        val shared = com.nuvio.app.core.sync.SharedAccounts
+        val ownPins = ThemeSettingsStorage.loadNavPinnedTabs()
+        val ownHidden = ThemeSettingsStorage.loadNavMoreHidden() ?: false
+        if (shared.bar == null && ownPins != null) shared.setBar("$ownPins|$ownHidden")
+        val bar = shared.bar
+        _navMoreHidden.value = bar?.substringAfter('|')?.toBoolean() ?: ownHidden
+        parseNavPins(bar?.substringBefore('|') ?: ownPins).let { pins ->
             _navPinnedTabs.value = pins.tabs
             _navPinnedCurio.value = pins.curio
         }
@@ -326,6 +332,7 @@ object ThemeSettingsRepository {
         if (_navMoreHidden.value == hidden) return
         _navMoreHidden.value = hidden
         ThemeSettingsStorage.saveNavMoreHidden(hidden)
+        com.nuvio.app.core.sync.SharedAccounts.setBar("${encodeNavPins(navPins())}|$hidden")
     }
 
     /** The current pins, tabs and Curio together. */
@@ -338,6 +345,7 @@ object ThemeSettingsRepository {
         _navPinnedTabs.value = normalized.tabs
         _navPinnedCurio.value = normalized.curio
         ThemeSettingsStorage.saveNavPinnedTabs(encodeNavPins(normalized))
+        com.nuvio.app.core.sync.SharedAccounts.setBar("${encodeNavPins(normalized)}|${_navMoreHidden.value}")
     }
 
     fun setNavNewPins(ids: List<String>) {

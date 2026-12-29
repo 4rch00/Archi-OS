@@ -16,7 +16,7 @@ internal val NAV_PINNABLE_TABS: List<AppScreenTab> = listOf(
     AppScreenTab.LiveTv,
 )
 
-internal val DEFAULT_NAV_PINNED_TABS: List<AppScreenTab> = listOf(AppScreenTab.Library)
+internal val DEFAULT_NAV_PINNED_TABS: List<AppScreenTab> = listOf(AppScreenTab.Library, AppScreenTab.LiveTv)
 
 /** Reads the stored pin list. Unknown names, fixed tabs and duplicates are dropped; missing data uses the default. */
 internal fun parseNavPinnedTabs(raw: String?): List<AppScreenTab> {

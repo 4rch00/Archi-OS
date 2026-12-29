@@ -48,7 +48,7 @@ class ThemeSettingsRepositoryTest {
         ThemeSettingsRepository.ensureLoaded()
 
         assertEquals(false, ThemeSettingsRepository.navBarGlowEnabled.value)
-        assertEquals(NavBarStyle.COMPACT, ThemeSettingsRepository.navBarStyle.value)
+        assertEquals(NavBarStyle.CLASSIC, ThemeSettingsRepository.navBarStyle.value)
 
         ThemeSettingsStorage.replaceFromSyncPayload(kotlinx.serialization.json.buildJsonObject {})
         ThemeSettingsRepository.onProfileChanged()

@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -91,11 +92,23 @@ fun NuvioScreen(
     } else {
         tokens.colors.background
     }
+    val barShade = tokens.colors.background
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxSize()
-            .background(screenBackground),
+            .background(screenBackground)
+            // What scrolls by up there stays behind the phone's clock and battery, not in between.
+            .drawWithContent {
+                drawContent()
+                if (statusBarTop > 0.dp && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
+                    val end = statusBarTop.toPx() * 1.35f
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(0f to barShade, 0.7f to barShade.copy(alpha = 0.86f), 1f to Color.Transparent, endY = end),
+                        size = androidx.compose.ui.geometry.Size(size.width, end),
+                    )
+                }
+            },
         contentPadding = PaddingValues(
             start = horizontalPadding,
             top = topPadding ?: tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding,
