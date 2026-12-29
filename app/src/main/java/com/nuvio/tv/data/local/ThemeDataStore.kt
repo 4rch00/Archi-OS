@@ -10,6 +10,8 @@ import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.ThemeSelection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.nuvio.tv.livetv.sync.SharedAccounts
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -73,10 +75,22 @@ class ThemeDataStore @Inject constructor(
         }
     }
 
+    init {
+        // Chosen on another device: the same colours here.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            SharedAccounts.looks.collect { all ->
+                all.forEach { (profile, name) ->
+                    if (AppTheme.entries.any { it.name == name }) runCatching { store(profile).edit { it[themeKey] = name } }
+                }
+            }
+        }
+    }
+
     suspend fun setTheme(theme: AppTheme) {
         store().edit { prefs ->
             prefs[themeKey] = theme.name
         }
+        SharedAccounts.chooseTheme(profileManager.activeProfileId.value, theme.name.takeIf { theme != AppTheme.CUSTOM })
     }
 
     suspend fun setCustomTheme(colors: CustomThemeColors) {
@@ -84,6 +98,7 @@ class ThemeDataStore @Inject constructor(
             prefs[customThemeColorsKey] = colors.encode()
             prefs[themeKey] = AppTheme.CUSTOM.name
         }
+        SharedAccounts.chooseTheme(profileManager.activeProfileId.value, null)
     }
 
     suspend fun setFont(font: AppFont) {

@@ -16,7 +16,27 @@ internal object SharedAccounts {
     const val SEERR = "archi_seerr"
     const val TMDB = "archi_tmdb"
     const val PLUGINS = "archi_plugins"
-    val KEYS = setOf(SEERR, TMDB, PLUGINS)
+    const val LOOK = "archi_look"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS, LOOK)
+
+    /** The colours each profile chose, on whichever device: profile number to theme name. */
+    @Volatile var app: Context? = null
+    val looks = MutableStateFlow<Map<Int, String>>(emptyMap())
+
+    private fun lookStore(context: Context) = context.applicationContext.getSharedPreferences("shared_look", Context.MODE_PRIVATE)
+    private fun readLooks(raw: String?): Map<Int, String> = runCatching { JSONObject(raw.orEmpty()).let { o -> o.keys().asSequence().associate { it.toInt() to o.getString(it) } } }.getOrDefault(emptyMap())
+
+    /** Null for colours mixed by hand: they stay where they were mixed. */
+    fun chooseTheme(profileId: Int, name: String?) {
+        val context = app ?: return
+        val now = readLooks(lookStore(context).getString("all", null))
+        val next = if (name == null) now - profileId else now + (profileId to name)
+        if (next == now) return
+        val out = JSONObject()
+        next.toSortedMap().forEach { (k, v) -> out.put(k.toString(), v) }
+        lookStore(context).edit().putString("all", out.toString()).apply()
+        changes.value++
+    }
 
     /** Changes whenever something is entered here, so it goes out soon. */
     val changes = MutableStateFlow(0)
@@ -26,12 +46,14 @@ internal object SharedAccounts {
     private fun seerr(context: Context) = ProtectedProfilePreferences(context.applicationContext, "seerr", "com.nuvio.tv.seerr.v1")
 
     fun export(context: Context, out: JSONObject) {
+        lookStore(context).getString("all", null)?.let { out.put(LOOK, JSONObject().put("t", "str").put("v", it)) }
         SharedPlugins.raw(context)?.let { out.put(PLUGINS, JSONObject().put("t", "str").put("v", it)) }
         runCatching { seerr(context).read(1) }.getOrNull()?.let { out.put(SEERR, JSONObject().put("t", "str").put("v", it)) }
         com.nuvio.tv.core.tmdb.TmdbKey.entered(context)?.let { out.put(TMDB, JSONObject().put("t", "str").put("v", it)) }
     }
 
     fun import(context: Context, data: JSONObject) {
+        data.optJSONObject(LOOK)?.optString("v")?.let { if (it != lookStore(context).getString("all", null)) { lookStore(context).edit().putString("all", it).apply(); looks.value = readLooks(it) } }
         data.optJSONObject(PLUGINS)?.optString("v")?.let { SharedPlugins.take(context, it) }
         data.optJSONObject(TMDB)?.optString("v")?.let { if (it != com.nuvio.tv.core.tmdb.TmdbKey.entered(context)) com.nuvio.tv.core.tmdb.TmdbKey.take(context, it) }
         val value = data.optJSONObject(SEERR)?.optString("v") ?: return
@@ -44,6 +66,7 @@ internal object SharedAccounts {
     fun clear(context: Context) {
         runCatching { seerr(context).clear() }
         SharedPlugins.clear(context)
+        lookStore(context).edit().clear().apply()
         com.nuvio.tv.core.tmdb.TmdbKey.take(context, null)
         arrived.value++
     }

@@ -15,6 +15,7 @@ object TmdbKey {
     val value: String get() = own.ifBlank { BuildConfig.TMDB_API_KEY }
 
     fun init(context: Context) {
+        com.nuvio.tv.livetv.sync.SharedAccounts.app = context.applicationContext
         own = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY, null).orEmpty()
     }
 
