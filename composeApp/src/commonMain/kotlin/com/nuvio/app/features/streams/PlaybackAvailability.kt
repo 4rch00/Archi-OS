@@ -16,8 +16,20 @@ import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.servers.ServerStreams
 
+private val SPORT_NAME = Regex("""(?i)sport|football|fu(ß|ss)ball|soccer|\b(f1|nba|nfl|nhl|mlb|ufc|wwe)\b""")
+private val TITLE_IDS = listOf("tt", "tmdb:", "tvdb:", "kitsu:", "mal:", "anilist:")
+
+/** A source for live sports has nothing for a film or a series, whatever it says about itself. */
+internal fun isSportSource(name: String): Boolean = SPORT_NAME.containsMatchIn(name)
+
+/** Its own pages (a match has an id of its own) still play from it. */
+private fun AddonManifest.isOnlyLive(type: String, videoId: String): Boolean =
+    (type.equals("movie", true) || type.equals("series", true)) && TITLE_IDS.any { videoId.startsWith(it) } &&
+        (isSportSource(name) || catalogs.isNotEmpty() && catalogs.none { it.type.equals("movie", true) || it.type.equals("series", true) || it.type.equals("anime", true) } &&
+            catalogs.any { it.type.lowercase() in setOf("tv", "channel", "events", "sport", "sports") })
+
 internal fun AddonManifest.supportsStream(type: String, videoId: String): Boolean =
-    supportsResource("stream", type, videoId)
+    supportsResource("stream", type, videoId) && !isOnlyLive(type, videoId)
 
 internal fun hasCompatiblePlaybackSource(
     addons: List<ManagedAddon>,

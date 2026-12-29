@@ -181,7 +181,7 @@ object StreamsRepository {
         val preferredGroupIds = allServers.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
-            PluginRepository.getEnabledScrapersForType(type)
+            PluginRepository.getEnabledScrapersForType(type).filterNot { isSportSource(it.name) }
         } else {
             emptyList()
         }
