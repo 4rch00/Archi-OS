@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -394,7 +395,7 @@ private fun NavItemLabel(
 }
 
 
-/** The bar at the bottom, in the way of Material 3: solid, a pill behind the chosen icon, a word under each. */
+/** The bar at the bottom, in the way of Material 3: solid, with round shoulders; a filled pill opens behind the chosen icon. */
 @Composable
 fun NuvioClassicNavigationBar(
     modifier: Modifier = Modifier,
@@ -404,9 +405,10 @@ fun NuvioClassicNavigationBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(tokens.colors.surfaceCard)
+            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+            .background(tokens.colors.surfaceElevated)
             .padding(nuvioBottomNavigationBarInsets().asPaddingValues())
-            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
     ) {
         NuvioClassicNavigationBarScopeImpl(this).content()
     }
@@ -419,7 +421,7 @@ private class NuvioClassicNavigationBarScopeImpl(
     @Composable
     private fun Item(selected: Boolean, onClick: () -> Unit, modifier: Modifier, word: String?, icon: @Composable (Color) -> Unit) {
         val colors = MaterialTheme.nuvio.colors
-        val pill by animateColorAsState(if (selected) colors.accent.copy(alpha = 0.22f) else Color.Transparent, label = "bar_pill")
+        val open by animateFloatAsState(if (selected) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f), label = "bar_pill")
         val ink = if (selected) colors.textPrimary else colors.textMuted
         with(rowScope) {
             Column(
@@ -430,9 +432,17 @@ private class NuvioClassicNavigationBarScopeImpl(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.fillMaxWidth().widthIn(max = 56.dp).height(32.dp).clip(RoundedCornerShape(16.dp)).background(pill),
+                    Modifier.widthIn(max = 56.dp).fillMaxWidth().height(32.dp).drawBehind {
+                        val part = open.coerceAtLeast(0f)
+                        if (part < 0.01f) return@drawBehind
+                        val wide = size.width * (0.45f + 0.55f * part)
+                        drawRoundRect(
+                            colors.accent, androidx.compose.ui.geometry.Offset((size.width - wide) / 2f, 0f), androidx.compose.ui.geometry.Size(wide, size.height),
+                            androidx.compose.ui.geometry.CornerRadius(size.height / 2f), alpha = part.coerceAtMost(1f),
+                        )
+                    },
                     contentAlignment = Alignment.Center,
-                ) { icon(ink) }
+                ) { icon(if (selected) colors.onAccent else ink) }
                 Text(
                     word.orEmpty(), Modifier.padding(top = 3.dp),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
