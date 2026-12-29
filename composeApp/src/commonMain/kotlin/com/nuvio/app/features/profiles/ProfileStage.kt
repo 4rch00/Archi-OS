@@ -132,7 +132,7 @@ internal fun ProfilePortrait(
         }
         // He holds the picture from above: his fingers lie over its edge.
         AnimatedVisibility(
-            peeking, Modifier.align(Alignment.TopCenter).padding(top = PeekRoom - 6.dp),
+            peeking, Modifier.align(Alignment.TopCenter).padding(top = PeekRoom - 3.dp),
             enter = fadeIn(tween(160, delayMillis = 140)), exit = fadeOut(tween(100)),
         ) {
             androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(Res.drawable.alucard_hands), contentDescription = null)
