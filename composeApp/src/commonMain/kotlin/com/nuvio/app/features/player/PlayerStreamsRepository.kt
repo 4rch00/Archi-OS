@@ -282,7 +282,7 @@ object PlayerStreamsRepository {
         val playerSettings = PlayerSettingsRepository.uiState.value
         val debridSettings = DebridSettingsRepository.snapshot()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
-            PluginRepository.getEnabledScrapersForType(type)
+            PluginRepository.getEnabledScrapersForType(type).filterNot { com.nuvio.app.features.streams.isSportSource(it.name) }
         } else {
             emptyList()
         }
