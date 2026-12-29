@@ -1829,7 +1829,8 @@ class LiveTvRepository @Inject constructor(
     private suspend fun loadSavedChannels(profileId: Int = activeProfileId()): Boolean = withContext(Dispatchers.IO) {
         if (activeProfileId() != profileId) return@withContext false
         runCatching { File(baseDir, "channels_cache.bin").delete() } // the old zipped format
-        val file = savedChannelsFile(profileId)
+        // Every profile has the same playlists: one that was not here yet starts with the list another one left.
+        val file = savedChannelsFile(profileId).takeIf { it.exists() } ?: savedChannelsFile(1)
         if (!file.exists()) return@withContext false
         val livePlaylists = prefs.currentPlaylists().filter { it.liveEnabled }
         val expected = channelsFingerprint(livePlaylists, profileId)
