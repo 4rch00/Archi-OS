@@ -44,7 +44,7 @@ function table(s){
 function draw(s){
  if(s.faces)faces=s.faces;if(s.known&&!name)name=s.name;if(s.known&&s.phase!=='LOBBY'&&s.phase!=='END')editing=false;if(editing)return;
  if(!s.known){
-  if(name&&!asked&&!s.removed){asked=true;enter(name).then(()=>{shown='';tick()}).catch(()=>{asked=false});return}
+  if(name&&!asked&&!s.removed){asked=true;enter(name).then(()=>{shown='';tick()}).catch(e=>{if(e&&e.pin)unlock(name,avatar,e.pin);else asked=false});return}
   const gone=s.paused?s.missing:[],k='join'+gone+JSON.stringify(s.profiles||[]);
   if(shown!==k){shown=k;who.textContent=GAME;pts.textContent='';bar.style.visibility='hidden';join(gone,s.profiles)}return}
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}

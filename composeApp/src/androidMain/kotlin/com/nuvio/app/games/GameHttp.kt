@@ -51,7 +51,7 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
     protected fun json(text: String) = Reply("application/json", text)
     protected fun done(ok: Boolean) = json("{\"ok\":$ok}")
     /** An id is only ever made of small letters and digits. */
-    protected fun joined(id: String?) = json(if (id == null) "{\"id\":null}" else "{\"id\":\"$id\"}")
+    protected fun joined(id: String?) = json(if (id == null) "{\"id\":null}" else if (id[0] == '?' || id[0] == '!') "{\"id\":null,\"pin\":\"${id.drop(1)}\",\"wrong\":${id[0] == '!'}}" else "{\"id\":\"$id\"}")
 
     fun open() {
         Thread({

@@ -87,7 +87,7 @@ internal class CardServer(
         all["moves"] = v.moves
         all["news"] = v.news
         if (me == null) {
-            all["profiles"] = book.open(v.seats.map { it.id }.toSet()).map { listOf(it.id, it.name, it.avatar) }
+            all["profiles"] = book.open(v.seats.map { it.id }.toSet()).map { listOf(it.id, it.name, it.avatar, if (it.pin.isEmpty()) "" else "1") }
             return GameJson.write(all)
         }
         all["name"] = me.name

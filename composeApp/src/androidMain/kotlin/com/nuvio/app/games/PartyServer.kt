@@ -78,7 +78,7 @@ internal class PartyServer(
         all["total"] = v.total
         all["moves"] = v.moves
         if (me == null) {
-            all["profiles"] = book.open(v.seats.map { it.id }.toSet()).map { listOf(it.id, it.name, it.avatar) }
+            all["profiles"] = book.open(v.seats.map { it.id }.toSet()).map { listOf(it.id, it.name, it.avatar, if (it.pin.isEmpty()) "" else "1") }
             return GameJson.write(all)
         }
         all["name"] = me.name
