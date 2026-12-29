@@ -154,7 +154,7 @@ class LiveTvCloudSync(
         }
         scope.launch {
             while (isActive) {
-                delay(60 * 60_000L)
+                delay(10 * 60_000L)
                 com.nuvio.app.core.sync.AppOnScreen.wait()
                 if (isOn()) syncNow()
             }
