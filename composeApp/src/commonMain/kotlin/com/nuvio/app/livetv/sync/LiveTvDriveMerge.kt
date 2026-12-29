@@ -28,6 +28,26 @@ internal fun mergeLiveTvSetups(
     removedHere: Set<String>,
     report: AddonMergeReport? = null,
 ): JsonObject {
+    val here = com.nuvio.app.core.sync.SharedSources.of(local)
+    val there = com.nuvio.app.core.sync.SharedSources.of(remote)
+    val out = LinkedHashMap<String, JsonElement>(
+        mergeParts(base?.let(com.nuvio.app.core.sync.SharedSources::of), here, there, localWinsWithoutBase, removedHere, report)
+    )
+    com.nuvio.app.core.sync.SharedAccounts.combine(out, here, there)
+    // A device without a list of favourites never had one; that takes nobody else's away.
+    (here.keys + there.keys).filter { it.replace(PROFILE_SUFFIX_RE, "") == "favorites" && it !in out }
+        .forEach { k -> (here[k] ?: there[k])?.let { out[k] = it } }
+    return JsonObject(out)
+}
+
+private fun mergeParts(
+    base: JsonObject?,
+    local: JsonObject,
+    remote: JsonObject,
+    localWinsWithoutBase: Boolean,
+    removedHere: Set<String>,
+    report: AddonMergeReport?,
+): JsonObject {
     val localManifest = SyncManifest.parse(local)
     val remoteManifest = SyncManifest.parse(remote)
     val manifestFields = localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
@@ -74,7 +94,7 @@ internal fun mergeLiveTvSetups(
         }
         // Personal choices made on either device are kept; taking one side's whole list
         // lost the other device's favourites and hidden channels.
-        for (k in PERSONAL_UNION_KEYS) {
+        for (k in first.keys.filter { baseNameOf(it) in PERSONAL_UNION_KEYS }) {
             val a = first[k] as? JsonObject ?: continue
             val b = second[k] as? JsonObject ?: continue
             runCatching { unionEntry(a, b) }.getOrNull()?.let { out[k] = it }

@@ -29,8 +29,9 @@ enum class NavBarStyle(
     val isNewBar: Boolean get() = this == ORB || this == AUTO_HIDE
 
     companion object {
-        /** What a user who never chose a style gets. Anyone who picked a style keeps it. */
-        val DEFAULT: NavBarStyle = ORB
+        /** What a user who never chose a style gets. Anyone who picked a style keeps it.
+         *  CLASSIC is a plain Material bar in our colours (no glass), the calm default. */
+        val DEFAULT: NavBarStyle = CLASSIC
 
         fun fromKey(key: String?): NavBarStyle =
             entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: DEFAULT

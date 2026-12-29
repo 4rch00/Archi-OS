@@ -17,12 +17,15 @@ internal actual object SeerrStorage {
     actual fun loadPayload(profileId: Int): String? =
         preferences?.getString(ProfileScopedKey.of(payloadKey, profileId), null)
 
-    actual fun savePayload(payload: String) {
-        preferences
-            ?.edit()
-            ?.putString(ProfileScopedKey.of(payloadKey), payload)
-            ?.apply()
+    actual fun saveFor(profileId: Int, payload: String?) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(payloadKey, profileId), payload)?.apply()
     }
+
+    actual fun loadShared(name: String): String? = preferences?.getString("shared_$name", null)
+
+    actual fun saveShared(name: String, value: String) { preferences?.edit()?.putString("shared_$name", value)?.apply() }
+
+    actual fun clearShared() { preferences?.edit()?.clear()?.apply() }
 
     actual fun loadOpen(): String? = preferences?.getString(ProfileScopedKey.of("seerr_open"), null)
 

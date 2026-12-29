@@ -44,12 +44,12 @@ internal fun ShowText(
     Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
-/** Chosen by the pointer resting on it. */
-internal fun Modifier.selects(onSelect: () -> Unit): Modifier = this.pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) if (awaitPointerEvent().type == androidx.compose.ui.input.pointer.PointerEventType.Enter) onSelect()
-    }
-}
+/** A click chooses, a second one or the button starts. Choosing by hovering made the row slide under the pointer and choose again. */
+internal const val PicksByClick = true
+
+internal fun Modifier.selects(@Suppress("UNUSED_PARAMETER") onSelect: () -> Unit): Modifier = this
+
+internal fun Modifier.steps(@Suppress("UNUSED_PARAMETER") onStep: (Int) -> Unit): Modifier = this
 
 @Composable
 internal fun Modifier.press(shape: Shape, @Suppress("UNUSED_PARAMETER") start: Boolean = false, onClick: () -> Unit): Modifier =

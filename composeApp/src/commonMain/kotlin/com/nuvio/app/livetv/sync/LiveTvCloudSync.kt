@@ -401,7 +401,12 @@ class LiveTvCloudSync(
      * save it, or which of the two setups to keep.
      */
     private suspend fun decideFirstTime(uid: String) {
-        if (store.getBoolean(KEY_DECLINED + uid, false)) return
+        // "Later" once is no "never": only somebody who switched it off here keeps it off.
+        if (store.getBoolean(KEY_DECLINED + uid, false) && store.getBoolean(KEY_ENABLED + uid, true) == store.getBoolean(KEY_ENABLED + uid, false)) return
+        // What belongs to another account is never mixed in by itself.
+        val owner = store.getString(KEY_BASE_USER)
+        val foreign = !owner.isNullOrBlank() && owner != uid
+        if (foreign) com.nuvio.app.core.sync.SharedAccounts.clear()
         trySync {
             val local = prefs.exportForSyncJson()
             val hasLocal = prefs.syncHasSourcesJson(local)
@@ -418,13 +423,23 @@ class LiveTvCloudSync(
                             lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L),
                             message = restored
                         )
-                    } else {
+                    } else if (foreign) {
                         _state.value = _state.value.copy(prompt = CloudPrompt.CHOOSE)
+                    } else {
+                        // One account, one setup: what only this phone has is added, the account decides the rest.
+                        val note = reconcile(uid)
+                        setEnabled(uid, true)
+                        _state.value = _state.value.copy(lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L), message = note)
                     }
                 }
-                remote is Remote.None && hasLocal -> {
-                    _state.value = _state.value.copy(prompt = CloudPrompt.BACK_UP)
+                remote is Remote.Failed -> Unit
+                hasLocal && foreign -> _state.value = _state.value.copy(prompt = CloudPrompt.BACK_UP)
+                hasLocal -> {
+                    val note = reconcile(uid)
+                    if (note == null) setEnabled(uid, true)
+                    _state.value = _state.value.copy(lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L), message = note)
                 }
+                else -> setEnabled(uid, true)
             }
         }
     }

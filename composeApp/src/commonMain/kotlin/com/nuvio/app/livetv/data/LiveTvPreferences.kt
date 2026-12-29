@@ -1799,6 +1799,7 @@ class LiveTvPreferences(
     /** Fires whenever anything in Live TV's stored data changes. */
     val changes: Flow<Unit> = merge(
         store.data.map { },
+        com.nuvio.app.core.sync.SharedAccounts.changes.drop(1).map { },
         // The Music library travels in the same setup (MusicLibrarySync).
         MusicSyncBridge.changes
     )
@@ -1846,7 +1847,7 @@ class LiveTvPreferences(
         val p = store.data.first()
         val out = LinkedHashMap<String, JsonElement>()
         p.asMap.forEach { (name, value) ->
-            if (name in SYNC_EXCLUDED) return@forEach
+            if (name in SYNC_EXCLUDED || com.nuvio.app.core.sync.SharedSources.isOld(name) || name in com.nuvio.app.core.sync.SharedAccounts.KEYS) return@forEach
             val entry: JsonElement = when (value) {
                 is Boolean -> buildJsonObject { put("t", "b"); put("v", value) }
                 is Int -> buildJsonObject { put("t", "i"); put("v", value) }
@@ -1895,6 +1896,7 @@ class LiveTvPreferences(
         // profile 1 can never claim or delete profile 2's keys or custom-channel file.
         SyncManifest.entry(knownSyncKeys(p, carriedCustomProfileIds), SyncManifest.PLAYLIST_FIELDS)?.let { out[SyncManifest.KEY] = it }
         // Liked Songs and Music playlists (shared with the other apps too).
+        out.putAll(com.nuvio.app.core.sync.SharedAccounts.export())
         MusicSyncBridge.exportForSync()
             .forEach { (k, v) -> out[k] = v }
         return JsonObject(out)
@@ -1913,11 +1915,13 @@ class LiveTvPreferences(
                 else -> false
             }
         }
-        return hasSources || MusicSyncBridge.hasMusic(root)
+        return hasSources || com.nuvio.app.core.sync.SharedAccounts.any(root) || MusicSyncBridge.hasMusic(root)
     }
 
     /** Replaces this TV's Live TV setup with [data] from [exportForSyncJson], keeping per-TV state. */
-    suspend fun importFromSyncJson(data: JsonObject): Set<String> {
+    suspend fun importFromSyncJson(saved: JsonObject): Set<String> {
+        val data = com.nuvio.app.core.sync.SharedSources.of(saved)
+        com.nuvio.app.core.sync.SharedAccounts.import(data)
         // Playlists whose address or login changed: they need downloading again.
         val changed = HashSet<String>()
         store.edit { p ->
@@ -1935,14 +1939,15 @@ class LiveTvPreferences(
                     // Exact match: a profile 1 "custom_channels" / "playlists" claim does not
                     // cover profile 2's "custom_channels_p2" / "playlists_p2".
                     name in manifest.keys &&
-                    !data.containsKey(name)
+                    !data.containsKey(name) &&
+                    name.replace(PROFILE_SUFFIX, "") != Keys.favorites.name
             }.forEach { name ->
                 p.remove(stringKey(name))
             }
             data.keys.forEach { name ->
                 if (name in SYNC_EXCLUDED || name == SyncManifest.KEY) return@forEach
                 // The Music library is written to its own store below, not to Live TV's.
-                if (name in MusicSyncBridge.keys) return@forEach
+                if (name in MusicSyncBridge.keys || name in com.nuvio.app.core.sync.SharedAccounts.KEYS) return@forEach
                 // Custom 24/7 definitions live in their own files, applied below — never in this store.
                 if (name.replace(PROFILE_SUFFIX, "") == Keys.customChannels.name) return@forEach
                 val e = data[name] as? JsonObject ?: return@forEach

@@ -47,6 +47,7 @@ internal data class SeerrWish(val tmdbId: Int, val series: Boolean, val name: St
 internal object Seerr {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private var profile: Int? = null
+    private var seen = 0
     private val state = MutableStateFlow<SeerrAccount?>(null)
 
     val account: StateFlow<SeerrAccount?>
@@ -57,7 +58,9 @@ internal object Seerr {
 
     private fun load(): SeerrAccount? {
         val active = ProfileRepository.activeProfileId
-        if (profile != active) {
+        val news = com.nuvio.app.core.sync.SharedAccounts.arrived.value
+        if (profile != active || seen != news) {
+            seen = news
             state.value = runCatching { (SeerrStorage.loadPayload(active) ?: SeerrStorage.loadPayload(1))?.takeIf(String::isNotBlank)?.let { json.decodeFromString(SeerrAccount.serializer(), it) } }.getOrNull()
             profile = active
         }
@@ -67,7 +70,12 @@ internal object Seerr {
     private fun save(account: SeerrAccount?) {
         state.value = account
         // Without a sign-in of its own a profile has the main one's; an empty entry means it wants none.
-        SeerrStorage.savePayload(account?.let { json.encodeToString(SeerrAccount.serializer(), it) }.orEmpty())
+        // The first sign-in, whoever makes it, is the whole account's: every profile and device gets it.
+        val active = profile ?: return
+        val owner = if (account != null && SeerrStorage.loadPayload(1).isNullOrBlank()) 1 else active
+        if (owner != active) SeerrStorage.saveFor(active, null)
+        SeerrStorage.saveFor(owner, account?.let { json.encodeToString(SeerrAccount.serializer(), it) }.orEmpty())
+        if (owner == 1) com.nuvio.app.core.sync.SharedAccounts.changes.value++
     }
 
     fun signOut() = save(null)
@@ -276,7 +284,10 @@ internal fun standingOf(details: SeerrDetails, series: Boolean): SeerrStanding {
 
 internal expect object SeerrStorage {
     fun loadPayload(profileId: Int): String?
-    fun savePayload(payload: String)
+    fun saveFor(profileId: Int, payload: String?)
+    fun loadShared(name: String): String?
+    fun saveShared(name: String, value: String)
+    fun clearShared()
     /** The requests that were still on their way at the last look. */
     fun loadOpen(): String?
     fun saveOpen(open: String)
