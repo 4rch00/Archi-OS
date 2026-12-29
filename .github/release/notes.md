@@ -1,7 +1,6 @@
 ## 0.4.12 Beta
 
 **Sound**
-- **Die Arch-i-Karte works again.** The page on the phones stayed blank after scanning the code. Every party game was played through from start to finish with four phones.
 - On the TV, films with Dolby or DTS have sound everywhere: the app converts it itself. With an amplifier or soundbar that plays Atmos or DTS, a switch hands it on unchanged.
 - The PC app never starts silent any more.
 
@@ -9,6 +8,9 @@
 - They are asked first, and everything else leaves them the line for a moment.
 - A title found once is found again without any search, also after a restart. Series are looked up as soon as their page opens.
 - The other sources load only when you ask for more.
+
+**Games**
+- Die Arch-i-Karte works again: the page on the phones stayed blank after scanning the code.
 
 **TV**
 - An update shows how far it is, while downloading and while installing.
