@@ -4,6 +4,7 @@
 - A source no longer disappears when the account syncs at the same moment, or when the server is slow for once: it is asked again, and what it had last stays.
 - Found faster: the app asks your servers right away instead of waiting for TMDB first, and all servers at the same time.
 - The language no longer matters: a film the server keeps under its English name is found from its German title too, by its year and ids, without reading the whole library first.
+- On the TV, sound that stops while the picture goes on is noticed and opened again by itself.
 - Films without any ids on the server are found by name and year.
 
 **Sources**
