@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2116).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2126).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -817,6 +817,7 @@ private fun german4() = mapOf(
         "Disconnect" to "Trennen",
         "Clinched the Presidents' Trophy" to "Presidents’ Trophy gewonnen",
         "Name" to "Name",
+        "Stop" to "Beenden",
         "Sound" to "Ton",
         "Home rows" to "Reihen auf der Startseite",
         "Artist" to "Künstler",
@@ -1021,10 +1022,10 @@ private fun german4() = mapOf(
         "Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV." to "Es passiert nichts? Handy und Fernseher müssen im selben WLAN sein, nicht im Gäste-WLAN. Am Fernseher muss 4RCHI0S offen bleiben.",
         "A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address." to "Eine Quelle wird abgelehnt? Kopier den ganzen Link noch einmal, ohne Leerzeichen. Für Zugänge brauchst du Server, Name und Passwort, für ein Portal die Adresse und die MAC-Adresse.",
         "Changed something by mistake? Every added source can be taken back with one tap." to "Etwas aus Versehen geändert? Jede hinzugefügte Quelle lässt sich mit einem Tippen zurücknehmen.",
-        "One moment, the TV is getting it ready …" to "Einen Moment, der Fernseher macht es bereit …",
 )
 
 private fun german5() = mapOf(
+        "One moment, the TV is getting it ready …" to "Einen Moment, der Fernseher macht es bereit …",
         "The TV does not answer. Is 4RCHI0S open there?" to "Der Fernseher antwortet nicht. Ist 4RCHI0S dort offen?",
         "Last done" to "Zuletzt gemacht",
         "Start page and add-ons taken over" to "Startseite und Add-ons übernommen",
@@ -1047,6 +1048,10 @@ private fun german5() = mapOf(
         "Nothing requested yet. Missing films can be requested on their page." to "Noch nichts angefragt. Fehlende Filme kannst du auf ihrer Seite anfragen.",
         "{0} is ready to watch" to "{0} ist da und kann angesehen werden",
         "One moment…" to "Einen Moment…",
+        "All" to "Alle",
+        "Keep watching in a small window?" to "Im kleinen Fenster weiterschauen?",
+        "Open Live TV again and it is back in full." to "Öffne wieder Live TV, dann ist es wieder groß.",
+        "Small window" to "Kleines Fenster",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",

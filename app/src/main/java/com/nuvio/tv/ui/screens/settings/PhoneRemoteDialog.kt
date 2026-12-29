@@ -90,13 +90,12 @@ internal fun SettingsPhoneCode(modifier: Modifier = Modifier) {
     val address = PhoneRemote.address ?: return
     val code = remember(address) { runCatching { QrCodeGenerator.generate("$address#s", 420, margin = 1) }.getOrNull() } ?: return
     Row(
-        modifier.background(NuvioTheme.colors.BackgroundCard, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(10.dp),
+        modifier.background(NuvioTheme.colors.Background).padding(start = 14.dp, top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(code.asImageBitmap(), contentDescription = address, modifier = Modifier.size(92.dp))
+        Image(code.asImageBitmap(), contentDescription = address, modifier = Modifier.size(52.dp))
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(tr("Set up with the phone"), style = MaterialTheme.typography.titleSmall, color = NuvioTheme.colors.TextPrimary)
-            Text(tr("Scan and type nothing here."), style = MaterialTheme.typography.bodySmall, color = NuvioTheme.colors.TextSecondary)
+            Text(tr("Set up with the phone"), style = MaterialTheme.typography.labelMedium, color = NuvioTheme.colors.TextSecondary)
         }
     }
 }

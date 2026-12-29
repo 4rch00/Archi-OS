@@ -160,6 +160,8 @@ object PhoneRemote {
             override fun run() {
                 val activity = front.get()
                 typing = activity != null && runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
+                // The phone is the keyboard now; the TV's own (Amazon's on a Fire TV) only covers the picture.
+                if (typing && activity != null) runCatching { keyboard(activity).hideSoftInputFromWindow(window(activity).windowToken, 0) }
                 if (activity != null && SystemClock.elapsedRealtime() - asked < 5_000) main.postDelayed(this, 250) else {
                     looking = false
                     connected = false

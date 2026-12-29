@@ -3,7 +3,6 @@ package com.nuvio.tv.updater
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 
 private const val TAG = "UpdateInstall"
@@ -14,7 +13,7 @@ private const val REQUEST_TTL_MS = 10 * 60_000L
 /**
  * Installing an update closes the app, and no screen stays up during a session install. On Android 9 and older the
  * new version can open itself again once it is in place, so an update the user started does not end on the home
- * screen. Android 10+ blocks activity starts from the background, so the request is only made below that.
+ * screen. Android 10+ only lets it through where the app may appear over others; elsewhere the start is ignored.
  */
 class UpdateRelaunchReceiver : BroadcastReceiver() {
 
@@ -33,7 +32,6 @@ class UpdateRelaunchReceiver : BroadcastReceiver() {
     companion object {
         /** Asks the next version to open itself once installed. Stored synchronously, before the session commits. */
         fun requestReopen(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return
             prefs(context).edit().putLong(KEY_REQUESTED_AT, System.currentTimeMillis()).commit()
         }
 

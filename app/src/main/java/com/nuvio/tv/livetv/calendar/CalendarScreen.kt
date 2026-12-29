@@ -473,7 +473,7 @@ fun CalendarScreen(
                     when (tab) {
                         CalTab.UPCOMING, CalTab.RECENT -> {
                             val switchShown = tab == CalTab.RECENT && !grid
-                            Pill("All", kind == CalKind.ALL, quiet = true) { kind = CalKind.ALL; heroKey = null }
+                            Pill(tr("All"), kind == CalKind.ALL, quiet = true) { kind = CalKind.ALL; heroKey = null }
                             Pill(tr("Shows"), kind == CalKind.SHOWS, quiet = true) { kind = CalKind.SHOWS; heroKey = null }
                             Pill(tr("Movies"), kind == CalKind.MOVIES, quiet = true) { kind = CalKind.MOVIES; heroKey = null }
                             if (kind == CalKind.SPORTS || all.any { it.kind == CalendarKind.GAME }) Pill(tr("Sports"), kind == CalKind.SPORTS, quiet = true) { kind = CalKind.SPORTS; heroKey = null }
@@ -484,7 +484,7 @@ fun CalendarScreen(
                             }
                         }
                         CalTab.AIRING -> {
-                            Pill("All", airFilter == AirFilter.ALL, quiet = true) { airFilter = AirFilter.ALL; heroKey = null }
+                            Pill(tr("All"), airFilter == AirFilter.ALL, quiet = true) { airFilter = AirFilter.ALL; heroKey = null }
                             Pill(stringResource(R.string.iptv_cal_prime_time), airFilter == AirFilter.PRIME, quiet = true) { airFilter = AirFilter.PRIME; heroKey = null }
                             Pill("Streaming", airFilter == AirFilter.STREAMING, quiet = true) { airFilter = AirFilter.STREAMING; heroKey = null }
                             Pill(tr("Following"), airFilter == AirFilter.FOLLOWING, quiet = true) { airFilter = AirFilter.FOLLOWING; heroKey = null }

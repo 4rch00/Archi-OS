@@ -63,7 +63,8 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
             isLoaded = true,
             usenetReady = usenet,
             cachedMeta = metaRepository::getCachedMeta,
-            serverStreams = serverStreams::canServe
+            serverStreams = serverStreams::canServe,
+            ahead = serverStreams::ahead
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaybackAvailability())
 }

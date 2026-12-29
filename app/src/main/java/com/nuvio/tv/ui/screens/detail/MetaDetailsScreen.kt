@@ -518,6 +518,11 @@ fun MetaDetailsScreen(
     val effectiveAutoplayEnabled by viewModel.effectiveAutoplayEnabled.collectAsStateWithLifecycle(
         initialValue = false
     )
+    val aheadType = uiState.meta?.apiType
+    val aheadVideo = uiState.nextToWatch?.nextVideoId ?: uiState.meta?.takeIf { it.videos.isEmpty() }?.id
+    LaunchedEffect(aheadType, aheadVideo, playbackAvailability.isLoaded) {
+        if (aheadType != null && aheadVideo != null && playbackAvailability.isLoaded) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { playbackAvailability.ahead(aheadType, aheadVideo) }
+    }
     val selectedComment = uiState.selectedComment
     var commentOverlayDirection by remember { mutableIntStateOf(0) }
     var restorePlayFocusAfterTrailerBackToken by rememberSaveable { mutableIntStateOf(0) }

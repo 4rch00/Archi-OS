@@ -15,7 +15,8 @@ import org.json.JSONObject
 internal object SharedAccounts {
     const val SEERR = "archi_seerr"
     const val TMDB = "archi_tmdb"
-    val KEYS = setOf(SEERR, TMDB)
+    const val PLUGINS = "archi_plugins"
+    val KEYS = setOf(SEERR, TMDB, PLUGINS)
 
     /** Changes whenever something is entered here, so it goes out soon. */
     val changes = MutableStateFlow(0)
@@ -25,11 +26,13 @@ internal object SharedAccounts {
     private fun seerr(context: Context) = ProtectedProfilePreferences(context.applicationContext, "seerr", "com.nuvio.tv.seerr.v1")
 
     fun export(context: Context, out: JSONObject) {
+        SharedPlugins.raw(context)?.let { out.put(PLUGINS, JSONObject().put("t", "str").put("v", it)) }
         runCatching { seerr(context).read(1) }.getOrNull()?.let { out.put(SEERR, JSONObject().put("t", "str").put("v", it)) }
         com.nuvio.tv.core.tmdb.TmdbKey.entered(context)?.let { out.put(TMDB, JSONObject().put("t", "str").put("v", it)) }
     }
 
     fun import(context: Context, data: JSONObject) {
+        data.optJSONObject(PLUGINS)?.optString("v")?.let { SharedPlugins.take(context, it) }
         data.optJSONObject(TMDB)?.optString("v")?.let { if (it != com.nuvio.tv.core.tmdb.TmdbKey.entered(context)) com.nuvio.tv.core.tmdb.TmdbKey.take(context, it) }
         val value = data.optJSONObject(SEERR)?.optString("v") ?: return
         val storage = seerr(context)
@@ -40,6 +43,7 @@ internal object SharedAccounts {
     /** Another account's sign-ins are never carried over. */
     fun clear(context: Context) {
         runCatching { seerr(context).clear() }
+        SharedPlugins.clear(context)
         com.nuvio.tv.core.tmdb.TmdbKey.take(context, null)
         arrived.value++
     }
@@ -50,7 +54,51 @@ internal object SharedAccounts {
         else if (local.has(key) && !remote.has(key)) out.put(key, local.get(key))
     }
 
-    fun any(data: JSONObject): Boolean = KEYS.any { !data.optJSONObject(it)?.optString("v").isNullOrBlank() }
+    fun any(data: JSONObject): Boolean = listOf(SEERR, TMDB).any { !data.optJSONObject(it)?.optString("v").isNullOrBlank() }
+}
+
+/**
+ * How the plugins of the main profile are switched, the same on every device. A plugin is named by its
+ * repository's address and its own id there, because every app numbers its repositories itself. Kept is what
+ * somebody chose, also for plugins this device has not fetched yet. The same as SharedPlugins on phone and PC.
+ */
+internal object SharedPlugins {
+    private const val ALL = "*"
+    private const val GROUPED = "#"
+
+    /** Changes whenever another device switched something. */
+    val arrived = MutableStateFlow(0)
+
+    private fun store(context: Context) = context.applicationContext.getSharedPreferences("shared_plugins", Context.MODE_PRIVATE)
+
+    fun nameOf(repository: String, id: String): String =
+        repository.trim().substringBefore('?').trimEnd('/').removeSuffix("/manifest.json").lowercase() + "|" + id
+
+    fun raw(context: Context): String? = store(context).getString("all", null)
+
+    fun take(context: Context, raw: String) {
+        if (raw == raw(context) || runCatching { JSONObject(raw) }.isFailure) return
+        store(context).edit().putString("all", raw).apply()
+        arrived.value++
+    }
+
+    fun clear(context: Context) = store(context).edit().clear().apply()
+
+    fun wants(context: Context, name: String): Boolean? =
+        raw(context)?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { it.has(name) }?.optBoolean(name)
+    fun on(context: Context) = wants(context, ALL)
+    fun grouped(context: Context) = wants(context, GROUPED)
+
+    fun choose(context: Context, chosen: Map<String, Boolean>) {
+        val now = runCatching { JSONObject(raw(context).orEmpty()) }.getOrDefault(JSONObject())
+        val all = now.keys().asSequence().associateWith { now.optBoolean(it) } + chosen
+        val out = JSONObject()
+        all.toSortedMap().forEach { (k, v) -> out.put(k, v) }
+        store(context).edit().putString("all", out.toString()).apply()
+        SharedAccounts.changes.value++
+    }
+    fun chooseAll(context: Context, on: Boolean) = choose(context, mapOf(ALL to on))
+    fun chooseGrouped(context: Context, on: Boolean) = choose(context, mapOf(GROUPED to on))
 }
 
 /**

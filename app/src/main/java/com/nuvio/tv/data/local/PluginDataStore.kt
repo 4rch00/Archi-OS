@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.nuvio.tv.livetv.sync.SharedPlugins
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -168,9 +170,53 @@ class PluginDataStore @Inject constructor(
 
     suspend fun saveScrapers(scrapers: List<ScraperInfo>) {
             if (sharedPluginWriteBlocked()) return
-        val json = moshi.adapter<List<ScraperInfo>>(scraperListType).toJson(scrapers)
+        val list = if (effectiveProfileId() == 1) withShared(scrapers) else scrapers
+        val json = moshi.adapter<List<ScraperInfo>>(scraperListType).toJson(list)
         store().edit { prefs ->
             prefs[scrapersKey] = json
+        }
+    }
+
+    /** Switched here: every device hears of it. New here: switched as it already is on the others. */
+    private suspend fun withShared(scrapers: List<ScraperInfo>): List<ScraperInfo> {
+        val before = this.scrapers.first().associate { it.id to it.enabled }
+        val repos = repositories.first()
+        val switched = scrapers.filter { it.manifestEnabled && before[it.id]?.equals(it.enabled) == false }.mapNotNull { one -> sharedName(one, repos)?.let { it to one.enabled } }.toMap()
+        if (switched.isNotEmpty()) SharedPlugins.choose(context, switched)
+        return scrapers.map { one ->
+            if (one.id in before || !one.manifestEnabled) one
+            else sharedName(one, repos)?.let { SharedPlugins.wants(context, it) }?.let { one.copy(enabled = it) } ?: one
+        }
+    }
+
+    private fun sharedName(scraper: ScraperInfo, all: List<PluginRepository>): String? =
+        all.firstOrNull { it.id == scraper.repositoryId }?.let { SharedPlugins.nameOf(it.url, scraper.id.removePrefix("${it.id}:")) }
+
+    /** What was switched in the main profile on another device; a plugin fetched just now gets it as well. */
+    private suspend fun takeShared() {
+        val main = factory.get(1, FEATURE)
+        val prefs = main.data.first()
+        val repos = moshi.adapter<List<PluginRepository>>(repoListType).fromJson(prefs[repositoriesKey] ?: "[]").orEmpty()
+        val all = moshi.adapter<List<ScraperInfo>>(scraperListType).fromJson(prefs[scrapersKey] ?: "[]").orEmpty()
+        if (SharedPlugins.raw(context) == null) {
+            val before = all.filter { it.manifestEnabled && !it.enabled }.mapNotNull { sharedName(it, repos) }.associateWith { false }
+            if (before.isNotEmpty()) SharedPlugins.choose(context, before)
+            return
+        }
+        val next = all.map { one -> one.copy(enabled = one.manifestEnabled && (sharedName(one, repos)?.let { SharedPlugins.wants(context, it) } ?: one.enabled)) }
+        val on = SharedPlugins.on(context)
+        val grouped = SharedPlugins.grouped(context)
+        if (next == all && (on == null || on == prefs[pluginsEnabledKey]) && (grouped == null || grouped == prefs[groupStreamsByRepositoryKey])) return
+        main.edit { p ->
+            p[scrapersKey] = moshi.adapter<List<ScraperInfo>>(scraperListType).toJson(next)
+            on?.let { p[pluginsEnabledKey] = it }
+            grouped?.let { p[groupStreamsByRepositoryKey] = it }
+        }
+    }
+
+    init {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            SharedPlugins.arrived.collect { runCatching { takeShared() } }
         }
     }
 
@@ -198,6 +244,7 @@ class PluginDataStore @Inject constructor(
         store().edit { prefs ->
             prefs[pluginsEnabledKey] = enabled
         }
+        if (effectiveProfileId() == 1) SharedPlugins.chooseAll(context, enabled)
     }
 
     val groupStreamsByRepository: Flow<Boolean> = profileState { pid ->
@@ -211,6 +258,7 @@ class PluginDataStore @Inject constructor(
         store().edit { prefs ->
             prefs[groupStreamsByRepositoryKey] = enabled
         }
+        if (effectiveProfileId() == 1) SharedPlugins.chooseGrouped(context, enabled)
     }
 
     // Scraper code storage

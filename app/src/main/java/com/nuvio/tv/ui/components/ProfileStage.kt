@@ -69,10 +69,10 @@ internal fun ProfilePortrait(
     val shape = remember(width) { RoundedCornerShape(width * 0.14f) }
     val amount = light()
     Box(modifier.width(width).height(width * PORTRAIT_RATIO + PeekRoom)) {
-        if (peeking) AlucardPeek(Modifier.align(Alignment.TopEnd).offset(x = -(width * 0.12f)).graphicsLayer {
+        if (peeking) AlucardPeek(Modifier.align(Alignment.TopCenter).graphicsLayer {
             alpha = light()
             translationY = (1f - light()) * size.height
-        }, height = 32.dp)
+        }, height = 36.dp)
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -121,6 +121,11 @@ internal fun ProfilePortrait(
                 }
             }
         }
+        // He holds the picture from above: his fingers lie over its edge.
+        if (peeking) androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.nuvio.tv.R.drawable.alucard_hands), contentDescription = null,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = PeekRoom - 6.dp).graphicsLayer { alpha = light() },
+        )
     }
 }
 

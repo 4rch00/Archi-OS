@@ -39,7 +39,7 @@ class ServerStreams @Inject constructor(
     ): List<ServerStreamSource> {
         ServerItemRef.parse(videoId)?.let { ref ->
             val connection = repository.connection(ref.connectionId) ?: return emptyList()
-            return listOf(source(connection, preferred = true) { candidates(ref) })
+            return listOf(source(connection, preferred = true) { candidates(ref, forceRefresh) })
         }
         val connections = repository.enabledConnections().ifEmpty { return emptyList() }
         val request = matcher.request(type, videoId, season, episode) ?: return emptyList()
@@ -48,11 +48,11 @@ class ServerStreams @Inject constructor(
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {
                     try {
-                        matcher.match(connection, request, forceRefresh).flatMap { candidates(it) }
+                        matcher.match(connection, request, forceRefresh).flatMap { candidates(it, forceRefresh) }
                     } catch (error: ServerException) {
                         // A film that was replaced on the server has a new number there.
                         if (forceRefresh || error.failure != ServerFailure.NOT_FOUND) throw error
-                        matcher.match(connection, request, forceRefresh = true).flatMap { candidates(it) }
+                        matcher.match(connection, request, forceRefresh = true).flatMap { candidates(it, fresh = true) }
                     }
                 }
             }
@@ -69,10 +69,10 @@ class ServerStreams @Inject constructor(
         loader: suspend () -> List<Stream>
     ): ServerStreamSource = ServerStreamSource(repository.sourceLabel(connection), preferred, loader)
 
-    suspend fun candidates(ref: ServerItemRef): List<Stream> {
+    suspend fun candidates(ref: ServerItemRef, fresh: Boolean = false): List<Stream> {
         val connection = repository.connection(ref.connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
         val label = repository.sourceLabel(connection)
-        return repository.call(ref.connectionId) { provider, session -> provider.candidates(session, ref.itemId) }
+        return ask(ref, fresh)
             .map { candidate ->
                 Stream(
                     name = candidate.title,
@@ -96,5 +96,33 @@ class ServerStreams @Inject constructor(
                     serverTarget = candidate.target
                 )
             }
+    }
+
+    /** What the servers have of a title, kept for a few minutes: asked when its page opens, ready when Play is pressed. */
+    private class Kept(val at: Long, val revision: Int, val list: List<ServerCandidate>)
+    private val kept = LinkedHashMap<String, Kept>()
+
+    private suspend fun ask(ref: ServerItemRef, fresh: Boolean): List<ServerCandidate> {
+        val key = "${ref.connectionId}|${ref.itemId}"
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!fresh) synchronized(kept) { kept[key]?.takeIf { it.revision == revision && now - it.at in 0..180_000L } }?.let { return it.list }
+        val list = repository.call(ref.connectionId) { provider, session -> provider.candidates(session, ref.itemId) }
+        synchronized(kept) {
+            kept[key] = Kept(now, revision, list)
+            while (kept.size > 24) kept.remove(kept.keys.first())
+        }
+        return list
+    }
+
+    /** Looks a title up before anybody asks to play it. */
+    suspend fun ahead(type: String, videoId: String) {
+        if (isNativeRequest(videoId)) return
+        for (source in sources(type, videoId, season = null, episode = null)) try {
+            source.load()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Playing asks again and says what is wrong.
+        }
     }
 }

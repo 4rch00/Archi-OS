@@ -127,7 +127,7 @@ fun AboutSettingsContent(
                             )
 
                             Text(
-                                text = "I love my Bubu ❤️",
+                                text = "I love my Knuffelchen ❤️",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = NuvioTheme.colors.TextPrimary,
                                 textAlign = TextAlign.Center

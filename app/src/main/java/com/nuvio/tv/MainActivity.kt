@@ -2545,6 +2545,7 @@ private fun LegacySidebarScaffold(
                         discoverIsRoot = Screen.Discover.route in rootRoutes
                     )
                     GlobalStatsOverlay()
+                    com.nuvio.tv.livetv.ui.LiveWindowHost(navController)
                     com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
                     com.nuvio.tv.ui.screens.settings.PhoneHub()
                     com.nuvio.tv.ui.seerr.SeerrWatch()
@@ -3085,6 +3086,7 @@ private fun ModernSidebarScaffold(
                         hideBuiltInHeaders = hideBuiltInHeaders
                     )
                     GlobalStatsOverlay()
+                    com.nuvio.tv.livetv.ui.LiveWindowHost(navController)
                     com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
                     com.nuvio.tv.ui.screens.settings.PhoneHub()
                     com.nuvio.tv.ui.seerr.SeerrWatch()
