@@ -635,7 +635,7 @@
     <string name="audio_mpv_hwdec_disabled">Aus (no)</string>
     <string name="audio_mpv_hwdec_disabled_desc">Keine Hardware-Decoder, nur Software.</string>
     <string name="audio_decoder_device_only_desc">Nur integrierte Hardware-Decoder verwenden. Am kompatibelsten, unterstützt jedoch möglicherweise nicht alle Formate.</string>
-    <string name="audio_decoder_prefer_device_desc">Nutzt Hardware-Decoder und sonst FFmpeg. Für die meisten Geräte am besten.</string>
+    <string name="audio_decoder_prefer_device_desc">Das Bild macht das Gerät, den Ton wandelt die App um. Für die meisten Geräte am besten.</string>
     <string name="audio_decoder_prefer_app_desc">Nutzt FFmpeg, wenn möglich. Kann mehr Formate, braucht aber mehr Leistung.</string>
     <string name="audio_decoder_controls">Steuert, ob Hardware- oder Software-Decoder (FFmpeg) für Audio und Video verwendet werden.</string>
 
@@ -1596,7 +1596,7 @@
     <string name="profile_edit_title_id">Profil bearbeiten %1$d</string>
 
     <!-- PlaybackAudioSettings -->
-    <string name="audio_passthrough_info">Audio-Passthrough (TrueHD, DTS, AC-3 usw.) erfolgt automatisch. Bei Anschluss an einen kompatiblen AV-Receiver oder eine Soundbar über HDMI wird verlustfreies Audio ohne Dekodierung und unverändert übertragen.</string>
+    <string name="audio_passthrough_info">Die App wandelt Dolby und DTS selbst um, damit auf jedem Gerät Ton kommt. Mit einem Verstärker oder einer Soundbar, die das können, unten unverändert weitergeben.</string>
 
     <!-- SidebarNavigation / MainActivity -->
     <string name="nav_home">Startseite</string>

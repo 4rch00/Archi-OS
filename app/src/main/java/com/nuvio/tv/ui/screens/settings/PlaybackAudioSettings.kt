@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,6 +135,15 @@ internal fun PlaybackAudioSection(
         checked = settings.effectiveTunnelingEnabled,
         onToggle = { onUpdate { setTunnelingEnabled(!settings.effectiveTunnelingEnabled) } },
         enabled = enabled && settings.isTunnelingCompatible
+    )
+    val context = LocalContext.current
+    val passthrough = com.nuvio.tv.core.player.SoundPassthrough.isOn(context)
+    SettingsToggleRow(
+        title = tr("Hand Dolby and DTS on unchanged"),
+        subtitle = tr("Only for an amplifier or soundbar that can play Atmos or DTS. If a film has no sound, switch this off."),
+        checked = passthrough,
+        onToggle = { com.nuvio.tv.core.player.SoundPassthrough.set(context, !passthrough) },
+        enabled = enabled && settings.decoderPriority == 1
     )
     SettingsToggleRow(
         title = stringResource(R.string.audio_force_optical_passthrough),

@@ -1170,11 +1170,15 @@ internal fun PlayerRuntimeController.initializePlayer(
             val isForcePassthroughActive = !isBluetoothAudioOutput &&
                 playerSettings.forceOpticalPassthrough &&
                 playerSettings.decoderPriority != 0
+            // The app converts Dolby and DTS itself unless this device was told to hand them on; "device only" stays as chosen.
+            val convertsSound = !isBluetoothAudioOutput && !isForcePassthroughActive && playerSettings.decoderPriority != 0 &&
+                !playerSettings.effectiveTunnelingEnabled && !com.nuvio.tv.core.player.SoundPassthrough.isOn(context)
             // Prefer FFmpeg/extension audio decoder on BT so multi-channel TrueHD/DTS always
             // decode to stereo PCM even when the platform MediaCodec path is flaky.
             val effectiveDecoderPriority = if (
                 hasTriedAudioPcmFallback ||
                 isForcePassthroughActive ||
+                convertsSound ||
                 isBluetoothAudioOutput
             ) {
                 DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
@@ -1236,8 +1240,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                 forceOpticalPassthrough = isForcePassthroughActive,
                 bluetoothForcePcm = isBluetoothAudioOutput,
                 playbackSpeedProvider = { _uiState.value.playbackSpeed },
-                initialForcePcm = hasTriedAudioPcmFallback || isBluetoothAudioOutput,
-                preferSoftwareAudioOnly = isBluetoothAudioOutput,
+                initialForcePcm = hasTriedAudioPcmFallback || isBluetoothAudioOutput || convertsSound,
+                // Only the sound: the picture keeps the decoders of the device.
+                preferSoftwareAudioOnly = isBluetoothAudioOutput || convertsSound && playerSettings.decoderPriority == 1 && !hasTriedAudioPcmFallback,
                 mapDv7ToHevc = mapDv7ToHevcEnabled,
                 onPlaybackSpeedAwareAudioSinkCreated = { playbackSpeedAwareAudioSink = it },
                 onFfmpegAudioRendererChanged = { renderer ->
