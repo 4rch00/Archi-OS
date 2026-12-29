@@ -192,6 +192,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         onChange = {
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.surprises != view.settings.surprises) memory.put("surprises", if (it.settings.surprises) "on" else "off")
+            if (it.settings.buzzer != view.settings.buzzer) memory.put("buzzer", if (it.settings.buzzer) "on" else "off")
             if (it.settings.forms != view.settings.forms) memory.put("forms", if (it.settings.forms) "on" else "off")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
@@ -208,7 +209,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         // The host talks the way he did last time.
         game.handheld = handheld
         // Whoever is alone plays against Alucard.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", forms = memory.get("forms") != "off", bot = null))
+        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", forms = memory.get("forms") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -386,7 +387,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
             QuizPhase.READY -> play(QuizSound.READY)
             QuizPhase.REVEAL -> play(QuizSound.RIGHT)
             QuizPhase.END -> play(QuizSound.FANFARE)
-            QuizPhase.EXPLAIN -> room.said = null
+            QuizPhase.EXPLAIN, QuizPhase.BUZZ -> room.said = null
             QuizPhase.STEAL, QuizPhase.SPRINT, QuizPhase.SIDE, QuizPhase.BOMB, QuizPhase.FINALE -> Unit
             QuizPhase.QUESTION -> while (true) {
                 val left = room.view.left(System.currentTimeMillis())
@@ -400,6 +401,10 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     val count = view.players.size
     val answered = view.players.count { it.choice != null }
     LaunchedEffect(count) { if (count > 0 && view.phase == QuizPhase.LOBBY) play(QuizSound.JOIN) }
+    LaunchedEffect(view.buzz?.step, view.buzz?.turn) {
+        val buzz = view.buzz ?: return@LaunchedEffect
+        play(if (buzz.stage == BuzzStage.ANSWER) QuizSound.PASS else if (buzz.turn == 0) QuizSound.READY else if (buzz.gained > 0) QuizSound.RIGHT else return@LaunchedEffect)
+    }
     LaunchedEffect(view.hot?.stage, view.hot?.holder) {
         val hot = view.hot ?: return@LaunchedEffect
         play(when (hot.stage) { HotStage.INTRO -> QuizSound.READY; HotStage.RUN -> QuizSound.PASS; HotStage.BOOM -> QuizSound.BOOM })
@@ -467,6 +472,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         },
         onAnswer = { choice -> room.self?.let { game.answer(it, view.round, choice) } },
         onGuess = { number -> room.self?.let { game.guess(it, view.round, number) } },
+        onBuzz = { choice -> room.self?.let { me -> game.view.buzz?.let { if (it.stage == BuzzStage.OPEN) game.buzz(me, it.step) else game.buzzed(me, it.turn, choice) } } },
         onOkay = { room.self?.let(game::okay) },
         onHot = { choice -> room.self?.let { game.hot(it, game.view.hot?.turn ?: -1, choice) } },
         onCastle = { deeper -> room.self?.let { game.castle(it, game.view.castle?.room ?: -1, deeper) } },
@@ -504,6 +510,7 @@ internal fun QuizStage(
     onJoin: (String) -> Unit = {},
     onAnswer: (Int) -> Unit = {},
     onGuess: (Long) -> Unit = {},
+    onBuzz: (Int) -> Unit = {},
     onOkay: () -> Unit = {},
     onHot: (Int) -> Unit = {},
     onCastle: (Boolean) -> Unit = {},
@@ -527,6 +534,7 @@ internal fun QuizStage(
             QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onPause, onNext, onLobby, self, onAnswer, onGuess, onSolve, said)
             QuizPhase.SPRINT -> view.sprint?.let { Race(view, it, said, self, onSprint) }
             QuizPhase.STEAL -> view.theft?.let { Robbery(view, it, self, onSteal) }
+            QuizPhase.BUZZ -> view.buzz?.let { BuzzerStage(view, it, self, onBuzz) }
             QuizPhase.BOMB -> view.hot?.let { HotPotato(view, it, said, self, onHot) }
             QuizPhase.FINALE, QuizPhase.SIDE -> {
                 view.castle?.let { CastleWalk(view, it, castleRules, said, self, onCastle, onNext) }
@@ -654,7 +662,7 @@ private fun QuizHostTalk(room: QuizRoom) {
         val names = view.ranking.map { it.name }
         when (view.phase) {
             QuizPhase.LOBBY -> Unit
-            QuizPhase.EXPLAIN -> room.said = null
+            QuizPhase.EXPLAIN, QuizPhase.BUZZ -> room.said = null
             QuizPhase.READY -> say(
                 if (view.round == 0) room.master.line(QuizMoment.START, tone) else if (view.double) room.master.line(QuizMoment.LAST_QUESTION, tone) else null,
             )
@@ -1009,6 +1017,7 @@ private fun LobbySettings(
             Switch("🧩 Zuordnen und Sortieren", "Paare finden, sortieren, heraussuchen, aussortieren. Ohne Zeitdruck.", s.forms) { onSettings(s.copy(forms = !s.forms)) }
             Switch("🎲 Sonderrunden", "Punkteklau, Duell, Kopfgeld, Topf, Falle, Bombe, Wahr-oder-falsch-Rennen, Letzter steht, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
             Switch("🔢 Viele Schätzfragen", "Jede fünfte Frage ist eine Zahl. Wer am nächsten dran ist, bekommt am meisten.", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
+            Switch("🔴 Buzzer-Runden", "Immer wieder drei Fragen, bei denen der Schnellste am Handy buzzert und allein antwortet. Falsch kostet ${QuizGame.BUZZ_LOST} Punkte und sperrt bis zur nächsten Frage.", s.buzzer) { onSettings(s.copy(buzzer = !s.buzzer)) }
             Switch("💣 Bombenrunde", "Eine eigene Runde zur Halbzeit: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
             ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: ${FinaleKind.finales.joinToString(", ") { it.title }}", 18, color = Soft)
         }

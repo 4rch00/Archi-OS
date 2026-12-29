@@ -103,6 +103,26 @@ internal object HotTasks {
     }
 }
 
+internal enum class BuzzStage { OPEN, ANSWER, SHOW }
+
+/** The real buzzer: whoever presses first answers alone. Wrong costs points, and the others may press again. */
+internal data class Buzz(
+    val question: QuizQuestion,
+    val answers: List<String>,
+    /** Which question of the round, from 1 on. */
+    val step: Int = 1,
+    val stage: BuzzStage = BuzzStage.OPEN,
+    val holder: String? = null,
+    /** Wrong already: they are back with the next question. */
+    val locked: Set<String> = emptySet(),
+    val picked: Int = -1,
+    val gained: Int = 0,
+    /** Counts every change, so a tap that comes too late does nothing. */
+    val turn: Int = 0,
+) {
+    val right: Int get() = answers.indexOf(question.right)
+}
+
 internal enum class CastleStage { INTRO, SHOW, CHOOSE, DONE }
 
 internal enum class CastleFind(val icon: String) { TREASURE("💰"), MOON("🌙"), MIRROR("🪞"), ALUCARD("🧛"), CHAMBER("👑") }

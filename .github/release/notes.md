@@ -11,9 +11,11 @@
 - Plugins switched on another device are switched on the PC and the phone too, even when that news arrives right at the start.
 
 **Quiz**
+- New buzzer rounds: a big buzzer on every phone. The first one answers alone; a wrong answer costs points and locks you out until the next question.
 - Every new kind of game is explained first and starts when everybody has tapped "Got it".
 - The bomb has a round of its own halfway through: three bombs, and you choose who gets it or leave it to chance.
 - Harder tasks for the bomb, and closer calls in higher or lower.
+- The finale is about questions now: you see the topic, stake your points and answer. The castle nobody understood is no longer drawn.
 - The host repeats himself far less.
 
 **TV**

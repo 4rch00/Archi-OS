@@ -83,6 +83,48 @@ internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, 
     }
 }
 
+/* ---------------------------------------------------------------- the buzzer */
+
+@Composable
+internal fun BuzzerStage(view: QuizView, buzz: Buzz, self: QuizPlayer?, onBuzz: (Int) -> Unit) {
+    val tall = LocalTallStage.current
+    val holder = view.players.firstOrNull { it.id == buzz.holder }
+    val own = self != null && !self.out
+    Column(
+        Modifier.fillMaxSize().padding(if (tall) 28.dp else 56.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (tall) 18.dp else 26.dp, Alignment.CenterVertically),
+    ) {
+        ShowText("🔴 Buzzer-Frage ${buzz.step} von ${QuizGame.BUZZ_QUESTIONS}", if (tall) 24 else 32, color = Gold, weight = FontWeight.Bold)
+        ShowText(buzz.question.text, if (tall) 32 else 52, Modifier.popIn("q${buzz.step}"), weight = FontWeight.Black, align = TextAlign.Center)
+        when (buzz.stage) {
+            BuzzStage.OPEN -> {
+                ShowText(if (buzz.locked.isEmpty()) "Wer weiß es? Jetzt buzzern!" else "${holder?.name.orEmpty()} lag falsch: ${buzz.gained}. Wer weiß es besser?", if (tall) 26 else 38, color = Light, weight = FontWeight.Bold, align = TextAlign.Center)
+                if (own && self!!.id !in buzz.locked) Pill("🔴 BUZZER", strong = true, large = true, start = true) { onBuzz(-1) }
+                TimeLeft(view, if (buzz.locked.isEmpty()) QuizGame.BUZZ_OPEN_MS else QuizGame.BUZZ_AGAIN_MS, Modifier.fillMaxWidth(0.7f))
+            }
+            BuzzStage.ANSWER -> if (holder != null) {
+                Avatar(holder, if (tall) 110 else 150, Red)
+                ShowText("${holder.name} war zuerst!", if (tall) 36 else 56, Modifier.popIn("b${buzz.turn}"), color = Gold, weight = FontWeight.Black)
+                if (own && self!!.id == holder.id) OwnButtons(buzz.answers, onBuzz)
+                TimeLeft(view, QuizGame.BUZZ_ANSWER_MS, Modifier.fillMaxWidth(0.7f))
+            }
+            BuzzStage.SHOW -> {
+                ShowText("Richtig ist: ${buzz.question.right}", if (tall) 32 else 48, Modifier.popIn("s${buzz.turn}"), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+                ShowText(if (holder != null && buzz.gained > 0) "${holder.name} bekommt +${buzz.gained}" else "Das wusste keiner.", if (tall) 24 else 34, color = Light, weight = FontWeight.Bold)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            view.players.filter { !it.out }.take(if (tall) 6 else 12).forEach { p ->
+                Column(Modifier.alpha(if (p.id in buzz.locked) 0.4f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(p, if (tall) 50 else 66, if (p.id == buzz.holder && buzz.stage == BuzzStage.ANSWER) Red else Soft)
+                    ShowText((if (p.id in buzz.locked) "🔒 " else "") + p.name, 17, weight = FontWeight.Bold, lines = 1)
+                    ShowText("${p.score}", 16, color = Soft)
+                }
+            }
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- the bomb */
 
 /** Everybody stands in a ring, and the bomb flies from one to the next. */

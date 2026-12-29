@@ -27,6 +27,8 @@ internal class QuizServer(
             post && what == "steal" -> done(game.steal(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "sprint" -> done(game.sprint(id, fields["turn"]?.toIntOrNull() ?: -1, fields["value"] == "1"))
             post && what == "show" -> done(game.show(id, fields["step"]?.toIntOrNull() ?: -1, fields["value"]?.toIntOrNull() ?: -9))
+            post && what == "buzz" -> done(game.buzz(id, fields["step"]?.toIntOrNull() ?: -1))
+            post && what == "buzzed" -> done(game.buzzed(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "okay" -> done(game.okay(id))
             post && what == "hot" -> done(game.hot(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "castle" -> done(game.castle(id, fields["room"]?.toIntOrNull() ?: -1, fields["go"] == "1"))
@@ -67,6 +69,7 @@ internal class QuizServer(
             "bot" -> game.change(s.copy(bot = value == "1"))
             "surprises" -> game.change(s.copy(surprises = value == "1"))
             "forms" -> game.change(s.copy(forms = value == "1"))
+            "buzzer" -> game.change(s.copy(buzzer = value == "1"))
             "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
@@ -119,13 +122,28 @@ internal class QuizServer(
             put("missing", JsonArray(v.missing.map { JsonPrimitive(it.name) }))
             put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
             put("relaxed", v.relaxed)
-            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.STEAL) QuizGame.STEAL_MS else if (v.phase == QuizPhase.SPRINT) QuizGame.SPRINT_MS else if (v.showdown != null) (if (v.showdown.stage == ShowStage.PLAY && v.showdown.kind == FinaleKind.BET) ShowdownRules.ANSWER_MS else ShowdownRules.HIDE_MS) else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
+            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.BUZZ) (if (v.buzz?.stage == BuzzStage.ANSWER) QuizGame.BUZZ_ANSWER_MS else QuizGame.BUZZ_OPEN_MS) else if (v.phase == QuizPhase.STEAL) QuizGame.STEAL_MS else if (v.phase == QuizPhase.SPRINT) QuizGame.SPRINT_MS else if (v.showdown != null) (if (v.showdown.stage == ShowStage.PLAY && v.showdown.kind == FinaleKind.BET) ShowdownRules.ANSWER_MS else ShowdownRules.HIDE_MS) else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("choices", JsonArray((if (betting) v.duelNames else v.choices).map(::JsonPrimitive)))
             }
             put("estimate", v.estimate != null)
             put("minutesLeft", if (v.settings.minutes > 0) (v.playLeft(now()) + 59_999) / 60_000 else -1L)
+            v.buzz?.let { b ->
+                val mine = b.holder == id
+                put("stage", b.stage.name)
+                put("turn", b.turn)
+                put("step", b.step)
+                put("steps", QuizGame.BUZZ_QUESTIONS)
+                put("mine", mine)
+                put("locked", id in b.locked)
+                put("holder", v.players.firstOrNull { it.id == b.holder }?.let { it.avatar + " " + it.name }.orEmpty())
+                put("hit", b.gained)
+                if (!v.paused) put("question", b.question.text)
+                // Only whoever was first sees what there is to choose from.
+                if (mine && b.stage == BuzzStage.ANSWER && !v.paused) put("buttons", JsonArray(b.answers.map(::JsonPrimitive)))
+                if (b.stage == BuzzStage.SHOW) put("solution", b.question.right)
+            }
             v.explain?.let { e ->
                 put("title", e.title)
                 put("rules", JsonArray(e.lines.map(::JsonPrimitive)))
@@ -243,6 +261,7 @@ internal class QuizServer(
                     put("minutes", v.settings.minutes)
                     put("estimates", v.settings.estimates)
                     put("bombs", v.settings.bomb)
+                    put("buzzer", v.settings.buzzer)
                     put("forms", v.settings.forms)
                     put("surprises", v.settings.surprises)
                     put("bot", v.players.any { it.bot })
