@@ -26,7 +26,7 @@
 - Continue watching looks the same on every device, and the time left stands beside the progress bar.
 
 **TV**
-- The menu is part of the page now, no black box on top of it.
+- The menu is part of the page now, no black box on top of it, and it no longer changes its size when you choose something.
 - An update shows how far it is, while downloading and while installing.
 
 **PC**
