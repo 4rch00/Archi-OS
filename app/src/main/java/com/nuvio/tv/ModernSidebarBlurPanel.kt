@@ -96,14 +96,7 @@ internal fun ModernSidebarBlurPanel(
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .graphicsLayer {
-                val p = sidebarExpandProgress
-                alpha = p
-                val s = 0.97f + (0.03f * p)
-                scaleX = s
-                scaleY = s
-                transformOrigin = TransformOrigin(0f, 0f)
-            }
+            .graphicsLayer { alpha = sidebarExpandProgress }
             .padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs)
     ) {
         if (showProfileSelector && activeProfileName.isNotEmpty()) {
