@@ -1,5 +1,11 @@
 package com.nuvio.app.features.updater
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -42,7 +48,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
@@ -50,14 +55,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.accentBrush
-import com.nuvio.app.core.ui.appTheme
 import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
@@ -165,7 +168,6 @@ private fun AppUpdateBanner(
     onShowReleaseNotes: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val tokens = MaterialTheme.nuvio
     val targetProgress = when {
         state.isDownloading -> state.downloadProgress ?: 0f
         state.isDebugTest && !state.isUpdateAvailable -> 1f
@@ -177,10 +179,7 @@ private fun AppUpdateBanner(
         label = "updateBannerProgress",
     )
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val isWhiteTheme = MaterialTheme.appTheme == AppTheme.WHITE
     val progressBrush = MaterialTheme.themePalette.accentBrush()
-    val progressAlpha = if (isWhiteTheme) 0.18f else 1f
-    val dividerColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
     val debugTestComplete = state.isDebugTest && !state.isDownloading && !state.isUpdateAvailable
     val subtitle = when {
         state.errorMessage != null -> state.errorMessage
@@ -198,39 +197,43 @@ private fun AppUpdateBanner(
         update.assetSizeBytes?.let(::formatFileSize),
     ).joinToString(separator = " • ")
 
+    // A card of its own, with the progress as a line along its lower edge.
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .drawBehind {
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    Box(
+        modifier = Modifier
+            .widthIn(max = 760.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .drawWithContent {
                 drawRect(containerColor)
-                if (progress > 0f) {
-                    drawRect(
-                        brush = progressBrush,
-                        alpha = progressAlpha,
-                        size = Size(width = size.width * progress, height = size.height),
-                    )
+                drawContent()
+                if (state.isDownloading || progress > 0f) {
+                    val line = 4.dp.toPx()
+                    drawRect(trackColor, Offset(0f, size.height - line), Size(size.width, line))
+                    drawRect(progressBrush, Offset(0f, size.height - line), Size(size.width * progress, line))
                 }
-                drawRect(
-                    color = dividerColor,
-                    topLeft = Offset(0f, size.height - 1.dp.toPx()),
-                    size = Size(width = size.width, height = 1.dp.toPx()),
-                )
-            }
-            .windowInsetsPadding(WindowInsets.statusBars),
+            },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 68.dp)
-                .padding(horizontal = tokens.spacing.screenHorizontal, vertical = 8.dp),
+                .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
                 imageVector = if (debugTestComplete) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.background(trackColor, CircleShape).padding(10.dp).size(24.dp),
             )
 
             Column(
@@ -250,8 +253,6 @@ private fun AppUpdateBanner(
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
                         state.errorMessage != null -> MaterialTheme.colorScheme.error
-                        state.isDownloading && isWhiteTheme -> MaterialTheme.colorScheme.onSurface
-                        state.isDownloading -> MaterialTheme.colorScheme.onPrimary
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 2,
@@ -302,6 +303,7 @@ private fun AppUpdateBanner(
                 }
             }
         }
+    }
     }
 }
 
