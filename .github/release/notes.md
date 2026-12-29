@@ -1,3 +1,17 @@
+## 0.4.10 Beta
+
+**Live TV**
+- Favorites far down in very long add-on lists are found now: the apps stopped reading a list at 30,000 channels, now at 80,000.
+- On the phone, the channel list you already had is there at once and is renewed in the background, even after a load that broke off.
+- The small player on the phone tries a channel twice more, also in its other form, before it gives up.
+
+**Phone**
+- One bar at the bottom for every profile, with the same buttons: solid with round shoulders, words under the icons and a filled pill behind the chosen one.
+- What scrolls by at the top stays behind the clock instead of in between.
+
+**Everywhere**
+- Alucard's hands on the profile picture are much smaller.
+
 ## 0.4.9 Beta
 
 **One account, the same everywhere**
