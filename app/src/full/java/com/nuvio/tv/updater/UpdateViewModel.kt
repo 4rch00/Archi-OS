@@ -86,6 +86,12 @@ class UpdateViewModel @Inject constructor(
             if (enabled && !BuildConfig.IS_DEBUG_BUILD) {
                 checkForUpdates(force = false, showNoUpdateFeedback = false)
             }
+            // A TV is rarely started anew, so once at the start is not enough.
+            while (!BuildConfig.IS_DEBUG_BUILD) {
+                kotlinx.coroutines.delay(60 * 60_000L)
+                val now = _uiState.value
+                if (now.update == null && !now.isChecking && !now.isDownloading) checkForUpdates(force = false, showNoUpdateFeedback = false)
+            }
         }
     }
 

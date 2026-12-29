@@ -35,7 +35,7 @@ import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 @Composable
-internal fun ClockStyle.localizedName(): String = label?.let { stringResource(it) } ?: "Alucard"
+internal fun ClockStyle.localizedName(): String = label?.let { stringResource(it) } ?: com.nuvio.tv.core.i18n.tr(word)
 
 /** All clocks side by side, showing the real time. */
 @Composable
@@ -45,16 +45,18 @@ internal fun ClockPickerDialog(chosen: ClockStyle, onChosen: (ClockStyle) -> Uni
     NuvioDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.clock_title),
-        width = 560.dp,
+        width = 860.dp,
         suppressFirstKeyUp = false,
         usePlatformDefaultWidth = false,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ClockStyle.entries.chunked(3).forEach { row ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ClockStyle.entries.chunked(5).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { style ->
                         ClockCard(style, style == chosen, Modifier.weight(1f).then(if (style == chosen) Modifier.focusRequester(focus) else Modifier)) { onChosen(style) }
                     }
+                    // The last row is as wide as the others.
+                    repeat(5 - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
@@ -75,8 +77,8 @@ private fun ClockCard(style: ClockStyle, chosen: Boolean, modifier: Modifier, on
         shape = CardDefaults.shape(shape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f),
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.height(66.dp), contentAlignment = Alignment.Center) { ClockFace(style) }
+        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.height(60.dp), contentAlignment = Alignment.Center) { ClockFace(style) }
             Text(
                 style.localizedName(), style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 color = if (chosen) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,

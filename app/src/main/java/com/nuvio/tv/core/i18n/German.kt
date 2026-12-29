@@ -13,6 +13,19 @@ fun tr(text: String, vararg parts: Any?): String {
 private val German: Map<String, String> by lazy { HashMap<String, String>(2126).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
+        "Digital" to "Digital",
+        "Neon" to "Neon",
+        "Blood moon" to "Blutmond",
+        "Vampire teeth" to "Vampirzähne",
+        "Magic circle" to "Magischer Kreis",
+        "Hourglass" to "Sanduhr",
+        "Cockpit" to "Cockpit",
+        "Planet" to "Planet",
+        "Movie" to "Film",
+        "Comic" to "Comic",
+        "Anime" to "Anime",
+        "At the top" to "Oben",
+        "At the bottom" to "Unten",
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
         "Bell turned off for {0}" to "Glocke aus für {0}",
         "Bell on: new episodes of {0} will show on Home and in your Calendar" to "Glocke an: Neue Folgen von {0} erscheinen auf der Startseite und im Kalender",
@@ -141,7 +154,7 @@ private fun german1() = mapOf(
         "Full screen" to "Vollbild",
         "Exit" to "Beenden",
         "Sound: P{0}" to "Ton: Bild {0}",
-        "Series" to "Serien",
+        "Series" to "Serie",
         "Added to Downloads" to "Zu den Downloads hinzugefügt",
         "Pick days" to "Tage wählen",
         "{0} h {1} min" to "{0} Std. {1} Min.",

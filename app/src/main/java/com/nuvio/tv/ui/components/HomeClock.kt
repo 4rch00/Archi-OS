@@ -55,12 +55,25 @@ object MenuPlace {
 }
 
 /** The clocks to choose from, the same as on the PC. */
-enum class ClockStyle(@param:StringRes val label: Int?) {
+enum class ClockStyle(@param:StringRes val label: Int?, internal val word: String = "Alucard") {
     SIMPLE(R.string.clock_simple),
     STACKED(R.string.clock_stacked),
     CALENDAR(R.string.clock_calendar),
     HANDS(R.string.clock_hands),
     RING(R.string.clock_ring),
+    LED(null, "Digital"),
+    NEON(null, "Neon"),
+    BLOOD(null, "Blood moon"),
+    FANGS(null, "Vampire teeth"),
+    MAGIC(null, "Magic circle"),
+    SAND(null, "Hourglass"),
+    PILOT(null, "Cockpit"),
+    PLANET(null, "Planet"),
+    FILM(null, "Movie"),
+    SERIES(null, "Series"),
+    SPORT(null, "Sports"),
+    COMIC(null, "Comic"),
+    ANIME(null, "Anime"),
     /** His name needs no translation. */
     ALUCARD(null);
 
@@ -86,6 +99,7 @@ private class Now(at: LocalDateTime, day24: Boolean) {
     val hours: String = at.format(DateTimeFormatter.ofPattern(if (day24) "HH" else "h"))
     val minutes: String = at.format(DateTimeFormatter.ofPattern("mm"))
     val time = "$hours:$minutes"
+    val shownHour = hours.toIntOrNull() ?: hour
     val day = at.dayOfMonth.toString()
     val weekday: String = at.format(DateTimeFormatter.ofPattern("EEE")).trimEnd('.').take(3)
 }
@@ -155,6 +169,19 @@ internal fun ClockFace(style: ClockStyle) {
             }
             Digits(now.time, 13, strong)
         }
+        ClockStyle.LED -> LedClock(now.shownHour, now.minute, Color(0xFFFF3B30))
+        ClockStyle.NEON -> LedClock(now.shownHour, now.minute, Color(0xFF3DF5E4))
+        ClockStyle.BLOOD -> PictureClock.BLOOD.Face(now.time)
+        ClockStyle.FANGS -> PictureClock.FANGS.Face(now.time)
+        ClockStyle.FILM -> PictureClock.FILM.Face(now.time)
+        ClockStyle.SERIES -> PictureClock.SERIES.Face(now.time)
+        ClockStyle.SPORT -> PictureClock.SPORT.Face(now.time)
+        ClockStyle.COMIC -> PictureClock.COMIC.Face(now.time)
+        ClockStyle.ANIME -> PictureClock.ANIME.Face(now.time)
+        ClockStyle.PLANET -> PictureClock.PLANET.Face(now.time)
+        ClockStyle.PILOT -> PilotClock(now.time, now.minute)
+        ClockStyle.MAGIC -> MagicClock(now.hour, now.minute)
+        ClockStyle.SAND -> SandClock(now.time, now.minute, strong)
         ClockStyle.ALUCARD -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AlucardByTheClock(now.hour, height = 42.dp)
             Digits(now.time, 18, strong)
