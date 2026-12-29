@@ -603,6 +603,10 @@ class StreamScreenViewModel @Inject constructor(
                 }
                 loadStreams(forceRefresh = true)
             }
+            StreamScreenEvent.OnMoreSources -> {
+                com.nuvio.tv.core.streams.SourceSteps.widen(contentType, videoId)
+                loadStreams()
+            }
             StreamScreenEvent.OnRetry -> loadStreams()
             StreamScreenEvent.OnBackPress -> { /* Handle in screen */ }
             StreamScreenEvent.OnResume -> {
@@ -1286,6 +1290,8 @@ class StreamScreenViewModel @Inject constructor(
                     lastSuccessData?.let { applySuccess(it, isAllLoaded = true) }
                 }
                 markRemainingSourceChipsAsError()
+                val left = streamRepository.sourcesLeft(contentType, videoId)
+                updateUiStateIfChanged { it.copy(moreSources = left.count) }
                 if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                     directAutoPlayFlowEnabledForSession = false
                     // All addons finished with no instant stream to auto-play: drop the loader and
@@ -1465,7 +1471,9 @@ class StreamScreenViewModel @Inject constructor(
             emptyList()
         }
 
-        val orderedNames = com.nuvio.tv.core.streams.SourceOrder.current().sorted((directDebridSourceNames + serverSourceNames + addonNames + pluginNames).distinct(), { it })
+        val left = streamRepository.sourcesLeft(contentType, videoId)
+        updateUiStateIfChanged { it.copy(moreSources = left.count) }
+        val orderedNames = com.nuvio.tv.core.streams.SourceOrder.current().sorted((directDebridSourceNames + serverSourceNames + addonNames + pluginNames).distinct() - left.names, { it })
         if (orderedNames.isEmpty()) {
             updateUiStateIfChanged { it.copy(sourceChips = emptyList()) }
             return

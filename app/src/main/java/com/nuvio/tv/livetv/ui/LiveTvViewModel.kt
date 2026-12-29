@@ -223,6 +223,8 @@ class LiveTvViewModel @Inject constructor(
     val now: StateFlow<Long> = _now
 
     private val searchQuery = MutableStateFlow("")
+    /** What was asked for last; the list follows a moment later. */
+    val askedSearch: StateFlow<String> get() = searchQuery
 
     /** Channels the current search found in installed add-ons' catalogs (not imported lists). */
     private val addonSearchChannels = MutableStateFlow<List<LiveChannel>>(emptyList())

@@ -188,6 +188,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         onSeen = { memory.put("seen", it.takeLast(4_000).joinToString(" ")) },
         pool = { QuizQuestions.all },
         grace = 400,
+        explains = true,
         onChange = {
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.surprises != view.settings.surprises) memory.put("surprises", if (it.settings.surprises) "on" else "off")
@@ -385,6 +386,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
             QuizPhase.READY -> play(QuizSound.READY)
             QuizPhase.REVEAL -> play(QuizSound.RIGHT)
             QuizPhase.END -> play(QuizSound.FANFARE)
+            QuizPhase.EXPLAIN -> room.said = null
             QuizPhase.STEAL, QuizPhase.SPRINT, QuizPhase.SIDE, QuizPhase.BOMB, QuizPhase.FINALE -> Unit
             QuizPhase.QUESTION -> while (true) {
                 val left = room.view.left(System.currentTimeMillis())
@@ -465,6 +467,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         },
         onAnswer = { choice -> room.self?.let { game.answer(it, view.round, choice) } },
         onGuess = { number -> room.self?.let { game.guess(it, view.round, number) } },
+        onOkay = { room.self?.let(game::okay) },
         onHot = { choice -> room.self?.let { game.hot(it, game.view.hot?.turn ?: -1, choice) } },
         onCastle = { deeper -> room.self?.let { game.castle(it, game.view.castle?.room ?: -1, deeper) } },
         onSolve = { answer -> room.self?.let { game.solve(it, view.round, answer) } },
@@ -501,6 +504,7 @@ internal fun QuizStage(
     onJoin: (String) -> Unit = {},
     onAnswer: (Int) -> Unit = {},
     onGuess: (Long) -> Unit = {},
+    onOkay: () -> Unit = {},
     onHot: (Int) -> Unit = {},
     onCastle: (Boolean) -> Unit = {},
     onSolve: (List<Int>) -> Unit = {},
@@ -518,6 +522,7 @@ internal fun QuizStage(
         StageLights(moving = view.phase != QuizPhase.QUESTION)
         Box(Modifier.fillMaxSize().padding(bottom = if (tall && wayBack != null) 172.dp else 0.dp)) { if (view.paused) Pause(view, address, said, onNext, onLobby) else when (view.phase) {
             QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, music, onMusic, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin, said, voice, onVoice, board)
+            QuizPhase.EXPLAIN -> view.explain?.let { Explained(view, it, self, onOkay, onNext) }
             QuizPhase.READY -> Announcement(view, rounds, said)
             QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onPause, onNext, onLobby, self, onAnswer, onGuess, onSolve, said)
             QuizPhase.SPRINT -> view.sprint?.let { Race(view, it, said, self, onSprint) }
@@ -649,6 +654,7 @@ private fun QuizHostTalk(room: QuizRoom) {
         val names = view.ranking.map { it.name }
         when (view.phase) {
             QuizPhase.LOBBY -> Unit
+            QuizPhase.EXPLAIN -> room.said = null
             QuizPhase.READY -> say(
                 if (view.round == 0) room.master.line(QuizMoment.START, tone) else if (view.double) room.master.line(QuizMoment.LAST_QUESTION, tone) else null,
             )
@@ -1003,7 +1009,7 @@ private fun LobbySettings(
             Switch("🧩 Zuordnen und Sortieren", "Paare finden, sortieren, heraussuchen, aussortieren. Ohne Zeitdruck.", s.forms) { onSettings(s.copy(forms = !s.forms)) }
             Switch("🎲 Sonderrunden", "Punkteklau, Duell, Kopfgeld, Topf, Falle, Bombe, Wahr-oder-falsch-Rennen, Letzter steht, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, „Wer von euch?“. Wann, weiß keiner.", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
             Switch("🔢 Viele Schätzfragen", "Jede fünfte Frage ist eine Zahl. Wer am nächsten dran ist, bekommt am meisten.", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
-            Switch("💣 Oft Bombe", "Alle drei Fragen: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
+            Switch("💣 Bombenrunde", "Eine eigene Runde zur Halbzeit: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
             ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: ${FinaleKind.finales.joinToString(", ") { it.title }}", 18, color = Soft)
         }
         3 -> {

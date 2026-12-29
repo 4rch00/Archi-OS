@@ -1,5 +1,8 @@
 package com.nuvio.tv.data.mediaserver
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBehaviorHints
 import javax.inject.Inject
@@ -47,12 +50,15 @@ class ServerStreams @Inject constructor(
             .filter { matcher.supports(it, request.kind) }
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {
-                    try {
-                        matcher.match(connection, request, forceRefresh).flatMap { candidates(it, forceRefresh) }
-                    } catch (error: ServerException) {
-                        // A film that was replaced on the server has a new number there.
-                        if (forceRefresh || error.failure != ServerFailure.NOT_FOUND) throw error
-                        matcher.match(connection, request, forceRefresh = true).flatMap { candidates(it, fresh = true) }
+                    steady("${connection.id}|$type|$videoId|$season|$episode") { again ->
+                        val fresh = forceRefresh || again
+                        try {
+                            matcher.match(connection, request, fresh).flatMap { candidates(it, fresh) }
+                        } catch (error: ServerException) {
+                            // A film that was replaced on the server has a new number there.
+                            if (fresh || error.failure != ServerFailure.NOT_FOUND) throw error
+                            matcher.match(connection, request, forceRefresh = true).flatMap { candidates(it, fresh = true) }
+                        }
                     }
                 }
             }
@@ -114,15 +120,36 @@ class ServerStreams @Inject constructor(
         return list
     }
 
+    /** What a server had of a title the last time it answered. A tired server must not make a film disappear. */
+    private class Good(val at: Long, val list: List<Stream>)
+    private val good = LinkedHashMap<String, Good>()
+
+    private suspend fun steady(key: String, load: suspend (again: Boolean) -> List<Stream>): List<Stream> {
+        var problem: Throwable? = null
+        for (turn in 0..1) {
+            if (turn > 0) kotlinx.coroutines.delay(700)
+            try {
+                val list = kotlinx.coroutines.withTimeoutOrNull(25_000L) { load(turn > 0) } ?: throw ServerException(ServerFailure.INCOMPLETE)
+                if (list.isNotEmpty()) synchronized(good) { good.remove(key); good[key] = Good(android.os.SystemClock.elapsedRealtime(), list); while (good.size > 40) good.remove(good.keys.first()) }
+                return list.ifEmpty { last(key, 30 * 60_000L) ?: list }
+            } catch (error: Exception) {
+                // Only the caller's own end is an end; a sync in between is not.
+                currentCoroutineContext().ensureActive()
+                problem = error
+                if (error is ServerException && error.failure in setOf(ServerFailure.AUTH_REQUIRED, ServerFailure.FORBIDDEN, ServerFailure.NOT_FOUND, ServerFailure.UNSUPPORTED)) break
+            }
+        }
+        last(key, 6 * 60 * 60_000L)?.let { return it }
+        throw if (problem is kotlinx.coroutines.CancellationException) ServerException(ServerFailure.INCOMPLETE) else problem!!
+    }
+
+    private suspend fun last(key: String, age: Long): List<Stream>? = synchronized(good) { good[key]?.takeIf { android.os.SystemClock.elapsedRealtime() - it.at < age }?.list }
+
     /** Looks a title up before anybody asks to play it. */
     suspend fun ahead(type: String, videoId: String) {
         if (isNativeRequest(videoId)) return
-        for (source in sources(type, videoId, season = null, episode = null)) try {
-            source.load()
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            // Playing asks again and says what is wrong.
+        kotlinx.coroutines.coroutineScope {
+            sources(type, videoId, season = null, episode = null).forEach { source -> launch { runCatching { source.load() } } }
         }
     }
 }

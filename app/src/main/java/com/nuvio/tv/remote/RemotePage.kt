@@ -41,7 +41,7 @@ button{font:inherit;color:#f5f5f7;background:#1b1b1f;border:1px solid #ffffff12;
 .say{margin:0;background:#1b1b1f;border-radius:16px;padding:14px 16px}.say.bad{background:#4a1a1e}#notes h3{margin:8px 4px 4px;font-size:15px;color:#a6a6ae}#notes p{margin:6px 0;background:#141417;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:500}#notes .no{background:#3a1c1e}
 details{background:#141417;border-radius:18px;padding:16px}summary{font-weight:700}details p{color:#c9c9cf;font-size:15px;font-weight:500;line-height:1.45}
 </style></head><body><header><span>4RCHI0S</span><small id="st">…</small></header>
-$tabs<div id="p0"><div id="box"><input id="tx" placeholder="${t("type")}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button id="eye">👁</button><button data-k="enter">⏎</button></div><p class="tip" id="tip">${t("hint")}</p>
+$tabs<div id="p0"><div id="box"><input id="tx" placeholder="${t("type")}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button data-k="del">⌫</button><button id="eye">👁</button><button data-k="enter">⏎</button></div><p class="tip" id="tip">${t("hint")}</p>
 ${if (pointer) touch else keys}
 <div class="row"><button data-k="back">↩ ${t("back")}</button>${if (pointer) """<button data-k="full">⛶ ${t("home")}</button>""" else """<button data-k="hold">⋯ ${t("menu")}</button>"""}</div>
 <div class="row"><button data-k="rewind">⏪</button><button data-k="play">⏯</button><button data-k="forward">⏩</button></div>
@@ -50,11 +50,11 @@ ${if (pointer) touch else keys}
 const W={on:"${t("on")}",off:"${t("off")}",field:"${t("field")}",hint:"${t("hint")}"},base=location.pathname.replace(/\/+${'$'}/,''),q=id=>document.getElementById(id),tx=q('tx'),st=q('st'),tip=q('tip');
 const post=(w,d)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),3000);return fetch(base+'/'+w,{method:'POST',body:new URLSearchParams(d),signal:c.signal}).finally(()=>clearTimeout(t))};
 // One after the other, so nothing overtakes; moves of the pointer are added up while one is on its way.
-let line=Promise.resolve(),dx=0,dy=0,moving=false;const send=(w,d)=>{line=line.then(()=>post(w,d)).catch(()=>{});return line};
-const key=k=>{if(navigator.vibrate)navigator.vibrate(12);send('key',{k})};
-document.querySelectorAll('[data-k]').forEach(b=>{let t,r;const k=b.dataset.k,again=['up','down','left','right','louder','quieter'].includes(k);
+let wait,dirty=false,shut=0,line=Promise.resolve(),dx=0,dy=0,moving=false;const send=(w,d)=>{line=line.then(()=>post(w,d)).catch(()=>{});return line};
+const key=k=>{if(navigator.vibrate)navigator.vibrate(12);if(k==='del'){clearTimeout(wait);if(dirty)write();tx.value=tx.value.slice(0,-1)}send('key',{k})};
+document.querySelectorAll('[data-k]').forEach(b=>{let t,r;const k=b.dataset.k,again=['up','down','left','right','louder','quieter','del'].includes(k);
  const stop=()=>{clearTimeout(t);clearInterval(r)};b.onpointerdown=e=>{e.preventDefault();stop();key(k);if(again)t=setTimeout(()=>{r=setInterval(()=>key(k),130)},420)};b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=()=>false});
-let wait,dirty=false;const write=()=>{dirty=false;send('text',{t:tx.value})};
+const write=()=>{dirty=false;send('text',{t:tx.value})};
 tx.oninput=()=>{dirty=true;clearTimeout(wait);wait=setTimeout(write,140)};
 tx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(wait);if(dirty)write();key('enter');tx.blur()}};
 q('eye').onclick=()=>{tx.type=tx.type==='password'?'text':'password'};
@@ -64,7 +64,7 @@ const pad=q('touch');if(pad){const p=new Map();let moved=0,at=0,two=false;
  pad.onpointermove=e=>{const o=p.get(e.pointerId);if(!o)return;const x=e.clientX-o[0],y=e.clientY-o[1];p.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(x)+Math.abs(y);if(two){dy+=y/2}else{const f=1.4+Math.min(2,Math.hypot(x,y)/9);dx+=x*f;dy+=y*f}flush()};
  pad.onpointerup=pad.onpointercancel=e=>{if(p.delete(e.pointerId)&&!p.size&&moved<9&&performance.now()-at<350)key(two?'right-click':'click')}}
 let v='',field=false,bad=0;async function tick(){if(document.hidden)return setTimeout(tick,600);try{const c=new AbortController(),t=setTimeout(()=>c.abort(),4000),r=await fetch(base+'/state?v='+encodeURIComponent(v),{signal:c.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw 0;const s=await r.json();bad=0;v=s.v;st.textContent=W.on;st.className='';if(window.go)go(s);
- if(s.typing!==field){field=s.typing;q('box').className=field?'now':'';tip.textContent=field?W.field:W.hint;tx.type=s.secret?'password':'text';if(field){tx.value='';if(navigator.vibrate)navigator.vibrate([20,40,20]);tx.focus()}else tx.blur()}
+ if(s.typing!==field){field=s.typing;q('box').className=field?'now':'';tip.textContent=field?W.field:W.hint;tx.type=s.secret?'password':'text';if(field){if(performance.now()-shut>2000)tx.value='';if(navigator.vibrate)navigator.vibrate([20,40,20]);tx.focus()}else{shut=performance.now();tx.blur()}}
  setTimeout(tick,60)}catch(e){if(++bad>1){st.textContent=W.off;st.className='off'}setTimeout(tick,900)}}tick();
 </script>$setup${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
     }

@@ -174,7 +174,7 @@ object PhoneRemote {
 
     private val KEYS = mapOf(
         "up" to KeyEvent.KEYCODE_DPAD_UP, "down" to KeyEvent.KEYCODE_DPAD_DOWN, "left" to KeyEvent.KEYCODE_DPAD_LEFT, "right" to KeyEvent.KEYCODE_DPAD_RIGHT,
-        "ok" to KeyEvent.KEYCODE_DPAD_CENTER, "back" to KeyEvent.KEYCODE_BACK, "enter" to KeyEvent.KEYCODE_ENTER,
+        "ok" to KeyEvent.KEYCODE_DPAD_CENTER, "back" to KeyEvent.KEYCODE_BACK, "enter" to KeyEvent.KEYCODE_ENTER, "del" to KeyEvent.KEYCODE_DEL,
         "play" to KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "rewind" to KeyEvent.KEYCODE_MEDIA_REWIND, "forward" to KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
     )
 

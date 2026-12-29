@@ -32,6 +32,8 @@ import com.nuvio.tv.domain.model.ProxyHeaders
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.domain.model.StreamBehaviorHints
+import com.nuvio.tv.core.streams.SourceSteps
+import com.nuvio.tv.core.streams.SourcesLeft
 import com.nuvio.tv.core.streams.supportsStreamResource
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
@@ -129,31 +131,61 @@ class StreamRepositoryImpl @Inject constructor(
             priorityBingeGroup
         )
 
+        val steps = if (isNativeServerRequest || preferredPluginOnly || continuePluginOnly) null else firstSources(sourceConfiguration, type, videoId, priorityBingeGroup)
+        val isWide = SourceSteps.isWide(type, videoId)
+        // More was asked for: what is there already stays and is not asked again.
+        val had = if (steps != null && isWide && !forceRefresh) streamSearchSessions.peek(requestKey)?.filter { it.streams.isNotEmpty() }.orEmpty() else emptyList()
+        val hadNames = had.map { it.addonName }.toSet()
+        val scraperIds = sourceConfiguration.enabledScrapers.filter { it.supportsType(type) }
+
         emitAll(
             streamSearchSessions.observe(
                 key = requestKey,
                 forceRefresh = forceRefresh
             ) {
-                fetchStreamsFromAllSources(
+                fun search(addons: List<Addon>, scrapers: Set<String>?, servers: Boolean) = fetchStreamsFromAllSources(
                     type = type,
                     videoId = videoId,
                     season = season,
                     episode = episode,
-                    addons = if (isNativeServerRequest) emptyList() else sourceConfiguration.addons,
+                    addons = if (isNativeServerRequest) emptyList() else addons,
+                    onlyScrapers = scrapers,
                     debridSettings = sourceConfiguration.debridSettings,
                     usenetSources = if (isNativeServerRequest) UsenetSourceConfiguration() else sourceConfiguration.usenetSources,
                     hasCompatiblePlugins = !isNativeServerRequest &&
                         sourceConfiguration.pluginsEnabled &&
                         sourceConfiguration.enabledScrapers.any { scraper -> scraper.supportsType(type) },
-                    serverSources = if (continuePluginOnly) {
+                    serverSources = if (continuePluginOnly || !servers) {
                         emptyList()
                     } else {
-                        serverStreams.sources(type, videoId, season, episode, forceRefresh)
+                        serverStreams.sources(type, videoId, season, episode, forceRefresh).filter { it.name !in hadNames }
                     },
                     priorityBingeGroup = priorityBingeGroup,
                     preferredPluginOnly = preferredPluginOnly,
                     continuePluginOnly = continuePluginOnly
                 )
+                val all = sourceConfiguration.addons
+                when {
+                    steps == null || steps.left.count == 0 -> search(all, null, servers = true)
+                    isWide -> search(
+                        all.filter { it.displayName !in hadNames },
+                        scraperIds.filter { it.id !in steps.scrapers || sourceName(sourceConfiguration, it) !in hadNames }.map { it.id }.toSet(),
+                        servers = true
+                    ).map { result -> if (had.isEmpty()) result else NetworkResult.Success(together(had, (result as? NetworkResult.Success)?.data.orEmpty())) }
+                    else -> flow {
+                        var found = false
+                        val own = all.filter { it.displayName in steps.addons }
+                        search(own, steps.scrapers, servers = true).collect { result ->
+                            if (result is NetworkResult.Success && result.data.any { it.streams.isNotEmpty() }) found = true
+                            if (found || result is NetworkResult.Loading) emit(result)
+                        }
+                        // The first ones have nothing at all: the others are asked without anybody pressing a button.
+                        if (!found) {
+                            SourceSteps.widen(type, videoId)
+                            emitAll(search(all - own.toSet(), scraperIds.map { it.id }.toSet() - steps.scrapers, servers = false))
+                        }
+                    }
+                }
             }.map { result ->
                 // Cached results predate releases tried since: label and arrange them on every delivery.
                 if (result !is NetworkResult.Success) result
@@ -161,6 +193,29 @@ class StreamRepositoryImpl @Inject constructor(
                     sourceConfiguration.usenetSources.availableFirst, unplayable::sibling))
             }
         )
+    }
+
+    private fun sourceName(configuration: StreamSourceConfigurationSnapshot, scraper: ScraperInfo): String =
+        if (!configuration.groupPluginsByRepository) scraper.name
+        else configuration.pluginRepositories.firstOrNull { it.id == scraper.repositoryId }?.name?.takeIf { it.isNotBlank() } ?: scraper.name
+
+    private fun firstSources(configuration: StreamSourceConfigurationSnapshot, type: String, videoId: String, wanted: String?): SourceSteps.First =
+        SourceSteps.of(
+            servers = serverStreams.sources(type, videoId, season = null, episode = null).size,
+            addons = configuration.addons.filter { it.supportsStreamResource(type, videoId) }.map { it.displayName },
+            scrapers = if (configuration.pluginsEnabled) configuration.enabledScrapers.filter { it.supportsType(type) } else emptyList(),
+            wanted = wanted
+        ) { sourceName(configuration, it) }
+
+    override suspend fun sourcesLeft(type: String, videoId: String): SourcesLeft =
+        if (serverStreams.isNativeRequest(videoId) || SourceSteps.isWide(type, videoId)) SourcesLeft()
+        else firstSources(captureSourceConfiguration(), type, videoId, wanted = null).left
+
+    /** What was there and what came now, a collection that answers twice in one group. */
+    private fun together(had: List<AddonStreams>, now: List<AddonStreams>): List<AddonStreams> {
+        val fresh = now.associateBy { it.addonName }
+        val names = had.map { it.addonName }.toSet()
+        return had.map { old -> fresh[old.addonName]?.let { new -> old.copy(streams = (old.streams + new.streams).distinctBy { it.dedupKey() }) } ?: old } + now.filter { it.addonName !in names }
     }
 
     private val unplayable by lazy { UnplayableReleases.get(context) }
@@ -203,6 +258,7 @@ class StreamRepositoryImpl @Inject constructor(
         searchMode = when {
             continuePluginOnly -> "continuePluginOnly"
             preferredPluginOnly -> "preferredPluginOnly"
+            SourceSteps.isWide(type, videoId) -> "wide"
             else -> ""
         },
         // A full search returns every source; the priority only changes which scraper
@@ -250,6 +306,7 @@ class StreamRepositoryImpl @Inject constructor(
         season: Int?,
         episode: Int?,
         addons: List<Addon>,
+        onlyScrapers: Set<String>?,
         debridSettings: DebridSettings,
         usenetSources: UsenetSourceConfiguration,
         hasCompatiblePlugins: Boolean,
@@ -421,6 +478,7 @@ class StreamRepositoryImpl @Inject constructor(
                                 episode = pluginEpisode,
                                 priorityBingeGroup = priorityBingeGroup,
                                 preferredPluginOnly = preferredPluginOnly,
+                                only = onlyScrapers,
                                 resultChannel = resultChannel
                             )
                         }
@@ -636,6 +694,7 @@ class StreamRepositoryImpl @Inject constructor(
         episode: Int?,
         priorityBingeGroup: String?,
         preferredPluginOnly: Boolean,
+        only: Set<String>?,
         resultChannel: Channel<AddonStreams>
     ) {
         // Check if plugins are enabled
@@ -661,7 +720,8 @@ class StreamRepositoryImpl @Inject constructor(
                 season = season,
                 episode = episode,
                 priorityBingeGroup = priorityBingeGroup,
-                preferredPluginOnly = preferredPluginOnly
+                preferredPluginOnly = preferredPluginOnly,
+                only = only
             ).collect { (scraper, results) ->
                 if (results.isNotEmpty()) {
                     val addonName = scraper.pluginAddonName(groupByRepository, repositoriesById)

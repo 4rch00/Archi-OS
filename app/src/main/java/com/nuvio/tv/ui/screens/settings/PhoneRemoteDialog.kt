@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -156,16 +154,39 @@ internal fun PhoneTypeHint() {
     val address = PhoneRemote.address
     if (!typing || PhoneRemote.connected || address == null) return
     val code = remember(address) { runCatching { QrCodeGenerator.generate(address, 420, margin = 1) }.getOrNull() } ?: return
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.TopEnd) {
-        Row(
-            Modifier.background(androidx.compose.ui.graphics.Color(0xF2121214), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(code.asImageBitmap(), contentDescription = null, modifier = Modifier.size(116.dp))
-            Column(Modifier.widthIn(max = 170.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr("Type with the phone"), style = MaterialTheme.typography.titleSmall, color = NuvioTheme.colors.TextPrimary)
-                Text(tr("Scan with the camera and write. Only needed once."), style = MaterialTheme.typography.bodySmall, color = NuvioTheme.colors.TextSecondary)
+    val title = tr("Type with the phone")
+    val text = tr("Scan with the camera and write. Only needed once.")
+    // A window of its own that takes no keys: it stands above every dialog, also the one with the text field.
+    androidx.compose.runtime.DisposableEffect(code) {
+        val dp = activity.resources.displayMetrics.density
+        fun line(words: String, size: Float, color: Int) = android.widget.TextView(activity).apply { this.text = words; textSize = size; setTextColor(color) }
+        val words = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding((14 * dp).toInt(), 0, 0, 0)
+            addView(line(title, 15f, 0xFFF5F5F7.toInt()))
+            addView(line(text, 12f, 0xFFB4B4BC.toInt()), (165 * dp).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val box = android.widget.LinearLayout(activity).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            val space = (12 * dp).toInt()
+            setPadding(space, space, space, space)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xF2121214.toInt()); cornerRadius = 18 * dp }
+            addView(android.widget.ImageView(activity).apply { setImageBitmap(code) }, (116 * dp).toInt(), (116 * dp).toInt())
+            addView(words)
+        }
+        val window = android.app.Dialog(activity).apply {
+            requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+            setContentView(box)
+            window?.apply {
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+                clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+                setGravity(android.view.Gravity.TOP or android.view.Gravity.END)
+                attributes = attributes.apply { x = (24 * dp).toInt(); y = (24 * dp).toInt() }
+                setLayout(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             }
         }
+        runCatching { window.show() }
+        onDispose { runCatching { window.dismiss() } }
     }
 }

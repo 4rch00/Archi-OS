@@ -2006,7 +2006,9 @@ private fun LiveTvGuideScreenBody(
                             }
                             .focusable()
                     ) {
+                        val asked by viewModel.askedSearch.collectAsStateWithLifecycle()
                         when {
+                            asked.isNotBlank() && asked != ui.searchQuery -> EmptyGuideMessage(title = tr("Searching…"), body = "„$asked“", action = null)
                             !ui.hasSources -> EmptyGuideMessage(
                                 title = tr("No playlists yet"),
                                 body = tr("Add an M3U playlist, Xtream login or XMLTV guide in Settings › Live TV."),

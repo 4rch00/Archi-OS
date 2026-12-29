@@ -300,7 +300,9 @@ internal fun AddonFilterChips(
     onUpKey: (() -> Unit)? = null,
     onFocusIndexChanged: (Int) -> Unit = {},
     chipListState: LazyListState = rememberLazyListState(),
-    debugTag: String = "AddonFilterChips"
+    debugTag: String = "AddonFilterChips",
+    moreLabel: String? = null,
+    onMore: () -> Unit = {}
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val chipMap = sourceChips.associateBy { it.name }
@@ -377,7 +379,8 @@ internal fun AddonFilterChips(
         } else {
             if (targetIndex == 0) null else orderedNames.getOrNull(targetIndex - 1)
         }
-        onAddonSelected(selectedFilter)
+        // Resting on "more sources" filters nothing.
+        if (moreLabel == null || selectedFilter != moreLabel) onAddonSelected(selectedFilter)
         scope.coroutineLaunch {
             withFrameNanos {}
             chipListState.focusChip(targetIndex, focusRequesters)
@@ -498,14 +501,15 @@ internal fun AddonFilterChips(
         items(orderedNames.size) { i ->
             val addon = orderedNames[i]
             val chipStatus = chipMap[addon]?.status ?: SourceChipStatus.SUCCESS
-            val isSelectable = addon in addons && chipStatus == SourceChipStatus.SUCCESS
+            val isMore = moreLabel != null && addon == moreLabel
+            val isSelectable = isMore || addon in addons && chipStatus == SourceChipStatus.SUCCESS
             val requesterIdx = if (hasRefresh) i + 2 else i + 1
             SourceStatusFilterChip(
                 name = addon,
                 isSelected = selectedAddon == addon,
                 status = chipStatus,
                 isSelectable = isSelectable,
-                onClick = { if (isSelectable) onAddonSelected(addon) },
+                onClick = { if (isMore) onMore() else if (isSelectable) onAddonSelected(addon) },
                 modifier = Modifier
                     .focusRequester(focusRequesters[requesterIdx])
                     .onFocusChanged {

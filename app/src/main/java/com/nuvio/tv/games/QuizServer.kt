@@ -25,6 +25,7 @@ internal class QuizServer(
             post && what == "steal" -> done(game.steal(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "sprint" -> done(game.sprint(id, fields["turn"]?.toIntOrNull() ?: -1, fields["value"] == "1"))
             post && what == "show" -> done(game.show(id, fields["step"]?.toIntOrNull() ?: -1, fields["value"]?.toIntOrNull() ?: -9))
+            post && what == "okay" -> done(game.okay(id))
             post && what == "hot" -> done(game.hot(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "castle" -> done(game.castle(id, fields["room"]?.toIntOrNull() ?: -1, fields["go"] == "1"))
             post && what == "control" -> done(control(id, fields["do"].orEmpty(), fields["value"].orEmpty()))
@@ -108,7 +109,7 @@ internal class QuizServer(
             put("teamName", if (v.settings.teams && me != null) QuizTeams.title(me.team) else "")
             put("players", v.players.size)
             // How long the fuse still burns stays a secret.
-            put("left", if (v.phase == QuizPhase.BOMB || v.relaxed) 0L else v.left(now()))
+            put("left", if (v.phase == QuizPhase.BOMB || v.phase == QuizPhase.EXPLAIN || v.relaxed) 0L else v.left(now()))
             put("paused", v.paused)
             put("goesOn", v.countdown(now()) ?: 0)
             put("pausedBy", v.players.firstOrNull { it.id == v.pausedBy }?.name.orEmpty())
@@ -119,10 +120,16 @@ internal class QuizServer(
             put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.STEAL) QuizGame.STEAL_MS else if (v.phase == QuizPhase.SPRINT) QuizGame.SPRINT_MS else if (v.showdown != null) (if (v.showdown.stage == ShowStage.PLAY && v.showdown.kind == FinaleKind.BET) ShowdownRules.ANSWER_MS else ShowdownRules.HIDE_MS) else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
-                put("choices", JSONArray(if (betting) v.duelNames else v.choices))
+                put("choices", JSONArray((if (betting) v.duelNames else v.choices)))
             }
             put("estimate", v.estimate != null)
             put("minutesLeft", if (v.settings.minutes > 0) (v.playLeft(now()) + 59_999) / 60_000 else -1L)
+            v.explain?.let { e ->
+                put("title", e.title)
+                put("rules", JSONArray(e.lines))
+                put("okay", id in e.ready)
+                put("unclear", JSONArray(v.unclear.map { it.name }))
+            }
             v.hot?.let { hot ->
                 val mine = hot.holder == id
                 put("stage", hot.stage.name)
@@ -133,7 +140,7 @@ internal class QuizServer(
                     put("throwing", hot.solved)
                     put("task", if (hot.solved) "Wem wirfst du sie zu?" else hot.task.text)
                     put("wait", (hot.lockedUntil - now()).coerceAtLeast(0))
-                    put("buttons", JSONArray((if (hot.solved) hot.targets(v.players).map { it.avatar + " " + it.name } else hot.task.choices)))
+                    put("buttons", JSONArray((if (hot.solved) hot.buttons(v.players) else hot.task.choices)))
                 }
             }
             v.task?.let { task ->

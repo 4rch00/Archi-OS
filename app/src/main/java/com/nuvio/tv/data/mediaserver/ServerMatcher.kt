@@ -52,10 +52,14 @@ class LibraryIndex(entries: List<ServerIndexEntry>) {
 /** Items among [entries] whose provider ids are [query]'s; the year only guards matches that do not rest on the IMDb id. */
 internal fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: ServerTitleQuery): List<String> {
     val byItem = entries.associateBy { it.itemId }
-    return LibraryIndex(entries).lookup(query.ids).filter { itemId ->
+    val byIds = LibraryIndex(entries).lookup(query.ids).filter { itemId ->
         val entry = byItem.getValue(itemId)
         (entry.ids.imdb != null && query.ids.imdb != null) || yearsClose(query.year, entry.year)
     }
+    if (byIds.isNotEmpty()) return byIds
+    // Badly kept libraries have no ids at all: then the same name in the same year is the film.
+    val names = listOfNotNull(query.name, query.originalName).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+    return entries.filter { it.ids.catalogIds().isEmpty() && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
 }
 
 @Singleton
@@ -140,6 +144,11 @@ class ServerMatcher internal constructor(
     }
 
     private suspend fun titleItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
+        // Name and IMDb id are there: ask at once, without waiting for TMDB's number.
+        if (request.name != null && request.ids.imdb != null && request.ids.tmdb == null) {
+            val quick = lookupItemIds(connection, request.kind, ServerTitleQuery(request.ids, request.name, request.year), connection.selectedLibraries(request.kind), forceRefresh)
+            if (!quick.isNullOrEmpty()) return quick
+        }
         val ids = withConvertedIds(request)
         val libraries = connection.selectedLibraries(request.kind)
         val original = ids.tmdb?.let { originalTitle(it, request.kind) }?.takeIf { it.isNotBlank() }
@@ -325,7 +334,7 @@ class ServerMatcher internal constructor(
         const val INDEX_TTL_MS = 120 * 60_000L
         const val INDEX_NEWS_MS = 10 * 60_000L
         const val INDEX_WAIT_MS = 30_000L
-        const val LOOKUP_TTL_MS = 10 * 60_000L
+        const val LOOKUP_TTL_MS = 60 * 60_000L
         const val LOOKUP_WAIT_MS = 12_000L
         const val LOOKUP_CACHE_SIZE = 300
         const val CONVERSION_TIMEOUT_MS = 5_000L

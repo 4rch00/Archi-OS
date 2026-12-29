@@ -97,6 +97,7 @@ import com.nuvio.tv.core.streams.StreamBadgeSettings
 import com.nuvio.tv.data.local.CachedStreamLink
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.domain.model.Stream
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.components.P2pConsentDialog
@@ -572,6 +573,8 @@ fun StreamScreen(
 
                 // Right side - Streams container
                 RightStreamSection(
+                    moreSources = uiState.moreSources,
+                    onMoreSources = { viewModel.onEvent(StreamScreenEvent.OnMoreSources) },
                     isLoading = uiState.isLoading,
                     request = { com.nuvio.tv.ui.seerr.SeerrRequestButton(uiState.contentType, uiState.videoId) },
                     resumeText = resumeText,
@@ -906,6 +909,8 @@ private fun LeftContentSection(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun RightStreamSection(
+    moreSources: Int,
+    onMoreSources: () -> Unit,
     isLoading: Boolean,
     request: @Composable () -> Unit,
     resumeText: String?,
@@ -958,10 +963,13 @@ private fun RightStreamSection(
     var firstResultFocusAssigned by remember { mutableStateOf(shouldRestoreFocusedStream) }
     val scope = rememberCoroutineScope()
     var focusJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    val orderedAddonNames = remember(availableAddons, sourceChips) {
+    // The last chip fetches the sources that were left out at first.
+    val moreLabel = if (moreSources > 0) tr("+ {0} more sources", moreSources) else null
+    val orderedAddonNames = remember(availableAddons, sourceChips, moreLabel) {
         buildList {
             addAll(availableAddons)
             sourceChips.forEach { if (it.name !in this) add(it.name) }
+            moreLabel?.let(::add)
         }
     }
     val firstStreamKey = streams.firstOrNull()?.stableKey(0)
@@ -1140,6 +1148,8 @@ private fun RightStreamSection(
                             onAddonSelected = { onAddonFilterSelected(it) },
                             externalFocusRequesters = chipFocusRequesters,
                             externalOrderedNames = orderedAddonNames,
+                            moreLabel = moreLabel,
+                            onMore = onMoreSources,
                             chipListState = chipListState,
                             debugTag = "StreamScreen"
                         )
@@ -1208,7 +1218,7 @@ private fun RightStreamSection(
                                 badgePlacement = badgePlacement,
                                 hasBadgeRules = hasBadgeRules,
                                 onAddonFilterSelected = { onAddonFilterSelectedGuarded(it) },
-                                orderedAddonNames = orderedAddonNames,
+                                orderedAddonNames = if (moreLabel == null) orderedAddonNames else orderedAddonNames - moreLabel,
                                 onRequestChipFocus = { requestChipFocus(it) },
                                 onUserNavigatedFromFirstResult = {
                                     userMovedFromFirstResult = true

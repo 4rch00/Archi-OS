@@ -750,9 +750,10 @@ class PluginManager @Inject constructor(
         season: Int? = null,
         episode: Int? = null,
         priorityBingeGroup: String? = null,
-        preferredPluginOnly: Boolean = false
+        preferredPluginOnly: Boolean = false,
+        only: Set<String>? = null
     ): Flow<Pair<ScraperInfo, List<LocalScraperResult>>> = channelFlow {
-        val enabledList = enabledScrapers.first().filter { it.supportsType(mediaType) }
+        val enabledList = enabledScrapers.first().filter { it.supportsType(mediaType) && (only == null || it.id in only) }
         
         if (enabledList.isEmpty() || !dataStore.pluginsEnabled.first()) {
             return@channelFlow

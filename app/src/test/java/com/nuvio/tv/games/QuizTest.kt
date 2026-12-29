@@ -415,10 +415,18 @@ class QuizTest {
                 assertEquals(if (p.id == thrown.holder) old - minOf(old, QuizGame.BOMB) else old + QuizGame.SURVIVED, p.score)
             }
             booms++
+            // The other bombs of the round follow at once, then the questions go on.
+            repeat(2) { lap ->
+                game.next()
+                assertEquals(HotStage.RUN, game.view.hot!!.stage)
+                assertEquals(lap + 2, game.view.hot!!.lap)
+                game.next()
+                assertEquals(HotStage.BOOM, game.view.hot!!.stage)
+            }
             game.next()
             assertEquals(QuizPhase.READY, game.view.phase)
         }
-        assertEquals(2, booms)
+        assertEquals("one round of its own", 1, booms)
     }
 
     @Test

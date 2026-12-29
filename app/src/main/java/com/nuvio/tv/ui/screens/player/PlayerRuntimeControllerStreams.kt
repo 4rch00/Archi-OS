@@ -492,7 +492,7 @@ private suspend fun PlayerRuntimeController.updateSourceChipsForFetchStart(
         emptyList()
     }
 
-    val ordered = com.nuvio.tv.core.streams.SourceOrder.current().sorted((serverSourceNames(type, videoId) + addonNames + pluginNames).distinct(), { it })
+    val ordered = com.nuvio.tv.core.streams.SourceOrder.current().sorted((serverSourceNames(type, videoId) + addonNames + pluginNames).distinct() - streamRepository.sourcesLeft(type, videoId).names, { it })
     _uiState.update {
         it.copy(
             sourceChips = ordered.map { name -> SourceChipItem(name, SourceChipStatus.LOADING) }
@@ -590,7 +590,7 @@ private suspend fun PlayerRuntimeController.updateEpisodeSourceChipsForFetchStar
         addAll(serverSourceNames(type, videoId))
         addAll(addonNames)
         addAll(pluginNames)
-    }.distinct()
+    }.distinct() - streamRepository.sourcesLeft(type, videoId).names
     _uiState.update {
         it.copy(
             episodeSourceChips = ordered.map { name -> SourceChipItem(name, SourceChipStatus.LOADING) }

@@ -108,6 +108,9 @@ internal suspend fun PlayerRuntimeController.prepareServerStream(stream: Stream)
     )
 }
 
+/** When a stream was last opened a second time as it is, so a dead one is not opened for ever. */
+private var openedAgainAt = 0L
+
 internal fun PlayerRuntimeController.tryServerFallback(): Boolean {
     val failedUrl = currentStreamUrl
     if (!serverPlayback.canFallback(failedUrl)) return false
@@ -115,7 +118,13 @@ internal fun PlayerRuntimeController.tryServerFallback(): Boolean {
     errorRetryJob?.cancel()
     errorRetryJob = scope.launch {
         showRecoveryOverlay()
-        val session = serverPlayback.fallback(failedUrl)
+        val target = serverPlayback.session(failedUrl)?.target
+        val session = serverPlayback.fallback(failedUrl) ?: target?.takeIf { android.os.SystemClock.elapsedRealtime() - openedAgainAt > 60_000L }?.let {
+            // The server does not convert (many do not): the original once more, after a breath.
+            openedAgainAt = android.os.SystemClock.elapsedRealtime()
+            kotlinx.coroutines.delay(1_500)
+            try { serverPlayback.prepare(it) } catch (error: CancellationException) { throw error } catch (_: Exception) { null }
+        }
         if (session == null) {
             _uiState.update {
                 it.copy(

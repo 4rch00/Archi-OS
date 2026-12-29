@@ -33,6 +33,8 @@ data class StreamScreenUiState(
     val filteredStreams: List<Stream> = emptyList(),
     val availableAddons: List<String> = emptyList(),
     val sourceChips: List<SourceChipItem> = emptyList(),
+    /** So many sources have not been asked yet. */
+    val moreSources: Int = 0,
     // Smart-style list controls: sort, Instant only filter, and whether those choices are saved for every title.
     val listSort: com.nuvio.tv.data.local.StreamListSort = com.nuvio.tv.data.local.StreamListSort.SOURCE_ORDER,
     val instantOnly: Boolean = false,
@@ -58,6 +60,7 @@ sealed class StreamScreenEvent {
     data class OnStreamSelected(val stream: Stream) : StreamScreenEvent()
     data object OnAutoPlayConsumed : StreamScreenEvent()
     data object OnRefresh : StreamScreenEvent()
+    data object OnMoreSources : StreamScreenEvent()
     data object OnRetry : StreamScreenEvent()
     data object OnBackPress : StreamScreenEvent()
     data object OnResume : StreamScreenEvent()

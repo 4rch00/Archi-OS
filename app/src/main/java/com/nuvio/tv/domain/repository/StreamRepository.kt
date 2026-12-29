@@ -29,6 +29,9 @@ interface StreamRepository {
         continuePluginOnly: Boolean = false
     ): Flow<NetworkResult<List<AddonStreams>>>
 
+    /** Which sources a search for this video has left out so far. */
+    suspend fun sourcesLeft(type: String, videoId: String): com.nuvio.tv.core.streams.SourcesLeft = com.nuvio.tv.core.streams.SourcesLeft()
+
     /**
      * Returns streams a recent search already holds for this video, including a plugin
      * continuation stored under a different search mode. Never starts a search.
