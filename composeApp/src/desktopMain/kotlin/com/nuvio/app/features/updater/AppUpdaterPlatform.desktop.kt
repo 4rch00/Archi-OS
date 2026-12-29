@@ -185,7 +185,7 @@ actual object AppUpdaterPlatform {
     private fun launchWindowsUpdate(updateFile: File): Boolean = runCatching {
         val app = System.getProperty(jpackageAppPathProperty)?.takeIf { File(it).isFile } ?: return false
         val steps = "Wait-Process -Id \$env:ARCHI_PID -Timeout 20 -ErrorAction SilentlyContinue; " +
-            "Start-Process msiexec -Wait -ArgumentList ('/i \"' + \$env:ARCHI_MSI + '\" /passive /norestart'); " +
+            "Start-Process msiexec -Wait -ArgumentList ('/i ' + [char]34 + \$env:ARCHI_MSI + [char]34 + ' /passive /norestart'); " +
             "Start-Process -FilePath \$env:ARCHI_APP"
         ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", steps).apply {
             environment()["ARCHI_PID"] = ProcessHandle.current().pid().toString()
