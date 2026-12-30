@@ -33,6 +33,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.faces button{background:none;padding:4px;border-radius:50%;line-height:0}.faces button img{width:100%;height:auto;aspect-ratio:1}.faces button.on{background:#ffc857}.face{display:inline-block;width:1.7em;height:1.7em;vertical-align:middle}.big.face{display:block;width:150px;height:150px;margin:0 auto}.faces button:disabled{opacity:.2}.bomb{background:#5a1a1a;color:#ffe3e3;border-radius:14px;padding:11px 14px;font-weight:700;font-size:16px}
 .q{color:#f5f5f7;font-size:22px;font-weight:700;line-height:1.3;text-wrap:balance;margin:0;overflow-wrap:anywhere}.score{display:flex;flex-direction:column;gap:5px}.score div{display:flex;gap:8px;background:#ffffff0d;border-radius:11px;padding:8px 13px;font-weight:600;text-align:left}.score div span{flex:1;overflow-wrap:anywhere}.score .me{background:#ffc857;color:#241a05}.score small{color:#5fd79a;font-size:14px}.score .me small{color:#1d6b3f}
 .logo{display:block;width:min(100%,320px);aspect-ratio:12/7;margin:0 auto}
+.stop{position:fixed;left:8px;bottom:max(6px,env(safe-area-inset-bottom));z-index:5;background:none;color:#8a8a92;font-size:13px;font-weight:600;padding:10px 12px;opacity:.75}body:has(.stop) main{padding-bottom:52px}
 .link{background:none;color:#ffc857;font-size:16px}
 .g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:300px;max-height:460px}
 .g button{font-size:19px;min-height:132px;border-radius:22px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
@@ -103,8 +104,11 @@ let clip;const wake=()=>{if(!clip){clip=el('video');clip.setAttribute('playsinli
 document.addEventListener('click',wake);
 const act=(what,value='')=>{post('control',{id,do:what,value}).then(tick).catch(()=>{})};
 const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
+${GameWish.script}
+const swap=s=>btn('Anderes Spiel wählen',()=>{const o=el('div');o.style.cssText='position:fixed;inset:0;z-index:50;background:#0b0b0df5;overflow:auto;padding:22px 18px;display:flex;flex-direction:column;gap:10px';
+ o.append(el('h1','Was spielt ihr?'),...GAMES.filter(([k])=>k!==(document.body.dataset.own||'')&&(!/^(musik|film)quiz$/.test(k)||(s.categories||[]).some(c=>c.startsWith(k[0]==='m'?'🎵':'🎬')))).map(([k,n])=>{const b=btn(n,()=>{act('game',k);o.innerHTML='';o.append(el('h1','Gleich geht es weiter …'));setTimeout(()=>o.remove(),4000)});b.style.background='#2a251b';return b}),btn('Zurück',()=>o.remove(),'link'));document.body.append(o)},'link');
 // Ending the round takes a second tap, so nobody does it by accident.
-const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');b.sure=1;b.textContent='Wirklich beenden?';setTimeout(()=>{b.sure=0;b.textContent='Runde beenden'},3000)},'link');return b};
+const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');b.sure=1;b.textContent='Wirklich beenden?';setTimeout(()=>{b.sure=0;b.textContent='Runde beenden'},3000)},'stop');return b};
 const quit=()=>{const b=btn('Ich höre auf',()=>{if(b.sure){left=true;return act('leave')}b.sure=1;b.textContent='Wirklich aufhören?';setTimeout(()=>{b.sure=0;b.textContent='Ich höre auf'},3000)},'link');return b};
 // The pause has one place, up in the corner, so nobody hits it by mistake while tapping fast.
 const hold=()=>'';
@@ -112,6 +116,9 @@ const corner=s=>{const b=document.getElementById('hold');b.onclick=()=>act('paus
 const duo=(...b)=>{const r=el('div',null,'duo');r.append(...b);return r};
 // Everyone's points, on the phones when there is no big screen.
 const score=t=>{const b=el('div',null,'score');t.forEach(([n,p,add,me],i)=>{const r=el('div',null,me?'me':'');r.append(el('b',i+1+'.'),el('span',n));if(+add>0)r.append(el('small','+'+add));r.append(el('b',p));b.append(r)});return b};
+// A tap on the own points shows those of everybody; the next one puts them away.
+let board=null;const points=s=>{pts.onclick=()=>{if(board){board.remove();board=null;return}if(!cur||!cur.table)return;board=el('div');board.style.cssText='position:fixed;left:12px;right:12px;top:64px;z-index:40;max-height:72vh;overflow:auto;background:#141417f7;border:1px solid #3a3a40;border-radius:18px;padding:14px;box-shadow:0 14px 44px #000c';board.onclick=pts.onclick;document.body.append(board);points(cur)};
+ if(board){if(!s||!s.table){board.remove();board=null}else board.replaceChildren(el('h2','Punktestand'),score(s.table))}};
 const row=(...b)=>{const r=el('div',null,'row');r.append(...b);return r};
 $draw
 const gone=()=>{shown='left';corner();bar.style.visibility='hidden';pts.textContent='';show(el('div','👋','big pop'),el('h1','Bis bald!'),el('p','Die anderen spielen ohne dich weiter. Deine Punkte bleiben.'),btn('Doch wieder mitspielen',()=>{left=false;shown='';tick()},'main'))};

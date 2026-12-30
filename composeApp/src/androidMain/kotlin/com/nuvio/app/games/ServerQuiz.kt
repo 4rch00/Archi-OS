@@ -65,10 +65,11 @@ internal class ServerQuiz(private val context: Context) : QuizSongSource {
             ).split('|')
     }
 
-    override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
+    override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People,Overview").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
         QuizFilm(
             server, film.id, film.name, film.year, film.type == "Series",
             film.people.filter { it.type == "Actor" && !it.name.isNullOrBlank() }.take(8).map { QuizActor(it.name.orEmpty(), it.role.orEmpty(), it.id.takeIf { _ -> it.image != null }) },
+            film.people.filter { it.type == "Director" }.mapNotNull { it.name }, film.overview.orEmpty(),
         )
     }
 

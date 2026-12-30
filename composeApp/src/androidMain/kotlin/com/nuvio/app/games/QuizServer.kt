@@ -48,6 +48,7 @@ internal class QuizServer(
         val v = game.view
         if (v.players.none { it.id == id && !it.bot }) return false
         when {
+            what == "game" -> return v.leader == id && v.phase == QuizPhase.LOBBY && GameWish.ask(value, id)
             what == "pause" -> return true.also { game.pause(id) }
             what == "leave" -> return true.also { game.leave(id) }
             what == "resume" && v.pausedBy == id -> return true.also { game.resume() }
@@ -100,9 +101,10 @@ internal class QuizServer(
             put("handy", handheld)
             if (handheld) {
                 if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) put("question", v.question)
-                if (v.phase == QuizPhase.REVEAL || v.phase == QuizPhase.STEAL || v.phase == QuizPhase.SPRINT || v.phase == QuizPhase.SIDE || v.phase == QuizPhase.FINALE || v.phase == QuizPhase.END) {
-                    put("table", JSONArray(v.ranking.map { p -> JSONArray(listOf(p.avatar + " " + p.name, "${p.score}", if (v.phase == QuizPhase.END) "" else "${p.lastPoints}", if (p.id == id) "1" else "")) }))
-                }
+            }
+            // Everybody has the points of all on the phone, so they take no room on the big screen.
+            if (v.phase != QuizPhase.LOBBY) {
+                put("table", JSONArray(v.ranking.map { p -> JSONArray(listOf(p.avatar + " " + p.name, "${p.score}", if (v.phase == QuizPhase.END) "" else "${p.lastPoints}", if (p.id == id) "1" else "")) }))
             }
             put("phase", v.phase.name)
             put("known", me != null)
