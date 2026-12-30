@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2166).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2170).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -1108,4 +1108,6 @@ private fun german5() = mapOf(
         "Alucard asleep" to "Alucard schläft",
         "Checking and installing. The app closes for this, and the TV may need up to two minutes before it opens again." to "Wird geprüft und installiert. Die App schließt sich dabei, und der Fernseher braucht bis zu zwei Minuten, bis sie wieder aufgeht.",
         "Always show" to "Immer anzeigen",
+        "Load missing favorites" to "Fehlende Favoriten laden",
+        "Loads the lists again whose channels are missing in your favorites." to "Lädt die Listen neu, deren Sender in deinen Favoriten fehlen.",
 )

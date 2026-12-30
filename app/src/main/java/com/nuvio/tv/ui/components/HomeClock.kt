@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,7 +127,13 @@ fun HomeClock(modifier: Modifier = Modifier) {
     // The bar at the top brings its own clock.
     if (MenuPlace.atTop(context) && com.nuvio.tv.LocalSidebarExpanded.current) return
     // Dark ground, so it can be read on a bright picture too.
-    Box(modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) { ClockFace(ClockStyle.chosen(context)) }
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xD9140D11), Color(0xE60B080A))), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+    ) { ClockFace(ClockStyle.chosen(context)) }
 }
 
 /** One clock with the real time. */

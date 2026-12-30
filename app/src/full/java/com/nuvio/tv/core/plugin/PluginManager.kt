@@ -1,5 +1,7 @@
 package com.nuvio.tv.core.plugin
 
+import kotlinx.coroutines.flow.map
+import com.nuvio.tv.core.streams.numbered
 import android.util.Log
 import com.nuvio.tv.core.plugin.cloudstream.toNuvioType
 import com.nuvio.tv.core.plugin.cloudstream.tvTypeFromString
@@ -236,7 +238,10 @@ class PluginManager @Inject constructor(
         Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_SCRAPERS)
     
     // Flow of all repositories
-    val repositories: Flow<List<PluginRepository>> = dataStore.repositories
+    val repositories: Flow<List<PluginRepository>> = dataStore.repositories.map { all ->
+        val names = numbered(all, { it.name }, { it.url }).associate { (it, own) -> it.id to own }
+        all.map { it.copy(name = names[it.id] ?: it.name) }
+    }
     
     // Flow of all scrapers
     val scrapers: Flow<List<ScraperInfo>> = dataStore.scrapers
@@ -302,9 +307,14 @@ class PluginManager @Inject constructor(
     // Combined flow of enabled scrapers
     val enabledScrapers: Flow<List<ScraperInfo>> = combine(
         scrapers,
-        pluginsEnabled
-    ) { scraperList, enabled ->
-        if (enabled) scraperList.filter { it.enabled } else emptyList()
+        pluginsEnabled,
+        dataStore.repositories
+    ) { scraperList, enabled, sources ->
+        if (!enabled) return@combine emptyList()
+        val addresses = sources.associate { it.id to it.url }
+        val on = scraperList.filter { it.enabled }
+        val names = numbered(on, { it.name }, { addresses[it.repositoryId].orEmpty() }).associate { (it, own) -> it.id to own }
+        on.map { it.copy(name = names[it.id] ?: it.name) }
     }
     
     /**

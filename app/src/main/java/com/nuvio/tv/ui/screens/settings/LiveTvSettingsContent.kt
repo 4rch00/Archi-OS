@@ -800,6 +800,12 @@ internal fun LiveTvSettingsContent(
                         onClick = { viewModel.refreshAll() }
                     )
                     SettingsActionRow(
+                        title = tr("Load missing favorites"),
+                        subtitle = tr("Loads the lists again whose channels are missing in your favorites."),
+                        leadingIcon = Icons.Default.Refresh,
+                        onClick = { viewModel.reloadFavorites() }
+                    )
+                    SettingsActionRow(
                         context.getString(R.string.iptv_settings_check_playlists_for_updates_every), context.getString(R.string.iptv_settings_how_often_channel_lists_are_downloaded_again_from),
                         hoursLabel(context, s.playlistRefreshHours), onClick = { dialog = LiveDialog.PlaylistRefresh }
                     )

@@ -253,6 +253,13 @@ class LiveTvRepository @Inject constructor(
         }
     }
 
+    /** Loads the lists again that owe a favorite its channel. */
+    fun reloadFavorites() {
+        waitingFavoritesTried = false
+        waitingFavoritesShown = false
+        scope.launch { reportWaitingFavorites(_channels.value) }
+    }
+
     fun refreshEpgOnly() {
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = true) }
     }
@@ -4515,6 +4522,7 @@ class LiveTvRepository @Inject constructor(
     }
 
     private var waitingFavoritesShown = false
+    private var waitingFavoritesTried = false
 
     /**
      * Favorites without a channel are not shown, but they stay saved. Says so once, and which
@@ -4539,6 +4547,16 @@ class LiveTvRepository @Inject constructor(
             "${source?.name ?: "?"}: $count ($state)"
         }
         LIVE_REPORT.add("Favorites waiting for their channels: ${waiting.size} of ${user.favorites.size}. $where")
+        // First the lists they belong to are loaded once more: an add-on or a list may just have answered too late.
+        val again = bySource.mapNotNullTo(HashSet()) { (id, _) -> id.takeIf { playlists[it]?.liveEnabled == true } }
+        if (!waitingFavoritesTried && again.isNotEmpty()) {
+            waitingFavoritesTried = true
+            scope.launch {
+                refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = again, quiet = true)
+                reportWaitingFavorites(_channels.value)
+            }
+            return
+        }
         if (waitingFavoritesShown) return
         waitingFavoritesShown = true
         LiveTvNotice.show(statusText(R.string.favorites_waiting, waiting.size, user.favorites.size, where))

@@ -375,6 +375,8 @@ class LiveTvSettingsViewModel @Inject constructor(
 
     fun refreshAll() = repository.refreshAll(force = true)
 
+    fun reloadFavorites() = repository.reloadFavorites()
+
     fun unhideChannel(key: String) = viewModelScope.launch { prefs.setChannelHidden(key, false) }
     fun unhideAllChannels() = viewModelScope.launch { prefs.clearHiddenChannels() }
     fun unhideGroup(id: String) = viewModelScope.launch { prefs.setGroupHidden(id, false) }

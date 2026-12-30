@@ -90,7 +90,8 @@ internal class HomeRowEditor(private val context: Context) {
     private val layout get() = entry.layoutPreferences()
 
     private fun HeroCarouselRow.settingsKey(): String? =
-        homeCatalogKey(addonId ?: return null, apiType ?: return null, catalogId ?: return null)
+        // A Curio row stands in the settings under its own key alone.
+        if (catalogId?.let { com.nuvio.tv.core.curio.isCurioHomeKey(it) } == true) catalogId else homeCatalogKey(addonId ?: return null, apiType ?: return null, catalogId ?: return null)
 
     suspend fun hide(row: HeroCarouselRow) {
         val key = row.settingsKey() ?: return
