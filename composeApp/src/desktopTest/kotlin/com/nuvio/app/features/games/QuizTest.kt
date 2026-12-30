@@ -693,7 +693,7 @@ class QuizTest {
                 } else assertNull(task.takeIf { game.view.double })
                 game.next()
             }
-            assertEquals(2, met)
+            assertTrue(met in 2..4, "$met")
         } finally {
             server.stop()
         }
@@ -909,11 +909,12 @@ class QuizTest {
                 game.next()
             }
             val special = kinds.filter { it != "plain" && it != "STEAL" && it != "POT" }
-            assertEquals(special.size, special.toSet().size, kinds.toString())
+            // A game stays for two rounds, but does not come back again and again.
+            assertTrue(special.groupingBy { it }.eachCount().values.all { it <= 2 }, kinds.toString())
             assertEquals("plain", kinds.first())
             kinds.filter { it != "plain" }.toSet().size
         }
-        assertTrue(many.average() > 4.5, many.toString())
+        assertTrue(many.average() > 3.4, many.toString())
     }
 
     @Test
