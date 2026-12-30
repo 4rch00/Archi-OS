@@ -2797,7 +2797,7 @@
     <string name="servers_resume_row">Weiterschauen</string>
     <string name="servers_failure_unsupported">Der Server unterstützt dieses Element nicht.</string>
     <string name="servers_failure_incomplete">Die Bibliothek dieses Servers wird noch geprüft. Versuche es gleich noch einmal.</string>
-    <string name="search_area_all">Alles</string>
+    <string name="search_area_all">Filme und Serien</string>
     <string name="search_area_movies">Filme</string>
     <string name="search_area_series">Serien</string>
     <string name="search_area_channels">Sender</string>

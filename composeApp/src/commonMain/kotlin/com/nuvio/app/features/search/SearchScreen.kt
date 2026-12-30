@@ -143,7 +143,7 @@ fun SearchScreen(
     val channels by androidx.compose.runtime.produceState(emptyList<com.nuvio.app.features.home.HomeLiveTvFavoriteChannel>(), query, filter.area) {
         val find = com.nuvio.app.features.home.ChannelSearch.find
         val words = readSearchWish(query, 2100).words
-        if (find == null || words.length < 2 || filter.area != SearchArea.All && filter.area != SearchArea.Channels) {
+        if (find == null || words.length < 2 || filter.area != SearchArea.Channels) {
             value = emptyList()
         } else {
             delay(200)
