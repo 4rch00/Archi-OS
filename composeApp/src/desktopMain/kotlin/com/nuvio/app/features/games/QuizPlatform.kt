@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -126,22 +127,26 @@ private object DesktopQuizMemory : QuizMemory {
 
 /** Plays [music] over and over; another one or null ends it. */
 @Composable
-internal fun QuizMusicLoop(music: QuizMusic?) {
-    androidx.compose.runtime.DisposableEffect(music) {
-        val running = java.util.concurrent.atomic.AtomicBoolean(music != null)
-        if (music != null) thread(isDaemon = true, name = "quiz-music") {
+internal fun QuizMusicLoop(music: QuizMusic?, speed: () -> Double = { 1.0 }) {
+    val band = remember { QuizBand() }
+    val fast by androidx.compose.runtime.rememberUpdatedState(speed)
+    androidx.compose.runtime.SideEffect { band.wanted = music }
+    androidx.compose.runtime.DisposableEffect(band) {
+        val running = java.util.concurrent.atomic.AtomicBoolean(true)
+        thread(isDaemon = true, name = "quiz-music", priority = Thread.MAX_PRIORITY) {
             runCatching {
-                val samples = music.samples
-                val bytes = ByteArray(samples.size * 2) { i -> (samples[i / 2].toInt() shr (if (i % 2 == 0) 0 else 8)).toByte() }
+                val part = ShortArray(QuizSound.RATE / 20)
+                val bytes = ByteArray(part.size * 2)
                 AudioSystem.getSourceDataLine(AudioFormat(QuizSound.RATE.toFloat(), 16, 1, true, false)).use { line ->
-                    val part = QuizSound.RATE / 5
-                    line.open(line.format, part * 2)
+                    // Half a second in store, so a busy moment is never heard.
+                    line.open(line.format, QuizSound.RATE)
                     line.start()
-                    var at = 0
                     while (running.get()) {
-                        val count = minOf(part, bytes.size - at)
-                        line.write(bytes, at, count)
-                        at = (at + count) % bytes.size
+                        if (band.silent) { Thread.sleep(60); continue }
+                        band.speed = runCatching { fast() }.getOrDefault(1.0)
+                        band.fill(part)
+                        for (i in part.indices) { bytes[2 * i] = part[i].toInt().toByte(); bytes[2 * i + 1] = (part[i].toInt() shr 8).toByte() }
+                        line.write(bytes, 0, bytes.size)
                     }
                     line.stop()
                     line.flush()

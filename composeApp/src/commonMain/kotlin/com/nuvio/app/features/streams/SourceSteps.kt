@@ -21,13 +21,14 @@ internal object SourceSteps {
 
     fun of(type: String, videoId: String, servers: Int, addons: List<InstalledStreamAddonTarget>, plugins: List<PluginProviderGroup>): First {
         if (isWide(type, videoId)) return First(addons, plugins, 0)
-        val place = SourceOrder.current().order.withIndex().associate { it.value to it.index }
+        val choice = SourceOrder.current()
+        val place = choice.order.withIndex().associate { it.value to it.index }
         // The plugins of one collection count as one source, also when they are listed one by one.
         val collections = plugins.groupBy { it.scrapers.firstOrNull()?.repositoryUrl ?: it.addonId }
         val units = addons.map { it.addonId to listOf(it.addonId) } + collections.map { (key, groups) -> key to groups.map { it.addonId } }
-        val chosen = units.sortedBy { (_, ids) -> ids.minOf { place[it] ?: Int.MAX_VALUE } }.take((FIRST - servers).coerceAtLeast(2)).map { it.first }.toSet()
+        val chosen = units.sortedBy { (_, ids) -> ids.minOf { place[it] ?: Int.MAX_VALUE } }.take((FIRST - servers).coerceAtLeast(2)).map { it.first }.toSet() + units.filter { (_, ids) -> ids.any { it in choice.always } }.map { it.first }
         var room = PLUGINS
-        val kept = collections.filterKeys { it in chosen }.values.flatten().sortedBy { place[it.addonId] ?: Int.MAX_VALUE }.mapNotNull { group ->
+        val kept = collections.filterKeys { it in chosen }.values.flatten().sortedBy { if (it.addonId in choice.always) -1 else place[it.addonId] ?: Int.MAX_VALUE }.mapNotNull { group ->
             val scrapers = group.scrapers.take(room)
             room -= scrapers.size
             if (scrapers.isEmpty()) null else group.copy(scrapers = scrapers)

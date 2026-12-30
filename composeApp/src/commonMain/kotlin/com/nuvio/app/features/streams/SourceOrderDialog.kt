@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.plugins.PluginRepository
@@ -99,6 +102,7 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(if (sources.isEmpty()) Res.string.source_order_empty else Res.string.source_order_how), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (sources.isNotEmpty()) Text(tr("The pin keeps a source always in the list, on all your devices."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp), state = state, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     itemsIndexed(sources, key = { _, source -> source.id }) { index, source ->
                         ReorderableItem(reorder, key = source.id) {
@@ -112,6 +116,10 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit) {
                                     val kind = stringResource(source.kind)
                                     // A renamed one still says what it is.
                                     Text(if (source.id in choice.names) "$kind · ${source.own}" else kind, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                val always = source.id in choice.always
+                                IconButton(onClick = { SourceOrder.setAlways(source.id, !always) }) {
+                                    Icon(if (always) Icons.Rounded.PushPin else Icons.Outlined.PushPin, tr("Always show"), Modifier.size(18.dp), tint = if (always) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { renaming = source }) { Icon(Icons.Rounded.Edit, stringResource(Res.string.source_order_rename), Modifier.size(18.dp)) }
                                 IconButton(onClick = {}, modifier = Modifier.draggableHandle()) { Icon(Icons.Rounded.DragHandle, stringResource(Res.string.source_order_move), Modifier.size(20.dp)) }

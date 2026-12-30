@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -607,7 +608,12 @@ private fun GroupList(
                 }) { Text(stringResource(Res.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { renaming = null }) { Text(stringResource(Res.string.action_cancel)) }
+                Row {
+                    if (groupNames[original] != null) {
+                        TextButton(onClick = { onRenameGroup(original, null); renaming = null }) { Text(tr("Original name")) }
+                    }
+                    TextButton(onClick = { renaming = null }) { Text(stringResource(Res.string.action_cancel)) }
+                }
             },
         )
     }

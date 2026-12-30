@@ -130,6 +130,9 @@ internal class QuizServer(
                 put("choices", JsonArray((if (betting) v.duelNames else v.choices).map(::JsonPrimitive)))
             }
             put("estimate", v.estimate != null)
+            v.estimate?.let { put("unit", it.unit.ifEmpty { "Jahr" }) }
+            put("light", v.look.accent)
+            put("floor", v.look.css)
             put("minutesLeft", if (v.settings.minutes > 0) (v.playLeft(now()) + 59_999) / 60_000 else -1L)
             v.buzz?.let { b ->
                 val mine = b.holder == id
@@ -160,10 +163,9 @@ internal class QuizServer(
                 put("mine", mine)
                 put("holder", v.players.firstOrNull { it.id == hot.holder }?.let { it.avatar + " " + it.name }.orEmpty())
                 if (mine && hot.stage == HotStage.RUN && !v.paused) {
-                    put("throwing", hot.solved)
-                    put("task", if (hot.solved) "Wem wirfst du sie zu?" else hot.task.text)
+                    put("task", hot.task.text)
                     put("wait", (hot.lockedUntil - now()).coerceAtLeast(0))
-                    put("buttons", JsonArray((if (hot.solved) hot.buttons(v.players) else hot.task.choices).map(::JsonPrimitive)))
+                    put("buttons", JsonArray(hot.task.choices.map(::JsonPrimitive)))
                 }
             }
             v.task?.let { task ->
@@ -210,8 +212,11 @@ internal class QuizServer(
                 put("unit", show.unit)
                 put("candles", show.lives[id] ?: 0)
                 put("alive", show.alive(id))
-                put("pick", if (show.stage == ShowStage.SHOW || show.kind == FinaleKind.BATS) -9 else show.picks[id] ?: -9)
+                put("pick", if (show.stage == ShowStage.SHOW) -9 else show.picks[id] ?: -9)
                 put("bet", show.bets[id] ?: 0)
+                put("steps", when (show.kind) { FinaleKind.CROWN -> ShowdownRules.CROWN_STEPS; FinaleKind.BOXES -> ShowdownRules.BOX_STEPS; else -> ShowdownRules.BET_STEPS })
+                put("crown", show.holder == id)
+                put("chooser", v.players.firstOrNull { it.id == show.holder }?.let { it.avatar + " " + it.name }.orEmpty())
                 put("found", show.text)
                 put("mark", show.marks[id] ?: 0)
                 put("gain", show.gain[id] ?: 0)
@@ -221,11 +226,8 @@ internal class QuizServer(
                 if (show.stage == ShowStage.INTRO) put("rules", JsonArray(show.rules.map(::JsonPrimitive)))
                 if (!v.paused && (show.stage == ShowStage.BET || show.stage == ShowStage.PLAY)) {
                     put("buttons", JsonArray(show.options.map(::JsonPrimitive)))
-                    if ((show.kind == FinaleKind.BET || show.kind == FinaleKind.HIGHER || show.kind == FinaleKind.LAST) && show.stage == ShowStage.PLAY) put("question", show.question)
-                    if (show.kind == FinaleKind.BATS) {
-                        put("go", (show.goAt - now()).coerceAtLeast(0))
-                        put("sign", show.sign)
-                    }
+                    // Before the bets only the topic is known.
+                    if (show.stage == ShowStage.PLAY && show.kind != FinaleKind.HIDE && show.kind != FinaleKind.BOXES || show.stage == ShowStage.BET && show.kind == FinaleKind.BOXES) put("question", show.question)
                 }
             }
             v.castle?.let { castle ->
@@ -306,7 +308,7 @@ internal class QuizServer(
 
     companion object {
         /** 0: only the finale. */
-        val ROUNDS = listOf(5, 10, 15, 20, 0)
+        val ROUNDS = listOf(10, 15, 20, 30, 0)
         val SECONDS = listOf(10, 20, 30)
     }
 }

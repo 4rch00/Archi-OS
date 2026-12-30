@@ -773,7 +773,13 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
                 }
             },
             onEvent = { type, value ->
-                DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)
+                if (type == "stop") {
+                    if (DesktopPlayerFullscreen.active) DesktopPlayerFullscreen.exit()
+                    latestClose()
+                    true
+                } else {
+                    DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)
+                }
             },
             onScrubChange = { false },
             onScrubFinished = { false },

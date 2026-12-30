@@ -15,8 +15,6 @@ internal data class HotBomb(
     /** Who threw it last; it does not go straight back when there are others. */
     val from: String? = null,
     val task: HotTask,
-    /** The task is done: now the holder chooses who gets the bomb. */
-    val solved: Boolean = false,
     /** Counts every step, so a tap that comes too late does nothing. */
     val turn: Int = 0,
     /** A wrong answer costs a moment. */
@@ -26,10 +24,6 @@ internal data class HotBomb(
     /** Which bomb of the round this is, from 1 on. */
     val lap: Int = 1,
 ) {
-    /** Where it can go; with several of them chance may choose, too. */
-    fun buttons(players: List<QuizPlayer>): List<String> =
-        targets(players).map { it.avatar + " " + it.name }.let { if (it.size > 1) it + "🎲 Zufall" else it }
-
     fun targets(players: List<QuizPlayer>): List<QuizPlayer> {
         val others = players.filter { it.id != holder && !it.out }
         return others.filter { it.id != from }.ifEmpty { others }
@@ -46,6 +40,14 @@ internal object HotTasks {
         "Was ist kein Saiteninstrument?" to ("Geige,Harfe,Cello,Banjo,Laute,Gitarre,Zither,Mandoline" to "Oboe,Fagott,Triangel,Posaune,Klarinette,Xylofon,Tuba"),
         "Was ist kein Metall?" to ("Eisen,Gold,Zink,Kupfer,Quecksilber,Nickel,Titan,Blei" to "Schwefel,Kohlenstoff,Helium,Jod,Phosphor,Neon"),
         "Welche Zahl ist keine Primzahl?" to ("11,13,17,19,23,29,31,37,41,43,47,53" to "21,27,33,39,49,51,57,63,69,87,91"),
+        "Was ist kein Obst?" to ("Apfel,Birne,Marille,Kirsche,Mango,Traube,Pfirsich" to "Karotte,Radieschen,Kohlrabi,Spinat,Sellerie,Brokkoli"),
+        "Was ist keine Farbe?" to ("Türkis,Magenta,Ocker,Purpur,Beige,Violett,Azur" to "Tacker,Morse,Kobold,Saturn,Lasur,Fresko"),
+        "Was gehört nicht in die Küche?" to ("Schneebesen,Kochlöffel,Reibe,Nudelholz,Pfanne,Sieb" to "Schraubenzieher,Wasserwaage,Rechen,Bohrer,Lötkolben"),
+        "Wer ist kein Musiker?" to ("Falco,Elton John,Freddie Mercury,Udo Jürgens,David Bowie,Adele" to "Albert Einstein,Pablo Picasso,Niki Lauda,Roger Federer,Neil Armstrong"),
+        "Was ist kein Kartenspiel?" to ("Poker,Schnapsen,Tarock,Bridge,Rommé,Skat,Uno" to "Schach,Mikado,Dame,Roulette,Domino,Kegeln"),
+        "Was kann nicht fliegen?" to ("Schwalbe,Biene,Hubschrauber,Drache,Adler,Libelle" to "Strauß,Pinguin,Igel,Traktor,Maulwurf"),
+        "Was ist kein Käse?" to ("Gouda,Brie,Emmentaler,Feta,Parmesan,Camembert" to "Salami,Baguette,Focaccia,Pesto,Hummus"),
+        "Was ist kein Fluss?" to ("Donau,Rhein,Elbe,Themse,Nil,Wolga,Mur" to "Bodensee,Ortler,Sahara,Adria,Kreta"),
         "Was liegt nicht am Meer?" to ("Lissabon,Kopenhagen,Athen,Neapel,Marseille,Barcelona,Helsinki" to "Madrid,Paris,Prag,Mailand,München,Budapest,Zürich"),
     ).map { (text, both) -> Triple(text, both.first.split(','), both.second.split(',')) }
 
@@ -58,7 +60,19 @@ internal object HotTasks {
 
     private val words = "REGAL,LAMPE,WINTER,BUTTER,KERZE,SCHLOSS,VAMPIR,MONSTER,GITARRE,PINGUIN,KAFFEE,TOMATE,RAKETE,BANANE,FLASCHE,KNOCHEN".split(',')
 
-    fun next(random: Random): HotTask = when (random.nextInt(7)) {
+    /** Short ones from the big tables: a thing, and three answers. */
+    private val tables by lazy { QuizFacts.tables.filter { t -> t.level < 3 && t.ask.length < 48 && t.pairs.map { it.second }.distinct().size > 4 && t.pairs.all { it.first.length < 22 && it.second.length < 20 } } }
+
+    /** One sum in ten is enough; the rest is about knowing and seeing. */
+    fun next(random: Random): HotTask = when (if (random.nextInt(10) == 0) random.nextInt(4) else 4 + random.nextInt(6)) {
+        8, 9 -> {
+            val table = tables.random(random)
+            val (thing, right) = table.pairs.random(random)
+            // Something that belongs to the same thing would be right as well.
+            val also = table.pairs.filter { it.first == thing }.map { it.second }.toSet()
+            val shown = (table.pairs.map { it.second }.distinct().filter { it !in also }.shuffled(random).take(2) + right).shuffled(random)
+            HotTask(table.ask.replace("%", thing), shown, shown.indexOf(right))
+        }
         0 -> {
             val a = 6 + random.nextInt(8)
             val b = 6 + random.nextInt(4)

@@ -183,7 +183,7 @@ internal fun SettingsSidebarItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            modifier = Modifier.size(tokens.icons.lg),
+            modifier = Modifier.size(NuvioTokens.Space.s32),
             color = iconChip,
             shape = RoundedCornerShape(NuvioTokens.Radius.md),
         ) {
@@ -195,6 +195,8 @@ internal fun SettingsSidebarItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
+                    // Smaller than its chip, or it is cut off and sits askew.
+                    modifier = Modifier.size(NuvioTokens.Space.s20),
                     tint = if (selected) primary else contentColor,
                 )
             }

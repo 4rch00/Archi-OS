@@ -1,3 +1,29 @@
+## 0.4.13 Beta
+
+**Quiz**
+- Longer rounds and finales, harder questions, and finales made only of quiz questions. New: the crown hunt, and boxes that only the first right answer opens
+- Every round has its own colours and its own music, without gaps, and faster when time runs out
+- The host has far more to say, repeats himself less and shortens the waits
+- Phone: larger answers, points and pause always at the top, right and wrong clearly marked, jokers you can't miss
+- The bomb flies to a random player and asks far less maths. Matching works on every phone again, estimates show their unit
+
+**Android TV**
+- Updates: the download always shows its progress, a check no longer interrupts it, and the app says how long the restart can take
+- The side menu fades without changing its size
+- The code for the phone sits at the end of the settings list and leaves the pages their room
+- Favourites also show when their group is filtered out
+
+**Phone**
+- Request progress and playlist button no longer cover "Play"
+
+**Windows**
+- Stop works in Sports
+- A renamed group gets its original name back with one click
+- Tidier icons in the settings
+
+**Everywhere**
+- A pin in the list of sources keeps chosen sources always visible, on all devices
+
 ## 0.4.12 Beta
 
 **Sound**

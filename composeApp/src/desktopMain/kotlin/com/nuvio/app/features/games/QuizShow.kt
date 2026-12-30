@@ -177,7 +177,8 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
     /** What the host says now. */
     var said by mutableStateOf<String?>(null)
     var voice by mutableStateOf(memory.get("voice") != "off")
-    val master = QuizMaster()
+    /** He also knows what he said the last evenings. */
+    val master = QuizMaster(before = memory.get("host").orEmpty()) { memory.put("host", it) }
     val board = QuizBoard(memory)
     /** What this round brought onto the board. */
     var fresh by mutableStateOf<List<QuizBest>>(emptyList())
@@ -215,7 +216,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
             memory.put("modes", "2")
         }
         // Whoever is alone plays against Alucard.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") != "off", bomb = memory.get("bomb") != "off", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
+        game.change(game.view.settings.copy(rounds = 20, estimates = memory.get("estimates") != "off", bomb = memory.get("bomb") != "off", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -442,27 +443,14 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
 
     QuizHostTalk(room)
 
-    // The music runs faster in the last seconds of a question.
-    var hurry by remember(view.round, view.phase) { mutableStateOf(false) }
-    LaunchedEffect(view.round, view.phase, view.paused, view.endsAt) {
-        if (view.phase != QuizPhase.QUESTION || view.paused) return@LaunchedEffect
-        delay((room.view.left(System.currentTimeMillis()) - 7_000).coerceAtLeast(0))
-        hurry = true
-    }
     QuizMusicLoop(
         when {
             !room.music || view.paused -> null
-            view.phase == QuizPhase.QUESTION -> if (hurry) QuizMusic.HURRY else QuizMusic.THINK
-            view.hot?.stage == HotStage.RUN -> QuizMusic.FUSE
-            view.sprint?.stage == SprintStage.RUN -> QuizMusic.HURRY
-            view.showdown?.kind == FinaleKind.BET -> QuizMusic.THINK
-            view.showdown?.kind == FinaleKind.BATS -> QuizMusic.FUSE
-            view.phase == QuizPhase.SIDE -> QuizMusic.THINK
-            view.phase == QuizPhase.FINALE -> QuizMusic.CASTLE
-            view.phase == QuizPhase.BUZZ || view.phase == QuizPhase.STEAL -> QuizMusic.THINK
-            else -> QuizMusic.LOBBY
+            view.phase == QuizPhase.LOBBY || view.phase == QuizPhase.EXPLAIN || view.phase == QuizPhase.END -> QuizMusic.LOBBY
+            view.castle != null -> QuizMusic.CASTLE
+            else -> view.look.music
         },
-    )
+    ) { room.view.tempo(System.currentTimeMillis()) }
 
     // Back: out of a round to the lobby, out of the lobby to the games.
     QuizBack { if (view.phase == QuizPhase.LOBBY) onClose() else game.lobby() }
@@ -534,7 +522,7 @@ internal fun QuizStage(
     val wayBack = address?.takeIf { view.playing && !view.paused }
     Box(Modifier.fillMaxSize().background(Stage)) {
         // The lights stand still while people read and think.
-        StageLights(moving = view.phase != QuizPhase.QUESTION)
+        StageLights(moving = view.phase != QuizPhase.QUESTION, look = view.look)
         Box(Modifier.fillMaxSize().padding(bottom = if (tall && wayBack != null) 172.dp else 0.dp)) { if (view.paused) Pause(view, address, said, onNext, onLobby) else when (view.phase) {
             QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, music, onMusic, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin, said, voice, onVoice, board)
             QuizPhase.EXPLAIN -> view.explain?.let { Explained(view, it, self, onOkay, onNext) }
@@ -550,6 +538,9 @@ internal fun QuizStage(
             }
             QuizPhase.END -> Podium(view, said, if (QuizBoard.counts(view.settings) && view.complete) board(view.settings.minutes) else emptyList(), fresh, onStart, onLobby, onClose)
         } }
+        if (said != null && !view.paused && (view.phase == QuizPhase.EXPLAIN || view.phase == QuizPhase.BUZZ || view.phase == QuizPhase.QUESTION && view.relaxed)) {
+            Bubble("🧛 $said", if (tall) 19 else 24, Modifier.align(if (tall) Alignment.TopCenter else Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, top = 16.dp, bottom = 36.dp).fillMaxWidth(if (tall) 1f else 0.42f))
+        }
         if (view.phase == QuizPhase.QUESTION && !view.paused) view.jokerNews?.let {
             ShowText(it, if (tall) 22 else 28, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).popIn(it).background(GoldBrush, CircleShape).padding(horizontal = 26.dp, vertical = 9.dp), color = Ink, weight = FontWeight.Black, lines = 1)
         }
@@ -563,7 +554,10 @@ internal fun QuizStage(
 
 /** Spotlights from above, a lit floor and a row of bulbs along the top. */
 @Composable
-internal fun StageLights(moving: Boolean) {
+internal fun StageLights(moving: Boolean, look: QuizLook = QuizLook.SHOW) {
+    val light by androidx.compose.animation.animateColorAsState(Color(look.light), tween(900), label = "light")
+    val floor by androidx.compose.animation.animateColorAsState(Color(look.floor), tween(900), label = "floor")
+    val finale = look == QuizLook.FINALE
     // Read only while drawing: the lights move without anything else on the page being worked out again.
     val sweep = if (moving) {
         rememberInfiniteTransition(label = "lights")
@@ -573,7 +567,7 @@ internal fun StageLights(moving: Boolean) {
     }
     Canvas(Modifier.fillMaxSize()) {
         val time = sweep?.value ?: 0.5f
-        drawRect(Brush.radialGradient(listOf(Color(0xFF3D2E10), Color(0x003D2E10)), Offset(size.width / 2, size.height * 1.05f), size.width * 0.62f))
+        drawRect(Brush.radialGradient(listOf(floor, floor.copy(alpha = 0f)), Offset(size.width / 2, size.height * 1.05f), size.width * if (finale) 1.05f else 0.75f))
         listOf(0.08f to 16f, 0.36f to -10f, 0.64f to 10f, 0.92f to -16f).forEachIndexed { i, (x, angle) ->
             val swing = (time - 0.5f) * (if (i % 2 == 0) 26f else -26f)
             val top = Offset(size.width * x, -size.height * 0.06f)
@@ -585,15 +579,26 @@ internal fun StageLights(moving: Boolean) {
                     lineTo(top.x - size.width * 0.11f, size.height * 1.05f)
                     close()
                 }
-                drawPath(beam, Brush.verticalGradient(listOf(Gold.copy(alpha = 0.20f), Gold.copy(alpha = 0.03f), Color.Transparent), 0f, size.height))
+                drawPath(beam, Brush.verticalGradient(listOf(light.copy(alpha = 0.20f), light.copy(alpha = 0.03f), Color.Transparent), 0f, size.height))
             }
         }
         val bulbs = 33
         for (i in 0 until bulbs) {
             val x = size.width * (i + 0.5f) / bulbs
             val bright = if ((i + (time * 12).toInt()) % 3 == 0) 1f else 0.35f
-            drawCircle(Gold.copy(alpha = 0.18f * bright), size.height * 0.014f, Offset(x, size.height * 0.014f))
-            drawCircle(Gold.copy(alpha = bright), size.height * 0.0045f, Offset(x, size.height * 0.014f))
+            drawCircle(light.copy(alpha = 0.18f * bright), size.height * 0.014f, Offset(x, size.height * 0.014f))
+            drawCircle(light.copy(alpha = bright), size.height * 0.0045f, Offset(x, size.height * 0.014f))
+        }
+        // The finale gets a second row of bulbs along the floor.
+        if (finale) for (i in 0 until bulbs) drawCircle(light.copy(alpha = if ((i + (time * 12).toInt()) % 2 == 0) 0.9f else 0.25f), size.height * 0.006f, Offset(size.width * (i + 0.5f) / bulbs, size.height * 0.986f))
+    }
+    // Large, faint signs at the edges say what is being played.
+    if (look.signs.isNotEmpty()) {
+        val signs = look.signs.split(' ')
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.13f }) {
+            listOf(Alignment.TopStart, Alignment.CenterEnd, Alignment.BottomStart).forEachIndexed { i, place ->
+                ShowText(signs[i], 190, Modifier.align(place).graphicsLayer { rotationZ = listOf(-14f, 12f, 9f)[i] })
+            }
         }
     }
 }
@@ -668,14 +673,42 @@ private fun QuizHostTalk(room: QuizRoom) {
         known = view.players.map { it.id }.toSet()
         if (tone != null && view.phase == QuizPhase.LOBBY) fresh.lastOrNull()?.let { say(room.master.line(QuizMoment.JOIN, tone, it.name)) }
     }
+    // He also talks when nothing happens: while people come in, read the rules or puzzle.
+    LaunchedEffect(view.phase, view.round, view.paused, tone) {
+        if (tone == null || view.paused) return@LaunchedEffect
+        val every = when {
+            view.phase == QuizPhase.LOBBY && view.players.isNotEmpty() -> 24_000L
+            view.phase == QuizPhase.EXPLAIN -> 17_000L
+            view.phase == QuizPhase.QUESTION && view.relaxed -> 15_000L
+            view.phase == QuizPhase.REVEAL || view.phase == QuizPhase.SPRINT -> 11_000L
+            else -> return@LaunchedEffect
+        }
+        while (true) {
+            delay(every)
+            say(room.master.chat(room.view, tone))
+        }
+    }
+    LaunchedEffect(view.buzz?.step, view.buzz?.stage, tone) {
+        val buzz = view.buzz ?: return@LaunchedEffect
+        if (tone == null) return@LaunchedEffect
+        when (buzz.stage) {
+            BuzzStage.SHOW -> {
+                delay(700)
+                val who = view.players.firstOrNull { it.id == buzz.holder }?.name
+                say(if (who == null) room.master.chat(view, tone) else room.master.line(if (buzz.gained > 0) QuizMoment.PRAISE else QuizMoment.WRONG, tone, who, right = buzz.question.right))
+            }
+            else -> room.said = null
+        }
+    }
     LaunchedEffect(view.phase, view.round, tone) {
         if (tone == null) return@LaunchedEffect say(null)
         val names = view.ranking.map { it.name }
         when (view.phase) {
             QuizPhase.LOBBY -> Unit
-            QuizPhase.EXPLAIN, QuizPhase.BUZZ -> room.said = null
+            QuizPhase.EXPLAIN -> { delay(1_200); say(room.master.chat(view, tone)) }
+            QuizPhase.BUZZ -> Unit
             QuizPhase.READY -> say(
-                if (view.round == 0) room.master.line(QuizMoment.START, tone) else if (view.double) room.master.line(QuizMoment.LAST_QUESTION, tone) else null,
+                if (view.round == 0) room.master.line(QuizMoment.START, tone) else if (view.double) room.master.line(QuizMoment.LAST_QUESTION, tone) else if (view.round % 2 == 1) room.master.chat(view, tone) else null,
             )
             QuizPhase.QUESTION -> {
                 before = view
@@ -736,7 +769,7 @@ private fun QuizHostTalk(room: QuizRoom) {
         val loser = show.marks.filter { it.value < 0 || show.kind == FinaleKind.HIDE && it.value == 0 || show.kind == FinaleKind.HIGHER && it.value == 0 || show.kind == FinaleKind.LAST && it.value == 0 && !show.alive(it.key) }.minByOrNull { it.value }?.key?.let { id -> view.players.firstOrNull { it.id == id }?.name }
         when (show.stage) {
             ShowStage.INTRO -> say(if (show.kind in FinaleKind.finales) room.master.extra(QuizExtraMoment.FINALE, tone) else null)
-            ShowStage.SHOW -> if (loser != null && show.kind != FinaleKind.BATS) { delay(900); say(room.master.extra(when (show.kind) { FinaleKind.BET -> QuizExtraMoment.BROKE; FinaleKind.BOXES -> QuizExtraMoment.UNLUCKY; FinaleKind.HIGHER, FinaleKind.LAST -> QuizExtraMoment.DROPPED; else -> QuizExtraMoment.CAUGHT }, tone, loser)) } else room.said = null
+            ShowStage.SHOW -> if (loser != null) { delay(900); say(room.master.extra(when (show.kind) { FinaleKind.BET, FinaleKind.CROWN -> QuizExtraMoment.BROKE; FinaleKind.BOXES -> QuizExtraMoment.UNLUCKY; FinaleKind.HIGHER, FinaleKind.LAST -> QuizExtraMoment.DROPPED; else -> QuizExtraMoment.CAUGHT }, tone, loser)) } else room.said = null
             else -> room.said = null
         }
     }
@@ -1031,7 +1064,7 @@ private fun LobbySettings(
             Switch("🃏 Joker", "Jeder bekommt am Anfang zwei von sechs, ausgelost, und spielt sie am Handy: 50:50, Rauswurf, Verdoppeln, Zweite Chance, Spion und Taschendieb.", s.jokers) { onSettings(s.copy(jokers = !s.jokers)) }
             Switch("🔴 Buzzer-Runden", "Immer wieder drei Fragen, bei denen der Schnellste am Handy buzzert und allein antwortet. Falsch kostet ${QuizGame.BUZZ_LOST} Punkte und sperrt auch noch für die nächste Frage.", s.buzzer) { onSettings(s.copy(buzzer = !s.buzzer)) }
             Switch("💣 Bombenrunde", "Eine eigene Runde zur Halbzeit: Aufgabe lösen und weiterwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
-            ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: ${FinaleKind.finales.joinToString(", ") { it.title }}", 18, color = Soft)
+            ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: Die Kronjagd oder Alles oder nichts. In beiden geht es um Fragen.", 18, color = Soft)
         }
         3 -> {
             Block("Schwierigkeit") { Choices(listOf("Gemischt", "Leicht", "Mittel", "Schwer").mapIndexed { i, name -> i to name }, s.level) { onSettings(s.copy(level = it)) } }
@@ -1185,7 +1218,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
             if (revealed && tall) NextIn(view, rounds, Modifier.fillMaxWidth())
             view.task?.let { TaskBoard(view, it, revealed, self, onSolve) }
             view.estimate?.let { Guesses(view, it, revealed, self, onGuess) }
-            if (view.special == QuizSpecial.ODD) OddOne(view, revealed, self, onAnswer) else view.choices.chunked(perRow).forEachIndexed { row, part ->
+            view.choices.chunked(perRow).forEachIndexed { row, part ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     part.forEachIndexed { column, text ->
                         val index = row * perRow + column

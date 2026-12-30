@@ -12,6 +12,8 @@ internal data class SourceChoice(
     /** The ids of the groups ("addon:…", "plugin:…", "server:…"), first one first. */
     val order: List<String> = emptyList(),
     val names: Map<String, String> = emptyMap(),
+    /** These are asked and shown every time, however far down they stand. */
+    val always: Set<String> = emptySet(),
 ) {
     fun nameOf(id: String, own: String): String = names[id]?.takeIf(String::isNotBlank) ?: own
 
@@ -51,8 +53,8 @@ internal object SourceOrder {
         at = now
         known = raw
         val wanted = read(raw)
-        val ids = if (wanted.order.isEmpty() && wanted.names.isEmpty()) emptyMap() else sources().associate { it.own to it.id }
-        state.value = SourceChoice(wanted.order.map { ids[it] ?: it }, wanted.names.mapKeys { ids[it.key] ?: it.key })
+        val ids = if (wanted == SourceChoice()) emptyMap() else sources().associate { it.own to it.id }
+        state.value = SourceChoice(wanted.order.map { ids[it] ?: it }, wanted.names.mapKeys { ids[it.key] ?: it.key }, wanted.always.map { ids[it] ?: it }.toSet())
         return state.value
     }
 
@@ -69,7 +71,7 @@ internal object SourceOrder {
     }
 
     private fun write(choice: SourceChoice, own: Map<String, String>): String {
-        val raw = json.encodeToString(SourceChoice.serializer(), SourceChoice(choice.order.map { own[it] ?: it }.distinct(), choice.names.mapKeys { own[it.key] ?: it.key }))
+        val raw = json.encodeToString(SourceChoice.serializer(), SourceChoice(choice.order.map { own[it] ?: it }.distinct(), choice.names.mapKeys { own[it.key] ?: it.key }, choice.always.map { own[it] ?: it }.toSet()))
         com.nuvio.app.features.seerr.SeerrStorage.saveShared(KEY, raw)
         return raw
     }
@@ -79,6 +81,8 @@ internal object SourceOrder {
 
     /** An empty name brings back the source's own. */
     fun rename(id: String, name: String) = save(current().let { it.copy(names = if (name.isBlank()) it.names - id else it.names + (id to name.trim())) })
+
+    fun setAlways(id: String, always: Boolean) = save(current().let { it.copy(always = if (always) it.always + id else it.always - id) })
 
     fun reset() = save(SourceChoice())
 
