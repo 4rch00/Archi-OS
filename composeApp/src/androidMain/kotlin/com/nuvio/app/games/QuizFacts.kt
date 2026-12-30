@@ -13,7 +13,7 @@ internal object QuizFacts {
     }
 
     /** The built-in facts and, once they are there, those from the internet. */
-    val tables: List<Table> get() = own + moreQuizFacts + QuizOnline.tables
+    val tables: List<Table> get() = own + moreQuizFacts + themeQuizFacts + QuizOnline.tables
 
     fun questions(tables: List<Table>): List<QuizQuestion> =
         tables.flatMap { table ->

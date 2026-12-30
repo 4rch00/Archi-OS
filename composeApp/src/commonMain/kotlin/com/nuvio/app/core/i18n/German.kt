@@ -258,21 +258,21 @@ private fun german1() = mapOf(
         "Checking and installing. The app closes for this, and the TV may need up to two minutes before it opens again." to "Wird geprüft und installiert. Die App schließt sich dabei, und der Fernseher braucht bis zu zwei Minuten, bis sie wieder aufgeht.",
         "Always show" to "Immer anzeigen",
         "The pin keeps a source always in the list, on all your devices." to "Mit der Nadel bleibt eine Quelle immer in der Liste, auf allen deinen Geräten.",
-        "Auto optimization" to "Autooptimierung",
-        "Minimal" to "Minimal",
-        "Balanced" to "Ausbalanciert",
-        "Maximum" to "Maximum",
-        "Selected, changed since" to "Gewählt, seitdem geändert",
-)
-
-private fun german2() = mapOf(
-        "Looks at this device and takes the best it can do without stuttering" to "Schaut sich dieses Gerät an und holt das Beste heraus, ohne dass es ruckelt",
-        "For sticks and older devices: no trailers, no blur, no switching of the picture" to "Für Sticks und ältere Geräte: keine Trailer, keine Unschärfe, kein Umschalten des Bildes",
-        "A smooth picture and all the comfort, without straining the device" to "Flüssiges Bild und voller Komfort, ohne das Gerät zu belasten",
-        "The TV follows every film exactly, Live TV loads further ahead, everything is on" to "Der Fernseher richtet sich genau nach jedem Film, Live TV lädt weiter voraus, alles ist an",
-        "Saves data and battery: nothing is loaded ahead" to "Spart Daten und Akku: Nichts wird vorausgeladen",
-        "Films load further ahead and the picture gets everything the device can do" to "Filme laden weiter voraus, und das Bild bekommt alles, was das Gerät kann",
         "Load films further ahead" to "Filme weiter vorausladen",
         "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
         "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
+        "The TV has too little free space: about {0} MB more are needed. Delete an app you don't use, then try again." to "Am Fernseher ist zu wenig Speicher frei: Es fehlen noch etwa {0} MB. Lösch eine App, die du nicht brauchst, und versuch es dann noch einmal.",
+        "Genre" to "Genre",
+)
+
+private fun german2() = mapOf(
+        "All genres" to "Alle Genres",
+        "Search in" to "Suchen in",
+        "All catalogs" to "Alle Kataloge",
+        "{0}s" to "{0}er",
+        "Own franchise" to "Eigene Reihe",
+        "Release order" to "Reihenfolge der Erscheinung",
+        "Nothing found under this name." to "Unter diesem Namen wurde nichts gefunden.",
+        "Type its name, for example Naruto or Saw. Then take out what doesn't belong to it." to "Gib den Namen ein, zum Beispiel Naruto oder Saw. Nimm dann weg, was nicht dazugehört.",
+        "Film" to "Film",
 )
