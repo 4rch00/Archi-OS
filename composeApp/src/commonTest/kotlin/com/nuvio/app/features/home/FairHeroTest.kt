@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.features.catalog.CatalogTarget
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
