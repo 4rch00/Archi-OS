@@ -75,12 +75,17 @@ internal enum class SettingsSet(val title: String, val text: String, private val
 
     companion object {
         fun forThisDevice(lowMemory: Boolean, memoryMb: Long): SettingsSet = when {
-            lowMemory || memoryMb < 1_700 -> MINIMAL
+            lowMemory || memoryMb < 1_700 || memoryMb < 3_400 && slowProcessor() -> MINIMAL
             memoryMb >= 3_400 -> MAXIMUM
             else -> BALANCED
         }
     }
 }
+
+/** Many televisions have enough memory but a small processor; then everything that only looks nice stays off. */
+private fun slowProcessor(): Boolean = (0 until Runtime.getRuntime().availableProcessors()).mapNotNull { core ->
+    runCatching { java.io.File("/sys/devices/system/cpu/cpu$core/cpufreq/cpuinfo_max_freq").readText().trim().toLong() }.getOrNull()
+}.maxOrNull()?.let { it <= 1_700_000L } ?: false
 
 private val reliable: Map<BestSetting, Boolean>
     get() = mapOf(

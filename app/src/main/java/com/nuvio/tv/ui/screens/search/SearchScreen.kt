@@ -499,6 +499,12 @@ fun SearchScreen(
         // Submitting moves focus into the results without a key event on an on-screen keyboard.
         backToFieldLatched = false
         focusResults = false
+        // A new search begins at the first card, not where the last one was left.
+        searchRowFocusedItemIndex.clear()
+        focusedResultItemIndex.intValue = 0
+        lastFocusedRowKey = null
+        viewModel.savedFocusItemIndex = 0
+        viewModel.savedRowScrollPositions = emptyMap()
         if (submittedQuery.length >= MIN_SEARCH_QUERY_LENGTH) {
             pendingFocusMoveToResultsQuery = submittedQuery
             pendingFocusMoveSawSearching = false
@@ -587,6 +593,9 @@ fun SearchScreen(
             focusResults = true
         } else {
             // Use explicit first-item focus for deterministic landing on row 1 / column 1.
+            searchRowFocusedItemIndex.clear()
+            focusResetCounter++
+            searchRowStates.values.toList().forEach { row -> runCatching { row.scrollToItem(0) } }
             delay(80)
             focusResults = true
         }

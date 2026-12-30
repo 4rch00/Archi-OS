@@ -3,6 +3,7 @@ package com.nuvio.tv.games
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 
 /** One song of the household's own collection. */
 internal data class QuizSong(val source: String, val id: String, val title: String, val artist: String, val album: String, val year: Int?, val seconds: Int)
@@ -61,21 +62,55 @@ internal object QuizSongs {
 
     private val kept = LinkedHashMap<SongClip, ByteArray>()
 
-    suspend fun load() {
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    private var work: kotlinx.coroutines.Job? = null
+
+    /** Goes on when the page is left. What was found last time is there at once, and a server that is busy is asked again. */
+    suspend fun load(memory: QuizMemory? = null) {
         val from = source ?: return
         // What works is kept for a while, what is missing is looked for again.
         if (modes.size == 2 && System.currentTimeMillis() - at < 30 * 60_000L) return
-        at = System.currentTimeMillis()
-        val year = java.time.Year.now().value
-        val random = kotlin.random.Random.Default
-        if (films.isEmpty()) films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, random, year) }.orEmpty().delivered()
-        if (songs.isEmpty()) songs = runCatching { from.songs() }.getOrNull()?.let { ask(it, random, year) }.orEmpty().delivered()
+        val job = synchronized(this) {
+            work?.takeIf { it.isActive } ?: scope.launch {
+                at = System.currentTimeMillis()
+                val waits = if (memory == null) listOf(0L) else listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L)
+                for (wait in waits) {
+                    kotlinx.coroutines.delay(wait)
+                    kotlinx.coroutines.coroutineScope {
+                        launch { findSongs(from, memory) }
+                        launch { findFilms(from) }
+                    }
+                    if (modes.size == 2) break
+                }
+            }.also { work = it }
+        }
+        job.join()
     }
 
-    /** Two out of five really have to arrive, or there is no such round at all. */
+    private suspend fun findFilms(from: QuizSongSource) {
+        if (films.isEmpty()) films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, kotlin.random.Random.Default, java.time.Year.now().value) }.orEmpty().delivered()
+    }
+
+    private suspend fun findSongs(from: QuizSongSource, memory: QuizMemory?) {
+        if (songs.isNotEmpty()) return
+        val year = java.time.Year.now().value
+        val random = kotlin.random.Random.Default
+        val before = memory?.get("songs").orEmpty().lines().mapNotNull(::unpack)
+        if (before.size >= ENOUGH) songs = ask(before, random, year).delivered()
+        val found = runCatching { from.songs() }.getOrNull().orEmpty()
+        if (found.size >= ENOUGH) memory?.put("songs", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
+        // Nothing is exchanged while it may already be played.
+        if (songs.isEmpty()) songs = ask(found, random, year).delivered()
+    }
+
+    private fun pack(song: QuizSong): String = listOf(song.source, song.id, song.title, song.artist, song.album, "${song.year ?: ""}", "${song.seconds}").joinToString("\t") { it.replace(Regex("[\\t\\r\\n]"), " ") }
+
+    private fun unpack(line: String): QuizSong? = line.split('\t').takeIf { it.size == 7 }?.let { p -> p[6].toIntOrNull()?.let { QuizSong(p[0], p[1], p[2], p[3], p[4], p[5].toIntOrNull(), it) } }
+
+    /** Two out of eight really have to arrive, or there is no such round at all. */
     private suspend fun List<QuizQuestion>.delivered(): List<QuizQuestion> {
         var arrived = 0
-        for (clip in mapNotNull { it.clip }.take(5)) if (bytes(clip) != null && ++arrived == 2) return this
+        for (clip in mapNotNull { it.clip }.take(8)) if (bytes(clip) != null && ++arrived == 2) return this
         return emptyList()
     }
 

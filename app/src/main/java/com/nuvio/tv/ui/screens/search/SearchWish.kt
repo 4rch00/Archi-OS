@@ -185,6 +185,7 @@ internal fun List<MetaPreview>.bestFirst(words: String): List<MetaPreview> =
         .map { it to titleDistance(it.name, words) }
         .sortedBy { it.second }
         .map { it.first }
+        .withoutNoise(words)
 
 /**
  * What the add-ons found, put together into films, series and channels instead of one row for every
@@ -217,4 +218,12 @@ internal fun searchSections(rows: List<CatalogRow>, words: String, filter: Searc
                 hasMore = false,
             )
         }
+}
+
+/** Add-ons answer with much that only sounds alike. When enough titles really hold the words, the rest stays out; and nobody scrolls through hundreds. */
+private fun List<MetaPreview>.withoutNoise(words: String): List<MetaPreview> {
+    val wanted = words.plain().split(' ').filter { it.length > 1 }
+    if (wanted.isEmpty()) return this
+    val exact = filter { item -> item.name.plain().let { name -> wanted.all { it in name } } }
+    return (if (exact.size >= 5) exact else this).take(40)
 }
