@@ -10,26 +10,24 @@
 
 <br>
 
-### The media player with a game show inside. Made for being together.
+### Movies, series, Live TV, sports and game night. One app on every screen.
 
-**4RCHI0S** (say "Archi OS") is for the sofa: with friends, with your partner, with the family.<br>
-It is a hobby project, made just for fun. I build it in my free time, and I'm open to ideas:<br>
-if something is missing or could be nicer, [tell me](../../issues).
+**4RCHI0S** (say "Archi OS") runs on Windows, Android TV, Fire TV and Android phones.<br>
+Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../issues).
 
 <br>
 
-## Why 4RCHI0S?
+## At a glance
 
 | | |
-|:---:|:---:|
-| **🎮 A game show for your sofa** | Up to 16 people and 4 teams. The phones are the buzzers, nobody installs anything. |
-| **📱 Your phone is the remote** | Open a text field on the TV and a code appears. Scan it once and write with the phone, with umlauts and emojis. |
-| **📺 Live TV that keeps going** | Paste your login, the app knows what it is. When a channel drops out, the same one from your next login takes over. |
-| **🎬 Your films, one place** | Your own Jellyfin, Emby or Plex, add-ons and plugins together, with requests through Seerr |
-| **🖥️ Onto any TV** | By HDMI, wirelessly, or simply in the TV's own browser |
-| **🧛 With character** | Quiet black and grey, tidy settings, no ads, and Count Alucard sleeping in the corner |
-
-The same on Windows, Android TV and Android phones, and free.
+|:---|:---|
+| **Your library** | Your own Jellyfin, Emby or Plex, add-ons and plugins in one place, with requests through Seerr |
+| **Live TV** | Paste your login and the app recognises it. If a channel drops out, the next source takes over. |
+| **Search** | Years on two wheels, genres and catalogs to choose from. Films, series and channels stay apart. |
+| **Franchises in order** | Ready-made ones, and your own: type a name, take out what does not belong, done |
+| **Sports** | Scores, tables, your teams, and the channel that shows the game |
+| **Game night** | A quiz show and eight more games. The phones are the controllers. |
+| **Phone as remote** | Scan a code on the TV and type with the phone |
 
 <br>
 
@@ -63,56 +61,38 @@ What is new in every version: **[Changelog](CHANGELOG.md)**
 
 ## Game night
 
-<img src="docs/brand/quiz-question.jpg" width="800" alt="Archi's Quiz Time: a question with four answers, the clock and the scores">
+<img src="docs/brand/quiz-question.jpg" width="800" alt="The quiz: a question with four answers, the clock and the scores">
 
-**Archi’s Quiz Time.** 36 themes, wild rounds, a finale every time. The big screen runs the show, your phones are the buzzers.<br>
-Scan the code and play. Nobody installs anything, and iPhones can join too.
-
-<img src="composeApp/src/desktopMain/resources/assets/games/quiz.webp" width="396" alt="Archi's Quiz Time">
-
-<img src="docs/brand/quiz-phones.jpg" width="800" alt="Four phones during the quiz: a duel, the bets on it, last one standing, and a personal line from the host">
-
-<sub>Real screens: two in a duel, the others bet on them, wrong means out, and the host gets personal.</sub>
-
-### Nine more games
-
-<table>
-<tr>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/karte.webp" width="230" alt="Die Arch-i-Karte"><br><b>2 to 8 players</b><br><sub>A mean little card game. Your cards are on your phone.</sub></td>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/stapel.webp" width="230" alt="Archi stapelt hoch"><br><b>2 to 6 players</b><br><sub>Get rid of your tower first. Stack from 1 to 10 and annoy the leader.</sub></td>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/golf.webp" width="230" alt="Knapp am Archi vorbei"><br><b>1 to 6 players</b><br><sub>Minigolf in Alucard's garden. Your phone is the club.</sub></td>
-</tr>
-<tr>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/wuerfel.webp" width="230" alt="Alucards Würfelbecher"><br><b>2 to 8 players</b><br><sub>Keep, risk it, or stop? The greedy lose everything.</sub></td>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/stadt.webp" width="230" alt="Stadt, Land, Alucard"><br><b>2 to 12 players</b><br><sub>One letter, a few categories, everybody writes at once.</sub></td>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/luegen.webp" width="230" alt="Wer lügt, gewinnt"><br><b>2 to 12 players</b><br><sub>A true sentence with a gap. Invent an answer the others fall for.</sub></td>
-</tr>
-<tr>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/kritzel.webp" width="230" alt="Kritzel im Dunkeln"><br><b>2 to 12 players</b><br><sub>One scribbles, the others guess against time. With four it is two against two, and Alucard draws too.</sub></td>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/vollmond.webp" width="230" alt="Vollmond über Archidorf"><br><b>4 to 16 players</b><br><sub>Secret roles: vampires bite at night, the village hunts by day.</sub></td>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/wort.webp" width="230" alt="Ein Wort zu viel"><br><b>3 to 12 players</b><br><sub>Everybody knows the secret word, except one. Who talks their way out?</sub></td>
-</tr>
-</table>
-
-**No TV around?** The phone app runs the games by itself, and everyone plays on their own phone. **Alone?** Alucard takes you on.
-
-<img src="docs/brand/quiz-lobby.jpg" width="396" alt="The lobby with the code to scan and four players">
-<img src="docs/brand/quiz-winner.jpg" width="396" alt="The winners' podium with confetti">
+**A quiz show for the living room.** The big screen runs the show, the phones are the buzzers.<br>
+Scan the code and play. Nothing to install, iPhones included.
 
 | | |
-|:---:|:---:|
-| **Everyone** | Up to 16 people, alone or in two, three or four teams, from easy to hard |
-| **Over 2,300 questions** | 36 themes from football to vampires, new ones from the internet, extra points for speed and for a streak |
-| **Your own library** | Rounds from the media library you connected yourself. The app brings no media itself. |
-| **Your time** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
-| **Wild rounds** | Duels drawn by lot, a pot that grows, a price on the leader's head, a trap among the answers, stolen points, a bomb that goes round |
-| **Last one standing** | Wrong means out. Whoever is out still guesses along for points. |
-| **A host with a tongue** | From kind to devastating. The worst lines go straight to your own phone. |
-| **24 faces** | From Count Alucard to Chicken Norris |
-| **Fair** | Every phone has the question at the same moment, and slow Wi-Fi costs no points |
-| **Forgiving** | If a phone drops out, the game waits a moment, goes on, and lets it back in with all its points |
+|:---|:---|
+| **Players** | Up to 16, alone or in two to four teams |
+| **Questions** | Over 2,300 in 36 themes, easy to hard, and new ones from the internet |
+| **Length** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
+| **Rounds** | Buzzer, duels, estimates, sorting, a growing pot, and a different finale every time |
+| **Own library** | Rounds from the media library you connected yourself. The app brings no media itself. |
+| **Host** | Reads aloud, from kind to merciless. On Windows with a natural German voice. |
+| **Fair** | Everybody has the question at the same moment, and slow Wi-Fi costs no points |
+| **Reliable** | If a phone drops out, the game waits a moment and lets it back in with all its points |
 
-<sub>The games are in German only for now.</sub>
+<img src="docs/brand/quiz-phones.jpg" width="800" alt="Four phones during the quiz">
+
+### Eight more games
+
+| Game | Players | |
+|:---|:---:|:---|
+| **Die Arch-i-Karte** | 2 to 8 | Card game, your hand is on your phone |
+| **Archi stapelt hoch** | 2 to 6 | Stack from 1 to 10 and be the first without a tower |
+| **Alucards Würfelbecher** | 2 to 8 | Dice: keep, risk or stop |
+| **Stadt, Land, Alucard** | 2 to 12 | One letter, several categories, everybody writes at once |
+| **Wer lügt, gewinnt** | 2 to 12 | Invent an answer the others believe |
+| **Kritzel im Dunkeln** | 2 to 12 | Draw and guess against time, two against two with four players |
+| **Vollmond über Archidorf** | 4 to 16 | Secret roles, night and day |
+| **Ein Wort zu viel** | 3 to 12 | Everybody knows the secret word, except one |
+
+The phone app can run the games without a TV. All games are in German for now.
 
 <br>
 
@@ -128,7 +108,6 @@ scan the code once and write. Arrows, volume and playback are there too.
 <img src="docs/brand/card-safe.svg" width="262" alt="Nothing gets lost: favorites and lists stay, even when a provider lets you down">
 <img src="docs/brand/card-zap.svg" width="262" alt="Channels in the picture: switch, sort and move several at once, without the guide">
 <img src="docs/brand/card-search.svg" width="262" alt="Search that listens: Matrix 1999, crime 90s, or just a channel name">
-<img src="docs/brand/card-alucard.svg" width="262" alt="Count Alucard: a small vampire who sleeps where nothing is on">
 
 <br>
 
