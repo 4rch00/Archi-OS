@@ -159,7 +159,9 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
             missing.partly -> Res.string.seerr_missing_seasons
             else -> Res.string.seerr_missing
         }
-        Text(stringResource(text), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // With several servers it says which one is meant.
+        val server = if (problem == null) seerrServerName() else null
+        Text(stringResource(text) + server?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (missing != null && !sent) {
             Button(enabled = !busy, onClick = { if (missing.seasons.size > 1) choosing = true else request(missing.seasons) }) { Text(stringResource(Res.string.seerr_request), fontWeight = FontWeight.SemiBold) }
         }
