@@ -382,7 +382,7 @@ class QuizTest {
     @Test
     fun theBombIsThrownAroundUntilItBlowsUp() {
         val game = game()
-        val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+        val ids = listOf("Anna", "Ben", "Cem").map { checkNotNull(game.join(it)) }
         game.change(QuizSettings(rounds = 8, bomb = true))
         game.start()
         var booms = 0
@@ -392,7 +392,7 @@ class QuizTest {
                 continue
             }
             game.next()
-            val first = assertNotNull(game.view.hot)
+            val first = checkNotNull(game.view.hot)
             assertEquals(HotStage.RUN, first.stage)
             assertFalse(game.hot(ids.first { it != first.holder }, first.turn, first.task.right))
             // Wrong: a new task after a moment.
