@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 /** The games' own logos, with Alucard in every one. The phones get the same pictures over the network. */
 internal enum class GameLogo(val file: String, val title: String) {
     QUIZ("quiz", QuizPage.TITLE),
+    MUSIC("musikquiz", "Musikquiz"),
+    MOVIES("filmquiz", "Filmquiz"),
     CARDS("karte", CardPage.TITLE),
     STACK("stapel", "Archi stapelt hoch"),
     DICE("wuerfel", "Alucards Würfelbecher"),

@@ -247,3 +247,10 @@ internal fun HandheldPage(@Suppress("UNUSED_PARAMETER") address: String, @Suppre
 
 internal fun decodePicture(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap =
     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
+
+/** What there is to say about the host's voice; here the device brings its own. */
+internal fun voiceState(): String? = null
+
+internal val VoiceStyles: List<String> = emptyList()
+internal fun voiceStyle(): Int = 0
+internal fun chooseVoiceStyle(@Suppress("UNUSED_PARAMETER") style: Int) = Unit

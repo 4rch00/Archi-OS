@@ -117,6 +117,43 @@ internal fun GamesStage(topPadding: Dp? = null) {
             val quiz = QuizRoom.open
             val cards = CardRoom.open
             val party = PartyRoom.open
+            val wish = GameWish.next
+            LaunchedEffect(wish) {
+                if (wish == null) return@LaunchedEffect
+                // His phone still gets its answer before this game goes.
+                delay(400)
+                quiz?.server?.stop()
+                cards?.server?.stop()
+                party?.server?.stop()
+                QuizRoom.open = null
+                CardRoom.open = null
+                PartyRoom.open = null
+                val alone = CanGoHandheld && memory.get("handheld") != "off"
+                QuizSongs.wanted = when (wish) { GameLogo.MUSIC -> QuizSongs.TITLE; GameLogo.MOVIES -> QuizSongs.FILMS; else -> null }
+                when (wish) {
+                    GameLogo.QUIZ, GameLogo.MUSIC, GameLogo.MOVIES -> QuizRoom.open = QuizRoom(memory, book, alone)
+                    GameLogo.CARDS -> CardRoom.open = CardRoom(memory, book, alone)
+                    else -> PartyKinds.all.firstOrNull { it.logo == wish }?.let { PartyRoom.open = PartyRoom(it, memory, book, alone) }
+                }
+                GameWish.next = null
+            }
+            // The phones come over by themselves; whoever asked leads here too, whoever was faster.
+            LaunchedEffect(quiz, cards, party) {
+                val who = GameWish.leader ?: return@LaunchedEffect
+                repeat(40) {
+                    delay(500)
+                    val here = when {
+                        quiz != null && quiz.game.view.players.any { it.id == who } -> { quiz.game.lead(who); true }
+                        cards != null && cards.game.view.seats.any { it.id == who } -> { cards.game.lead(who); true }
+                        party != null && party.game.view.seats.any { it.id == who } -> { party.game.lead(who); true }
+                        else -> false
+                    }
+                    if (here) {
+                        GameWish.leader = null
+                        return@LaunchedEffect
+                    }
+                }
+            }
             when {
                 quiz != null -> {
                     val close = {
@@ -218,6 +255,8 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         }
         // Whoever is alone plays against Alucard.
         game.change(game.view.settings.copy(rounds = 20, estimates = memory.get("estimates") != "off", bomb = memory.get("bomb") != "off", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
+        QuizSongs.wanted?.let { game.change(game.view.settings.copy(categories = setOf(it))) }
+        QuizSongs.wanted = null
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -232,6 +271,8 @@ private class GameChoice(val logo: GameLogo, val text: String, val glow: Color, 
 private fun glowOf(logo: GameLogo) = Color(
     when (logo) {
         GameLogo.QUIZ -> 0xFF9B6BFF
+        GameLogo.MUSIC -> 0xFF5AA2FF
+        GameLogo.MOVIES -> 0xFFE8505B
         GameLogo.CARDS -> 0xFF3FCF86
         GameLogo.STACK -> 0xFFFF9A4D
         GameLogo.DICE -> 0xFFFF5C6E
@@ -245,9 +286,14 @@ private fun glowOf(logo: GameLogo) = Color(
 
 @Composable
 internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
-    val choices = remember(onQuiz, onCards, onParty) {
-        listOf(
-            GameChoice(GameLogo.QUIZ, "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.QUIZ), onQuiz),
+    // They come as soon as the own library has answered, and only then.
+    LaunchedEffect(Unit) { QuizSongs.load() }
+    val modes = QuizSongs.modes
+    val choices = remember(onQuiz, onCards, onParty, modes) {
+        listOfNotNull(
+            GameChoice(GameLogo.QUIZ, "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.QUIZ)) { QuizSongs.wanted = null; onQuiz() },
+            if (QuizSongs.TITLE !in modes) null else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur drei Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
+            if (QuizSongs.FILMS !in modes) null else GameChoice(GameLogo.MOVIES, "Filme und Serien aus eurer eigenen Sammlung: Bilder, die sich langsam aufdecken, Schauspieler, Rollen und Jahre.", glowOf(GameLogo.MOVIES)) { QuizSongs.wanted = QuizSongs.FILMS; onQuiz() },
             GameChoice(GameLogo.CARDS, "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.CARDS), onCards),
         ) + PartyKinds.all.map { kind -> GameChoice(kind.logo, kind.text, glowOf(kind.logo)) { onParty(kind) } }
     }
@@ -576,7 +622,7 @@ internal fun QuizStage(
         }
         // Beside the points there is room for a word; where people stand in a ring only the code fits.
         val beside = view.phase == QuizPhase.SPRINT || view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL || view.phase == QuizPhase.FINALE || view.phase == QuizPhase.SIDE
-        if (wayBack != null) WayBack(wayBack, tall || beside, Modifier.align(Alignment.BottomEnd).then(if (tall) Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp) else Modifier.padding(end = 56.dp, bottom = 40.dp).then(if (beside) Modifier.width(370.dp) else Modifier)))
+        if (wayBack != null) WayBack(wayBack, tall || beside, Modifier.align(if (!tall && (view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL)) Alignment.TopEnd else Alignment.BottomEnd).then(if (tall) Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp) else Modifier.padding(end = 56.dp, bottom = 40.dp).then(if (beside) Modifier.width(370.dp) else Modifier)))
     }
 }
 
@@ -1111,7 +1157,8 @@ private fun LobbySettings(
         }
         else -> {
             Block("Wie redet er?") { Choices(QuizTone.entries.map<QuizTone, Pair<QuizTone?, String>> { it to it.label } + (null to "Gar nicht"), s.tone) { onSettings(s.copy(tone = it)) } }
-            if (s.tone != null) Switch("Stimme", "Er liest seine Sprüche vor. Sonst stehen sie nur da.", voice, onVoice)
+            if (s.tone != null) Switch("Stimme", voiceState() ?: "Er liest seine Sprüche vor. Sonst stehen sie nur da.", voice, onVoice)
+            if (s.tone != null && voice && VoiceStyles.isNotEmpty()) Block("Wie er spricht") { Choices(VoiceStyles.mapIndexed { i, name -> i to name }, voiceStyle()) { chooseVoiceStyle(it) } }
             Switch("Musik", "Läuft leise im Hintergrund.", music, onMusic)
             Switch("Töne", "Uhr, Gong und Fanfare.", sound, onSound)
         }
@@ -1225,13 +1272,39 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
     val tall = LocalTallStage.current
     val main: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tall) 16.dp else 20.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = if (tall) Arrangement.spacedBy(16.dp) else Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ShowText(questionOf(view, rounds), 24, weight = FontWeight.Bold)
                 ShowText(view.category, 24, color = Gold, weight = FontWeight.SemiBold)
                 view.specialText.takeIf { it.isNotEmpty() }?.let { ShowText(it.substringBefore(':').substringBefore('?'), 21, color = Soft, weight = FontWeight.SemiBold) }
                 if (view.times > 1) ShowText("zählt doppelt", 19, Modifier.background(GoldBrush, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
             }
-            Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
+            if (!tall) {
+                val host = said.takeIf { revealed }
+                val size = if (view.question.length > 180) 38 else if (view.question.length > 110) 46 else if (view.question.length > 60) 56 else 68
+                ShowText(
+                    if (view.special == QuizSpecial.FOG && !revealed) throughFog(view) else view.question, if (host != null) (size * 0.62f).toInt() else size,
+                    Modifier.fillMaxWidth().popIn("q${view.round}"), color = if (host != null) Soft else Light, weight = FontWeight.Bold, align = TextAlign.Center,
+                )
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val desk: @Composable (Modifier) -> Unit = { place ->
+                        if (view.settings.tone != null) ShowHost(host, place.fillMaxHeight().aspectRatio(HOST_SHAPE, matchHeightConstraintsFirst = true)) {
+                            if (revealed) ShowText("A", 58, color = Gold, weight = FontWeight.Black) else if (view.relaxed) ShowText("🧩", 58) else Clock(view, false, 104)
+                        } else if (!view.relaxed) Clock(view, revealed, 190)
+                    }
+                    if (view.clip?.picture == true) {
+                        Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(44.dp)) {
+                            Still(view, revealed, Modifier.fillMaxHeight())
+                            desk(Modifier)
+                            if (host != null) Bubble(host, if (host.length < 70) 34 else 28, Modifier.weight(1f, fill = false))
+                        }
+                    } else {
+                        desk(Modifier)
+                        // He stands in the middle, and what he says comes beside him.
+                        if (host != null) Box(Modifier.align(Alignment.CenterEnd).width(560.dp)) { Bubble(host, if (host.length < 70) 40 else 32) }
+                    }
+                }
+            }
+            if (tall) Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
                 val host = said.takeIf { revealed }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     val size = if (tall) (if (view.question.length > 70) 28 else 34) else if (view.question.length > 110) 38 else if (view.question.length > 60) 45 else 54
@@ -1266,6 +1339,10 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                 Pill("Pause", onClick = onPause)
                 Pill("Runde abbrechen", onClick = onStop)
                 if (revealed && !tall) NextIn(view, rounds, Modifier.weight(1f))
+                // Who has answered already: a small row of faces is enough, the points are on the phones.
+                if (!revealed && !tall) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                    view.players.filter { !it.out }.forEach { p -> ShowText(p.avatar, 32, Modifier.graphicsLayer { alpha = if (p.choice != null || p.guess != null) 1f else 0.28f }, lines = 1) }
+                }
             }
         }
     }
@@ -1277,7 +1354,6 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
     } else {
         Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 44.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
             main(Modifier.weight(1f).fillMaxHeight())
-            SideRanking(view, revealed)
         }
     }
     if (revealed && view.players.any { it.choice == view.rightChoice }) Confetti("r${view.round}")
@@ -1568,25 +1644,28 @@ private fun Modes(s: QuizSettings, onSettings: (QuizSettings) -> Unit) {
 private fun Still(view: QuizView, revealed: Boolean, modifier: Modifier) {
     val picture = LocalStill.current
     val order = remember(view.clip) { (0 until STILL_ACROSS * STILL_DOWN).shuffled(kotlin.random.Random(view.clip.hashCode())) }
+    val spot = remember(view.clip) { 0.3f + 0.4f * kotlin.random.Random(view.clip.hashCode()).nextFloat() }
     var open by remember(view.clip) { androidx.compose.runtime.mutableIntStateOf(2) }
     LaunchedEffect(view.clip, view.phase, view.endsAt) {
         while (view.phase == QuizPhase.QUESTION) {
             val gone = 1f - ((view.endsAt - System.currentTimeMillis()).toFloat() / view.millis).coerceIn(0f, 1f)
             open = (2 + gone * 1.15f * order.size).toInt().coerceAtMost(order.size)
-            kotlinx.coroutines.delay(120)
+            kotlinx.coroutines.delay(if (view.clip?.speed == 2f) 40 else 120)
         }
     }
     androidx.compose.foundation.layout.Box(modifier.aspectRatio(16f / 9f).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(Ink)) {
         if (picture != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             // A portrait stays whole, or the head would be cut off.
-            val scale = if (picture.height > picture.width) size.height / picture.height else maxOf(size.width / picture.width, size.height / picture.height)
+            // Very near at first, then further and further away.
+            val near = if (view.clip?.speed == 2f && !revealed) 1f + 6f * (1f - open.toFloat() / order.size) else 1f
+            val scale = near * if (picture.height > picture.width) size.height / picture.height else maxOf(size.width / picture.width, size.height / picture.height)
             val w = (picture.width * scale).toInt()
             val h = (picture.height * scale).toInt()
             drawImage(
-                picture, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                picture, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) * (if (near > 1f) spot else 0.5f)).toInt(), ((size.height - h) * 0.45f).toInt()),
                 dstSize = androidx.compose.ui.unit.IntSize(w, h),
             )
-            if (!revealed) {
+            if (!revealed && view.clip?.speed != 2f) {
                 val tile = androidx.compose.ui.geometry.Size(size.width / STILL_ACROSS, size.height / STILL_DOWN)
                 order.drop(open).forEach { n ->
                     val x = n % STILL_ACROSS

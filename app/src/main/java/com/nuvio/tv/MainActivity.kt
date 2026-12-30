@@ -2896,7 +2896,7 @@ private fun ModernSidebarScaffold(
     // derivedStateOf prevents per-frame recomposition — only triggers when the boolean crosses the threshold
     val sidebarBlocksContentKeys by remember { derivedStateOf { sidebarExpandProgress > 0.2f } }
     val sidebarShowExpandedPanel by remember { derivedStateOf { sidebarExpandProgress > 0.01f } }
-    val sidebarShowCollapsedPill by remember { derivedStateOf { sidebarExpandProgress < 0.98f } }
+    val sidebarShowCollapsedPill by remember { derivedStateOf { sidebarExpandProgress < 0.2f } }
 
     val sidebarIconScale = 1f
 
@@ -3321,7 +3321,8 @@ private fun ModernSidebarScaffold(
                         }
                         .graphicsLayer {
                             val progress = sidebarExpandProgress
-                            alpha = 1f - progress
+                            // Never both at once: the larger words of this one looked like the menu growing.
+                            alpha = (1f - progress / 0.2f).coerceIn(0f, 1f)
                         },
                     onExpand = {
                         isSidebarExpanded = true

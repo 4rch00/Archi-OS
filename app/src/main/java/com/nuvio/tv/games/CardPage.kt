@@ -30,7 +30,7 @@ function lead(s){
  show(el('h1','Du bist Spielleiter 👑'),s.record?el('p',s.record,'tip'):'',go,s.seated<2?el('p','Allein geht es nicht: Hol jemanden dazu oder lass Alucard mitspielen.'):'',rules(s),el('h3','Mitspieler'),...people,
   el('h3','Gewonnen hat, wer zuerst'),pick('wins',[1,2,3,5],s.target,n=>n===1?'1 Runde gewinnt':n+' Runden gewinnt'),el('h3','Zeit pro Zug'),pick('seconds',[20,30,60],s.seconds,n=>n+' s'),
   el('h3','Extras'),row(yes('bot','🧛 Alucard spielt mit',s.bot),yes('stack','Karten weitergeben',s.stack),yes('talk','Sprüche',s.talk)),
-  btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
+  btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),swap(s),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
 function table(s){
  const y=m.querySelector('.hand')?scrollY:0,over=el('div',null,'table'),side=el('div',null,'side');
  if(s.top){const t=paint(...s.top);if(s.top[1]<0)t.className='card k'+s.color;over.append(t)}

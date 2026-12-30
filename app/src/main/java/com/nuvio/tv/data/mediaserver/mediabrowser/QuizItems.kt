@@ -14,6 +14,7 @@ internal data class QuizItem(
     @SerialName("Album") val album: String? = null,
     @SerialName("AlbumArtist") val albumArtist: String? = null,
     @SerialName("Artists") val artists: List<String> = emptyList(),
+    @SerialName("Overview") val overview: String? = null,
     @SerialName("ProductionYear") val year: Int? = null,
     @SerialName("RunTimeTicks") val ticks: Long? = null,
     @SerialName("BackdropImageTags") val backdrops: List<String> = emptyList(),
