@@ -609,7 +609,7 @@ class QuizTest {
                 } else assertNull(task.takeIf { game.view.double })
                 game.next()
             }
-            assertTrue(met in 2..4, "$met")
+            assertTrue("$met", met in 2..4)
         } finally {
             server.stop()
         }
