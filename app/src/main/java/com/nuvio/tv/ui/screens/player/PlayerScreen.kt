@@ -3916,13 +3916,47 @@ private fun PlayerControlsOverlay(
             val qualityPillShown = showYouTubeButton && uiState.videoQualities.isNotEmpty() && !isLivePlayback &&
                 PlayerControlButton.QUALITY !in hiddenControls
             val rightmostControl: PlayerControlButton? = when {
+                moreButtonShown -> PlayerControlButton.MORE
                 qualityPillShown -> PlayerControlButton.QUALITY
                 speedPillShown -> PlayerControlButton.SPEED
                 audioButtonShown -> PlayerControlButton.AUDIO
                 subtitleButtonShown -> PlayerControlButton.SUBTITLES
-                moreButtonShown -> PlayerControlButton.MORE
                 else -> null
             }
+
+            val tracks: @Composable () -> Unit = {
+                    if ((uiState.subtitleTracks.isNotEmpty() || uiState.addonSubtitles.isNotEmpty()) &&
+                        PlayerControlButton.SUBTITLES !in hiddenControls
+                    ) {
+                        ControlButton(
+                            icon = Icons.Default.ClosedCaption,
+                            iconPainter = customSubtitlePainter,
+                            contentDescription = stringResource(R.string.cd_subtitles),
+                            onClick = onShowSubtitleDialog,
+                            focusRequester = if (rightmostControl == PlayerControlButton.SUBTITLES) rightmostControlFocusRequester else null,
+                            rightFocusRequester = if (rightmostControl == PlayerControlButton.SUBTITLES) playPauseFocusRequester else null,
+                            upFocusRequester = progressUpTarget,
+                            onDownKey = onMainDown,
+                            onFocused = onResetHideTimer
+                        )
+                    }
+                    if (uiState.audioTracks.isNotEmpty() && PlayerControlButton.AUDIO !in hiddenControls) {
+                        ControlButton(
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            iconPainter = customAudioPainter,
+                            contentDescription = stringResource(R.string.cd_audio_tracks),
+                            onClick = onShowAudioDialog,
+                            focusRequester = if (rightmostControl == PlayerControlButton.AUDIO) rightmostControlFocusRequester else null,
+                            rightFocusRequester = if (rightmostControl == PlayerControlButton.AUDIO) playPauseFocusRequester else null,
+                            upFocusRequester = progressUpTarget,
+                            onDownKey = onMainDown,
+                            onFocused = onResetHideTimer
+                        )
+                    }
+            }
+            // Everything but what people use most waits behind the arrow; without the arrow it stands in the row.
+            val firstControls = listOf(PlayerControlButton.SOURCES, PlayerControlButton.EPISODES, PlayerControlButton.NEXT_EPISODE)
+            val laterControls = if (moreButtonShown) PlayerControlButton.defaultOrder - firstControls.toSet() else emptyList()
 
             // Control buttons row â€” always LTR regardless of locale
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalOneTubeTipBelow provides showYouTubeButton) {
@@ -3932,6 +3966,10 @@ private fun PlayerControlsOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = if (showYouTubeButton) Modifier else Modifier
+                        .background(PlayerGlass, PlayerBarShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), PlayerBarShape)
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -3967,8 +4005,7 @@ private fun PlayerControlsOverlay(
                     val vodType = uiState.contentType?.lowercase()
 
                     // Fixed order: the press-and-hold / Up-Down button reorder was removed.
-                    val controlOrder = PlayerControlButton.defaultOrder
-                    controlOrder.forEach { control ->
+                    val controls: @Composable (List<PlayerControlButton>) -> Unit = { list -> list.forEach { control ->
                         when (control) {
                             PlayerControlButton.DOWNLOAD -> {
                                 if (!isLivePlayback && !viewModel.isYouTubePlayback() && vodType in setOf("movie", "tv", "series", "episode", "cloud") &&
@@ -4144,6 +4181,12 @@ private fun PlayerControlsOverlay(
                             // Play/Pause, Subtitles, Audio, More and Info are not in the movable list.
                             else -> Unit
                         }
+                    } }
+                    if (showYouTubeButton) {
+                        controls(PlayerControlButton.defaultOrder)
+                    } else {
+                        tracks()
+                        controls(firstControls + (PlayerControlButton.defaultOrder - firstControls.toSet() - laterControls.toSet()))
                     }
 
                     AnimatedVisibility(
@@ -4169,6 +4212,7 @@ private fun PlayerControlsOverlay(
                                 // end â€” a second bug button here only duplicated it. Chapters
                                 // live under the play bar (see the progress-bar host).
                             } else {
+                                controls(laterControls)
                                 ControlButton(
                                     icon = Icons.Default.AspectRatio,
                                     iconPainter = customAspectPainter,
@@ -4261,34 +4305,7 @@ private fun PlayerControlsOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (showYouTubeButton) OneTubeGroupDivider()
-                    if ((uiState.subtitleTracks.isNotEmpty() || uiState.addonSubtitles.isNotEmpty()) &&
-                        PlayerControlButton.SUBTITLES !in hiddenControls
-                    ) {
-                        ControlButton(
-                            icon = Icons.Default.ClosedCaption,
-                            iconPainter = customSubtitlePainter,
-                            contentDescription = stringResource(R.string.cd_subtitles),
-                            onClick = onShowSubtitleDialog,
-                            focusRequester = if (rightmostControl == PlayerControlButton.SUBTITLES) rightmostControlFocusRequester else null,
-                            rightFocusRequester = if (rightmostControl == PlayerControlButton.SUBTITLES) playPauseFocusRequester else null,
-                            upFocusRequester = progressUpTarget,
-                            onDownKey = onMainDown,
-                            onFocused = onResetHideTimer
-                        )
-                    }
-                    if (uiState.audioTracks.isNotEmpty() && PlayerControlButton.AUDIO !in hiddenControls) {
-                        ControlButton(
-                            icon = Icons.AutoMirrored.Filled.VolumeUp,
-                            iconPainter = customAudioPainter,
-                            contentDescription = stringResource(R.string.cd_audio_tracks),
-                            onClick = onShowAudioDialog,
-                            focusRequester = if (rightmostControl == PlayerControlButton.AUDIO) rightmostControlFocusRequester else null,
-                            rightFocusRequester = if (rightmostControl == PlayerControlButton.AUDIO) playPauseFocusRequester else null,
-                            upFocusRequester = progressUpTarget,
-                            onDownKey = onMainDown,
-                            onFocused = onResetHideTimer
-                        )
-                    }
+                    if (showYouTubeButton) tracks()
                     // OneTube: speed and quality sit here as words, grouped with captions, as in the mockup.
                     if (showYouTubeButton) {
                         if (PlayerControlButton.SPEED !in hiddenControls) {
@@ -4604,6 +4621,11 @@ private fun ReportControlButton(
     }
 }
 
+/** The bar of the player: light glass with gentle corners, the same on every device. */
+private val PlayerGlass = Color(0x73101013)
+private val PlayerBarShape = RoundedCornerShape(14.dp)
+private val PlayerButtonShape = RoundedCornerShape(10.dp)
+
 /** The thin line between the player's control groups in OneTube's layout. */
 @Composable
 private fun OneTubeGroupDivider() {
@@ -4817,7 +4839,7 @@ private fun ControlButton(
         enabled = enabled,
         modifier = buttonModifier,
         colors = iconColors,
-        shape = IconButtonDefaults.shape(shape = CircleShape)
+        shape = IconButtonDefaults.shape(shape = if (oneTube) CircleShape else PlayerButtonShape)
     ) {
         if (avatarUrl != null) {
             coil3.compose.AsyncImage(
