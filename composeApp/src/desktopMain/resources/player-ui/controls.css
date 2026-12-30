@@ -3946,3 +3946,72 @@ svg {
   border-color: #fff;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, .45);
 }
+
+/* The same player as on the TV and the phone: one bar of light glass with gentle corners. */
+.action-pill,
+.playback-status {
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background: rgba(16, 16, 19, .45);
+  overflow: visible;
+}
+
+.playback-status {
+  padding: 4px 16px;
+}
+
+.action-pill .action,
+.action-pill .header-button {
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  min-height: 46px;
+  border-radius: 10px;
+}
+
+.action-pill .header-button {
+  background: transparent;
+}
+
+.action-pill .header-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+.action-pill .header-button:hover {
+  background: var(--theme-selected-surface-hover);
+}
+
+.action-pill .playback-action {
+  background: rgba(255, 255, 255, .14);
+  color: var(--theme-control-foreground);
+}
+
+.more-toggle svg {
+  transition: transform var(--motion-standard) var(--ease-out);
+}
+
+.action-pill.more-open .more-toggle svg {
+  transform: rotate(180deg);
+}
+
+/* The arrow stands behind whatever is unfolded. */
+.action-pill .more-toggle {
+  order: 9;
+}
+
+.header-button,
+.side-control,
+.play-control {
+  border-radius: 14px;
+}
+
+.track-bar {
+  border-radius: 14px;
+}
+
+.track-bar button:not(.track-bar-color) {
+  border-radius: 10px;
+}

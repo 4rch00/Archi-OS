@@ -1,6 +1,7 @@
 ## 0.4.14 Beta
 
 **Everywhere**
+- New player, the same on TV, phone and computer: light glass with gently rounded corners and one bar at the bottom. Subtitles and audio come first, everything else waits behind the arrow
 - New logo and app icon: plain and elegant in black and greys, the same on every device
 - Two plugins with the same name can now be moved, pinned and renamed one by one, and both appear on the TV
 - Auto optimization, Minimal, Balanced and Maximum: chosen for each device on its own, and always marked clearly
@@ -15,9 +16,6 @@
 
 **Windows**
 - Favourites sort themselves: best picture first, known channels at the top, doubles at the end
-
-**Phone**
-- New player: light glass with gently rounded corners and one bar at the bottom. Subtitles and audio come first, everything else waits behind the arrow
 
 **Windows and phone**
 - Every catalog chosen for the hero gets its share
