@@ -1,7 +1,7 @@
 ## 0.4.14 Beta
 
 **Everywhere**
-- New logo and app icon: plain and elegant, the same on every device
+- New logo and app icon: plain and elegant in black and greys, the same on every device
 - Two plugins with the same name can now be moved, pinned and renamed one by one, and both appear on the TV
 
 **Android TV**
