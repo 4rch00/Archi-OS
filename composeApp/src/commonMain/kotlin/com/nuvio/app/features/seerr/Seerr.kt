@@ -292,3 +292,18 @@ internal expect object SeerrStorage {
     fun loadOpen(): String?
     fun saveOpen(open: String)
 }
+
+private fun hostOf(address: String) = address.substringAfter("://").substringBefore('/').substringBefore(':').lowercase()
+
+/** The server that Seerr belongs to: the one at the same address, or else Seerr's own address. Null while there is only one. */
+internal fun serverBehind(seerr: String, servers: List<Pair<String, String>>): String? {
+    if (servers.size < 2) return null
+    val host = hostOf(seerr)
+    fun home(name: String) = if (name.all { it.isDigit() || it == '.' }) name else name.split('.').takeLast(2).joinToString(".")
+    val same = servers.filter { hostOf(it.second) == host }.ifEmpty { servers.filter { home(hostOf(it.second)) == home(host) } }
+    return same.singleOrNull()?.first ?: host
+}
+
+internal fun seerrServerName(): String? = Seerr.account.value?.let { account ->
+    serverBehind(account.address, com.nuvio.app.features.servers.ServerRepository.enabledConnections().map { com.nuvio.app.features.servers.ServerRepository.sourceLabel(it) to it.address })
+}

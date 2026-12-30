@@ -57,6 +57,42 @@ internal class PartyDemo(private val kind: PartyKind, private val seed: Int, peo
 
 class PartyTest {
     @Test
+    fun forTwoAlucardDrawsAndTheFasterOneGetsMore() {
+        val demo = PartyDemo(PartySketch.kind, 3, 2)
+        val game = demo.game
+        game.start()
+        fun drawing() = game.view.stage.filterIsInstance<Block.Drawing>().single().strokes!!
+        fun wait(ms: Int) = repeat(ms / 200) { demo.time += 200; demo.ids.forEach(game::seen); game.tick() }
+        wait(6_000)
+        val picture = PartyPictures.all.first { it.strokes.take(drawing().size) == drawing() }
+        assertTrue(drawing().isNotEmpty() && demo.ids.none { id -> game.hand(id).any { it is Block.Drawing } }, "nobody but Alucard draws")
+        game.act(demo.ids[0], "guess", picture.words.first())
+        wait(20_000)
+        game.act(demo.ids[1], "guess", picture.words.last())
+        val points = game.view.points
+        assertTrue(points.getValue(demo.ids[0]) > points.getValue(demo.ids[1]) && points.getValue(demo.ids[1]) >= 100, "$points")
+    }
+
+    @Test
+    fun twoAgainstTwoOnlyThePartnerGuesses() {
+        val demo = PartyDemo(PartySketch.kind, 5, 4)
+        val game = demo.game
+        game.start()
+        val artist = demo.ids.single { id -> game.hand(id).any { it is Block.Choices } }
+        val word = game.hand(artist).filterIsInstance<Block.Choices>().single().options.first().value
+        game.act(artist, "word", word)
+        val asked = demo.ids.filter { id -> game.hand(id).any { it is Block.Ask } }
+        assertEquals(1, asked.size)
+        (demo.ids - artist - asked[0]).forEach { game.act(it, "guess", word) }
+        assertEquals(0, game.view.points.values.sum())
+        game.act(asked[0], "guess", word)
+        assertEquals(setOf(artist, asked[0]), game.view.points.filter { it.value > 0 }.keys)
+    }
+
+    @Test
+    fun everyPictureOfAlucardFitsTheSheet() = PartyPictures.all.forEach { p -> p.strokes.forEach { assertTrue(PartySketch.Stroke.matches(it), p.words.first()) } }
+
+    @Test
     fun everyGameComesToAnEnd() = PartyKinds.all.forEach { kind ->
         for (seed in 1..12) {
             val demo = PartyDemo(kind, seed, (kind.min + seed % 3).coerceAtMost(minOf(8, kind.max)))

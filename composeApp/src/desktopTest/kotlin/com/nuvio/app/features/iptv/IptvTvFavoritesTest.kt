@@ -85,6 +85,8 @@ class IptvTvFavoritesTest {
         assertEquals(listOf(a, c, b), IptvFavoriteChoice.moveBy(listOf(a, b, c), ends, 0))
         assertEquals(listOf(b, a, c), IptvFavoriteChoice.moveBy(listOf(a, b, c), ends, 99))
         assertEquals(listOf(b, c, a), IptvFavoriteChoice.moveBy(listOf(a, b, c), setOf(a.key), 9))
+        assertEquals(listOf(a, c, b), IptvFavoriteChoice.moveTo(listOf(a, b, c), setOf(c.key), 2))
+        assertEquals(listOf(b, c, a), IptvFavoriteChoice.moveTo(listOf(a, b, c), setOf(a.key), 67))
         val order = listOf("1", "2", "3", "4")
         assertEquals(setOf("2"), IptvFavoriteChoice.mark(order, setOf("1"), "1", "2", ctrl = false, shift = false))
         assertEquals(setOf("1", "3"), IptvFavoriteChoice.mark(order, setOf("1"), "1", "3", ctrl = true, shift = false))

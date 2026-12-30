@@ -1,5 +1,10 @@
 package com.nuvio.app.features.iptv
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -273,6 +278,10 @@ internal object IptvFavoriteChoice {
         return others.take(at) + block + others.drop(at)
     }
 
+    /** Puts the channels in [keys] on [place], counted from 1; everything else moves down. */
+    fun moveTo(chosen: List<LiveChannel>, keys: Set<String>, place: Int): List<LiveChannel> =
+        moveBy(chosen, keys, place - 1 - chosen.indexOfFirst { it.key in keys })
+
     /** What is marked after a click on [key]: only it, with Ctrl it as well, with Shift all up to it. */
     fun mark(order: List<String>, marked: Set<String>, anchor: String?, key: String, ctrl: Boolean, shift: Boolean): Set<String> {
         val from = order.indexOf(anchor)
@@ -310,7 +319,7 @@ internal fun ChosenList(
     val windowInfo = LocalWindowInfo.current
 
     LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
-        items(chosen, key = { it.key }) { channel ->
+        itemsIndexed(chosen, key = { _, channel -> channel.key }) { index, channel ->
             val dragging = channel.key in dragged
             val isMarked = channel.key in marked
             Row(
@@ -363,6 +372,11 @@ internal fun ChosenList(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Filled.DragHandle, contentDescription = stringResource(Res.string.browser_drag), tint = IptvMuted, modifier = Modifier.size(18.dp))
+                }
+                PlaceField(index + 1) { place ->
+                    // A marked channel takes the other marked ones along.
+                    val moving = if (channel.key in marked) marked else setOf(channel.key)
+                    onChange(IptvFavoriteChoice.moveTo(chosen, moving, place))
                 }
                 ChannelLogo(channel.name, channel.logo, 28.dp)
                 Spacer(Modifier.width(9.dp))
@@ -506,4 +520,29 @@ internal fun SmallAction(label: String, onClick: () -> Unit) {
 @Composable
 private fun Hint(text: String) {
     Text(text, fontSize = 12.sp, color = IptvMuted, modifier = Modifier.padding(16.dp))
+}
+
+/** The number of a channel: click, type another one and press Enter, and it stands there. */
+@Composable
+private fun PlaceField(place: Int, onPlace: (Int) -> Unit) {
+    var typed by remember(place) { mutableStateOf<String?>(null) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.compose.foundation.text.BasicTextField(
+        value = typed ?: "$place",
+        onValueChange = { text -> typed = text.filter(Char::isDigit).take(4) },
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = if (typed == null) IptvMuted else IptvText, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(IptvText),
+        modifier = Modifier.width(34.dp).padding(end = 8.dp)
+            .onFocusChanged { state -> typed = if (state.isFocused) "" else null }
+            .onPreviewKeyEvent { event ->
+                val enter = event.key == androidx.compose.ui.input.key.Key.Enter || event.key == androidx.compose.ui.input.key.Key.NumPadEnter
+                if (enter && event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    val wanted = typed?.toIntOrNull()
+                    focus.clearFocus()
+                    if (wanted != null && wanted > 0 && wanted != place) onPlace(wanted)
+                }
+                enter
+            },
+    )
 }
