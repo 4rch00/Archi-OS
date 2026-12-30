@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(490).apply { putAll(german1()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(518).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -258,4 +258,21 @@ private fun german1() = mapOf(
         "Checking and installing. The app closes for this, and the TV may need up to two minutes before it opens again." to "Wird geprüft und installiert. Die App schließt sich dabei, und der Fernseher braucht bis zu zwei Minuten, bis sie wieder aufgeht.",
         "Always show" to "Immer anzeigen",
         "The pin keeps a source always in the list, on all your devices." to "Mit der Nadel bleibt eine Quelle immer in der Liste, auf allen deinen Geräten.",
+        "Auto optimization" to "Autooptimierung",
+        "Minimal" to "Minimal",
+        "Balanced" to "Ausbalanciert",
+        "Maximum" to "Maximum",
+        "Selected, changed since" to "Gewählt, seitdem geändert",
+)
+
+private fun german2() = mapOf(
+        "Looks at this device and takes the best it can do without stuttering" to "Schaut sich dieses Gerät an und holt das Beste heraus, ohne dass es ruckelt",
+        "For sticks and older devices: no trailers, no blur, no switching of the picture" to "Für Sticks und ältere Geräte: keine Trailer, keine Unschärfe, kein Umschalten des Bildes",
+        "A smooth picture and all the comfort, without straining the device" to "Flüssiges Bild und voller Komfort, ohne das Gerät zu belasten",
+        "The TV follows every film exactly, Live TV loads further ahead, everything is on" to "Der Fernseher richtet sich genau nach jedem Film, Live TV lädt weiter voraus, alles ist an",
+        "Saves data and battery: nothing is loaded ahead" to "Spart Daten und Akku: Nichts wird vorausgeladen",
+        "Films load further ahead and the picture gets everything the device can do" to "Filme laden weiter voraus, und das Bild bekommt alles, was das Gerät kann",
+        "Load films further ahead" to "Filme weiter vorausladen",
+        "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
+        "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
 )

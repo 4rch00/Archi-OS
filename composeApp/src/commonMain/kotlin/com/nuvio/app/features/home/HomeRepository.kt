@@ -306,6 +306,7 @@ object HomeRepository {
                     title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
                 )
             }
+            .withoutCopies()
 
         val catalogHeroItems = if (snapshot.heroEnabled) heroItems(snapshot, requestKey, isLoading) else emptyList()
         lastPublishedCatalogHeroEmpty = snapshot.heroEnabled && catalogHeroItems.isEmpty()
@@ -556,4 +557,13 @@ internal fun fairHero(sources: List<List<MetaPreview>>, kept: List<MetaPreview>,
     }
     // What is on show already keeps its place, so nothing jumps while the rest is loading.
     return kept.mapNotNull { chosen.remove(it.stableKey()) } + chosen.values
+}
+
+/** Two add-ons bringing the very same titles in the same order: one row is enough, both add-ons stay on. */
+internal fun List<HomeCatalogSection>.withoutCopies(): List<HomeCatalogSection> {
+    val shown = HashMap<String, String>()
+    return filter { section ->
+        if (section.items.size < 5) return@filter true
+        shown.getOrPut(section.items.take(15).joinToString("|") { it.stableKey() }) { section.addonName } == section.addonName
+    }
 }

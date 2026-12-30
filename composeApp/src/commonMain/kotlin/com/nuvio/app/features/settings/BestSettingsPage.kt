@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.CheckCircle
+import com.nuvio.app.isDesktop
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,9 +35,10 @@ import org.jetbrains.compose.resources.stringResource
  * watchlist are not among them on purpose: no set can touch those.
  */
 internal enum class BestSetting(
-    val title: StringResource,
+    val title: StringResource?,
     val isOn: (PlayerSettingsUiState) -> Boolean,
     val set: (Boolean) -> Unit,
+    val words: String = "",
 ) {
     PressPlay(
         Res.string.best_setting_press_play,
@@ -62,19 +67,29 @@ internal enum class BestSetting(
         { if (it) PlayerSettingsRepository.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE) },
     ),
     Loading(Res.string.best_setting_loading, { it.showLoadingOverlay }, PlayerSettingsRepository::setShowLoadingOverlay),
+    Cache(null, { it.vodCacheEnabled }, PlayerSettingsRepository::setVodCacheEnabled, "Load films further ahead"),
+    Upscaling(null, { it.nvidiaRtxSuperResolutionEnabled }, PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled, "Sharper picture with an NVIDIA RTX card"),
 }
 
-/** Ready-made sets: what a set doesn't name stays as it is. */
-internal enum class SettingsSet(val title: StringResource, val text: StringResource, val values: Map<BestSetting, Boolean>) {
-    Balanced(Res.string.best_set_balanced, Res.string.best_set_balanced_text, reliable),
-    Simple(Res.string.best_set_simple, Res.string.best_set_simple_text, reliable + (BestSetting.PressPlay to true));
+/** How much a device is asked to do. What a set doesn't name stays as it is. */
+internal enum class SettingsSet(val title: String, val text: String, val values: Map<BestSetting, Boolean>) {
+    Auto(
+        "Auto optimization", "Looks at this device and takes the best it can do without stuttering",
+        // A computer hangs on the power supply, a phone on its battery.
+        reliable + mapOf(BestSetting.Cache to isDesktop),
+    ),
+    Minimal("Minimal", "Saves data and battery: nothing is loaded ahead", reliable + mapOf(BestSetting.PrepareEpisode to false, BestSetting.Cache to false) + upscaling(false)),
+    Balanced("Balanced", "A smooth picture and all the comfort, without straining the device", reliable + mapOf(BestSetting.Cache to false) + upscaling(false)),
+    Maximum("Maximum", "Films load further ahead and the picture gets everything the device can do", reliable + mapOf(BestSetting.Cache to true) + upscaling(true));
 
     fun changes(current: PlayerSettingsUiState): Map<BestSetting, Boolean> =
         values.filter { (setting, on) -> setting.isOn(current) != on }
 }
 
+private fun upscaling(on: Boolean): Map<BestSetting, Boolean> = if (isDesktop) mapOf(BestSetting.Upscaling to on) else emptyMap()
+
 private val reliable: Map<BestSetting, Boolean>
-    get() = (BestSetting.entries - BestSetting.PressPlay).associateWith { true }
+    get() = (BestSetting.entries - setOf(BestSetting.PressPlay, BestSetting.Cache, BestSetting.Upscaling)).associateWith { true }
 
 /** Applies a set and can take the last one back exactly, as long as the app is open. */
 internal object BestSettings {
@@ -83,8 +98,19 @@ internal object BestSettings {
     var canUndo by mutableStateOf(false)
         private set
 
+    /** What was chosen last on this device. It stays here and is never shared. */
+    private const val MODE = "best_settings_mode"
+    var mode by mutableStateOf(com.nuvio.app.features.seerr.SeerrStorage.loadShared(MODE)?.let { name -> SettingsSet.entries.firstOrNull { it.name == name } })
+        private set
+
+    private fun choose(set: SettingsSet?) {
+        mode = set
+        com.nuvio.app.features.seerr.SeerrStorage.saveShared(MODE, set?.name.orEmpty())
+    }
+
     fun apply(set: SettingsSet, current: PlayerSettingsUiState) {
         val changes = set.changes(current)
+        choose(set)
         if (changes.isEmpty()) return
         before = current
         changed = changes.keys
@@ -105,6 +131,7 @@ internal object BestSettings {
         before = null
         changed = emptySet()
         canUndo = false
+        choose(null)
     }
 }
 
@@ -125,16 +152,17 @@ internal fun LazyListScope.bestSettingsContent(isTablet: Boolean) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSet.entries.forEachIndexed { index, set ->
                     if (index > 0) SettingsGroupDivider(isTablet = isTablet)
-                    val active = set.changes(current).isEmpty()
+                    val chosen = BestSettings.mode == set
+                    val active = chosen && set.changes(current).isEmpty()
                     SettingsNavigationRow(
-                        title = stringResource(set.title),
-                        description = stringResource(set.text),
-                        icon = Icons.Rounded.AutoAwesome,
+                        title = tr(set.title),
+                        description = tr(set.text),
+                        icon = if (chosen) Icons.Rounded.CheckCircle else if (set == SettingsSet.Auto) Icons.Rounded.AutoAwesome else Icons.Rounded.RadioButtonUnchecked,
                         isTablet = isTablet,
-                        trailingContent = if (active) {
-                            { Text(stringResource(Res.string.best_settings_active), style = MaterialTheme.typography.labelMedium) }
+                        trailingContent = if (chosen) {
+                            { Text(tr(if (active) "Selected" else "Selected, changed since"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                         } else null,
-                        onClick = { if (!active) asking = set },
+                        onClick = { if (!active) if (set.changes(current).isEmpty()) BestSettings.apply(set, current) else asking = set },
                     )
                 }
                 if (BestSettings.canUndo) {
@@ -151,13 +179,13 @@ internal fun LazyListScope.bestSettingsContent(isTablet: Boolean) {
         asking?.let { set ->
             AlertDialog(
                 onDismissRequest = { asking = null },
-                title = { Text(stringResource(set.title)) },
+                title = { Text(tr(set.title)) },
                 text = {
                     Column {
                         Text(stringResource(Res.string.best_settings_changes), modifier = Modifier.padding(bottom = 8.dp))
                         set.changes(current).forEach { (setting, on) ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                Text(stringResource(setting.title), modifier = Modifier.weight(1f))
+                                Text(setting.title?.let { stringResource(it) } ?: tr(setting.words), modifier = Modifier.weight(1f))
                                 Text(stringResource(if (on) Res.string.best_settings_on else Res.string.best_settings_off))
                             }
                         }

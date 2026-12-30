@@ -19,4 +19,11 @@ class FairHeroTest {
 
     @Test
     fun aShortCatalogLeavesItsPlacesToTheOthers() = assertEquals(8, fairHero(listOf(list("a", 1), list("b")), emptyList(), Random(1)).size)
+
+    @Test
+    fun onlyTheVerySameRowIsLeftOut() {
+        fun row(addon: String, items: List<MetaPreview>) = HomeCatalogSection(addon + items.first().id, "Popular", "", addon, CatalogTarget.Server(addon, "x", "movie"), items)
+        val rows = listOf(row("One", list("a")), row("Two", list("a")), row("Two", list("a").reversed()), row("Two", list("b")), row("One", list("a", 3)), row("Two", list("a", 3)))
+        assertEquals(rows - rows[1], rows.withoutCopies())
+    }
 }
