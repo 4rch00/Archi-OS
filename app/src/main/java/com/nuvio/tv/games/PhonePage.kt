@@ -42,7 +42,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 $style</style></head><body>
 <header><span id="who">$title</span><b id="pts"></b><button id="hold" aria-label="Pause">⏸</button></header><div id="bar"><i></i></div><main id="m"></main>
-<script>
+<script>${PhoneSigns}
 const GAME='$title',ICON='$icon';
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
 let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false,left=false,pend=null,faces=[],handy=false,seen='',cur=null,curAt=0;

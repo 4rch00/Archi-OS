@@ -54,7 +54,21 @@ class FranchiseFinder @Inject constructor(
     private val catalogs: CatalogRepository
 ) {
     /** Everything whose name holds [words], oldest first. */
-    suspend fun find(words: String): List<MetaPreview> = coroutineScope {
+    suspend fun find(words: String): List<MetaPreview> = ask(words)
+        .filter { known.matches(it.id) && it.startYear() != null && titleDistance(it.name, words) <= 4 }
+        .bestFirst(words).take(80).sortedBy { it.startYear() }
+
+    /** Without TMDB: most add-ons also know who plays in a film. */
+    suspend fun person(name: String): com.nuvio.tv.domain.model.PersonDetail? {
+        val found = ask(name).distinctBy { it.id }
+        if (found.isEmpty()) return null
+        return com.nuvio.tv.domain.model.PersonDetail(
+            tmdbId = 0, name = name, biography = null, birthday = null, deathday = null, placeOfBirth = null, profilePhoto = null, knownFor = null,
+            movieCredits = found.filter { it.apiType.equals("movie", true) }, tvCredits = found.filter { it.apiType.equals("series", true) }
+        )
+    }
+
+    private suspend fun ask(words: String): List<MetaPreview> = coroutineScope {
         val sources = addons.getInstalledAddons().first().enabledAddons().flatMap { addon ->
             addon.catalogs.filter { c ->
                 c.apiType.lowercase() in kinds && c.extra.any { it.name.equals("search", true) } &&
@@ -72,8 +86,6 @@ class FranchiseFinder @Inject constructor(
                 }.let { (it as? NetworkResult.Success)?.data?.items.orEmpty() }
             }
         }.awaitAll().flatten()
-            .filter { known.matches(it.id) && it.startYear() != null && titleDistance(it.name, words) <= 4 }
-            .bestFirst(words).take(80).sortedBy { it.startYear() }
     }
 
     private companion object {

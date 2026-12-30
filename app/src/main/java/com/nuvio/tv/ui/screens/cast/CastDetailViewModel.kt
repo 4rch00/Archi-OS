@@ -22,6 +22,7 @@ class CastDetailViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val tmdbMetadataService: TmdbMetadataService,
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
+    private val finder: com.nuvio.tv.franchise.FranchiseFinder,
     private val watchProgressRepository: com.nuvio.tv.domain.repository.WatchProgressRepository,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     private val layoutPreferenceDataStore: com.nuvio.tv.data.local.LayoutPreferenceDataStore,
@@ -70,11 +71,11 @@ class CastDetailViewModel @Inject constructor(
     private fun loadPersonDetail() {
         viewModelScope.launch {
             try {
-                val detail = tmdbMetadataService.fetchPersonDetail(
+                val detail = (if (personId > 0) tmdbMetadataService.fetchPersonDetail(
                     personId = personId,
                     preferCrewCredits = preferCrew,
                     language = tmdbSettingsDataStore.settings.first().language
-                )
+                ) else null) ?: finder.person(personName)
                 if (detail != null) {
                     val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                     val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()

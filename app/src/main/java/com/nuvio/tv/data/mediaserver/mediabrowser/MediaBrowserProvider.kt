@@ -40,7 +40,7 @@ internal data class Endpoint(
 )
 
 internal abstract class MediaBrowserProvider(
-    authorizationHeader: String,
+    private val authorizationHeader: String,
     private val apiPath: String,
     http: OkHttpClient,
     identity: ServerClientIdentity
@@ -597,6 +597,14 @@ internal abstract class MediaBrowserProvider(
         deserializer: DeserializationStrategy<T>,
         query: Map<String, String?> = emptyMap()
     ): T = client.get(session.apiRoot, endpoint.path, deserializer, session.token, endpoint.query + query)
+
+    /** Songs and films for the quiz. */
+    internal suspend fun quizItems(session: ServerSession, query: Map<String, String?>): List<QuizItem> =
+        get(session, itemsEndpoint(session.userId), QuizItems.serializer(), query).items
+
+    /** Address and sign-in of one file; the sign-in stays out of the address. */
+    internal fun quizFile(session: ServerSession, path: String, query: Map<String, String?>): Pair<String, Pair<String, String>> =
+        buildUrl(session.apiRoot, path, query) to (authorizationHeader to client.authorizationValue(session.token))
 
     private fun mapper(session: ServerSession) = MediaBrowserMapper(session.apiRoot, session.connection.id)
 

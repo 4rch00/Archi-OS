@@ -423,6 +423,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
 
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
+    /** Started with the Live TV key: straight there, with the last profile. */
+    private val pendingLiveTv = MutableStateFlow(false)
 
     private lateinit var jankStats: JankStats
 
@@ -658,7 +660,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             }
 
             var profileSwitchedManually by remember { mutableStateOf(false) }
-            val shouldAutoSelectProfile = rememberLastProfileEnabled &&
+            val wantsLiveTv by pendingLiveTv.collectAsState()
+            val shouldAutoSelectProfile = (rememberLastProfileEnabled || wantsLiveTv) &&
                 hasEverSelectedProfile && !activeProfileHasPin &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
             if (shouldAutoSelectProfile && !splashTriggered) {
@@ -1276,6 +1279,14 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         }
                     }
 
+                    LaunchedEffect(navController, layoutChosen, wantsLiveTv) {
+                        if (!layoutChosen || !wantsLiveTv) return@LaunchedEffect
+                        pendingLiveTv.value = false
+                        if (navController.currentDestination?.route != Screen.LiveTv.route) {
+                            navController.navigate(Screen.LiveTv.route) { launchSingleTop = true }
+                        }
+                    }
+
                     val pendingLaunch by pendingLaunchIntent.collectAsState()
                     LaunchedEffect(navController, layoutChosen, pendingLaunch) {
                         val intent = pendingLaunch ?: return@LaunchedEffect
@@ -1885,6 +1896,11 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
     }
 
     private fun captureLaunchIntent(intent: Intent?) {
+        if (intent?.getStringExtra("launchMode") == "live") {
+            intent.removeExtra("launchMode")
+            pendingLiveTv.value = true
+            return
+        }
         val contentId = intent?.getStringExtra("contentId") ?: return
         val launchMode = intent.getStringExtra("launchMode") ?: return
         if (launchMode != "stream") return
