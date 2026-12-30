@@ -997,7 +997,8 @@ class QuizTest {
             game.view.finale!!.also { game.finish() }
         }
         assertTrue(met.zipWithNext().all { (a, b) -> a != b })
-        assertEquals(setOf(FinaleKind.CROWN, FinaleKind.BET), met.toSet())
+        assertEquals(FinaleKind.drawn.toSet(), met.toSet())
+        assertEquals(FinaleKind.drawn.size, met.take(FinaleKind.drawn.size).toSet().size)
     }
 
     @Test

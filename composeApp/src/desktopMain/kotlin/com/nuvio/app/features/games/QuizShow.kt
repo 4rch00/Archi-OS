@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // This file is the same in the PC and the TV app; what differs is in QuizPlatform.kt.
 
@@ -885,7 +886,7 @@ private fun QuizHostTalk(room: QuizRoom) {
         val loser = show.marks.filter { it.value < 0 || show.kind == FinaleKind.HIDE && it.value == 0 || show.kind == FinaleKind.HIGHER && it.value == 0 || show.kind == FinaleKind.LAST && it.value == 0 && !show.alive(it.key) }.minByOrNull { it.value }?.key?.let { id -> view.players.firstOrNull { it.id == id }?.name }
         when (show.stage) {
             ShowStage.INTRO -> say(if (show.kind in FinaleKind.finales) room.master.extra(QuizExtraMoment.FINALE, tone) else null)
-            ShowStage.SHOW -> if (loser != null) { delay(900); say(room.master.extra(when (show.kind) { FinaleKind.BET, FinaleKind.CROWN -> QuizExtraMoment.BROKE; FinaleKind.BOXES -> QuizExtraMoment.UNLUCKY; FinaleKind.HIGHER, FinaleKind.LAST -> QuizExtraMoment.DROPPED; else -> QuizExtraMoment.CAUGHT }, tone, loser)) } else room.said = null
+            ShowStage.SHOW -> if (loser != null) { delay(900); say(room.master.extra(when (show.kind) { FinaleKind.BET, FinaleKind.CROWN, in FinaleKind.races -> QuizExtraMoment.BROKE; FinaleKind.BOXES -> QuizExtraMoment.UNLUCKY; FinaleKind.HIGHER, FinaleKind.LAST -> QuizExtraMoment.DROPPED; else -> QuizExtraMoment.CAUGHT }, tone, loser)) } else room.said = null
             else -> room.said = null
         }
     }
@@ -1550,6 +1551,49 @@ internal fun Ranking(view: QuizView, revealed: Boolean, modifier: Modifier) {
 /* ---------------------------------------------------------------- the end */
 
 @OptIn(ExperimentalLayoutApi::class)
+private val WinnerLines = listOf(
+    "Verneigt euch!", "Das Wohnzimmer gehört jetzt dir.", "Bitte keine Autogramme vor dem Abwasch.", "Die anderen waren auch dabei.", "Heute darfst du es allen unter die Nase reiben.",
+    "Ab jetzt nur noch mit Titel ansprechen!", "Legende. Zumindest bis zur nächsten Runde.", "Der Rest räumt auf!", "So sehen Sieger aus!", "Applaus, Applaus, Applaus!",
+)
+
+/** Before the ranking comes the one it is about: the whole screen for the winner, every time. */
+@Composable
+private fun WinnerMoment(view: QuizView) {
+    val top = view.ranking.firstOrNull() ?: return
+    val winners = when {
+        view.settings.teams -> view.teamRanking.firstOrNull()?.let { team -> view.ranking.filter { it.team == team } }.orEmpty().ifEmpty { listOf(top) }
+        else -> view.ranking.filter { it.score == top.score }.take(4)
+    }
+    var there by remember { mutableStateOf(true) }
+    val gone = remember { Animatable(0f) }
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.coroutineScope {
+            launch { turn.animateTo(60f, androidx.compose.animation.core.tween(7_000, easing = androidx.compose.animation.core.LinearEasing)) }
+            delay(6_300)
+            gone.animateTo(1f, androidx.compose.animation.core.tween(600))
+        }
+        there = false
+    }
+    if (!there) return
+    val tall = LocalTallStage.current
+    val line = remember { WinnerLines.random() }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - gone.value }.background(Stage), contentAlignment = Alignment.Center) {
+        // Rays of light behind the head.
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn.value; scaleX = 1.6f; scaleY = 1.6f }) {
+            val far = size.maxDimension
+            for (i in 0 until 12) drawArc(Gold.copy(alpha = 0.13f), i * 30f, 14f, true, topLeft = androidx.compose.ui.geometry.Offset(center.x - far, center.y - far), size = androidx.compose.ui.geometry.Size(far * 2, far * 2))
+        }
+        Column(Modifier.padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 18.dp)) {
+            ShowText(if (winners.size > 1 && !view.settings.teams) "👑 UNENTSCHIEDEN 👑" else "👑 DER SIEG GEHT AN 👑", if (tall) 28 else 46, Modifier.popIn("w1"), color = Light, weight = FontWeight.Black, align = TextAlign.Center)
+            Row(Modifier.popIn("w2", 8), horizontalArrangement = Arrangement.spacedBy(20.dp)) { winners.take(4).forEach { Avatar(it, if (winners.size > 1) (if (tall) 84 else 150) else if (tall) 170 else 270, Gold) } }
+            ShowText(if (view.settings.teams) QuizTeams.title(top.let { view.teamRanking.firstOrNull() ?: 0 }) else winners.joinToString(" & ") { it.name }, if (tall) 50 else if (winners.size > 1) 70 else 108, Modifier.popIn("w3", 13), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+            ShowText(line, if (tall) 22 else 34, Modifier.popIn("w4", 20), align = TextAlign.Center)
+        }
+        Confetti("winner")
+    }
+}
+
 @Composable
 private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: List<QuizBest>, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
     val ranking = view.ranking
@@ -1606,6 +1650,7 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
         }
     }
     Confetti("end")
+    WinnerMoment(view)
 }
 
 /** The best ten of a playing time; what came in just now is golden. */

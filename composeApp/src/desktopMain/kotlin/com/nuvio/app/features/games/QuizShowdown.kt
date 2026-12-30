@@ -5,11 +5,16 @@ import kotlin.random.Random
 /** There is always a finale; which one, nobody knows before. The castle has its own rules in [QuizGame]. */
 internal enum class FinaleKind(val title: String, val icon: String) {
     CASTLE("Alucards Schloss", "🏰"), HIDE("Versteck dich!", "🕯️"), CROWN("Die Kronjagd", "👑"), BET("Alles oder nichts", "🎰"),
+    TOWER("Der Turmlauf", "🗼"), CHASE("Die Aufholjagd", "🏃"), CHAIN("Die Glückssträhne", "🔥"), HEIST("Der große Raub", "🦹"), FLASH("Das Blitzfinale", "⚡"),
     /** These come in the middle of the game. */
     HIGHER("Größer oder kleiner?", "📏"), BOXES("Alucards Kisten", "🎁"), LAST("Letzter steht!", "🪦");
 
     companion object {
-        val finales = listOf(CASTLE, HIDE, CROWN, BET)
+        /** One question after the other, everybody at the same time; only what an answer brings is different. */
+        val races = listOf(TOWER, CHASE, CHAIN, HEIST, FLASH)
+        val finales = listOf(CASTLE, HIDE, CROWN, BET) + races
+        /** Those that need no explaining twice; the castle and the hiding are too hard to follow without having seen them. */
+        val drawn = listOf(BET, CROWN) + races
     }
 }
 
@@ -79,6 +84,31 @@ internal data class Showdown(
             "Drin sind Gold, Kleingeld, eine alte Socke oder richtiges Pech.",
             "Und in einer steckt die verkehrte Welt: Du tauschst deine Punkte mit jemandem.",
         )
+        FinaleKind.TOWER -> listOf(
+            "Jede richtige Antwort bringt dich einen Stock höher, der Schnellste nimmt gleich zwei.",
+            "Falsch? Dann rutschst du einen Stock hinunter.",
+            "Wer zuerst im ${ShowdownRules.FLOORS}. Stock ist, gewinnt den Turm und einen dicken Bonus!",
+        )
+        FinaleKind.CHASE -> listOf(
+            "${ShowdownRules.RACE_STEPS} Fragen. Je weiter hinten du liegst, desto mehr bringt dir eine richtige Antwort.",
+            "Ganz vorne zählt sie einfach, ganz hinten vierfach.",
+            "Falsch kostet nichts. Hier kann noch jeder gewinnen!",
+        )
+        FinaleKind.CHAIN -> listOf(
+            "${ShowdownRules.RACE_STEPS} Fragen. Mit jeder richtigen Antwort hintereinander wird die nächste mehr wert.",
+            "Fünf am Stück sind schon fünfmal so viel!",
+            "Ein Fehler, und die Strähne ist gerissen. Dann geht es wieder von vorne los.",
+        )
+        FinaleKind.HEIST -> listOf(
+            "${ShowdownRules.RACE_STEPS} Fragen. Wer als Erster richtig antwortet, raubt den Führenden aus!",
+            "Führst du selbst, nimmst du es dem Zweiten ab.",
+            "Alle anderen mit der richtigen Antwort bekommen ein kleines Trinkgeld.",
+        )
+        FinaleKind.FLASH -> listOf(
+            "${ShowdownRules.RACE_STEPS} Fragen, und nur das Tempo zählt.",
+            "Der Schnellste mit der richtigen Antwort bekommt das Fünffache, der Zweite das Dreifache, alle anderen einfach.",
+            "Aber Vorsicht: Blind drauflos drücken kostet Punkte!",
+        )
         else -> listOf(
             "${ShowdownRules.BET_STEPS} Fragen. Du siehst erst nur, worum es geht, und setzt einen Teil deiner Punkte.",
             "Richtig: Du bekommst deinen Einsatz dazu. Falsch: Er ist weg.",
@@ -117,11 +147,14 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
             phase = if (final) QuizPhase.FINALE else QuizPhase.SIDE, finale = if (final) kind else null, endsAt = now + if (final) INTRO_MS else SIDE_INTRO_MS,
             showdown = Showdown(
                 kind, unit = (top / 12 / 50 * 50).coerceAtLeast(100),
-                lives = when (kind) { FinaleKind.HIDE -> people(v).associate { it.id to if (it.id == leader?.id) CANDLES + 1 else CANDLES }; FinaleKind.HIGHER, FinaleKind.LAST -> people(v).associate { it.id to 1 }; else -> emptyMap() },
+                lives = when (kind) { FinaleKind.HIDE -> people(v).associate { it.id to if (it.id == leader?.id) CANDLES + 1 else CANDLES }; FinaleKind.HIGHER, FinaleKind.LAST -> people(v).associate { it.id to 1 }; FinaleKind.TOWER, FinaleKind.CHAIN -> people(v).associate { it.id to if (it.id == leader?.id) 1 else 0 }; else -> emptyMap() },
                 holder = leader?.id.takeIf { kind == FinaleKind.CROWN },
                 edge = if (leader == null) "" else when (kind) {
                     FinaleKind.HIDE -> "Vorsprung für ${leader.name}: eine Kerze mehr. Sicher ist Platz 1 damit nicht!"
                     FinaleKind.CROWN -> "Vorsprung für ${leader.name}: Du trägst die Krone zuerst. Lass sie dir nicht wegnehmen!"
+                    FinaleKind.TOWER -> "Vorsprung für ${leader.name}: Du startest schon im 1. Stock."
+                    FinaleKind.CHAIN -> "Vorsprung für ${leader.name}: Deine Strähne beginnt schon mit eins."
+                    FinaleKind.CHASE, FinaleKind.HEIST, FinaleKind.FLASH -> ""
                     else -> "Vorsprung für ${leader.name}: Wer viel hat, kann viel setzen. Und viel verlieren."
                 },
             ),
@@ -155,7 +188,7 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
             s.stage == ShowStage.BET -> random.nextInt(SHARES.size)
             s.stage != ShowStage.PLAY -> return null
             s.kind == FinaleKind.HIGHER -> if (random.nextInt(100) < 72) s.right else 1 - s.right
-            s.kind == FinaleKind.BET || s.kind == FinaleKind.LAST || s.kind == FinaleKind.CROWN -> if (random.nextInt(100) < 60) s.right else random.nextInt(4)
+            s.kind == FinaleKind.BET || s.kind == FinaleKind.LAST || s.kind == FinaleKind.CROWN || s.kind in FinaleKind.races -> if (random.nextInt(100) < 60) s.right else random.nextInt(4)
             else -> random.nextInt(s.options.size)
         }
         return pick(v, id, s.step, value, now)
@@ -186,6 +219,8 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
     private fun over(v: QuizView, s: Showdown): Boolean = when (s.kind) {
         FinaleKind.HIDE -> people(v).count { s.alive(it.id) } <= 1 || s.step >= HIDE_STEPS
         FinaleKind.CROWN -> s.step >= CROWN_STEPS
+        FinaleKind.TOWER -> s.lives.values.any { it >= FLOORS } || s.step >= TOWER_STEPS
+        FinaleKind.CHASE, FinaleKind.CHAIN, FinaleKind.HEIST, FinaleKind.FLASH -> s.step >= RACE_STEPS
         // Alone it goes on until the first mistake.
         FinaleKind.HIGHER -> people(v).count { s.alive(it.id) } <= (if (v.players.size > 1) 1 else 0) || s.step >= HIGHER_STEPS || s.step + 1 >= chain.size
         FinaleKind.BOXES -> s.step >= BOX_STEPS
@@ -216,8 +251,8 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
                 val answers = (q.wrong + q.right).shuffled(random)
                 v.copy(players = clean, endsAt = now + ANSWER_MS, showdown = s.copy(stage = ShowStage.BET, holder = null, category = q.category, question = q.text, answers = answers, options = answers, right = answers.indexOf(q.right)))
             }
-            FinaleKind.LAST, FinaleKind.CROWN -> {
-                val q = draw() ?: return if (s.kind == FinaleKind.CROWN) done(v, before, now) else v.copy(showdown = null)
+            FinaleKind.LAST, FinaleKind.CROWN, in FinaleKind.races -> {
+                val q = draw() ?: return if (s.kind in FinaleKind.finales) done(v, before, now) else v.copy(showdown = null)
                 val answers = (q.wrong + q.right).shuffled(random)
                 v.copy(players = clean, endsAt = now + LAST_MS, showdown = s.copy(stage = ShowStage.PLAY, category = q.category, question = q.text, answers = answers, options = answers, right = answers.indexOf(q.right)))
             }
@@ -280,6 +315,47 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
                         else -> "${name[first]} schnappt sich die Krone!"
                     },
                 )
+            }
+            in FinaleKind.races -> {
+                val quick = s.picks.entries.filter { it.value == s.right }.map { it.key }
+                val best = here.sortedByDescending { it.score }
+                val right = "Richtig ist: ${s.answers.getOrElse(s.right) { "" }}. "
+                when (s.kind) {
+                    FinaleKind.TOWER -> {
+                        val lives = here.associate { p ->
+                            val now = s.lives[p.id] ?: 0
+                            p.id to (now + when { p.id == quick.firstOrNull() && quick.size > 1 -> 2; p.id in quick -> 1; p.id in s.picks -> -1; else -> 0 }).coerceIn(0, FLOORS)
+                        }
+                        // Two may arrive with the same question: the quicker one was there first.
+                        val top = quick.firstOrNull { lives[it] == FLOORS } ?: if (s.step >= TOWER_STEPS) lives.maxByOrNull { it.value }?.key else null
+                        marks = here.associate { p -> p.id to (if (p.id in quick) s.unit else 0) + if (p.id == top) s.unit * 10 else 0 }
+                        after = after.copy(lives = lives, text = right + if (top != null) "${name[top]} gewinnt den Turm!" else if (quick.isEmpty()) "Keiner kommt höher." else "${name[quick[0]]} war am schnellsten!")
+                    }
+                    FinaleKind.CHASE -> {
+                        val size = (best.size - 1).coerceAtLeast(1)
+                        marks = best.withIndex().associate { (place, p) -> p.id to if (p.id in quick) s.unit * (1 + place * 3 / size) else 0 }
+                        after = after.copy(text = right + if (quick.isEmpty()) "Keiner wusste es." else marks.maxBy { it.value }.let { "${name[it.key]} holt am meisten auf!" })
+                    }
+                    FinaleKind.CHAIN -> {
+                        val lives = here.associate { p -> p.id to if (p.id in quick) (s.lives[p.id] ?: 0) + 1 else 0 }
+                        marks = lives.mapValues { it.value.coerceAtMost(6) * s.unit }
+                        val long = lives.maxByOrNull { it.value }?.takeIf { it.value > 1 }
+                        after = after.copy(lives = lives, text = right + if (long != null) "${name[long.key]} hat schon ${long.value} am Stück!" else if (quick.isEmpty()) "Alle Strähnen gerissen!" else "Eine neue Strähne beginnt.")
+                    }
+                    FinaleKind.HEIST -> {
+                        val thief = quick.firstOrNull()
+                        val victim = best.firstOrNull { it.id != thief && (!v.settings.teams || it.team != here.firstOrNull { t -> t.id == thief }?.team) }?.takeIf { thief != null }
+                        val loot = victim?.let { minOf(it.score, maxOf(s.unit * 2, it.score / 8 / 10 * 10)) } ?: 0
+                        marks = here.associate { p -> p.id to when { p.id == thief -> s.unit + loot; p.id == victim?.id -> -loot + if (p.id in quick) s.unit else 0; p.id in quick -> s.unit; else -> 0 } }
+                        after = after.copy(text = right + if (victim == null) (if (thief == null) "Keiner wusste es, die Beute bleibt liegen." else "${name[thief]} greift ins Leere.") else "${name[thief]} raubt ${victim.name} $loot Punkte!")
+                    }
+                    else -> {
+                        marks = here.associate { p ->
+                            p.id to s.unit * when { p.id !in s.picks -> 0; p.id !in quick -> -1; else -> when (quick.indexOf(p.id)) { 0 -> 5; 1 -> 3; else -> 1 } }
+                        }
+                        after = after.copy(text = right + if (quick.isEmpty()) "Keiner wusste es." else "Blitzschnell: ${name[quick[0]]}!")
+                    }
+                }
             }
             FinaleKind.HIGHER -> {
                 val alive = here.filter { s.alive(it.id) }
@@ -357,6 +433,11 @@ internal class ShowdownRules(private val random: Random, private val draw: () ->
         const val CANDLES = 3
         const val HIDE_STEPS = 12
         const val CROWN_STEPS = 10
+        const val RACE_STEPS = 8
+        const val FLOORS = 7
+        const val TOWER_STEPS = 12
+        /** How many questions there are; 0: it ends when somebody is there. */
+        fun steps(kind: FinaleKind): Int = when (kind) { FinaleKind.CROWN -> CROWN_STEPS; FinaleKind.BOXES -> BOX_STEPS; FinaleKind.TOWER -> TOWER_STEPS; in FinaleKind.races -> RACE_STEPS; else -> BET_STEPS }
         const val BOX_STEPS = 5
         const val BOX_MS = 12_000L
         const val BET_STEPS = 5
