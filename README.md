@@ -103,7 +103,7 @@ Scan the code and play. Nobody installs anything, and iPhones can join too.
 |:---:|:---:|
 | **Everyone** | Up to 16 people, alone or in two, three or four teams, from easy to hard |
 | **Over 2,300 questions** | 36 themes from football to vampires, new ones from the internet, extra points for speed and for a streak |
-| **Your own music and films** | Songs, stills and actors from your own Jellyfin or Emby, mixed in or as a game of their own. Without such a source you never see it. |
+| **Your own library** | Rounds from the media library you connected yourself. The app brings no media itself. |
 | **Your time** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
 | **Wild rounds** | Duels drawn by lot, a pot that grows, a price on the leader's head, a trap among the answers, stolen points, a bomb that goes round |
 | **Last one standing** | Wrong means out. Whoever is out still guesses along for points. |

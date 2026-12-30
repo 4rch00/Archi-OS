@@ -7,9 +7,7 @@ What came with every version. Click a version to unfold it.
 
 **Quiz**
 - 36 themes instead of 10, with over 2,300 questions built in and new ones from the internet
-- Your own music: which song is it, who sings it, only three seconds, too fast, in slow motion, the year, the album. At the buzzer the music plays until somebody presses
-- Your own films: a still that is uncovered bit by bit, who plays in it, who is this, whom do they play
-- Both come from your own Jellyfin or Emby, mixed in or as "only music" and "only films". They appear only when the server really delivers, and a piece that does not come is replaced at once
+- Rounds from your own media library, if you have connected one. The app brings no media itself, and without such a library these rounds do not exist
 - iPhones: a note on what is different there, and light and sound where other phones vibrate
 - Scribble in the dark: Alucard draws too, and with four players it is two against two
 
