@@ -290,7 +290,8 @@ private fun glowOf(logo: GameLogo) = Color(
 @Composable
 internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
     // They come as soon as the own library has answered, and only then.
-    LaunchedEffect(Unit) { QuizSongs.load() }
+    val memory = rememberQuizMemory()
+    LaunchedEffect(Unit) { QuizSongs.load(memory) }
     val modes = QuizSongs.modes
     val choices = remember(onQuiz, onCards, onParty, modes) {
         listOfNotNull(
@@ -496,7 +497,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
 
     QuizHostTalk(room)
 
-    LaunchedEffect(Unit) { QuizSongs.load() }
+    LaunchedEffect(Unit) { QuizSongs.load(memory) }
     // The piece of a song: from the moment the question stands there until the next one.
     val clip = when {
         view.paused -> null

@@ -10,6 +10,10 @@
 - An add-on that hangs no longer holds up the page of a film: the next one takes over after a few seconds
 - TV: when a video does not run, the other player takes over by itself and goes on at the same place
 
+**Search**
+- After Enter the first card is selected, not one in the middle of the row
+- When enough titles hold the words, everything that only sounds alike stays out
+
 **Phone as a keyboard for the TV**
 - Rewritten: what is typed arrives at once and in one piece, no more doubled words
 
@@ -18,6 +22,7 @@
 - The next round waits until the host has finished his sentence, and he no longer starts a new one just before it
 - Between the rounds the curtain falls, so that everybody sees that something new begins
 - The bomb burns between 8 and 45 seconds, purely by chance and never the same time twice in a row
+- Rounds from your own library are there at once from the second start on, and a busy server is asked again
 - Rounds from your own library: no more titles in foreign alphabets or garbled signs, no English stories
 
 ## 0.5.1 Beta (4R0S05.1)
