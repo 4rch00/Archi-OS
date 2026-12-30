@@ -175,6 +175,7 @@ internal fun List<MetaPreview>.bestFirst(words: String): List<MetaPreview> =
         .map { it to titleDistance(it.name, words) }
         .sortedBy { it.second }
         .map { it.first }
+        .withoutNoise(words)
 
 /** Other entries of a title: the same kind and name with another number, as add-ons often use their own. */
 internal fun List<MetaPreview>.sameTitleElsewhere(title: String, type: String, id: String): List<MetaPreview> {
@@ -187,3 +188,11 @@ internal fun List<MetaPreview>.sameTitleElsewhere(title: String, type: String, i
 
 private const val SAME_TITLE_DISTANCE = 3
 private const val MAX_TWINS = 12
+
+/** Add-ons answer with much that only sounds alike. When enough titles really hold the words, the rest stays out; and nobody scrolls through hundreds. */
+private fun List<MetaPreview>.withoutNoise(words: String): List<MetaPreview> {
+    val wanted = words.plain().split(' ').filter { it.length > 1 }
+    if (wanted.isEmpty()) return this
+    val exact = filter { item -> item.name.plain().let { name -> wanted.all { it in name } } }
+    return (if (exact.size >= 5) exact else this).take(40)
+}
