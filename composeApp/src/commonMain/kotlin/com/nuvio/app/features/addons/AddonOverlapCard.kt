@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +20,7 @@ internal fun AddonOverlapCard(addons: List<ManagedAddon>) {
     NuvioSurfaceCard {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(Res.string.addon_overlap_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(tr("The same row from two add-ons is shown only once on the start page. Both add-ons stay on."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             overlaps.forEach { overlap ->
                 val names = overlap.names.joinToString(", ")
                 Text(

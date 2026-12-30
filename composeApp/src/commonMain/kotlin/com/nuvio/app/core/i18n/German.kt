@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2104).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2134).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -423,6 +423,7 @@ private fun german2() = mapOf(
         "Custom" to "Eigene",
         "Use your advanced values below." to "Nimmt deine eigenen Werte weiter unten.",
         "Quality" to "Qualität",
+        "Selected" to "Gewählt",
         "SIZE {0}" to "GRÖSSE {0}",
         "Artist" to "Künstler",
         "Downloading {0}%" to "Lädt {0} %",
@@ -515,10 +516,10 @@ private fun german2() = mapOf(
         "Remove folder" to "Ordner entfernen",
         "Scanning your music folders…" to "Musikordner werden durchsucht …",
         "Search local tracks" to "Lokale Lieder suchen",
-        "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
 )
 
 private fun german3() = mapOf(
+        "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
         "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
         "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
@@ -768,10 +769,10 @@ private fun german3() = mapOf(
         "Copy code" to "Code kopieren",
         "This window updates automatically when you approve the sign-in." to "Sobald du die Anmeldung bestätigst, geht es hier von selbst weiter.",
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
-        "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
 )
 
 private fun german4() = mapOf(
+        "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
         "Search failed." to "Die Suche hat nicht geklappt.",
         "Search YouTube" to "YouTube durchsuchen",
         "Type: {0}" to "Art: {0}",
@@ -1021,10 +1022,10 @@ private fun german4() = mapOf(
         "Digital" to "Digital",
         "Neon" to "Neon",
         "Blood moon" to "Blutmond",
-        "Magic circle" to "Magischer Kreis",
 )
 
 private fun german5() = mapOf(
+        "Magic circle" to "Magischer Kreis",
         "Hourglass" to "Sanduhr",
         "Alucard" to "Alucard",
         "Vampire teeth" to "Vampirzähne",
@@ -1077,4 +1078,18 @@ private fun german5() = mapOf(
         "The pin keeps a source always in the list, on all your devices." to "Mit der Nadel bleibt eine Quelle immer in der Liste, auf allen deinen Geräten.",
         "Original name" to "Ursprünglicher Name",
         "Sort automatically" to "Automatisch sortieren",
+        "Auto optimization" to "Autooptimierung",
+        "Minimal" to "Minimal",
+        "Balanced" to "Ausbalanciert",
+        "Maximum" to "Maximum",
+        "Selected, changed since" to "Gewählt, seitdem geändert",
+        "Looks at this device and takes the best it can do without stuttering" to "Schaut sich dieses Gerät an und holt das Beste heraus, ohne dass es ruckelt",
+        "For sticks and older devices: no trailers, no blur, no switching of the picture" to "Für Sticks und ältere Geräte: keine Trailer, keine Unschärfe, kein Umschalten des Bildes",
+        "A smooth picture and all the comfort, without straining the device" to "Flüssiges Bild und voller Komfort, ohne das Gerät zu belasten",
+        "The TV follows every film exactly, Live TV loads further ahead, everything is on" to "Der Fernseher richtet sich genau nach jedem Film, Live TV lädt weiter voraus, alles ist an",
+        "Saves data and battery: nothing is loaded ahead" to "Spart Daten und Akku: Nichts wird vorausgeladen",
+        "Films load further ahead and the picture gets everything the device can do" to "Filme laden weiter voraus, und das Bild bekommt alles, was das Gerät kann",
+        "Load films further ahead" to "Filme weiter vorausladen",
+        "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
+        "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
 )

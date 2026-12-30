@@ -3,6 +3,9 @@
 **Everywhere**
 - New logo and app icon: plain and elegant in black and greys, the same on every device
 - Two plugins with the same name can now be moved, pinned and renamed one by one, and both appear on the TV
+- Auto optimization, Minimal, Balanced and Maximum: chosen for each device on its own, and always marked clearly
+- The games turn like a wheel, the chosen one is the largest
+- The same row from two add-ons is shown only once, both add-ons stay on
 
 **Android TV**
 - Missing favourites: the lists they belong to are loaded again by themselves, and there is a button for it in the Live TV settings
