@@ -420,6 +420,12 @@ jobs:
       # GitHub refuses the tag when a workflow file changed on the branch meanwhile: do not push such a change during a release.
       - name: Create the release
         run: |
+          LABEL="$(tr -d '[:space:]' < .github/release/label)"
+          export LABEL
+          for kind in Windows TV Mobile; do
+            for f in files/Archi-OS-$kind-*; do mv "$f" "files/Archi-OS-$kind-$LABEL-${f#files/Archi-OS-$kind-}"; done
+          done
+          python3 .github/release/page.py "$VERSION" "$LABEL" > page.md
           (cd files && sha256sum * | tee ../SHA256SUMS.txt)
           # The apps read this when GitHub's list of releases answers "too many requests".
           python3 - <<'PY'
@@ -428,8 +434,8 @@ jobs:
           page = f"https://github.com/{repo}/releases"
           release = {
               "tag_name": version,
-              "name": f"Archi OS {version} (Beta)",
-              "body": pathlib.Path(".github/release/notes.md").read_text(encoding="utf-8"),
+              "name": f"{os.environ['LABEL']} · Archi OS {version} (Beta)",
+              "body": pathlib.Path("page.md").read_text(encoding="utf-8"),
               "draft": False,
               "prerelease": False,
               "html_url": f"{page}/tag/{version}",
@@ -446,4 +452,4 @@ jobs:
           pathlib.Path("releases.json").write_text(json.dumps([release], indent=1), encoding="utf-8")
           PY
           gh release create "$VERSION" files/* SHA256SUMS.txt releases.json --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "Archi OS $VERSION (Beta)" --notes-file .github/release/notes.md --latest
+            --target "$GITHUB_SHA" --title "$LABEL · Archi OS $VERSION (Beta)" --notes-file page.md --latest

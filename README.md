@@ -65,7 +65,7 @@ What is new in every version: **[Changelog](CHANGELOG.md)**
 
 <img src="docs/brand/quiz-question.jpg" width="800" alt="Archi's Quiz Time: a question with four answers, the clock and the scores">
 
-**Archi’s Quiz Time.** The big screen runs the show, your phones are the buzzers.<br>
+**Archi’s Quiz Time.** 36 themes, wild rounds, a finale every time. The big screen runs the show, your phones are the buzzers.<br>
 Scan the code and play. Nobody installs anything, and iPhones can join too.
 
 <img src="composeApp/src/desktopMain/resources/assets/games/quiz.webp" width="396" alt="Archi's Quiz Time">
@@ -88,7 +88,7 @@ Scan the code and play. Nobody installs anything, and iPhones can join too.
 <td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/luegen.webp" width="230" alt="Wer lügt, gewinnt"><br><b>2 to 12 players</b><br><sub>A true sentence with a gap. Invent an answer the others fall for.</sub></td>
 </tr>
 <tr>
-<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/kritzel.webp" width="230" alt="Kritzel im Dunkeln"><br><b>2 to 12 players</b><br><sub>One scribbles on the phone, the others guess against time.</sub></td>
+<td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/kritzel.webp" width="230" alt="Kritzel im Dunkeln"><br><b>2 to 12 players</b><br><sub>One scribbles, the others guess against time. With four it is two against two, and Alucard draws too.</sub></td>
 <td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/vollmond.webp" width="230" alt="Vollmond über Archidorf"><br><b>4 to 16 players</b><br><sub>Secret roles: vampires bite at night, the village hunts by day.</sub></td>
 <td align="center" width="262"><img src="composeApp/src/desktopMain/resources/assets/games/wort.webp" width="230" alt="Ein Wort zu viel"><br><b>3 to 12 players</b><br><sub>Everybody knows the secret word, except one. Who talks their way out?</sub></td>
 </tr>
@@ -102,7 +102,8 @@ Scan the code and play. Nobody installs anything, and iPhones can join too.
 | | |
 |:---:|:---:|
 | **Everyone** | Up to 16 people, alone or in two, three or four teams, from easy to hard |
-| **Over 1,000 questions** | 10 categories, extra points for speed and for a streak |
+| **Over 2,300 questions** | 36 themes from football to vampires, new ones from the internet, extra points for speed and for a streak |
+| **Your own music and films** | Songs, stills and actors from your own Jellyfin or Emby, mixed in or as a game of their own. Without such a source you never see it. |
 | **Your time** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
 | **Wild rounds** | Duels drawn by lot, a pot that grows, a price on the leader's head, a trap among the answers, stolen points, a bomb that goes round |
 | **Last one standing** | Wrong means out. Whoever is out still guesses along for points. |

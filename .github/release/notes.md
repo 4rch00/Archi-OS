@@ -1,3 +1,30 @@
+## 0.5.0 Beta (4R0S05)
+
+**Quiz**
+- 36 themes instead of 10, with over 2,300 questions built in and new ones from the internet
+- Your own music: which song is it, who sings it, only three seconds, too fast, in slow motion, the year, the album. At the buzzer the music plays until somebody presses
+- Your own films: a still that is uncovered bit by bit, who plays in it, who is this, whom do they play
+- Both come from your own Jellyfin or Emby, mixed in or as "only music" and "only films". They appear only when the server really delivers, and a piece that does not come is replaced at once
+- iPhones: a note on what is different there, and light and sound where other phones vibrate
+- Scribble in the dark: Alucard draws too, and with four players it is two against two
+
+**Search**
+- Two wheels for the years, genres and catalogs to choose from, and films, series and channels kept strictly apart
+- Faster: only what fits is asked, and what was already answered comes at once
+- Actors and directors open their films, also without TMDB
+
+**Android TV**
+- Your own franchises: type a name, take out what does not belong, done
+- New tile: the 4 in the middle, readable in every shape
+- "4RCHI0S Live TV" for the Live TV key of the remote: straight to Live TV with the last profile
+- The side menu keeps its size, and the sports cards carry the colours of the teams
+- Favourites sort themselves from the menu of a list, and every source shows how many hits it has
+
+**Windows**
+- The search finds the channels of your playlists too
+- Favourites: type the number a channel should have
+- The icons in the settings stand in one line
+
 ## 0.4.14 Beta
 
 **Everywhere**

@@ -1125,4 +1125,48 @@ class QuizTest {
             server.stop()
         }
     }
+
+    @Test
+    fun ownSongsComeByThemselvesAndStayOffThePhones() {
+        val songs = (1..40).map { QuizSong("s", "id$it", "Lied $it (Remastered 2011)", "Band ${it % 9}", "Album ${it % 7}", 1970 + it, 200) }
+        assertTrue(QuizSongs.ask(songs.take(10), Random(1), 2026).isEmpty())
+        val asked = QuizSongs.ask(songs, Random(1), 2026)
+        assertEquals(40, asked.size)
+        asked.forEach { q ->
+            assertEquals(4, (q.wrong + q.right).distinct().size, q.toString())
+            assertFalse("Remaster" in q.right)
+            assertTrue(q.clip!!.from + 24 < 200)
+        }
+        val game = QuizGame({ time }, Random(3), QuizQuestions.all + asked)
+        game.join("Anna")
+        game.change(QuizSettings(rounds = 20))
+        game.start()
+        val heard = ArrayList<SongClip>()
+        while (game.view.phase != QuizPhase.END) {
+            if (game.view.phase == QuizPhase.QUESTION) game.view.clip?.let(heard::add)
+            time = maxOf(time + 1, game.view.endsAt)
+            game.tick()
+        }
+        assertEquals(4, heard.distinct().size)
+        // A song that does not come is replaced at once, and after the second one there are none any more.
+        game.lobby()
+        game.start()
+        var broken = 0
+        while (game.view.phase != QuizPhase.END) {
+            game.view.clip?.takeIf { game.view.phase == QuizPhase.READY }?.let { broken++; game.broken(it); assertTrue(game.view.clip != it) }
+            time = maxOf(time + 1, game.view.endsAt)
+            game.tick()
+        }
+        assertEquals(2, broken)
+        val films = (1..40).map { QuizFilm("s", "f$it", "Film $it", 1980 + it, it % 3 == 0, (0..5).map { n -> QuizActor("Star ${(it * 3 + n) % 50}", "Rolle $it-$n", "p$n".takeIf { n % 2 == 0 }) }) }
+        QuizSongs.askFilms(films, Random(2), 2026).also { assertTrue(it.size > 30) }.forEach { q ->
+            assertEquals(4, (q.wrong + q.right).distinct().size)
+            assertTrue(q.clip!!.picture)
+        }
+        // Only songs, also when nothing else is chosen.
+        game.lobby()
+        game.change(QuizSettings(rounds = 10, categories = setOf(QuizSongs.TITLE)))
+        game.start()
+        assertTrue(game.view.clip != null)
+    }
 }

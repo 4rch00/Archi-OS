@@ -78,7 +78,8 @@ internal class QuizServer(
             "tone" -> value.toIntOrNull()?.takeIf { it in 0..QuizTone.entries.size }?.let { game.change(s.copy(tone = QuizTone.entries.getOrNull(it))) }
             "teams" -> value.toIntOrNull()?.takeIf { it in 0..4 }?.let { game.change(s.copy(teams = it > 0, teamCount = it.coerceAtLeast(2))) }
             "mix" -> game.mixTeams()
-            "category" -> if (value.isEmpty()) game.change(s.copy(categories = emptySet())) else if (value in QuizQuestions.categories) {
+            "only" -> if (value in QuizSongs.modes) game.change(s.copy(categories = setOf(value)))
+            "category" -> if (value.isEmpty()) game.change(s.copy(categories = emptySet())) else if (value in QuizSongs.categories) {
                 game.change(s.copy(categories = if (value in s.categories) s.categories - value else s.categories + value))
             }
             "team" -> person()?.let(game::changeTeam)
@@ -273,7 +274,7 @@ internal class QuizServer(
                     put("bot", v.players.any { it.bot })
                     put("level", v.settings.level)
                     put("tone", v.settings.tone?.ordinal ?: QuizTone.entries.size)
-                    put("categories", JsonArray(QuizQuestions.categories.map(::JsonPrimitive)))
+                    put("categories", JsonArray(QuizSongs.categories.map(::JsonPrimitive)))
                     put("chosen", JsonArray(v.settings.categories.map(::JsonPrimitive)))
                 }
             }

@@ -1274,6 +1274,8 @@ kotlin {
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 // Reading the Live TV recordings other Nuvio apps save on an SMB share.
                 implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
+                // Plays the pieces of songs in the quiz, which come as mp3.
+                implementation("javazoom:jlayer:1.0.1")
                 // HTML parsing for the Genius lyrics fallback (BitChord's Genius.kt).
                 implementation("org.jsoup:jsoup:1.18.3")
                 implementation(libs.quickjs.kt)

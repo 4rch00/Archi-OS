@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -185,7 +187,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
     val game = QuizGame(
         seen = memory.get("seen").orEmpty().split(' ').filter { it.isNotEmpty() },
         onSeen = { memory.put("seen", it.takeLast(4_000).joinToString(" ")) },
-        pool = { QuizQuestions.all },
+        pool = { QuizQuestions.all + QuizSongs.questions },
         grace = 400,
         explains = true,
         onChange = {
@@ -445,8 +447,34 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
 
     QuizHostTalk(room)
 
+    LaunchedEffect(Unit) { QuizSongs.load() }
+    // The piece of a song: from the moment the question stands there until the next one.
+    val clip = when {
+        view.paused -> null
+        view.phase == QuizPhase.READY || view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL -> view.clip
+        // At the buzzer it stops as soon as somebody presses, and goes on when the answer is out.
+        view.phase == QuizPhase.BUZZ && view.buzz?.stage != BuzzStage.ANSWER -> view.buzz?.question?.clip
+        else -> null
+    }
+    var still by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(clip) {
+        still = null
+        if (clip == null) return@LaunchedEffect
+        val bytes = kotlinx.coroutines.withTimeoutOrNull(5_000) { QuizSongs.bytes(clip) }
+        val picture = if (clip.picture && bytes != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { decodePicture(bytes) }.getOrNull() } else null
+        if (bytes == null || clip.picture && picture == null) return@LaunchedEffect game.broken(clip)
+        if (clip.picture) still = picture else try {
+            QuizSongs.source?.play(bytes, clip)
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            QuizSongs.source?.stop()
+        }
+    }
+    // Everything is fetched while the question before is still running.
+    LaunchedEffect(view.round, view.phase == QuizPhase.LOBBY) { if (view.phase != QuizPhase.LOBBY) game.ahead().forEach { QuizSongs.bytes(it) } }
     QuizMusicLoop(
         when {
+            clip != null && !clip.picture || view.phase == QuizPhase.BUZZ && view.buzz?.question?.clip != null -> null
             !room.music || view.paused -> null
             view.phase == QuizPhase.LOBBY || view.phase == QuizPhase.EXPLAIN || view.phase == QuizPhase.END -> QuizMusic.LOBBY
             view.castle != null -> QuizMusic.CASTLE
@@ -456,7 +484,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
 
     // Back: out of a round to the lobby, out of the lobby to the games.
     QuizBack { if (view.phase == QuizPhase.LOBBY) onClose() else game.lobby() }
-    QuizStage(
+    androidx.compose.runtime.CompositionLocalProvider(LocalStill provides still) { QuizStage(
         view = view, rounds = game.rounds, address = address, sound = room.sound, onSound = { room.sound = !room.sound }, music = room.music,
         said = room.said.takeIf { view.settings.tone != null }, voice = room.voice,
         onVoice = { room.voice = !room.voice; memory.put("voice", if (room.voice) "on" else "off") },
@@ -480,7 +508,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         onShow = { step, value -> room.self?.let { game.show(it, step, value) } },
         castleRules = game.castleRules,
         board = room.board::top, fresh = room.fresh,
-    )
+    ) }
 }
 
 @Composable
@@ -1070,10 +1098,11 @@ private fun LobbySettings(
         }
         3 -> {
             Block("Schwierigkeit") { Choices(listOf("Gemischt", "Leicht", "Mittel", "Schwer").mapIndexed { i, name -> i to name }, s.level) { onSettings(s.copy(level = it)) } }
+            if (QuizSongs.modes.isNotEmpty()) Modes(s, onSettings)
             Block("Kategorien") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pill("Alle", s.categories.isEmpty()) { onSettings(s.copy(categories = emptySet())) }
-                    QuizQuestions.categories.forEach { category ->
+                    QuizSongs.categories.forEach { category ->
                         val on = category in s.categories
                         Pill(category, on) { onSettings(s.copy(categories = if (on) s.categories - category else s.categories + category)) }
                     }
@@ -1210,6 +1239,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                     // The answer is out: now the host has the floor.
                     if (host != null) Bubble(host, if (tall) 23 else if (host.length < 70) 46 else 38)
                 }
+                if (view.clip?.picture == true) Still(view, revealed, Modifier.weight(if (tall) 1.2f else 1f))
                 if (view.settings.tone == null && !view.relaxed) Clock(view, revealed, if (tall) 128 else 190)
                 // He stands there all the time, with the clock on the front of his desk.
                 else if (view.settings.tone != null) ShowHost(host, (if (tall) Modifier.height(230.dp) else Modifier.fillMaxHeight()).aspectRatio(HOST_SHAPE, matchHeightConstraintsFirst = true)) {
@@ -1517,3 +1547,56 @@ internal fun Pill(label: String, strong: Boolean = false, large: Boolean = false
         color = if (strong) Ink else Light, weight = FontWeight.Bold,
     )
 }
+
+private val LocalStill = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.graphics.ImageBitmap?> { null }
+
+/** A game of its own out of the own songs or films. */
+@Composable
+private fun Modes(s: QuizSettings, onSettings: (QuizSettings) -> Unit) {
+    Block("Modus") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Pill("Alles gemischt", s.categories.isEmpty()) { onSettings(s.copy(categories = emptySet())) }
+            QuizSongs.modes.forEach { mode ->
+                Pill(if (mode == QuizSongs.TITLE) "🎵 Nur Musik" else "🎬 Nur Filme", s.categories == setOf(mode)) { onSettings(s.copy(categories = setOf(mode))) }
+            }
+        }
+    }
+}
+
+/** The still from the own film: tile by tile it comes out, and the answer shows all of it. */
+@Composable
+private fun Still(view: QuizView, revealed: Boolean, modifier: Modifier) {
+    val picture = LocalStill.current
+    val order = remember(view.clip) { (0 until STILL_ACROSS * STILL_DOWN).shuffled(kotlin.random.Random(view.clip.hashCode())) }
+    var open by remember(view.clip) { androidx.compose.runtime.mutableIntStateOf(2) }
+    LaunchedEffect(view.clip, view.phase, view.endsAt) {
+        while (view.phase == QuizPhase.QUESTION) {
+            val gone = 1f - ((view.endsAt - System.currentTimeMillis()).toFloat() / view.millis).coerceIn(0f, 1f)
+            open = (2 + gone * 1.15f * order.size).toInt().coerceAtMost(order.size)
+            kotlinx.coroutines.delay(120)
+        }
+    }
+    androidx.compose.foundation.layout.Box(modifier.aspectRatio(16f / 9f).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(Ink)) {
+        if (picture != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            // A portrait stays whole, or the head would be cut off.
+            val scale = if (picture.height > picture.width) size.height / picture.height else maxOf(size.width / picture.width, size.height / picture.height)
+            val w = (picture.width * scale).toInt()
+            val h = (picture.height * scale).toInt()
+            drawImage(
+                picture, dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(w, h),
+            )
+            if (!revealed) {
+                val tile = androidx.compose.ui.geometry.Size(size.width / STILL_ACROSS, size.height / STILL_DOWN)
+                order.drop(open).forEach { n ->
+                    val x = n % STILL_ACROSS
+                    val y = n / STILL_ACROSS
+                    drawRect(if ((x + y) % 2 == 0) Color(0xFF1D1D20) else Color(0xFF161618), androidx.compose.ui.geometry.Offset(x * tile.width, y * tile.height), androidx.compose.ui.geometry.Size(tile.width + 1f, tile.height + 1f))
+                }
+            }
+        }
+    }
+}
+
+private const val STILL_ACROSS = 8
+private const val STILL_DOWN = 5
