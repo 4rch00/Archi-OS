@@ -54,9 +54,11 @@ let line=Promise.resolve(),dx=0,dy=0,moving=false;const send=(w,d)=>{line=line.t
 const key=k=>{if(navigator.vibrate)navigator.vibrate(12);send('key',{k})};
 document.querySelectorAll('[data-k]').forEach(b=>{let t,r;const k=b.dataset.k,again=['up','down','left','right','louder','quieter'].includes(k);
  const stop=()=>{clearTimeout(t);clearInterval(r)};b.onpointerdown=e=>{e.preventDefault();stop();key(k);if(again)t=setTimeout(()=>{r=setInterval(()=>key(k),130)},420)};b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=()=>false});
-let wait,dirty=false;const write=()=>{dirty=false;send('text',{t:tx.value})};
-tx.oninput=()=>{dirty=true;clearTimeout(wait);wait=setTimeout(write,140)};
-tx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(wait);if(dirty)write();key('enter');tx.blur()}};
+let wait,dirty=false;const flushText=()=>{clearTimeout(wait);if(dirty){dirty=false;send('text',{t:tx.value})}};
+// Only the newest text, one after the other: what was typed meanwhile goes along with the next one.
+let sending=false,typed=0;const write=()=>{if(sending||!dirty)return;sending=true;dirty=false;const t=tx.value;line=line.then(()=>post('text',{t})).catch(()=>{dirty=true});line.then(()=>{sending=false;if(dirty){clearTimeout(wait);wait=setTimeout(write,30)}})};
+tx.oninput=()=>{dirty=true;typed=performance.now();clearTimeout(wait);wait=setTimeout(write,30)};
+tx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();flushText();key('enter');tx.blur()}};
 q('eye').onclick=()=>{tx.type=tx.type==='password'?'text':'password'};
 const pad=q('touch');if(pad){const p=new Map();let moved=0,at=0,two=false;
  const flush=()=>{if(moving||!dx&&!dy)return;moving=true;const a=dx,b=dy;dx=dy=0;post(two?'scroll':'move',{x:a.toFixed(1),y:b.toFixed(1)}).catch(()=>{}).then(()=>{moving=false;flush()})};

@@ -9,10 +9,21 @@ What came with every version. Click a version to unfold it.
 - A film or series that was only just requested appears as a source as soon as the server has it. Until now "not there" was remembered for up to an hour, or until the app was restarted
 - Titles are also recognised when the server knows them by a different kind of number
 - One library that does not answer no longer hides what the others have
+- A series opened from the server shows all its seasons, not only those the server has
+
+**Films and series**
+- An add-on that hangs no longer holds up the page of a film: the next one takes over after a few seconds
+- TV: when a video does not run, the other player takes over by itself and goes on at the same place
+
+**Phone as a keyboard for the TV**
+- Rewritten: what is typed arrives at once and in one piece, no more doubled words
 
 **Quiz**
 - The QR code no longer covers questions and answers: it is there between the rounds and in the break when a phone is missing
 - The next round waits until the host has finished his sentence, and he no longer starts a new one just before it
+- Between the rounds the curtain falls, so that everybody sees that something new begins
+- The bomb burns between 8 and 45 seconds, purely by chance and never the same time twice in a row
+- Rounds from your own library: no more titles in foreign alphabets or garbled signs, no English stories
 
 </details>
 
