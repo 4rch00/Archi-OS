@@ -795,11 +795,11 @@ class MetaRepositoryImpl @Inject constructor(
     }
 
     /** A server lists only the seasons it has; the others come from the add-ons and look for their own sources. */
-    private suspend fun withAllSeasons(meta: Meta): Meta {
-        val imdb = meta.imdbId?.takeIf { it.startsWith("tt") } ?: return meta
+    private suspend fun withAllSeasons(meta: Meta, tmdb: Long?): Meta {
+        val number = meta.imdbId?.takeIf { it.startsWith("tt") } ?: tmdb?.let { "tmdb:$it" } ?: return meta
         if (meta.videos.isEmpty()) return meta
         val all = (kotlinx.coroutines.withTimeoutOrNull(6_000L) {
-            getMetaFromAllAddons("series", imdb, null).first { it !is NetworkResult.Loading }
+            getMetaFromAllAddons("series", number, null).first { it !is NetworkResult.Loading }
         } as? NetworkResult.Success)?.data?.videos ?: return meta
         val here = meta.videos.mapTo(HashSet()) { it.season to it.episode }
         val more = all.filter { it.season != null && it.episode != null && (it.season to it.episode) !in here }
@@ -814,7 +814,7 @@ class MetaRepositoryImpl @Inject constructor(
         }
         emit(NetworkResult.Loading)
         val meta = try {
-            withAllSeasons(serverCatalog.details(ref).meta)
+            serverCatalog.details(ref).let { withAllSeasons(it.meta, it.externalIds.tmdb) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
