@@ -81,7 +81,9 @@ const say1=(...n)=>show(...n,duo(cur.leader?btn('Überspringen',()=>act('next'),
 function buzzer(s){
  const head=el('p','Buzzer-Frage '+s.step+' von '+s.steps,'gold'),end=()=>duo(hold(),s.leader?stop():'');
  if(s.stage==='SHOW'){if(navigator.vibrate&&s.mine)navigator.vibrate(s.hit>0?[40,60,40]:[200,80,200]);return say1(el('div',s.holder?s.hit>0?'🎉':'😬':'🤷','big pop'),el('h1',s.mine?(s.hit>0?'Richtig! +'+s.hit:'Leider falsch'+(s.hit<0?' −'+-s.hit:'')):s.holder&&s.hit>0?s.holder+' wusste es!':'Keiner wusste es'),el('p','Richtig war: '+s.solution,'tip'))}
- if(s.stage==='ANSWER'&&s.mine){if(navigator.vibrate)navigator.vibrate(80);let done=false;const g=el('div',null,'g');s.buttons.forEach((t,n)=>g.append(btn(t,()=>{if(done)return;done=true;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));sure('buzzed',{turn:s.turn,choice:n})},'c'+n%4)));return show(head,el('h1','Du warst zuerst!'),el('p',s.question,'q'),g,end())}
+ if(s.stage==='ANSWER'&&s.mine){if(navigator.vibrate)navigator.vibrate(80);let done=false;const g=el('div',null,'g'),since=performance.now();g.style.opacity=.3;setTimeout(()=>{g.style.transition='opacity .15s';g.style.opacity=1},750);
+  // The finger that hit the buzzer still lies there: it must not choose an answer.
+  s.buttons.forEach((t,n)=>g.append(btn(t,()=>{if(done||performance.now()-since<750)return;done=true;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));sure('buzzed',{turn:s.turn,choice:n})},'c'+n%4)));return show(head,el('h1','Du warst zuerst!'),el('p',s.question,'q'),g,end())}
  if(s.locked)return show(head,el('div','🔒','big'),el('h1','Falsch! Gesperrt'),el('p','Bei der nächsten Frage bist du wieder dabei.','tip'),end());
  if(s.stage==='ANSWER')return show(head,el('div','✋','big pop'),el('h1',s.holder+' war schneller'),el('p','Bleib bereit: Ist es falsch, darfst du wieder buzzern!','tip'),end());
  const b=el('button','BUZZER','buzz');b.onpointerdown=()=>{if(b.disabled)return;b.disabled=true;if(navigator.vibrate)navigator.vibrate(60);post('buzz',{id,step:s.step}).catch(()=>{b.disabled=false})};
