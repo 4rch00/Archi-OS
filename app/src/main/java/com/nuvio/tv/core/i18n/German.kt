@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2170).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2200).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -820,6 +820,7 @@ private fun german4() = mapOf(
         "Stop" to "Beenden",
         "Sound" to "Ton",
         "Home rows" to "Reihen auf der Startseite",
+        "Selected" to "Gewählt",
         "Artist" to "Künstler",
         "Downloading {0}%" to "Lädt {0} %",
         "Couldn't read this folder." to "Dieser Ordner lässt sich nicht lesen.",
@@ -1021,10 +1022,10 @@ private fun german4() = mapOf(
         "Help" to "Hilfe",
         "Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV." to "Es passiert nichts? Handy und Fernseher müssen im selben WLAN sein, nicht im Gäste-WLAN. Am Fernseher muss 4RCHI0S offen bleiben.",
         "A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address." to "Eine Quelle wird abgelehnt? Kopier den ganzen Link noch einmal, ohne Leerzeichen. Für Zugänge brauchst du Server, Name und Passwort, für ein Portal die Adresse und die MAC-Adresse.",
-        "Changed something by mistake? Every added source can be taken back with one tap." to "Etwas aus Versehen geändert? Jede hinzugefügte Quelle lässt sich mit einem Tippen zurücknehmen.",
 )
 
 private fun german5() = mapOf(
+        "Changed something by mistake? Every added source can be taken back with one tap." to "Etwas aus Versehen geändert? Jede hinzugefügte Quelle lässt sich mit einem Tippen zurücknehmen.",
         "One moment, the TV is getting it ready …" to "Einen Moment, der Fernseher macht es bereit …",
         "The TV does not answer. Is 4RCHI0S open there?" to "Der Fernseher antwortet nicht. Ist 4RCHI0S dort offen?",
         "Last done" to "Zuletzt gemacht",
@@ -1110,4 +1111,18 @@ private fun german5() = mapOf(
         "Always show" to "Immer anzeigen",
         "Load missing favorites" to "Fehlende Favoriten laden",
         "Loads the lists again whose channels are missing in your favorites." to "Lädt die Listen neu, deren Sender in deinen Favoriten fehlen.",
+        "Auto optimization" to "Autooptimierung",
+        "Minimal" to "Minimal",
+        "Balanced" to "Ausbalanciert",
+        "Maximum" to "Maximum",
+        "Selected, changed since" to "Gewählt, seitdem geändert",
+        "Looks at this device and takes the best it can do without stuttering" to "Schaut sich dieses Gerät an und holt das Beste heraus, ohne dass es ruckelt",
+        "For sticks and older devices: no trailers, no blur, no switching of the picture" to "Für Sticks und ältere Geräte: keine Trailer, keine Unschärfe, kein Umschalten des Bildes",
+        "A smooth picture and all the comfort, without straining the device" to "Flüssiges Bild und voller Komfort, ohne das Gerät zu belasten",
+        "The TV follows every film exactly, Live TV loads further ahead, everything is on" to "Der Fernseher richtet sich genau nach jedem Film, Live TV lädt weiter voraus, alles ist an",
+        "Saves data and battery: nothing is loaded ahead" to "Spart Daten und Akku: Nichts wird vorausgeladen",
+        "Films load further ahead and the picture gets everything the device can do" to "Filme laden weiter voraus, und das Bild bekommt alles, was das Gerät kann",
+        "Load films further ahead" to "Filme weiter vorausladen",
+        "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
+        "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
 )

@@ -4,7 +4,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -256,58 +255,61 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyK
 /** Where in the row somebody was; coming back from a game leads there again. */
 private val HomePlace = mutableIntStateOf(0)
 
-/** The chosen game fills the screen; the others wait in the row below. */
+/** The games turn like a wheel on the left, the chosen one is the largest; what it is about stands on the right. */
 @Composable
 private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
     var at by HomePlace
     val first = remember { at }
     val chosen = choices[at.coerceIn(choices.indices)]
-    val row = rememberScrollState()
-    val step = with(LocalDensity.current) { (TILE + 18).dp.roundToPx() }
-    // The chosen tile stays in view, with a neighbour on either side.
-    LaunchedEffect(at) { row.animateScrollTo(((at - 2) * step).coerceAtLeast(0)) }
+    val turn by androidx.compose.animation.core.animateFloatAsState(at.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 260f), label = "wheel")
     Box(Modifier.fillMaxSize().steps { by -> at = (at + by).coerceIn(choices.indices) }) {
-        // Only the last choice loads its picture, so running through the row stays smooth.
+        // Only the last choice loads its picture, so running through the wheel stays smooth.
         var world by remember { mutableStateOf(chosen.logo) }
         LaunchedEffect(chosen.logo) {
             if (world != chosen.logo) delay(160)
             world = chosen.logo
         }
         Crossfade(world, animationSpec = tween(420), label = "world") { World(it, Modifier.fillMaxSize()) }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xD9000000), 0.45f to Color(0x80000000), 0.75f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xE6000000))))
-        Column(Modifier.align(Alignment.TopStart).padding(start = 64.dp, top = 44.dp).width(720.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                ShowText("Games", 34, weight = FontWeight.Bold)
-                if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
-            }
-            Crossfade(chosen, animationSpec = tween(220), label = "game") { game ->
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Logo(game.logo, 540)
-                    ShowText(game.text, 25, Modifier.width(660.dp))
-                    if (PicksByClick) Pill("Spielen", strong = true, large = true, onClick = game.open)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF2000000), 0.38f to Color(0xB3000000), 1f to Color(0x59000000))))
+        Box(Modifier.align(Alignment.CenterStart).padding(start = 70.dp).width(480.dp).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+            choices.forEachIndexed { index, game ->
+                // Far away from the middle nothing is to be seen: those are not even there.
+                if (kotlin.math.abs(index - at) > 4) return@forEachIndexed
+                androidx.compose.runtime.key(game.logo) {
+                    val on = index == at
+                    val shape = RoundedCornerShape(26.dp)
+                    Box(
+                        Modifier.graphicsLayer {
+                            val away = index - turn
+                            val far = kotlin.math.abs(away)
+                            val size = (1f - 0.24f * far).coerceAtLeast(0.4f)
+                            scaleX = size
+                            scaleY = size
+                            // Closer together towards the edges, and leaning back a little, as on a real wheel.
+                            translationY = kotlin.math.sin((away * 0.42f).coerceIn(-1.5f, 1.5f)) * 440.dp.toPx()
+                            translationX = -14.dp.toPx() * far * far
+                            alpha = (1f - 0.27f * far).coerceIn(0f, 1f)
+                        }.selects { at = index }.press(shape, start = index == first, onClick = { if (index == at) game.open() else at = index }).size(400.dp, 236.dp)
+                            .background(Brush.linearGradient(listOf(game.glow.copy(alpha = if (on) 0.95f else 0.45f), Color(0xFF14141A))))
+                            .border(3.dp, if (on) game.glow else Color(0x22FFFFFF), shape),
+                        contentAlignment = Alignment.Center,
+                    ) { Logo(game.logo, 350) }
                 }
             }
         }
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().horizontalScroll(row).padding(horizontal = 56.dp, vertical = 34.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            choices.forEachIndexed { index, game ->
-                val on = index == at
-                val shape = RoundedCornerShape(24.dp)
-                Box(
-                    Modifier.selects { at = index }.press(shape, start = index == first, onClick = { if (index == at) game.open() else at = index }).size(TILE.dp, 158.dp)
-                        .background(Brush.linearGradient(listOf(game.glow.copy(alpha = if (on) 0.95f else 0.5f), Color(0xFF14141A))))
-                        .border(3.dp, if (on) game.glow else Color(0x22FFFFFF), shape),
-                    contentAlignment = Alignment.Center,
-                ) { Logo(game.logo, 214) }
+        Column(Modifier.align(Alignment.CenterEnd).padding(end = 80.dp).width(860.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+            Crossfade(chosen, animationSpec = tween(220), label = "game") { game ->
+                Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Logo(game.logo, 640)
+                    ShowText(game.text, 29, Modifier.width(820.dp))
+                    if (PicksByClick) Pill("Spielen", strong = true, large = true, onClick = game.open)
+                }
             }
+            if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
         }
+        ShowText("Games", 34, Modifier.align(Alignment.TopEnd).padding(end = 80.dp, top = 44.dp), weight = FontWeight.Bold)
     }
 }
-
-private const val TILE = 250
 
 /** Upright, every game is a card with its own world. */
 @Composable

@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.material.icons.filled.CheckCircle
+import com.nuvio.tv.core.i18n.tr
 import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -47,21 +49,27 @@ class BestSettingsViewModel @Inject constructor(
     internal val current: StateFlow<Map<BestSetting, Boolean>?> =
         store.current.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    internal val forThisDevice: SettingsSet = SettingsSet.forThisDevice(
-        lowMemory = MemoryBudget.isLowRamTier || context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
-    )
+    internal val forThisDevice: SettingsSet = context.getSystemService(ActivityManager::class.java).let { manager ->
+        val memory = ActivityManager.MemoryInfo().also { manager?.getMemoryInfo(it) }
+        SettingsSet.forThisDevice(lowMemory = MemoryBudget.isLowRamTier || manager?.isLowRamDevice == true, memoryMb = memory.totalMem / (1024 * 1024))
+    }
+
+    internal var mode by mutableStateOf(store.mode())
+        private set
 
     var canUndo by mutableStateOf(store.canUndo())
         private set
 
     internal fun apply(set: SettingsSet) = viewModelScope.launch {
-        store.apply(set)
+        store.apply(set, forThisDevice)
+        mode = store.mode()
         canUndo = store.canUndo()
     }
 
     fun undo() = viewModelScope.launch {
         store.undo()
         canUndo = false
+        mode = store.mode()
     }
 }
 
@@ -73,7 +81,7 @@ internal fun BestSettingsContent(
 ) {
     val current by viewModel.current.collectAsStateWithLifecycle()
     var asking by remember { mutableStateOf<SettingsSet?>(null) }
-    val rows = remember(viewModel) { listOf(viewModel.forThisDevice) + (SettingsSet.entries - viewModel.forThisDevice) }
+    val device = viewModel.forThisDevice
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -84,17 +92,22 @@ internal fun BestSettingsContent(
             subtitle = stringResource(R.string.best_settings_text)
         )
         SettingsGroupCard {
-            rows.forEachIndexed { index, set ->
-                val fits = current?.let { set.changes(it).isEmpty() } == true
+            SettingsSet.entries.forEachIndexed { index, set ->
+                val chosen = viewModel.mode == set
+                val fits = chosen && current?.let { set.changes(it, device).isEmpty() } == true
                 SettingsActionRow(
-                    title = stringResource(set.title),
-                    subtitle = stringResource(set.text),
+                    title = tr(set.title),
+                    subtitle = if (set == SettingsSet.AUTO) tr(set.text) + " · " + tr(device.title) else tr(set.text),
+                    leadingIcon = if (chosen) Icons.Default.CheckCircle else null,
                     value = when {
-                        fits -> stringResource(R.string.best_settings_active)
-                        set == viewModel.forThisDevice -> stringResource(R.string.best_settings_for_device)
+                        fits -> tr("Selected")
+                        chosen -> tr("Selected, changed since")
                         else -> null
                     },
-                    onClick = { if (!fits && current != null) asking = set },
+                    onClick = {
+                        val now = current
+                        if (now != null && !fits) if (set.changes(now, device).isEmpty()) viewModel.apply(set) else asking = set
+                    },
                     modifier = if (index == 0 && initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
                 )
             }
@@ -112,11 +125,11 @@ internal fun BestSettingsContent(
     }
 
     asking?.let { set ->
-        val changes = set.changes(current.orEmpty())
+        val changes = set.changes(current.orEmpty(), device)
         val focus = remember { FocusRequester() }
         NuvioDialog(
             onDismiss = { asking = null },
-            title = stringResource(set.title),
+            title = tr(set.title),
             subtitle = stringResource(R.string.best_settings_changes),
             width = 560.dp,
             scrollContent = true

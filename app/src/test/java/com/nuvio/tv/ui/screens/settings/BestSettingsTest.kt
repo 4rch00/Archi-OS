@@ -7,21 +7,25 @@ import org.junit.Test
 
 class BestSettingsTest {
     @Test
-    fun `a set only lists what it changes`() {
-        val fits = BestSetting.entries.associateWith { false } + SettingsSet.BALANCED.values
-        assertTrue(SettingsSet.BALANCED.changes(fits).isEmpty())
-        assertEquals(mapOf(BestSetting.PRESS_PLAY to true), SettingsSet.SIMPLE.changes(fits))
+    fun aSetThatFitsChangesNothing() {
+        for (set in SettingsSet.entries) {
+            val fits = BestSetting.entries.associateWith { false } + set.values(SettingsSet.BALANCED)
+            assertTrue(set.name, set.changes(fits, SettingsSet.BALANCED).isEmpty())
+        }
     }
 
     @Test
-    fun `an old device gets the light set`() {
-        assertEquals(SettingsSet.FAST, SettingsSet.forThisDevice(lowMemory = true))
-        assertEquals(SettingsSet.BALANCED, SettingsSet.forThisDevice(lowMemory = false))
+    fun autoFollowsTheDevice() {
+        assertEquals(SettingsSet.MINIMAL, SettingsSet.forThisDevice(lowMemory = true, memoryMb = 4_000))
+        assertEquals(SettingsSet.MINIMAL, SettingsSet.forThisDevice(lowMemory = false, memoryMb = 1_400))
+        assertEquals(SettingsSet.BALANCED, SettingsSet.forThisDevice(lowMemory = false, memoryMb = 1_950))
+        assertEquals(SettingsSet.MAXIMUM, SettingsSet.forThisDevice(lowMemory = false, memoryMb = 3_800))
+        assertEquals(SettingsSet.MINIMAL.values(SettingsSet.MAXIMUM), SettingsSet.AUTO.values(SettingsSet.MINIMAL))
     }
 
     @Test
-    fun `what a set writes is read back as on or off`() {
-        BestSetting.entries.forEach { setting ->
+    fun everySwitchKnowsItsOwnValues() {
+        for (setting in BestSetting.entries) {
             assertTrue(setting.name, BestSettingsStore.isOn(setting, BestSettingsStore.valueFor(setting, true)))
             assertFalse(setting.name, BestSettingsStore.isOn(setting, BestSettingsStore.valueFor(setting, false)))
         }

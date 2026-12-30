@@ -75,7 +75,11 @@ private val catalogKeysExcludedFromProfileSettingsBlob = setOf(
 )
 
 private val localOnlyLayoutProfileSettingsKeys = setOf(
-    "last_non_off_discover_location"
+    "last_non_off_discover_location",
+    // How much a device can do is its own affair.
+    "focused_poster_backdrop_trailer_enabled",
+    "focused_poster_backdrop_trailer_muted",
+    "modern_sidebar_blur_enabled"
 )
 
 private val localOnlyPlayerProfileSettingsKeys = setOf(

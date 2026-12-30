@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.addon
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ internal fun AddonOverlapNote(addons: List<Addon>) {
     if (overlaps.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.addon_overlap_title), style = MaterialTheme.typography.titleMedium, color = NuvioTheme.colors.TextPrimary)
+        Text(tr("The same row from two add-ons is shown only once on the start page. Both add-ons stay on."), style = MaterialTheme.typography.bodyMedium, color = NuvioTheme.colors.TextSecondary)
         overlaps.forEach { overlap ->
             val names = overlap.names.joinToString(", ")
             Text(

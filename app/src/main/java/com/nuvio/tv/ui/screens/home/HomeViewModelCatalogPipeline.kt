@@ -956,6 +956,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 placeholderDescriptors.associateBy { it.catalogKey }
             }
             val addedCollectionIds = mutableSetOf<String>()
+            val shownLists = HashMap<String, String>()
             val liveTitles = liveRowsCache.toMap()
             val liveVodKeys = vodRowKeys
             val emptyLiveKeys = emptyLiveRowKeys
@@ -993,6 +994,11 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             } else {
                     val catalogRow = displayRowsByKey[key]
                     if (catalogRow != null && catalogRow.items.isNotEmpty()) {
+                        // Two add-ons bringing the very same titles in the same order: one row is enough, both add-ons stay on.
+                        val copyOf = catalogRow.items.takeIf { it.size >= 5 }?.let { items ->
+                            shownLists.getOrPut(items.take(15).joinToString("|") { it.apiType + it.id }) { catalogRow.addonBaseUrl }
+                        }
+                        if (copyOf != null && copyOf != catalogRow.addonBaseUrl) continue
                         add(HomeRow.Catalog(catalogRow))
                     } else {
                         val placeholder = placeholdersByKey[key]

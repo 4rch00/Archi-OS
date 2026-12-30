@@ -44,36 +44,41 @@ internal enum class BestSetting(@param:StringRes val title: Int) {
     BLUR(R.string.best_setting_blur)
 }
 
-/** Ready-made sets: which switches are on. What a set doesn't name stays as it is. */
-internal enum class SettingsSet(
-    @param:StringRes val title: Int,
-    @param:StringRes val text: Int,
-    val values: Map<BestSetting, Boolean>
-) {
-    BALANCED(R.string.best_set_balanced, R.string.best_set_balanced_text, reliable + mapOf(BestSetting.FRAME_RATE to true)),
-    SIMPLE(
-        R.string.best_set_simple, R.string.best_set_simple_text,
-        reliable + mapOf(BestSetting.PRESS_PLAY to true, BestSetting.FRAME_RATE to true, BestSetting.TRAILERS to false)
-    ),
-    PICTURE(
-        R.string.best_set_picture, R.string.best_set_picture_text,
-        reliable + mapOf(BestSetting.FRAME_RATE to true, BestSetting.RESOLUTION to true, BestSetting.LIVE_LARGE_BUFFER to true)
-    ),
-    FAST(
-        R.string.best_set_fast, R.string.best_set_fast_text,
+/** How much a device is asked to do. [AUTO] looks at the device itself and takes the one of the three that fits. */
+internal enum class SettingsSet(val title: String, val text: String, private val own: Map<BestSetting, Boolean>?) {
+    AUTO("Auto optimization", "Looks at this device and takes the best it can do without stuttering", null),
+    MINIMAL(
+        "Minimal", "For sticks and older devices: no trailers, no blur, no switching of the picture",
         reliable + mapOf(
-            BestSetting.TRAILERS to false, BestSetting.BLUR to false, BestSetting.FRAME_RATE to false,
+            BestSetting.TRAILERS to false, BestSetting.BLUR to false, BestSetting.FRAME_RATE to false, BestSetting.PREPARE_EPISODE to false,
             BestSetting.RESOLUTION to false, BestSetting.LIVE_LARGE_BUFFER to false
+        )
+    ),
+    BALANCED(
+        "Balanced", "A smooth picture and all the comfort, without straining the device",
+        reliable + mapOf(BestSetting.TRAILERS to true, BestSetting.FRAME_RATE to true, BestSetting.RESOLUTION to false, BestSetting.LIVE_LARGE_BUFFER to false)
+    ),
+    MAXIMUM(
+        "Maximum", "The TV follows every film exactly, Live TV loads further ahead, everything is on",
+        reliable + mapOf(
+            BestSetting.TRAILERS to true, BestSetting.BLUR to true, BestSetting.FRAME_RATE to true,
+            BestSetting.RESOLUTION to true, BestSetting.LIVE_LARGE_BUFFER to true
         )
     );
 
+    /** What this set switches on [device]; what it doesn't name stays as it is. */
+    fun values(device: SettingsSet): Map<BestSetting, Boolean> = own ?: device.own.orEmpty()
+
     /** What this set would change, from [current]. */
-    fun changes(current: Map<BestSetting, Boolean>): Map<BestSetting, Boolean> =
-        values.filter { (setting, on) -> current[setting] != on }
+    fun changes(current: Map<BestSetting, Boolean>, device: SettingsSet): Map<BestSetting, Boolean> =
+        values(device).filter { (setting, on) -> current[setting] != on }
 
     companion object {
-        /** An older box or stick runs best with the light set. */
-        fun forThisDevice(lowMemory: Boolean): SettingsSet = if (lowMemory) FAST else BALANCED
+        fun forThisDevice(lowMemory: Boolean, memoryMb: Long): SettingsSet = when {
+            lowMemory || memoryMb < 1_700 -> MINIMAL
+            memoryMb >= 3_400 -> MAXIMUM
+            else -> BALANCED
+        }
     }
 }
 
@@ -151,7 +156,10 @@ class BestSettingsStore @Inject constructor(
             BestSetting.LIVE_LIST -> live.updateSettings { it.copy(overlayMode = on) }
             BestSetting.LIVE_FULLSCREEN -> live.updateSettings { it.copy(openFullscreenOnSelect = on) }
             BestSetting.LIVE_LARGE_BUFFER -> live.updateSettings { it.copy(bufferSize = value) }
-            BestSetting.TRAILERS -> layout.setFocusedPosterBackdropTrailerEnabled(on)
+            BestSetting.TRAILERS -> {
+                layout.setFocusedPosterBackdropTrailerEnabled(on)
+                if (on) layout.setFocusedPosterBackdropTrailerMuted(false)
+            }
             BestSetting.BLUR -> layout.setModernSidebarBlurEnabled(on)
         }
     }
@@ -160,9 +168,15 @@ class BestSettingsStore @Inject constructor(
 
     fun canUndo(): Boolean = saved.contains(undoKey)
 
-    internal suspend fun apply(set: SettingsSet) {
+    private val modeKey get() = "mode_p${profiles.activeProfileId.value}"
+
+    /** What was chosen last on this device. It stays here and is never shared. */
+    internal fun mode(): SettingsSet? = saved.getString(modeKey, null)?.let { name -> SettingsSet.entries.firstOrNull { it.name == name } }
+
+    internal suspend fun apply(set: SettingsSet, device: SettingsSet) {
         val before = raw.first()
-        val changes = set.changes(before.mapValues { (setting, value) -> isOn(setting, value) })
+        saved.edit().putString(modeKey, set.name).apply()
+        val changes = set.changes(before.mapValues { (setting, value) -> isOn(setting, value) }, device)
         if (changes.isEmpty()) return
         // Written down first: an app closed in the middle can still go back.
         val note = JSONObject()
@@ -173,7 +187,7 @@ class BestSettingsStore @Inject constructor(
 
     suspend fun undo() {
         val note = saved.getString(undoKey, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        saved.edit().remove(undoKey).apply()
+        saved.edit().remove(undoKey).remove(modeKey).apply()
         note ?: return
         BestSetting.entries.forEach { setting ->
             if (note.has(setting.name)) runCatching { write(setting, note.getString(setting.name)) }
