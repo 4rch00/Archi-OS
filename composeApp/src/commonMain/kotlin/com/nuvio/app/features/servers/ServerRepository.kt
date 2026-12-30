@@ -83,9 +83,28 @@ object ServerRepository {
         if (loadedProfileId == profileId) load(profileId)
     }
 
+    /** The same server and user always get the same number: what is in the library still opens after signing in anew. */
+    private fun steadyId(of: String): String = "c" + of.fold(-3750763034362895579L) { hash, c -> (hash xor c.code.toLong()) * 1099511628211L }.toULong().toString(36)
+
+    /** Servers that were removed and added again, old number to new one. */
+    private val moved = mutableMapOf<String, String>()
+
+    /** An entry of the library knows its server under an old number: whoever has the title is the one. */
+    suspend fun <T> callAnywhere(connectionId: String, ask: suspend (ServerProvider, ServerSession) -> T): T {
+        if (connection(connectionId) != null) return call(connectionId, ask)
+        for (other in enabledConnections()) {
+            try {
+                return call(other.id, ask).also { synchronized(lock) { moved[connectionId] = other.id } }
+            } catch (error: ServerException) {
+                // Not this one.
+            }
+        }
+        throw ServerException(ServerFailure.NOT_FOUND)
+    }
+
     fun connection(connectionId: String): ServerConnection? {
         ensureLoaded()
-        return _uiState.value.connections.firstOrNull { it.id == connectionId }
+        return _uiState.value.connections.let { all -> all.firstOrNull { it.id == connectionId } ?: synchronized(lock) { moved[connectionId] }?.let { now -> all.firstOrNull { it.id == now } } }
     }
 
     fun enabledConnections(): List<ServerConnection> {
@@ -218,7 +237,7 @@ object ServerRepository {
                 it.remoteUserId == signIn.userId
         }
         val draft = ServerConnection(
-            id = existing?.id ?: newId("c"),
+            id = existing?.id ?: steadyId("${provider.id}|${signIn.serverId}|${signIn.userId}"),
             providerId = provider.id,
             name = signIn.serverName,
             address = signIn.address,

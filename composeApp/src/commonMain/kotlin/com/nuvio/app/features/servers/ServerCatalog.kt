@@ -209,7 +209,7 @@ internal object ServerCatalog {
         if (this == ServerMediaKind.SERIES) Res.string.media_series else Res.string.media_movies
 
     suspend fun details(ref: ServerItemRef): ServerItemDetails =
-        ServerRepository.call(ref.connectionId) { provider, session -> provider.details(session, ref.itemId) }
+        ServerRepository.callAnywhere(ref.connectionId) { provider, session -> provider.details(session, ref.itemId) }
 
     private fun homeKey(connectionId: String, libraryId: String) = "$HOME_KEY_PREFIX$connectionId:$libraryId"
 
