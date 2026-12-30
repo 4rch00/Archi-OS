@@ -226,18 +226,22 @@ object HomeRepository {
         hasMore = hasMore,
     )
 
-    private fun heroPool(snapshot: HomeCatalogSettingsSnapshot): List<MetaPreview> {
+    private fun heroPool(snapshot: HomeCatalogSettingsSnapshot): List<MetaPreview> =
+        heroSources(snapshot).flatten().distinctBy { item -> "${item.type}:${item.id}" }
+
+    /** The titles of every catalog chosen for the hero, one list each. */
+    private fun heroSources(snapshot: HomeCatalogSettingsSnapshot): List<List<MetaPreview>> {
         if (!snapshot.heroEnabled) return emptyList()
         val todayIsoDate = if (snapshot.hideUnreleasedContent) CurrentDateProvider.todayIsoDate() else null
         val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
         return currentDefinitions
             .filter { definition -> snapshot.preferences[definition.key]?.heroSourceEnabled != false }
             .mapNotNull { definition -> cachedSections[definition.cacheKey] }
-            .flatMap { section ->
+            .map { section ->
                 val shown = section.copy(items = section.items.reapplyCustomPosterUrls(pattern))
                 (if (todayIsoDate == null) shown else shown.filterReleasedItems(todayIsoDate)).items
             }
-            .distinctBy { item -> "${item.type}:${item.id}" }
+            .filter { it.isNotEmpty() }
     }
 
     /** Titles that are already on show stay, only gaps are filled. */
@@ -246,15 +250,15 @@ object HomeRepository {
         requestKey: String?,
         isLoading: Boolean,
     ): List<MetaPreview> {
-        val pool = heroPool(snapshot)
-        if (pool.isEmpty()) return emptyList()
+        val sources = heroSources(snapshot)
+        if (sources.isEmpty()) return emptyList()
+        val pool = sources.flatten()
         val byKey = pool.associateBy(MetaPreview::stableKey)
         val kept = _uiState.value.heroItems.mapNotNull { shown ->
             byKey[shown.stableKey()] ?: shown.takeIf { isLoading }
         }
-        if (kept.size >= HOME_HERO_ITEM_LIMIT) return kept
         val random = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-        return (kept + pool.shuffled(random)).distinctBy(MetaPreview::stableKey).take(HOME_HERO_ITEM_LIMIT)
+        return fairHero(sources, kept, random)
     }
 
     fun applyCurrentSettings() {
@@ -579,4 +583,25 @@ private fun prioritizeDefinitions(
         }
     }
     return orderedDefinitions.sortedBy(::rank)
+}
+
+/** Every catalog gets its share of the hero: the one that loads first must not take all the places. */
+internal fun fairHero(sources: List<List<MetaPreview>>, kept: List<MetaPreview>, random: Random, limit: Int = HOME_HERO_ITEM_LIMIT): List<MetaPreview> {
+    val shownKeys = kept.map(MetaPreview::stableKey)
+    val queues = sources.map { items ->
+        val byKey = items.associateBy(MetaPreview::stableKey)
+        ArrayDeque(shownKeys.mapNotNull(byKey::get) + items.filter { it.stableKey() !in shownKeys }.shuffled(random))
+    }
+    val chosen = LinkedHashMap<String, MetaPreview>()
+    while (chosen.size < limit && queues.any { it.isNotEmpty() }) {
+        for (queue in queues) {
+            if (chosen.size >= limit) break
+            while (queue.isNotEmpty()) {
+                val item = queue.removeFirst()
+                if (item.stableKey() !in chosen) { chosen[item.stableKey()] = item; break }
+            }
+        }
+    }
+    // What is on show already keeps its place, so nothing jumps while the rest is loading.
+    return kept.mapNotNull { chosen.remove(it.stableKey()) } + chosen.values
 }
