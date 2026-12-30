@@ -2559,7 +2559,7 @@
     <string name="settings_playback_page_buffer_description">Für langsames oder wackeliges Netz</string>
     <string name="settings_playback_page_p2p">Torrents</string>
     <string name="settings_playback_page_p2p_description">Verbindungen und Speicher</string>
-    <string name="settings_appearance_description">Farben, App-Symbol und Sprache</string>
+    <string name="settings_appearance_description">Farben und Sprache der App</string>
     <string name="settings_appearance_title">Farben und Sprache</string>
     <string name="subtitle_appearance">Darstellung</string>
     <string name="subtitle_preview">Vorschau</string>
