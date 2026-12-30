@@ -172,7 +172,6 @@ internal fun SettingsSidebarItem(
     val tokens = MaterialTheme.nuvio
     val primary = tokens.colors.accent
     val background = if (selected) primary.copy(alpha = tokens.opacity.hover) else Color.Transparent
-    val iconChip = if (selected) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent
     val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
 
     Row(
@@ -181,31 +180,16 @@ internal fun SettingsSidebarItem(
             .padding(horizontal = tokens.spacing.listGap, vertical = NuvioTokens.Space.s2)
             .background(background, RoundedCornerShape(NuvioTokens.Space.s10))
             .clickable(onClick = onClick)
-            .padding(horizontal = tokens.spacing.screenHorizontal, vertical = NuvioTokens.Space.s6),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            modifier = Modifier.size(tokens.icons.lg),
-            color = iconChip,
-            shape = RoundedCornerShape(NuvioTokens.Radius.md),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = if (selected) {
-                        Modifier.gradientMask(MaterialTheme.themePalette.accentBrush())
-                    } else {
-                        Modifier
-                    },
-                    tint = if (selected) primary else contentColor,
-                )
-            }
-        }
+        // Straight under the title of the page, without a box around it.
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(NuvioTokens.Space.s20),
+            tint = if (selected) primary else contentColor,
+        )
         Spacer(modifier = Modifier.width(tokens.spacing.listGap))
         Text(
             text = label,
