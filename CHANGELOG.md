@@ -1,0 +1,284 @@
+# Changelog
+
+What came with every version. Click a version to unfold it.
+
+<details open>
+<summary><b>0.4.14 Beta</b></summary>
+
+**Everywhere**
+- New player, the same on TV, phone and computer: light glass with gently rounded corners and one bar at the bottom. Subtitles and audio come first, everything else waits behind the arrow
+- New logo and app icon: plain and elegant in black and greys, the same on every device
+- Two plugins with the same name can now be moved, pinned and renamed one by one, and both appear on the TV
+- Sources: the pinned ones come first, each says how many links it has, and "more sources" stands at the end. On the computer all of them are in view
+- Auto optimization, Minimal, Balanced and Maximum: chosen for each device on its own, and always marked clearly
+- The games turn like a wheel, the chosen one is the largest
+- The same row from two add-ons is shown only once, both add-ons stay on
+
+**Android TV**
+- Updates on TVs with little storage: the update is installed while it loads and no longer lies on the storage twice. This helps from the next update on
+- Missing favourites: the lists they belong to are loaded again by themselves, and there is a button for it in the Live TV settings
+- Curio rows can be hidden from the start page
+- The trailer starts with sound after a few seconds on a title
+- The clock is easier to read on bright pictures
+
+**Windows**
+- Favourites sort themselves: best picture first, known channels at the top, doubles at the end
+
+**Windows and phone**
+- Every catalog chosen for the hero gets its share
+
+</details>
+
+<details>
+<summary><b>0.4.13 Beta</b></summary>
+
+**Quiz**
+- Longer rounds and finales, harder questions, and finales made only of quiz questions. New: the crown hunt, and boxes that only the first right answer opens
+- Every round has its own colours and its own music, without gaps, and faster when time runs out
+- The host has far more to say, repeats himself less and shortens the waits
+- Phone: larger answers, points and pause always at the top, right and wrong clearly marked, jokers you can't miss
+- The bomb flies to a random player and asks far less maths. Matching works on every phone again, estimates show their unit
+
+**Android TV**
+- Updates: the download always shows its progress, a check no longer interrupts it, and the app says how long the restart can take
+- The side menu fades without changing its size
+- The code for the phone sits at the end of the settings list and leaves the pages their room
+- Favourites also show when their group is filtered out
+
+**Phone**
+- Request progress and playlist button no longer cover "Play"
+
+**Windows**
+- Stop works in Sports
+- A renamed group gets its original name back with one click
+- Tidier icons in the settings
+
+**Everywhere**
+- A pin in the list of sources keeps chosen sources always visible, on all devices
+
+</details>
+
+<details>
+<summary><b>0.4.12 Beta</b></summary>
+
+**Sound**
+- On the TV, films with Dolby or DTS have sound everywhere: the app converts it itself. With an amplifier or soundbar that plays Atmos or DTS, a switch hands it on unchanged.
+- The PC app never starts silent any more.
+
+**Jellyfin, Emby and other servers**
+- They are asked first, and everything else leaves them the line for a moment.
+- A title found once is found again without any search, also after a restart. Series are looked up as soon as their page opens.
+- The other sources load only when you ask for more.
+
+**Games**
+- Die Arch-i-Karte works again: the page on the phones stayed blank after scanning the code.
+- One profile per person: a phone that is not recognised, like an iPhone that forgets who it is, shows everybody who has played before, and one tap brings the profile back. Whoever wants to can protect theirs with four digits.
+- Quiz: more time to see what was right and what was wrong, little breaks with something to laugh about, and five new rounds: puzzles, a stage for somebody brave, against the current, catching up, all or nothing. Everything is on from the start, there is music throughout, and the host repeats himself less.
+- Buzzer rounds are harder: a wrong answer costs 800 points and the next question too.
+- Stadt, Land, Alucard: words are looked up first, and only what is in doubt goes to the others, one after the other, saying what it is about.
+- Archi stapelt hoch: a tidier page on the phone, and cards lie down by themselves or by hand.
+- Wer lügt, gewinnt: every answer is written the same way, so nobody is given away by their spelling.
+- Drawing needs three people now, minigolf is gone, and leaving a game leads back to where it was in the row.
+
+**Player and home, PC**
+- Subtitles and sound stand right beside play; size, bold and colour of the subtitles are one tap away. What is rarely used waits behind the three dots.
+
+**Everywhere**
+- Continue watching looks the same on every device, and the time left stands beside the progress bar.
+
+**TV**
+- The menu is part of the page now, no black box on top of it, and it no longer changes its size when you choose something.
+- An update shows how far it is, while downloading and while installing.
+- On the page of a title the remote always gets back up, also after a lot of scrolling.
+
+**PC**
+- The menu no longer twitches when a section opens.
+
+**Clocks**
+- Alucard asleep: he hangs upside down, day and night.
+
+</details>
+
+<details>
+<summary><b>0.4.11 Beta</b></summary>
+
+**Jellyfin**
+- A source no longer disappears when the account syncs at the same moment, or when the server is slow for once: it is asked again, and what it had last stays.
+- Found faster: the app asks your servers right away instead of waiting for TMDB first, and all servers at the same time.
+- The language no longer matters: a film the server keeps under its English name is found from its German title too, by its year and ids, without reading the whole library first.
+- On the TV, sound that stops while the picture goes on is noticed and opened again by itself.
+- Films without any ids on the server are found by name and year.
+
+**Sources**
+- Your media servers and the first sources in your order load first, five in all. "+ more sources" fetches the rest; when the first ones have nothing, that happens by itself.
+- Sources for live sports and channels are no longer listed for films and series.
+- The order and names of your sources belong to the account now: arrange them once and it is the same in every profile on every device.
+- Plugins switched on another device are switched on the PC and the phone too, even when that news arrives right at the start.
+
+**Quiz**
+- New buzzer rounds: a big buzzer on every phone. The first one answers alone; a wrong answer costs points and locks you out until the next question.
+- Jokers, with or without: everybody is dealt two of six on the phone (50:50, throw somebody out, double, second chance, spy, pickpocket).
+- Every new kind of game is explained first and starts when everybody has tapped "Got it".
+- The bomb has a round of its own halfway through: three bombs, and you choose who gets it or leave it to chance.
+- Harder tasks for the bomb, and closer calls in higher or lower.
+- The finale is about questions now: you see the topic, stake your points and answer. The castle nobody understood is no longer drawn.
+- The host repeats himself far less.
+
+**Updates**
+- All apps look for a new version every hour while they are open, not only when they start.
+- The message is a card of its own with a slim progress line.
+- On the PC an update installs itself without a wizard and opens the app again.
+
+**PC**
+- A picture greets you right after the double click, and from the second start on the window opens faster: the list of classes Java keeps for that was never written before.
+- With the menu open, the clock and the day are one card in the colour of the clock, and nothing is shown twice.
+
+**TV**
+- All nineteen clocks of the PC are on the TV as well: digital, neon, blood moon, hourglass, cockpit, movie, sports, comic, anime and more.
+- The code for typing with the phone stands above every window now, and the phone has a key that deletes single letters.
+- Channel search says that it is searching until the results are there.
+
+</details>
+
+<details>
+<summary><b>0.4.10 Beta</b></summary>
+
+**Live TV**
+- Favorites far down in very long add-on lists are found now: the apps stopped reading a list at 30,000 channels, now at 80,000.
+- On the phone, the channel list you already had is there at once and is renewed in the background, even after a load that broke off.
+- The small player on the phone tries a channel twice more, also in its other form, before it gives up.
+
+**Phone**
+- One bar at the bottom for every profile, with the same buttons: solid with round shoulders, words under the icons and a filled pill behind the chosen one.
+- What scrolls by at the top stays behind the clock instead of in between.
+
+**Everywhere**
+- Alucard's hands on the profile picture are much smaller.
+
+</details>
+
+<details>
+<summary><b>0.4.9 Beta</b></summary>
+
+**One account, the same everywhere**
+- Playlists, guides and add-on lists belong to the account now: every profile and every device has the same ones, down to the logins. Lists that only one profile had are kept and shared.
+- Sync for Live TV is on by itself, looks every ten minutes and whenever the app comes back, and fills in whatever is missing.
+- Sign in to Seerr or enter your TMDB key once; it is there on every device and in every profile. Jellyfin already was, for each server you add.
+- Plugins you switch on or off in the main profile are switched the same way everywhere, and the colors a profile chooses come along to every device.
+- Favorites from add-on lists starred on the PC were missing on the TV and the phone. They show up now, and stars from two devices are put together instead of replacing each other.
+
+**Jellyfin**
+- The app asks your servers as soon as you open a title, so the source is ready when you press Play.
+
+**TV**
+- Leaving Live TV with a channel on asks whether it goes on in a small window or stops.
+- While the phone is your keyboard, the TV's own keyboard stays out of the way.
+- The code in the settings is small and quiet now.
+- A tile of its own on the home screen of Fire TV and Android TV, without grey bars at the sides.
+
+**Phone**
+- A plain bar at the bottom, no glass. The start page loads its big pictures in the size of the screen and rebuilds itself far less often.
+
+**PC**
+- Games are chosen with a click or the mouse wheel; the row no longer slides away under the pointer.
+- The side menu opens faster and shows where the pointer is. Every clock fits over the profile picture.
+- Settings pages all have the same width and stand in the middle.
+
+**Everywhere**
+- Alucard holds the chosen profile's picture from above, right in the middle.
+- After an update the app opens again by itself where the system allows it.
+
+</details>
+
+<details>
+<summary><b>0.4.8 Beta</b></summary>
+
+**Quiz & games**
+- Every game now has its own world: the background changes with the game.
+- Archi's Quiz Time has its team behind it — the showman on his throne, with Alucard watching from a huge painting.
+- All 24 players have their own drawn picture instead of an emoji, on the phone and on the big screen.
+- Up to 4 teams, wild special rounds (trap, pot, bounty, duel, last one standing), a harsher tone with big personal jabs on your phone.
+- The quiz waits at most 10 seconds for a missing phone when at least three are in; the crash when the last player left is gone.
+
+**Live TV**
+- Several logins of the same provider count as one list: if one drops or is blocked, another takes over by itself. The TV checks a live game's best channels while the highlight rests on it, so the first click opens one that works.
+- A channel that keeps freezing for five seconds (or three times in 90 seconds) makes way for the same station from elsewhere; after a few hops in a row it waits longer, since then it is the connection at home.
+- Playlists with the login written into the address (as Kodi takes them) work now, and that login never leaks into a report or on to another server.
+- On the phone, Live TV is reordered: a search that looks through all channels and shows, and clear buttons for Favorites, All, Groups and Recently watched.
+
+**Jellyfin & requests**
+- New films on Jellyfin show up after about ten minutes, and there is a clear message when every place on the server is taken.
+- A request shows how far it is and how long it still takes, under "My requests", with a note when something is ready.
+
+**Phone as remote**
+- For the TV and the PC, with a keyboard; at a text field on the TV the code comes by itself. A QR code in the TV settings leads to adding sources and arranging the start page from the phone, with help and error hints.
+
+**PC**
+- "To the TV" over HDMI, Miracast or a TV browser; starts faster, opens only once, with the settings tidied.
+- The clock can sit at the top, at the bottom or be hidden, and there are many new faces to choose from.
+
+</details>
+
+<details>
+<summary><b>0.4.7 Beta</b></summary>
+
+**Jellyfin**
+- Jellyfin shows up as a source even when the server knows the film by another name and there is no TMDB key.
+
+**TV**
+- The side menu has one size: clock and options are no longer bigger than the rest. With the menu at the top, the page moves down instead of showing behind it.
+- A TMDB key of your own can be typed in: settings, TMDB. It counts for every profile on the device.
+- On Fire TV the app no longer wakes up in the background.
+- The new icon really is the new icon now.
+
+**App icon**
+- Four to choose from: Alucard with 4RCHI0S, Alucard alone, 4RCHI0S alone, or the 4.
+
+
+**Library on the TV**
+- Lists of your own: as many as you like, each profile for itself. Library, "Manage lists" makes them; hold OK on a title, or on the library button of its page, to put it into them. They stay on this device for now.
+
+**Seerr**
+- Signed in once in the main profile is enough for every profile on the device. A profile can still use its own.
+
+
+**Settings**
+- Windows: "Check for updates" is right in the list on the left.
+- "System" is always last, and "Media" is now called "Sources & Playback" (on TV: "Movies & Series").
+
+**Seerr**
+- Requesting films and series works without a TMDB key of your own: Seerr itself is asked for the title.
+
+**Plugins**
+- The address of every plugin list is shown, and can be copied on Windows and the phone.
+- Plugin lists fold up and unfold.
+
+</details>
+
+<details>
+<summary><b>New since 0.4.0</b></summary>
+
+**Channels on the home page**
+- One switch hides or shows the channel row, for each profile on its own: in the home page settings, and right at the row (on TV: hold OK on a channel).
+
+**Add-ons for the whole family**
+- New profiles use the main profile's add-ons from the start.
+- The main profile decides who gets them ("Share your add-ons") and can switch single add-ons on or off for each profile. Switching one off for yourself leaves it on for the others.
+
+**Softer change of profile**
+- The chosen profile fades in, and the home page only appears once it is ready. On the phone the work no longer holds up the picture.
+- On TV, changing to a profile with the same language no longer restarts the whole page.
+
+**Channels after an update (Windows)**
+- Saved channels appear at once. Only sources that really changed are read again, and the app checks quietly in the background.
+
+**Catalogs**
+- Mark several rows and move them to the top or the end, hide them or remove them in one go.
+- Removed catalogs are gone from the home page, the search and the categories. A list brings them back. Every device and profile decides for itself.
+
+**Deleting an add-on in the main profile**
+- The app asks whether it goes for everybody or who may keep it.
+
+**New app icon:** Alucard holding on to 4RCHI0S.
+
+</details>

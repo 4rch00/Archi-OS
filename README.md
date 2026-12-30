@@ -55,6 +55,8 @@ Archi OS installs next to Nuvio One, so you can keep both.
 | **Android** | Open the `.apk` and allow installing from your browser. For very old devices there is an `armeabi-v7a` file in the [release](../../releases/latest). |
 | **Had a test build?** | Uninstall it once before you install the release. |
 
+What is new in every version: **[Changelog](CHANGELOG.md)**
+
 </details>
 
 <br>
