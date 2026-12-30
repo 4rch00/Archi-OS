@@ -228,6 +228,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         grace = 400,
         explains = true,
         onChange = {
+            if (it.settings.botSkill != view.settings.botSkill) memory.put("botSkill", "${it.settings.botSkill}")
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.surprises != view.settings.surprises) memory.put("surprises", if (it.settings.surprises) "on" else "off")
             if (it.settings.buzzer != view.settings.buzzer) memory.put("buzzer", if (it.settings.buzzer) "on" else "off")
@@ -257,6 +258,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         game.change(game.view.settings.copy(rounds = 20, estimates = memory.get("estimates") != "off", bomb = memory.get("bomb") != "off", surprises = memory.get("surprises") != "off", buzzer = memory.get("buzzer") != "off", jokers = memory.get("jokers") != "off", forms = memory.get("forms") != "off", bot = null))
         QuizSongs.wanted?.let { game.change(game.view.settings.copy(categories = setOf(it))) }
         QuizSongs.wanted = null
+        memory.get("botSkill")?.toIntOrNull()?.let { skill -> game.change(game.view.settings.copy(botSkill = skill.coerceIn(0, 2))) }
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -1143,6 +1145,7 @@ private fun LobbySettings(
             ShowText("🏁 Ein Finale kommt immer, und jedes Mal ein anderes: Die Kronjagd oder Alles oder nichts. In beiden geht es um Fragen.", 18, color = Soft)
         }
         3 -> {
+            Block("Wie gut ist Alucard?") { Choices(listOf(0 to "Anfänger", 1 to "Ganz gut", 2 to "Besserwisser"), s.botSkill) { onSettings(s.copy(botSkill = it)) } }
             Block("Schwierigkeit") { Choices(listOf("Gemischt", "Leicht", "Mittel", "Schwer").mapIndexed { i, name -> i to name }, s.level) { onSettings(s.copy(level = it)) } }
             if (QuizSongs.modes.isNotEmpty()) Modes(s, onSettings)
             Block("Kategorien") {
