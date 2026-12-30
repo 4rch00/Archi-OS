@@ -231,20 +231,18 @@ class LiveTvPreviewTest {
             showdown = com.nuvio.app.features.games.Showdown(
                 kind, stage, step = 2, unit = 250, options = if (kind == com.nuvio.app.features.games.FinaleKind.HIDE) com.nuvio.app.features.games.ShowdownRules.ROOMS else listOf("10 %", "25 %", "50 %", "Alles!"),
                 category = "Geografie", question = "Was ist die Hauptstadt von Australien?", answers = listOf("Sydney", "Canberra", "Perth", "Melbourne"), right = 1,
-                lives = mapOf("0" to 3, "1" to 1, "2" to 0, "3" to 2), picks = mapOf("1" to 2), found = if (stage == com.nuvio.app.features.games.ShowStage.SHOW) 2 else -1, sign = "🦇", prey = true,
+                lives = mapOf("0" to 3, "1" to 1, "2" to 0, "3" to 2), picks = mapOf("1" to 2), found = if (stage == com.nuvio.app.features.games.ShowStage.SHOW) 2 else -1, holder = "1",
                 marks = if (stage == com.nuvio.app.features.games.ShowStage.SHOW) mapOf("0" to 250, "1" to -600, "3" to 250) else emptyMap(), text = "Küche: Ben erwischt!",
             ),
         )
         quiz("quiz-hide", show(com.nuvio.app.features.games.FinaleKind.HIDE, com.nuvio.app.features.games.ShowStage.PLAY))
         quiz("quiz-hide-found", show(com.nuvio.app.features.games.FinaleKind.HIDE, com.nuvio.app.features.games.ShowStage.SHOW))
         quizTall("phone-quiz-hide", show(com.nuvio.app.features.games.FinaleKind.HIDE, com.nuvio.app.features.games.ShowStage.PLAY))
-        quiz("quiz-bats", show(com.nuvio.app.features.games.FinaleKind.BATS, com.nuvio.app.features.games.ShowStage.PLAY))
+        quiz("quiz-crown", show(com.nuvio.app.features.games.FinaleKind.CROWN, com.nuvio.app.features.games.ShowStage.PLAY))
         quiz("quiz-bet", show(com.nuvio.app.features.games.FinaleKind.BET, com.nuvio.app.features.games.ShowStage.BET))
         quiz("quiz-bet-question", show(com.nuvio.app.features.games.FinaleKind.BET, com.nuvio.app.features.games.ShowStage.PLAY))
         quiz("quiz-finale-rules", show(com.nuvio.app.features.games.FinaleKind.BET, com.nuvio.app.features.games.ShowStage.INTRO))
         quiz("quiz-race", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.SPRINT, sprint = com.nuvio.app.features.games.Sprint(com.nuvio.app.features.games.QuizClaims.next(20, emptySet(), random), com.nuvio.app.features.games.SprintStage.RUN, mapOf("0" to List(7) { true }, "1" to List(4) { it != 1 }, "3" to listOf(true)))))
-        val odd = com.nuvio.app.features.games.QuizOddOnes.next(random)
-        quiz("quiz-odd", asked.copy(special = com.nuvio.app.features.games.QuizSpecial.ODD, question = "Welches Bild ist anders?", category = "Finde den Fehler", choices = odd.first))
         quiz("quiz-fog", asked.copy(special = com.nuvio.app.features.games.QuizSpecial.FOG))
         quiz("quiz-higher", show(com.nuvio.app.features.games.FinaleKind.HIGHER, com.nuvio.app.features.games.ShowStage.PLAY).let { it.copy(phase = com.nuvio.app.features.games.QuizPhase.SIDE, showdown = it.showdown!!.copy(category = "Wie hoch ist der Berg?", options = listOf("⬆️ höher", "⬇️ niedriger"), answers = listOf("Großglockner", "3.798 m", "Mont Blanc"))) })
         quiz("quiz-boxes", show(com.nuvio.app.features.games.FinaleKind.BOXES, com.nuvio.app.features.games.ShowStage.SHOW).let { it.copy(phase = com.nuvio.app.features.games.QuizPhase.SIDE, showdown = it.showdown!!.copy(inside = com.nuvio.app.features.games.BoxFind.entries, picks = mapOf("0" to 0, "1" to 4, "2" to 4, "3" to 2), text = "Alle Kisten sind offen!")) })
