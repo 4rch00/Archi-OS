@@ -665,7 +665,7 @@ internal class QuizGame(
             if (bag.isEmpty()) bag = kinds()
             before = next
             // A game that has just been explained lasts for more than one question.
-            val row = if (count < LONG_FROM) 1 else if (next == QuizSpecial.RIDDLE) 5 else if (next is QuizForm || next in SERIES) 2 else 1
+            val row = when { next is QuizForm -> if (count < LONG_FROM) 2 else 4; next == QuizSpecial.RIDDLE -> if (count < LONG_FROM) 2 else 5; next in SERIES -> if (count < LONG_FROM) 2 else 3; else -> 1 }
             for (n in 0 until row) if (index + n < count - 1) { if (next is QuizForm) tasks[index + n] = next else rounds[index + n] = next as QuizSpecial }
             index += row - 1
             index += if (!wanted.surprises) FORM_EVERY else 1 + random.nextInt(2)
@@ -1071,6 +1071,7 @@ internal class QuizGame(
     /** For the tests; otherwise chance decides. */
     internal var nextFinale: FinaleKind? = null
     private var lastFinale: FinaleKind? = null
+    private var finales: List<FinaleKind> = emptyList()
     private val showdowns = ShowdownRules(random) {
         spare.filter { q -> q.wrong.size == 3 }.randomOrNull(random)?.also { q ->
             spare -= q
@@ -1086,9 +1087,10 @@ internal class QuizGame(
         set(showdowns.start(view, kind, now()).let { if (isClear) it.copy(endsAt = now() + SHORT_INTRO_MS) else it })
     }
 
-    /** The one with questions first; the castle and the hiding are too hard to follow without having seen them. */
     private fun enterFinale() {
-        val kind = nextFinale ?: if (lastFinale == FinaleKind.BET) FinaleKind.CROWN else FinaleKind.BET
+        // Out of a bag: everyone comes once before one comes again, also over several games.
+        if (finales.isEmpty()) finales = FinaleKind.drawn.shuffled(random).let { if (it.first() == lastFinale) it.drop(1) + it.first() else it }
+        val kind = nextFinale ?: finales.first().also { finales = finales.drop(1) }
         lastFinale = kind
         view = view.copy(
             double = false, special = null, estimate = null, task = null, theft = null, sprint = null, rightChoice = null, remarks = emptyMap(), hot = null, duel = null, hunted = null, trap = null, finale = kind,
@@ -1096,7 +1098,7 @@ internal class QuizGame(
         )
         val castle = kind == FinaleKind.CASTLE
         val lines = if (castle) castleRules else Showdown(kind, unit = 0).rules
-        first("FINALE", "🏁 Das Finale: ${kind.title}", lines) { if (castle) enterCastle() else startFinale(kind) }
+        first("FINALE${kind.name}", "🏁 Das Finale: ${kind.title}", lines) { if (castle) enterCastle() else startFinale(kind) }
     }
 
     private fun startFinale(kind: FinaleKind) = set(showdowns.start(view, kind, now()).let { if (isClear) it.copy(endsAt = now() + SHORT_INTRO_MS) else it })
