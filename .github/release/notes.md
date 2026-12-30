@@ -10,6 +10,7 @@
 - The same row from two add-ons is shown only once, both add-ons stay on
 
 **Android TV**
+- Updates on TVs with little storage: the update is installed while it loads and no longer lies on the storage twice. This helps from the next update on
 - Missing favourites: the lists they belong to are loaded again by themselves, and there is a button for it in the Live TV settings
 - Curio rows can be hidden from the start page
 - The trailer starts with sound after a few seconds on a title
