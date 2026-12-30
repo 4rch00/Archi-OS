@@ -284,8 +284,46 @@ internal class ServerMatcher(
         val imdb = ids.imdb ?: return ids
         val tmdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
             runCatching { TmdbService.ensureTmdbId(imdb, request.kind.contentType) }.getOrNull()
-        }?.toLongOrNull() ?: return ids
+        }?.toLongOrNull() ?: openTmdb(imdb, request.kind) ?: return ids
         return ids.copy(tmdb = tmdb)
+    }
+
+    private val openNumbers = mutableMapOf<String, Long>()
+
+    /**
+     * One catalogue names a series by its IMDb number, another one by TMDB's, and the server often knows only one
+     * of them. Without a TMDB key the open title list says which belong together. 0: it does not know it either.
+     */
+    private suspend fun openTmdb(imdb: String, of: ServerMediaKind): Long? {
+        if (!remembers) return null
+        synchronized(lock) { openNumbers[imdb] }?.let { return it.takeIf { n -> n > 0 } }
+        val kind = if (of == ServerMediaKind.MOVIE) "movie" else "series"
+        val text = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
+            try {
+                com.nuvio.app.features.addons.httpGetText("$TITLE_NUMBERS$kind/$imdb.json")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                null
+            }
+        } ?: return null
+        val found = Regex("\"moviedb_id\"\\s*:\\s*\"?(\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        synchronized(lock) { openNumbers[imdb] = found }
+        return found.takeIf { it > 0 }
+    }
+
+    /** The add-on that listed the title mostly knows its IMDb number as well. */
+    private suspend fun imdbOfAddon(request: MatchRequest): String? {
+        if (!remembers) return null
+        return withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
+            try {
+                fetchMeta(request.kind.contentType, request.parentId)?.imdbId
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                null
+            }
+        }?.takeIf { it.startsWith("tt") }
     }
 
     private suspend fun withConvertedImdb(request: MatchRequest): TrackingExternalIds {
@@ -295,7 +333,7 @@ internal class ServerMatcher(
         synchronized(lock) { convertedImdb[tmdb] }?.let { return ids.copy(imdb = it) }
         val imdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
             runCatching { TmdbService.tmdbToImdb(tmdb.toInt(), request.kind.contentType) }.getOrNull()
-        }?.takeIf { it.startsWith("tt") } ?: return ids
+        }?.takeIf { it.startsWith("tt") } ?: imdbOfAddon(request) ?: return ids
         synchronized(lock) { convertedImdb[tmdb] = imdb }
         return ids.copy(imdb = imdb)
     }
@@ -339,6 +377,7 @@ internal class ServerMatcher(
         private const val LOOKUP_TTL_MS = 60 * 60_000L
         /** What was only just requested can arrive any minute. */
         private const val EMPTY_TTL_MS = 20_000L
+        private const val TITLE_NUMBERS = "https://v3-cinemeta.strem.io/meta/"
         private const val LOOKUP_WAIT_MS = 22_000L
         private const val MEMORY_NEWS_MS = 12 * 60 * 60_000L
         private const val LOOKUP_CACHE_SIZE = 300

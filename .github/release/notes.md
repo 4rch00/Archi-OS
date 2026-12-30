@@ -2,7 +2,7 @@
 
 **Your own server**
 - A film or series that was only just requested appears as a source as soon as the server has it. Until now "not there" was remembered for up to an hour, or until the app was restarted
-- Titles are also recognised when the server knows them by a different kind of number
+- The same series from two catalogues now finds the server from both: the different numbers of a title are brought together, also without a key of your own
 - One library that does not answer no longer hides what the others have
 - A series opened from the server shows all its seasons, not only those the server has
 
