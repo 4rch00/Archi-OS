@@ -60,14 +60,15 @@ internal object QuizSongs {
         val from = source ?: return
         val year = java.time.Year.now().value
         val random = kotlin.random.Random.Default
-        songs = runCatching { from.songs() }.getOrNull()?.let { ask(it, random, year) }.orEmpty().delivered()
         films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, random, year) }.orEmpty().delivered()
+        songs = runCatching { from.songs() }.getOrNull()?.let { ask(it, random, year) }.orEmpty().delivered()
     }
 
-    /** Two of them really have to arrive, or there is no such round at all. */
+    /** Two out of five really have to arrive, or there is no such round at all. */
     private suspend fun List<QuizQuestion>.delivered(): List<QuizQuestion> {
-        val tries = mapNotNull { it.clip }.take(2)
-        return if (tries.isNotEmpty() && tries.all { bytes(it) != null }) this else emptyList()
+        var arrived = 0
+        for (clip in mapNotNull { it.clip }.take(5)) if (bytes(clip) != null && ++arrived == 2) return this
+        return emptyList()
     }
 
     /** From the memory, or fetched now; null: it does not come. */
