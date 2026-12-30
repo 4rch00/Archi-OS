@@ -1023,7 +1023,15 @@ internal class QuizGame(
         }
     }
 
-    private fun fuse(): Long = FUSE_MS + random.nextLong(FUSE_MS) + 1_000L * view.players.count { !it.out }
+    private var lastFuse = 0L
+
+    /** From hardly any time to very long, everything equally likely, and never about as long as the one before. */
+    private fun fuse(): Long {
+        var next: Long
+        do next = FUSE_MS + random.nextLong(FUSE_SPAN_MS) while (kotlin.math.abs(next - lastFuse) < 2_500)
+        lastFuse = next
+        return next
+    }
 
     /** The holder's tap: an answer to the task, or the one who gets the bomb. */
     @Synchronized
@@ -1630,7 +1638,7 @@ internal class QuizGame(
         const val TALK_MS = 9_000L
         const val REVEAL_MS = 13_000L
         const val REVEAL_LONG_MS = 18_000L
-        const val READY_MS = 3_200L
+        const val READY_MS = 5_000L
         val AVATARS = QuizFaces.all
         const val ESTIMATE_TITLE = "Schätzfrage"
         /** Everyone's points when only the finale is played. */
@@ -1688,8 +1696,8 @@ internal class QuizGame(
         const val EXPLAIN_MS = 90_000L
         const val SHORT_INTRO_MS = 2_500L
         const val HOT_INTRO_MS = 6_000L
-        /** The fuse burns between one and two of these, and a bit longer with more people. */
-        private const val FUSE_MS = 14_000L
+        private const val FUSE_MS = 8_000L
+        private const val FUSE_SPAN_MS = 37_000L
         const val LOCKED_MS = 1_200L
         const val BOOM_MS = 8_500L
         const val CASTLE_INTRO_MS = 14_000L

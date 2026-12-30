@@ -199,9 +199,18 @@ object MetaDetailsRepository {
                 return@launch
             }
 
-            for (manifest in manifests) {
+            // One add-on that hangs must not hold up the page: short first, and only when nobody else
+            // knows the title the slow ones get their time.
+            val slow = mutableSetOf<AddonManifest>()
+            val rounds = if (manifests.size < 2) manifests.map { it to 0L } else manifests.map { it to FETCH_TIMEOUT_MS } + manifests.map { it to 0L }
+            for ((manifest, limit) in rounds) {
+                if (limit == 0L && manifests.size > 1 && manifest !in slow) continue
                 val result = withContext(Dispatchers.Default) {
-                    tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+                    var answered = limit == 0L
+                    val found = if (limit == 0L) tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+                        else withTimeoutOrNull(limit) { tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false).also { answered = true } }
+                    if (!answered) slow += manifest
+                    found
                 }
                 if (result != null) {
                     publishLoadedMeta(
@@ -273,7 +282,7 @@ object MetaDetailsRepository {
             cachedEntry(requestKey)?.let { return it.baseMeta }
         }
         ServerItemRef.parse(id)?.let { ref ->
-            return runCatching { ServerCatalog.details(ref).meta }
+            return runCatching { withAllSeasons(ServerCatalog.details(ref).meta) }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
                 ?.also { if (cacheResult) putCachedEntry(requestKey, CachedMetaEntry(baseMeta = it)) }
@@ -408,6 +417,16 @@ object MetaDetailsRepository {
     private const val MIN_BACKGROUND_BACKOFF_MS = 30_000L
     private const val MAX_BACKGROUND_BACKOFF_MS = 15L * 60_000L
 
+    /** A server lists only the seasons it has; the others come from the add-ons and look for their own sources. */
+    private suspend fun withAllSeasons(meta: MetaDetails): MetaDetails {
+        val imdb = meta.imdbId?.takeIf { it.startsWith("tt") } ?: return meta
+        if (meta.videos.isEmpty()) return meta
+        val all = withTimeoutOrNull(8_000L) { fetch("series", imdb) }?.videos ?: return meta
+        val here = meta.videos.map { it.season to it.episode }.toSet()
+        val more = all.filter { it.season != null && it.episode != null && (it.season to it.episode) !in here }
+        return if (more.isEmpty()) meta else meta.copy(videos = (meta.videos + more).sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 })))
+    }
+
     private fun loadServerMeta(requestKey: String, ref: ServerItemRef) {
         if (_uiState.value.isLoading && activeRequestKey == requestKey) return
         activeRequestKey = requestKey
@@ -424,6 +443,11 @@ object MetaDetailsRepository {
                     ServerUserStateProjection.apply(details)
                     putCachedEntry(requestKey, CachedMetaEntry(baseMeta = meta))
                     _uiState.value = MetaDetailsUiState(meta = meta)
+                    val whole = withAllSeasons(meta)
+                    if (whole !== meta && activeRequestKey == requestKey) {
+                        cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = whole)
+                        _uiState.value = MetaDetailsUiState(meta = whole)
+                    }
                 },
                 onFailure = { error ->
                     if (error is CancellationException) throw error
