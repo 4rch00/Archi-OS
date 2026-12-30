@@ -164,13 +164,15 @@ internal class ServerMatcher(
         val now = nowMs()
         val lookup = synchronized(lock) {
             lookups.remove(key)?.takeIf {
-                !forceRefresh && !it.failed && it.revision == revision && now - it.startedAtMs < LOOKUP_TTL_MS
+                !forceRefresh && !it.failed && it.revision == revision && now - it.startedAtMs < (if (it.empty) EMPTY_TTL_MS else LOOKUP_TTL_MS)
             }?.also { lookups[key] = it }
                 ?: TitleLookup(revision, now).also { lookup ->
                     lookups.putBounded(key, lookup, LOOKUP_CACHE_SIZE)
                     scope.launch {
                         try {
-                            lookup.result.complete(findTitle(connection, query, libraries))
+                            val found = findTitle(connection, query, libraries)
+                            lookup.empty = found?.isEmpty() == true
+                            lookup.result.complete(found)
                         } catch (error: Throwable) {
                             lookup.failed = true
                             lookup.result.completeExceptionally(error)
@@ -191,10 +193,21 @@ internal class ServerMatcher(
         libraries: List<ServerLibrary>,
     ): List<String>? = coroutineScope {
         val found = libraries.map { library ->
-            async { ServerRepository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) } }
+            async {
+                try {
+                    Result.success(ServerRepository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) })
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
         }.awaitAll()
-        if (found.any { it == null }) return@coroutineScope null
-        found.flatMap { verifiedTitleMatches(it.orEmpty(), query) }.distinct()
+        // One library that does not answer must not hide what another one has.
+        val matches = found.flatMap { verifiedTitleMatches(it.getOrNull().orEmpty(), query) }.distinct()
+        if (matches.isNotEmpty()) return@coroutineScope matches
+        found.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+        if (found.any { it.getOrNull() == null }) null else matches
     }
 
     private suspend fun fetchTitleName(request: MatchRequest): TitleName? {
@@ -305,6 +318,9 @@ internal class ServerMatcher(
         val result = CompletableDeferred<List<String>?>()
         @Volatile
         var failed = false
+
+        @Volatile
+        var empty = false
     }
 
     private fun <K, V> MutableMap<K, V>.putBounded(key: K, value: V, limit: Int) {
@@ -318,9 +334,11 @@ internal class ServerMatcher(
         private val YEAR = Regex("""\b\d{4}\b""")
         private const val INDEX_PAGE_SIZE = 500
         private const val INDEX_TTL_MS = 120 * 60_000L
-        private const val INDEX_NEWS_MS = 10 * 60_000L
+        private const val INDEX_NEWS_MS = 2 * 60_000L
         private const val INDEX_WAIT_MS = 30_000L
         private const val LOOKUP_TTL_MS = 60 * 60_000L
+        /** What was only just requested can arrive any minute. */
+        private const val EMPTY_TTL_MS = 20_000L
         private const val LOOKUP_WAIT_MS = 22_000L
         private const val MEMORY_NEWS_MS = 12 * 60 * 60_000L
         private const val LOOKUP_CACHE_SIZE = 300
@@ -353,7 +371,7 @@ internal fun TrackingExternalIds.catalogIds(): List<String> = listOfNotNull(
 
 private fun TrackingExternalIds.keys(): List<String> = catalogIds().map { it.lowercase() }
 
-private fun TrackingExternalIds.conflictsWith(other: TrackingExternalIds): Boolean {
+internal fun TrackingExternalIds.conflictsWith(other: TrackingExternalIds): Boolean {
     val mine = catalogIds().associateBy { it.lowercase().substringBefore(':', "imdb") }
     return other.catalogIds().any { id ->
         val existing = mine[id.lowercase().substringBefore(':', "imdb")]

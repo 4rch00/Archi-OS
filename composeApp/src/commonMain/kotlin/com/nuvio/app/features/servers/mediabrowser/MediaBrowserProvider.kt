@@ -344,7 +344,7 @@ internal abstract class MediaBrowserProvider(
         return retried + sameYears
     }
 
-    private class YearEntries(val key: String, val entries: List<ServerIndexEntry>)
+    private class YearEntries(val key: String, val entries: List<ServerIndexEntry>, val at: kotlin.time.TimeMark = kotlin.time.TimeSource.Monotonic.markNow())
 
     /** The last few answers, for several titles of one year. Replaced as a whole, so nobody sees half of it. */
     private var years: List<YearEntries> = emptyList()
@@ -352,7 +352,7 @@ internal abstract class MediaBrowserProvider(
     /** All titles of [year] and the ones beside it; null when they are too many to be sure of having all. */
     private suspend fun entriesOfYear(session: ServerSession, library: ServerLibrary, year: Int): List<ServerIndexEntry>? {
         val key = "${session.connection.id}|${library.id}|$year"
-        years.firstOrNull { it.key == key }?.let { return it.entries }
+        years.firstOrNull { it.key == key && it.at.elapsedNow().inWholeSeconds < 90 }?.let { return it.entries }
         val found = titleEntries(session, library, mapOf("years" to "${year - 1},$year,${year + 1}", "limit" to YEAR_LIMIT.toString()))
         if (found.size >= YEAR_LIMIT) return null
         years = (listOf(YearEntries(key, found)) + years.filter { it.key != key }).take(4)

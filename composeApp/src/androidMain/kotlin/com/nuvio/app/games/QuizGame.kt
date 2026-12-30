@@ -325,6 +325,8 @@ internal class QuizGame(
     private val grace: Long = 0,
     /** Every new kind of game is explained first and starts when everybody has understood it; only tests go without. */
     private val explains: Boolean = false,
+    /** The host is in the middle of a sentence: what comes next waits for him, but not for ever. */
+    private val talking: () -> Boolean = { false },
     private val onChange: (QuizView) -> Unit = {},
 ) {
     var view = QuizView()
@@ -1532,6 +1534,7 @@ internal class QuizGame(
         if (view.phase == QuizPhase.FINALE || view.phase == QuizPhase.SIDE) finaleTick()
         if (view.phase == QuizPhase.STEAL && view.theft?.victim == null && now() >= botAt && view.players.any { it.bot && it.id == view.theft?.thief }) theftStep()
         if (now() < view.endsAt) return
+        if (now() < view.endsAt + TALK_MS && view.phase != QuizPhase.QUESTION && view.hot?.stage != HotStage.RUN && talking()) return
         when (view.phase) {
             QuizPhase.EXPLAIN -> clear()
             QuizPhase.READY -> open()
@@ -1624,6 +1627,7 @@ internal class QuizGame(
         const val PATIENT_UNTIL = 3
         const val PATIENCE_MS = 10_000L
         const val MAX_NAME = 14
+        const val TALK_MS = 9_000L
         const val REVEAL_MS = 13_000L
         const val REVEAL_LONG_MS = 18_000L
         const val READY_MS = 3_200L
