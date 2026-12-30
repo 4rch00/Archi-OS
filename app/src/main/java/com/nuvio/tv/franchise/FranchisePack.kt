@@ -117,6 +117,8 @@ internal fun List<Int>.ranges(prefix: String = ""): String =
 /** Reads and checks packs. Packs come from the internet, so anything unexpected turns the whole pack away. */
 object FranchisePackParser {
     const val DEFAULT_EMBLEM = "mask"
+    /** Put together by the viewer. */
+    const val OWN = "own"
     private const val DEFAULT_ACCENT = 0xFFE62429.toInt()
     private const val MAX_NODES = 600
     val slug = Regex("[a-z0-9-]{1,80}")
@@ -126,7 +128,7 @@ object FranchisePackParser {
     private val date = Regex("\\d{4}-\\d\\d-\\d\\d")
     /** Finales come with a TMDB id only; posters and add-ons go by IMDb. */
     private val knownImdb = mapOf(1003596 to "tt21357150")
-    val categories = listOf("superheroes", "sci-fi", "fantasy", "horror", "other")
+    val categories = listOf(OWN, "superheroes", "sci-fi", "fantasy", "horror", "other")
 
     fun parse(json: String, expectedId: String? = null): FranchisePack? =
         runCatching { parse(JSONObject(json), expectedId) }.getOrNull()

@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class FranchiseViewModel @Inject constructor(val repository: FranchiseRepository) : ViewModel()
+class FranchiseViewModel @Inject constructor(val repository: FranchiseRepository, val finder: FranchiseFinder) : ViewModel()
 
 /** What Home's big picture shows for the highlighted franchise. */
 @Immutable

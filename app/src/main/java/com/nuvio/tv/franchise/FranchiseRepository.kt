@@ -53,17 +53,19 @@ data class FranchiseChoices(
     val hidden: Set<String> = emptySet(),
     /** Newly added franchises this profile has already opened. */
     val opened: Set<String> = emptySet(),
-    val routes: Map<String, String> = emptyMap()
+    val routes: Map<String, String> = emptyMap(),
+    /** The viewer's own franchises, written like every other pack. */
+    val own: List<String> = emptyList()
 ) {
     fun encode(): String = JSONObject().put("hidden", JSONArray(hidden)).put("opened", JSONArray(opened))
-        .put("routes", JSONObject(routes)).toString()
+        .put("routes", JSONObject(routes)).put("own", JSONArray(own)).toString()
 
     companion object {
         fun decode(json: String?): FranchiseChoices = runCatching {
             val o = JSONObject(json ?: return FranchiseChoices())
             fun set(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).mapTo(LinkedHashSet()) { a.getString(it) } }.orEmpty()
             fun map(k: String) = o.optJSONObject(k)?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty()
-            FranchiseChoices(set("hidden"), set("opened"), map("routes"))
+            FranchiseChoices(set("hidden"), set("opened"), map("routes"), set("own").toList())
         }.getOrDefault(FranchiseChoices())
     }
 }
@@ -136,6 +138,10 @@ class FranchiseRepository @Inject constructor(
 
     fun setHidden(ids: Set<String>) = choose { it.copy(hidden = ids) }
     fun chooseRoute(pack: String, route: String) = choose { it.copy(routes = it.routes + (pack to route)) }
+    fun addOwn(pack: String) = choose { it.copy(own = it.own + pack) }
+    fun removeOwn(id: String) = choose { c ->
+        c.copy(own = c.own.filter { FranchisePackParser.parse(it)?.id != id }, hidden = c.hidden - id, routes = c.routes - id)
+    }
     fun markOpened(pack: String) {
         if (loaded.value?.added?.contains(pack) == true) choose { it.copy(opened = it.opened + pack) }
     }
@@ -202,7 +208,7 @@ class FranchiseRepository @Inject constructor(
         choices, watched, counts
     ) { (l, failed), choice, seen, count ->
         if (l == null || seen == null) null
-        else FranchiseState(l.packs, choice, seen, count, l.added, l.currentAt.takeIf { failed })
+        else FranchiseState(choice.own.mapNotNull { FranchisePackParser.parse(it) } + l.packs, choice, seen, count, l.added, l.currentAt.takeIf { failed })
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
     val covers: StateFlow<List<FranchiseCover>?> = state.map { it?.covers() }.distinctUntilChanged()

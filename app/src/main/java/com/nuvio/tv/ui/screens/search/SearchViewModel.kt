@@ -99,6 +99,8 @@ class SearchViewModel @Inject constructor(
     private var pendingCatalogResponses = 0
     private var revealBatchAfterNextDiscoverFetch = false
     private var hideUnreleasedContent = false
+    private var wantedArea = SearchArea.All
+    private var searchedArea = SearchArea.All
 
     private companion object {
         const val DISCOVER_INITIAL_LIMIT = 100
@@ -109,7 +111,7 @@ class SearchViewModel @Inject constructor(
          * Live search fires while typing, but each run fans out to every enabled addon catalog, so
          * it waits longer than the suggestion debounce to avoid a request storm per keystroke.
          */
-        const val LIVE_SEARCH_DEBOUNCE_MS = 350L
+        const val LIVE_SEARCH_DEBOUNCE_MS = 250L
 
         const val MAX_SUGGESTIONS = 8
         /** Splits titles and queries into words. */
@@ -255,6 +257,16 @@ class SearchViewModel @Inject constructor(
                 performSearch(uiState.value.submittedQuery.ifBlank { uiState.value.query })
             }
         }
+    }
+
+    /** Only films, series or channels: other catalogs are not even asked. What was already asked stays. */
+    internal fun lookIn(area: SearchArea) {
+        if (wantedArea == area) return
+        wantedArea = area
+        if (searchedArea == SearchArea.All || searchedArea == area) return
+        if (uiState.value.submittedQuery.trim().length < MIN_SEARCH_QUERY_LENGTH) return
+        cancelSearchRun()
+        performSearch(uiState.value.query, keepSuggestions = true)
     }
 
     private fun onQueryChanged(query: String) {
@@ -578,8 +590,10 @@ class SearchViewModel @Inject constructor(
 
             if (generation != searchGeneration || activeSearchQuery != query) return@launch
 
-            val searchTargets = buildSearchTargets(addons)
+            searchedArea = wantedArea
+            val searchTargets = buildSearchTargets(addons).filter { (_, catalog) -> catalog.apiType.mayHold(searchedArea) }
             val genreTargets = buildGenreTargets(addons, readSearchWish(query, LocalDate.now().year))
+                .filter { (_, catalog, _) -> catalog.apiType.mayHold(searchedArea) }
 
             // Same query against the same catalogs, and that run either finished or is still
             // arriving, so there is nothing new to fetch. Without this, pressing Done after live
@@ -616,7 +630,8 @@ class SearchViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isSearching = false,
-                        error = context.getString(R.string.search_error_no_catalogs),
+                        // Channels come from the playlists, not only from add-ons.
+                        error = if (searchedArea == SearchArea.Channels) null else context.getString(R.string.search_error_no_catalogs),
                         catalogRows = emptyList()
                     )
                 }

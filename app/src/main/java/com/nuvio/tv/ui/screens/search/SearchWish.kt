@@ -45,6 +45,11 @@ internal enum class SearchGenre(private vararg val names: String) {
 
     fun matches(option: String): Boolean = option.trim().lowercase() in names
 
+    /** Its name as it is shown and typed, always one that [matches] understands. */
+    val title: String
+        get() = com.nuvio.tv.core.i18n.tr(if (this == SciFi) "Sci-Fi" else if (this == Music) "Musical" else name).takeIf(::matches)
+            ?: names.first().replaceFirstChar(Char::uppercase)
+
     companion object {
         fun of(words: String): SearchGenre? = entries.firstOrNull { it.matches(words) }
     }
@@ -89,6 +94,26 @@ internal fun readSearchWish(text: String, thisYear: Int): SearchWish {
 private const val EARLY_YEAR = 1800
 private const val FAR_YEAR = 9999
 
+/** The text of the field after a year or a genre was chosen; the field stays the only place that decides. */
+internal fun searchText(words: String, years: IntRange?): String {
+    val name = words.trim()
+    val time = when {
+        years == null -> ""
+        years.last >= FAR_YEAR -> "ab ${years.first}"
+        years.first == years.last && name.isNotEmpty() -> "${years.first}"
+        else -> "${years.first}-${years.last}"
+    }
+    return "$name $time".trim()
+}
+
+/** "1990 – 1999", "1999" or "2020 –". */
+internal fun yearsLabel(years: IntRange): String = when {
+    years.first == years.last -> "${years.first}"
+    years.last >= FAR_YEAR -> "${years.first} –"
+    years.first <= EARLY_YEAR -> "– ${years.last}"
+    else -> "${years.first} – ${years.last}"
+}
+
 private val fourDigits = Regex("\\d{4}")
 
 internal fun MetaPreview.startYear(): Int? =
@@ -100,6 +125,14 @@ internal fun searchAreaOf(type: String): SearchArea = when {
     type.equals("movie", ignoreCase = true) -> SearchArea.Movies
     isChannelType(type) -> SearchArea.Channels
     else -> SearchArea.Series
+}
+
+/** Whether a catalogue of this type can hold what is looked for. */
+internal fun String.mayHold(area: SearchArea): Boolean = when (area) {
+    SearchArea.All -> true
+    SearchArea.Movies -> !equals("series", ignoreCase = true) && !isChannelType(this)
+    SearchArea.Series -> !equals("movie", ignoreCase = true) && !isChannelType(this)
+    SearchArea.Channels -> isChannelType(this)
 }
 
 internal fun MetaPreview.fits(filter: SearchFilter): Boolean {
@@ -143,7 +176,7 @@ internal fun SearchWish.listsAmong(options: List<String>): List<String> = when {
     else -> emptyList()
 }
 
-private const val MAX_YEAR_LISTS = 6
+private const val MAX_YEAR_LISTS = 10
 
 /** The same title from several add-ons only once, the best match first. */
 internal fun List<MetaPreview>.bestFirst(words: String): List<MetaPreview> =

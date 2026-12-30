@@ -1,11 +1,19 @@
 package com.nuvio.tv.ui.screens.search
 
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,9 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.tv.material3.Icon
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -45,17 +58,23 @@ internal fun searchAreaTitle(area: SearchArea): String = stringResource(
     }
 )
 
-/** One quiet line under the field: where to look, and from which year. */
+/** One quiet line under the field: where to look, from which years, which genre and which catalog. */
 @Composable
 internal fun SearchFilterBar(
-    filter: SearchFilter,
-    onFilterChange: (SearchFilter) -> Unit,
+    area: SearchArea,
+    onAreaChange: (SearchArea) -> Unit,
+    wish: SearchWish,
+    /** Year and genre go into the text of the field. */
+    onTextChange: (String) -> Unit,
+    sources: List<String>,
+    source: String?,
+    onSourceChange: (String?) -> Unit,
     entryFocusRequester: FocusRequester,
     upFocusRequester: FocusRequester,
     onMoveDown: () -> Boolean,
     modifier: Modifier = Modifier
 ) {
-    var choosesYear by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf("") }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -63,44 +82,54 @@ internal fun SearchFilterBar(
             .focusGroup()
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
-                native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN &&
-                    native.action == android.view.KeyEvent.ACTION_DOWN && onMoveDown()
+                native.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && native.action == KeyEvent.ACTION_DOWN && onMoveDown()
             },
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
-        SearchArea.entries.forEach { area ->
+        val up = Modifier.focusProperties { up = upFocusRequester }
+        SearchArea.entries.forEach { one ->
             FilterWord(
-                text = searchAreaTitle(area),
-                chosen = filter.area == area,
-                onClick = { onFilterChange(filter.copy(area = area)) },
-                modifier = Modifier
-                    .then(if (filter.area == area) Modifier.focusRequester(entryFocusRequester) else Modifier)
-                    .focusProperties { up = upFocusRequester }
+                text = searchAreaTitle(one),
+                chosen = area == one,
+                onClick = { onAreaChange(one) },
+                modifier = (if (area == one) Modifier.focusRequester(entryFocusRequester) else Modifier).then(up)
             )
         }
-        FilterWord(
-            text = filter.years?.let { if (it.first == it.last) "${it.first}" else "${it.first} – ${it.last}" }
-                ?: stringResource(R.string.search_year),
-            chosen = filter.years != null,
-            onClick = { choosesYear = true },
-            modifier = Modifier.focusProperties { up = upFocusRequester }
-        )
+        // Channels have neither a year nor a genre.
+        if (area != SearchArea.Channels) {
+            FilterWord(wish.years?.let(::yearsLabel) ?: stringResource(R.string.search_year), wish.years != null, { open = "year" }, up)
+            FilterWord(wish.genre?.title ?: tr("Genre"), wish.genre != null, { open = "genre" }, up)
+            if (sources.size > 1) FilterWord(source ?: tr("All catalogs"), source != null, { open = "source" }, up)
+        }
     }
-    if (choosesYear) {
-        YearDialog(
-            years = filter.years,
-            onChoose = {
-                onFilterChange(filter.copy(years = it))
-                choosesYear = false
-            },
-            onDismiss = { choosesYear = false }
+    when (open) {
+        "year" -> YearDialog(
+            years = wish.years,
+            onChoose = { onTextChange(searchText(wish.words, it)); open = "" },
+            onDismiss = { open = "" }
+        )
+        "genre" -> ChoiceDialog(
+            title = tr("Genre"),
+            all = tr("All genres"),
+            choices = remember { SearchGenre.entries.map { it.title }.sorted() },
+            chosen = wish.genre?.title,
+            onChoose = { onTextChange(searchText(it.orEmpty(), wish.years)); open = "" },
+            onDismiss = { open = "" }
+        )
+        "source" -> ChoiceDialog(
+            title = tr("Search in"),
+            all = tr("All catalogs"),
+            choices = sources,
+            chosen = source,
+            onChoose = { onSourceChange(it); open = "" },
+            onDismiss = { open = "" }
         )
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun FilterWord(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FilterWord(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Button(
         onClick = onClick,
         modifier = modifier,
@@ -113,88 +142,117 @@ private fun FilterWord(text: String, chosen: Boolean, onClick: () -> Unit, modif
         scale = ButtonDefaults.scale(focusedScale = 1.06f),
         shape = ButtonDefaults.shape(RoundedCornerShape(50))
     ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+        }
         Text(text = text, maxLines = 1)
     }
 }
 
-/** Years without a keyboard: one year, or from and to, in steps of one and ten. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChoiceDialog(
+    title: String, all: String, choices: List<String>, chosen: String?, onChoose: (String?) -> Unit, onDismiss: () -> Unit
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    NuvioDialog(onDismiss = onDismiss, title = title, width = 640.dp, usePlatformDefaultWidth = false) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+        ) {
+            (listOf<String?>(null) + choices).forEach { choice ->
+                FilterWord(
+                    text = choice ?: all,
+                    chosen = choice == chosen,
+                    onClick = { onChoose(choice) },
+                    modifier = if (choice == chosen) Modifier.focusRequester(first) else Modifier
+                )
+            }
+        }
+    }
+}
+
+/** Two wheels for the remote: up and down turn, left and right change between them, OK goes on. */
 @Composable
 private fun YearDialog(years: IntRange?, onChoose: (IntRange?) -> Unit, onDismiss: () -> Unit) {
     val thisYear = remember { Year.now().value }
-    var range by remember { mutableStateOf(years != null && years.first != years.last) }
-    var from by remember { mutableIntStateOf(years?.first?.coerceIn(OLDEST_YEAR, thisYear) ?: thisYear) }
-    var to by remember { mutableIntStateOf(years?.last?.coerceIn(OLDEST_YEAR, thisYear) ?: thisYear) }
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
-    NuvioDialog(onDismiss = onDismiss, title = stringResource(R.string.search_year)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
-            FilterWord(
-                text = stringResource(R.string.search_year_exact),
-                chosen = !range,
-                onClick = { range = false },
-                modifier = if (range) Modifier else Modifier.focusRequester(firstFocus)
-            )
-            FilterWord(
-                text = stringResource(R.string.search_year_range),
-                chosen = range,
-                onClick = {
-                    if (!range && from == to) from = (to - 9).coerceAtLeast(OLDEST_YEAR)
-                    range = true
-                },
-                modifier = if (range) Modifier.focusRequester(firstFocus) else Modifier
-            )
+    val all = OLDEST_YEAR..thisYear + 1
+    var from by remember { mutableIntStateOf((years?.first ?: 1990).coerceIn(all)) }
+    var to by remember { mutableIntStateOf((years?.last ?: 1999).coerceIn(all)) }
+    val fromFocus = remember { FocusRequester() }
+    val toFocus = remember { FocusRequester() }
+    val showFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { fromFocus.requestFocus() } }
+    NuvioDialog(onDismiss = onDismiss, title = stringResource(R.string.search_year), width = 640.dp, usePlatformDefaultWidth = false) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (thisYear / 10 * 10 downTo 1970 step 10).forEach { start ->
+                FilterWord(tr("{0}s", start), chosen = from == start && to == minOf(start + 9, all.last), onClick = {
+                    from = start
+                    to = minOf(start + 9, all.last)
+                    runCatching { showFocus.requestFocus() }
+                })
+            }
         }
-        YearSteps(from, thisYear, if (range) stringResource(R.string.search_year_from) else null) {
-            from = it
-            if (!range || to < it) to = it
-        }
-        if (range) {
-            YearSteps(to, thisYear, stringResource(R.string.search_year_to)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl, Alignment.CenterHorizontally)
+        ) {
+            YearWheel(stringResource(R.string.search_year_from), from, all, Modifier.focusRequester(fromFocus), onNext = { toFocus.requestFocus() }) {
+                from = it
+                if (to < it) to = it
+            }
+            YearWheel(stringResource(R.string.search_year_to), to, all, Modifier.focusRequester(toFocus), onNext = { showFocus.requestFocus() }) {
                 to = it
                 if (from > it) from = it
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
-            FilterWord(
-                text = stringResource(R.string.search_year_show),
-                chosen = true,
-                onClick = { onChoose(if (range) from..to else from..from) }
-            )
-            FilterWord(
-                text = stringResource(R.string.search_year_any),
-                chosen = false,
-                onClick = { onChoose(null) }
-            )
+            FilterWord(stringResource(R.string.search_year_show), chosen = true, onClick = { onChoose(from..to) }, modifier = Modifier.focusRequester(showFocus))
+            FilterWord(stringResource(R.string.search_year_any), chosen = false, onClick = { onChoose(null) })
         }
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun YearSteps(year: Int, thisYear: Int, label: String?, onChange: (Int) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-    ) {
-        if (label != null) {
-            Text(
-                text = label,
-                color = NuvioTheme.colors.TextSecondary,
-                modifier = Modifier.widthIn(min = 40.dp)
-            )
-        }
-        listOf(-10, -1).forEach { step ->
-            FilterWord("−${-step}", chosen = false, onClick = { onChange((year + step).coerceAtLeast(OLDEST_YEAR)) })
-        }
-        Text(
-            text = "$year",
-            style = MaterialTheme.typography.headlineSmall,
-            color = NuvioTheme.colors.TextPrimary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(min = 72.dp)
-        )
-        listOf(1, 10).forEach { step ->
-            FilterWord("+$step", chosen = false, onClick = { onChange((year + step).coerceAtMost(thisYear)) })
+private fun YearWheel(label: String, year: Int, all: IntRange, modifier: Modifier, onNext: () -> Unit, onYear: (Int) -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = NuvioTheme.colors.TextSecondary, style = MaterialTheme.typography.labelMedium)
+        Column(
+            modifier = modifier
+                .onFocusChanged { focused = it.isFocused }
+                .onPreviewKeyEvent { event ->
+                    val native = event.nativeKeyEvent
+                    // Held down it turns faster.
+                    val step = when { native.repeatCount > 24 -> 5; native.repeatCount > 8 -> 2; else -> 1 }
+                    val pressed = native.action == KeyEvent.ACTION_DOWN
+                    when (native.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_UP -> { if (pressed) onYear((year - step).coerceIn(all)); true }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> { if (pressed) onYear((year + step).coerceIn(all)); true }
+                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (!pressed) runCatching(onNext); true }
+                        else -> false
+                    }
+                }
+                .focusable()
+                .width(150.dp)
+                .background(if (focused) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard, RoundedCornerShape(18.dp))
+                .border(2.dp, if (focused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border, RoundedCornerShape(18.dp))
+                .padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            (-2..2).forEach { away ->
+                val shown = year + away
+                Text(
+                    text = if (shown in all) "$shown" else "",
+                    style = if (away == 0) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                    fontWeight = if (away == 0) FontWeight.Bold else FontWeight.Normal,
+                    color = NuvioTheme.colors.TextPrimary,
+                    modifier = Modifier.padding(vertical = 2.dp).graphicsLayer {
+                        alpha = when (away) { 0 -> 1f; -1, 1 -> 0.55f; else -> 0.25f }
+                    }
+                )
+            }
         }
     }
 }

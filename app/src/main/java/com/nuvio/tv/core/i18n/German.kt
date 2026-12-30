@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2202).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2206).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -812,6 +812,7 @@ private fun german4() = mapOf(
         "Channel no longer in your playlists" to "Sender nicht mehr in deinen Listen",
         "Forget All Channel Fixes" to "Alle Korrekturen vergessen",
         "Back" to "Zurück",
+        "Delete" to "Löschen",
         "Username" to "Benutzername",
         "Password" to "Passwort",
         "Disconnect" to "Trennen",
@@ -1021,10 +1022,10 @@ private fun german4() = mapOf(
         "Sort and hide rows and add-ons, put collections together. Taken over on the TV at once." to "Reihen und Add-ons sortieren und ausblenden, Sammlungen zusammenstellen. Wird am Fernseher sofort übernommen.",
         "Help" to "Hilfe",
         "Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV." to "Es passiert nichts? Handy und Fernseher müssen im selben WLAN sein, nicht im Gäste-WLAN. Am Fernseher muss 4RCHI0S offen bleiben.",
-        "A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address." to "Eine Quelle wird abgelehnt? Kopier den ganzen Link noch einmal, ohne Leerzeichen. Für Zugänge brauchst du Server, Name und Passwort, für ein Portal die Adresse und die MAC-Adresse.",
 )
 
 private fun german5() = mapOf(
+        "A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address." to "Eine Quelle wird abgelehnt? Kopier den ganzen Link noch einmal, ohne Leerzeichen. Für Zugänge brauchst du Server, Name und Passwort, für ein Portal die Adresse und die MAC-Adresse.",
         "Changed something by mistake? Every added source can be taken back with one tap." to "Etwas aus Versehen geändert? Jede hinzugefügte Quelle lässt sich mit einem Tippen zurücknehmen.",
         "One moment, the TV is getting it ready …" to "Einen Moment, der Fernseher macht es bereit …",
         "The TV does not answer. Is 4RCHI0S open there?" to "Der Fernseher antwortet nicht. Ist 4RCHI0S dort offen?",
@@ -1112,18 +1113,19 @@ private fun german5() = mapOf(
         "Sort automatically" to "Automatisch sortieren",
         "Load missing favorites" to "Fehlende Favoriten laden",
         "Loads the lists again whose channels are missing in your favorites." to "Lädt die Listen neu, deren Sender in deinen Favoriten fehlen.",
-        "Minimal" to "Minimal",
-        "Balanced" to "Ausbalanciert",
-        "Maximum" to "Maximum",
         "Selected, changed since" to "Gewählt, seitdem geändert",
-        "Looks at this device and takes the best it can do without stuttering" to "Schaut sich dieses Gerät an und holt das Beste heraus, ohne dass es ruckelt",
-        "For sticks and older devices: no trailers, no blur, no switching of the picture" to "Für Sticks und ältere Geräte: keine Trailer, keine Unschärfe, kein Umschalten des Bildes",
-        "A smooth picture and all the comfort, without straining the device" to "Flüssiges Bild und voller Komfort, ohne das Gerät zu belasten",
-        "The TV follows every film exactly, Live TV loads further ahead, everything is on" to "Der Fernseher richtet sich genau nach jedem Film, Live TV lädt weiter voraus, alles ist an",
-        "Saves data and battery: nothing is loaded ahead" to "Spart Daten und Akku: Nichts wird vorausgeladen",
-        "Films load further ahead and the picture gets everything the device can do" to "Filme laden weiter voraus, und das Bild bekommt alles, was das Gerät kann",
         "Load films further ahead" to "Filme weiter vorausladen",
         "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
         "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
         "The TV has too little free space: about {0} MB more are needed. Delete an app you don't use, then try again." to "Am Fernseher ist zu wenig Speicher frei: Es fehlen noch etwa {0} MB. Lösch eine App, die du nicht brauchst, und versuch es dann noch einmal.",
+        "Genre" to "Genre",
+        "All genres" to "Alle Genres",
+        "Search in" to "Suchen in",
+        "All catalogs" to "Alle Kataloge",
+        "{0}s" to "{0}er",
+        "Own franchise" to "Eigene Reihe",
+        "Release order" to "Reihenfolge der Erscheinung",
+        "Nothing found under this name." to "Unter diesem Namen wurde nichts gefunden.",
+        "Type its name, for example Naruto or Saw. Then take out what doesn't belong to it." to "Gib den Namen ein, zum Beispiel Naruto oder Saw. Nimm dann weg, was nicht dazugehört.",
+        "Film" to "Film",
 )

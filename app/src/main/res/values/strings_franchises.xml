@@ -60,6 +60,7 @@
     <string name="franchise_cat_scifi">Sci-fi &amp; space</string>
     <string name="franchise_cat_fantasy">Fantasy &amp; adventure</string>
     <string name="franchise_cat_horror">Horror</string>
+    <string name="franchise_cat_own">My franchises</string>
     <string name="franchise_cat_other">More franchises</string>
     <string name="franchise_shown">Shown on Home</string>
     <string name="franchise_hidden">Hidden</string>

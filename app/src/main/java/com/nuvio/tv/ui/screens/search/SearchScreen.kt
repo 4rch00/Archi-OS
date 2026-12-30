@@ -337,15 +337,14 @@ fun SearchScreen(
     // as set in Live TV settings; from anywhere else, everything).
     val searchScope = com.nuvio.tv.livetv.ui.rememberSearchScope()
     var searchArea by rememberSaveable { mutableStateOf(SearchArea.All) }
-    var chosenYears by rememberSaveable { mutableStateOf<List<Int>?>(null) }
+    var searchSource by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(searchArea) { viewModel.lookIn(searchArea) }
     val searchWish = remember(trimmedSubmittedQuery) {
         readSearchWish(trimmedSubmittedQuery, java.time.Year.now().value)
     }
     val wantedWords = remember(trimmedSubmittedQuery) { searchWords(trimmedSubmittedQuery) }
-    // A year in the typed text counts like a chosen one.
-    val searchFilter = remember(searchArea, chosenYears, searchWish) {
-        SearchFilter(searchArea, chosenYears?.let { it.first()..it.last() } ?: searchWish.years)
-    }
+    // Year and genre always stand in the text, typed or chosen.
+    val searchFilter = remember(searchArea, searchWish) { SearchFilter(searchArea, searchWish.years) }
     val filterFocusRequester = remember { FocusRequester() }
     // Live TV fork: matching IPTV channels and programmes.
     val liveTvResults = com.nuvio.tv.livetv.ui.rememberLiveTvSearchResults(
@@ -356,10 +355,20 @@ fun SearchScreen(
     val liveTvRowFocusRequester = remember { FocusRequester() }
     val hasLiveTvResults = trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH && liveTvResults.hits.isNotEmpty()
     // Live TV fork: your provider's own movies and series (also ones none of your addons have).
-    val onDemandResults = com.nuvio.tv.livetv.ondemand.rememberOnDemandSearchResults(
+    val onDemandFound = com.nuvio.tv.livetv.ondemand.rememberOnDemandSearchResults(
         query = wantedWords,
         enabled = searchScope.onDemand && searchArea != SearchArea.Channels
     )
+    val onDemandResults = remember(onDemandFound, searchArea) {
+        val kind = when (searchArea) {
+            SearchArea.Movies -> com.nuvio.tv.livetv.ondemand.VodKind.MOVIE
+            SearchArea.Series -> com.nuvio.tv.livetv.ondemand.VodKind.SERIES
+            else -> null
+        }
+        if (kind == null) onDemandFound else com.nuvio.tv.livetv.ondemand.OnDemandSearchResults(
+            onDemandFound.items.filter { it.kind == kind }, onDemandFound.viewModel, onDemandFound.searching
+        )
+    }
     val onDemandRowFocusRequester = remember { FocusRequester() }
     val hasOnDemandResults = trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH && onDemandResults.items.isNotEmpty()
     // The first of the fork's rows (above the addon rows): where Down from the field goes.
@@ -406,9 +415,9 @@ fun SearchScreen(
         })
         true
     }
-    val visibleCatalogRows = remember(uiState.catalogRows, searchScope.catalog, wantedWords, searchFilter) {
+    val visibleCatalogRows = remember(uiState.catalogRows, searchScope.catalog, wantedWords, searchFilter, searchSource) {
         if (!searchScope.catalog) emptyList() else searchSections(
-            rows = uiState.catalogRows,
+            rows = searchSource?.let { source -> uiState.catalogRows.filter { it.addonName == source } } ?: uiState.catalogRows,
             // The titles of a genre stay in the order of the add-on.
             words = wantedWords.takeIf { searchWish.genre == null && searchWish.words.isNotBlank() }.orEmpty(),
             filter = searchFilter
@@ -425,7 +434,12 @@ fun SearchScreen(
             else -> visibleCatalogRows.isNotEmpty()
         }
     }
-    val showsFilter = searchScope.catalog && trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH
+    val showsFilter = searchScope.catalog
+    val searchSources = remember(uiState.catalogRows) { uiState.catalogRows.map { it.addonName }.filter(String::isNotBlank).distinct() }
+    // A catalog that isn't there any more must not hide everything.
+    LaunchedEffect(searchSources, uiState.isSearching) {
+        if (!uiState.isSearching && searchSource != null && searchSource !in searchSources) searchSource = null
+    }
     fun sectionEntry(kind: String): FocusRequester? = when (kind) {
         "live" -> liveTvRowFocusRequester
         "ondemand" -> onDemandRowFocusRequester
@@ -770,17 +784,13 @@ fun SearchScreen(
             if (showsFilter) {
                 item(key = "search_filter") {
                     SearchFilterBar(
-                        filter = searchFilter,
-                        onFilterChange = { chosen ->
-                            searchArea = chosen.area
-                            if (chosen.years != searchFilter.years) {
-                                chosenYears = chosen.years?.let { listOf(it.first, it.last) }
-                                // "Any year" also takes back the year that was typed.
-                                if (chosen.years == null && searchWish.years != null) {
-                                    viewModel.onEvent(SearchEvent.QueryChanged(wantedWords))
-                                }
-                            }
-                        },
+                        area = searchArea,
+                        onAreaChange = { searchArea = it },
+                        wish = searchWish,
+                        onTextChange = handleQueryChanged,
+                        sources = searchSources,
+                        source = searchSource,
+                        onSourceChange = { searchSource = it },
                         entryFocusRequester = filterFocusRequester,
                         upFocusRequester = lastInputFocusRequester,
                         onMoveDown = {
@@ -1368,7 +1378,6 @@ private fun SearchInputField(
     clearHistoryFocusRequester: FocusRequester?,
     isScreenActive: Boolean = true
 ) {
-    var isDiscoverButtonFocused by remember { mutableStateOf(false) }
     var isVoiceButtonFocused by remember { mutableStateOf(false) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
@@ -1380,30 +1389,13 @@ private fun SearchInputField(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showDiscoverButton) {
-            IconButton(
+            FilterWord(
+                text = com.nuvio.tv.core.i18n.tr("Discover"),
+                chosen = false,
                 onClick = onOpenDiscover,
-                modifier = Modifier
-                    .then(
-                        discoverFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
-                    )
-                    .onFocusChanged { isDiscoverButtonFocused = it.isFocused }
-                    .size(NuvioTheme.spacing.huge)
-                    .border(
-                        width = if (isDiscoverButtonFocused) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
-                        color = if (isDiscoverButtonFocused) NuvioTheme.colors.FocusRing else NuvioTheme.colors.Border,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
-                    )
-                    .background(
-                        color = NuvioTheme.colors.BackgroundCard,
-                        shape = RoundedCornerShape(NuvioTheme.radii.md)
-                    )
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Explore,
-                    contentDescription = stringResource(R.string.cd_open_discover),
-                    tint = NuvioTheme.colors.TextPrimary
-                )
-            }
+                modifier = discoverFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier,
+                icon = Icons.Default.Explore
+            )
 
             Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
         }

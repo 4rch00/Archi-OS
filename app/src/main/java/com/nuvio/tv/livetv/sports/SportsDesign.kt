@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
@@ -152,7 +151,7 @@ internal fun Modifier.sportsFrame(
     val cardShape = RoundedCornerShape(radius)
     val fill = if (chosen) lerp(background, NuvioTheme.colors.Secondary, 0.26f) else background
     val ring = NuvioTheme.focusRing.brush()
-    val focusScale = if (focused) 1.02f else 1f
+    val focusScale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.035f else 1f, androidx.compose.animation.core.tween(180), label = "sportsFocus")
     val frame = if (clipContent) {
         graphicsLayer {
             scaleX = focusScale
@@ -162,7 +161,10 @@ internal fun Modifier.sportsFrame(
         }.background(fill)
     } else {
         // The schedule row insets all its children. Only its background needs rounded corners.
-        scale(focusScale).background(fill, cardShape)
+        graphicsLayer {
+            scaleX = focusScale
+            scaleY = focusScale
+        }.background(fill, cardShape)
     }
     return frame
         // The border on top of everything inside (team bands reach the edges).
@@ -537,8 +539,19 @@ internal fun GameCard(
                 onLongClick = onLongClick
             )
     ) {
+        // Each half in the colour of its team, stronger where the remote is.
+        if (sides.size == 2) {
+            val glow by androidx.compose.animation.core.animateFloatAsState(if (focused) 0.75f else 0.38f, androidx.compose.animation.core.tween(220), label = "teamGlow")
+            val colors = remember(sides[0].team, sides[1].team) { sides.map { bandColor(teamColor(it.team)) } }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = glow }.drawWithContent {
+                val half = Size(size.width, size.height / 2)
+                colors.forEachIndexed { i, c ->
+                    drawRect(Brush.horizontalGradient(0f to c, 0.6f to Color.Transparent), topLeft = Offset(0f, half.height * i), size = half)
+                }
+            })
+        }
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.width(44.dp).fillMaxHeight(), contentAlignment = Alignment.Center) { EventMark(ev, league, 22.dp) }
+            Box(Modifier.width(44.dp).fillMaxHeight(), contentAlignment = Alignment.Center) { EventMark(ev, league, 24.dp) }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 if (sides.size == 2) {
                     val showScore = ev.hasScore && !hideScores
@@ -567,7 +580,7 @@ internal fun GameCard(
 @Composable
 private fun TeamLine(eventId: String, side: Side, showScore: Boolean, dim: Boolean, followed: Boolean, offenseSport: Sport?) {
     Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        TeamLogo(side.team, 26.dp)
+        TeamLogo(side.team, 28.dp)
         Spacer(Modifier.width(10.dp))
         LiveText(side.rankedName(), Modifier.weight(1f, fill = false), color = Color.White.copy(alpha = if (dim) 0.7f else 1f), size = 14.sp, weight = FontWeight.SemiBold)
         if (followed) LiveText(" ★", color = Color(0xFFF5C400), size = 11.sp)

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.tv.R
+import com.nuvio.tv.core.i18n.tr
 
 /** The Manage page's grid: which row each franchise is on, and where it goes. Row 0 is the two buttons. */
 internal class ManageLayout(packs: List<FranchisePack>) {
@@ -115,10 +116,12 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
         // Row -1 is Cancel and Done.
         var row by remember { mutableStateOf(0) }
         var column by remember { mutableStateOf(0) }
+        var creating by remember { mutableStateOf(false) }
+        var asked by remember { mutableStateOf<FranchisePack?>(null) }
         val shown = s.packs.count { it.id !in hidden }
 
         fun move(dx: Int, dy: Int) {
-            val size = if (row < 0) 2 else layout.rows[row].size
+            val size = if (row < 0) 3 else layout.rows[row].size
             if (dx != 0) {
                 column = (column + dx).coerceIn(0, size - 1)
                 return
@@ -126,7 +129,7 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
             val to = row + dy
             if (to < -1 || to > layout.rows.lastIndex) return
             column = when {
-                to < 0 -> 1
+                to < 0 -> 2
                 row < 0 -> layout.rows[to].lastIndex
                 else -> column.coerceAtMost(layout.rows[to].lastIndex)
             }
@@ -135,12 +138,16 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
 
         fun ok() {
             if (row < 0) {
-                if (column == 0) onDone()
+                if (column == 0) creating = true
+                else if (column == 1) onDone()
                 else if (shown > 0) {
                     repo.setHidden(hidden)
                     onDone()
                 }
-            } else layout.rows[row][column].let { hidden = if (it in hidden) hidden - it else hidden + it }
+            } else layout.rows[row][column].let { id ->
+                val own = s.pack(id)?.takeIf { it.category == FranchisePackParser.OWN }
+                if (own != null) asked = own else hidden = if (id in hidden) hidden - id else hidden + id
+            }
         }
 
         val scroll = remember { Animatable(0f) }
@@ -149,11 +156,12 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
         }
         val band by remember { derivedStateOf { (scroll.value / 200f).toInt() * 200f } }
         val requester = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
-        val on = if (row < 0) null else layout.rows[row][column]
+        LaunchedEffect(creating, asked) { if (!creating && asked == null) runCatching { requester.requestFocus() } }
+        val on = if (row < 0) null else layout.rows.getOrNull(row)?.getOrNull(column)
         val spoken = when {
             on != null -> s.pack(on)?.name.orEmpty() + ", " + stringResource(if (on in hidden) R.string.franchise_hidden else R.string.franchise_shown)
-            else -> stringResource(if (column == 0) R.string.franchise_cancel else R.string.franchise_done)
+            column == 0 -> tr("Own franchise")
+            else -> stringResource(if (column == 1) R.string.franchise_cancel else R.string.franchise_done)
         }
         Box(
             Modifier.fillMaxSize().clipToBounds().roadKeys(::move, ::ok).focusRequester(requester).focusable()
@@ -172,8 +180,9 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
                     horizontalArrangement = Arrangement.spacedBy(16.u, Alignment.End)
                 ) {
                     BodyText(pluralStringResource(R.plurals.franchise_count, shown, shown), 17)
-                    RoadButton(stringResource(R.string.franchise_cancel), row < 0 && column == 0)
-                    RoadButton(stringResource(R.string.franchise_done), row < 0 && column == 1, fill = Color(0xFFE62429), enabled = shown > 0)
+                    RoadButton("+ " + tr("Own franchise"), row < 0 && column == 0)
+                    RoadButton(stringResource(R.string.franchise_cancel), row < 0 && column == 1)
+                    RoadButton(stringResource(R.string.franchise_done), row < 0 && column == 2, fill = Color(0xFFE62429), enabled = shown > 0)
                 }
                 layout.shelves.forEach { shelf ->
                     Row(Modifier.at(58f, shelf.y), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u)) {
@@ -190,10 +199,25 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
                 }
             }
         }
+        if (creating) OwnFranchiseDialog(
+            finder = viewModel.finder,
+            onSave = { repo.addOwn(it); creating = false; row = 0; column = 0 },
+            onDismiss = { creating = false }
+        )
+        asked?.let { pack ->
+            OwnFranchiseOptions(
+                pack = pack,
+                shown = pack.id !in hidden,
+                onToggle = { hidden = if (pack.id in hidden) hidden - pack.id else hidden + pack.id; asked = null },
+                onDelete = { row = 0; column = 0; repo.removeOwn(pack.id); asked = null },
+                onDismiss = { asked = null }
+            )
+        }
     }
 }
 
 private fun categoryName(id: String): Int = when (id) {
+    FranchisePackParser.OWN -> R.string.franchise_cat_own
     "superheroes" -> R.string.franchise_cat_superheroes
     "sci-fi" -> R.string.franchise_cat_scifi
     "fantasy" -> R.string.franchise_cat_fantasy
