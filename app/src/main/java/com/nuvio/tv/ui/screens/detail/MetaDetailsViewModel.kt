@@ -878,9 +878,14 @@ class MetaDetailsViewModel @Inject constructor(
             } else {
                 // Original: prefer catalog addon
                 val preferred = preferredAddonBaseUrl?.takeIf { it.isNotBlank() }
+                var catalogAddonHangs = false
                 val preferredMeta: Meta? = preferred?.let { baseUrl ->
-                    when (val result = metaRepository.getMeta(addonBaseUrl = baseUrl, type = itemType, id = metaLookupId)
-                        .first { it !is NetworkResult.Loading }) {
+                    // The request goes on in the background; when it hangs, the others are asked meanwhile.
+                    val answer = kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                        metaRepository.getMeta(addonBaseUrl = baseUrl, type = itemType, id = metaLookupId).first { it !is NetworkResult.Loading }
+                    }
+                    catalogAddonHangs = answer == null
+                    when (val result = answer) {
                         is NetworkResult.Success -> result.data
                         else -> null
                     }
@@ -895,7 +900,12 @@ class MetaDetailsViewModel @Inject constructor(
                                 applyMetaWithEnrichment(result.data)
                             }
                             is NetworkResult.Error -> {
-                                if (!tryApplyTmdbFallbackMeta()) {
+                                val late = if (!catalogAddonHangs || preferred == null) null else
+                                    (metaRepository.getMeta(addonBaseUrl = preferred, type = itemType, id = metaLookupId)
+                                        .first { it !is NetworkResult.Loading } as? NetworkResult.Success)?.data
+                                if (late != null) {
+                                    applyMetaWithEnrichment(late)
+                                } else if (!tryApplyTmdbFallbackMeta()) {
                                     val errorMsg = buildMetaLoadErrorMessage(result.message, metaLookupId)
                                     _uiState.update { it.copy(isLoading = false, error = errorMsg) }
                                 }

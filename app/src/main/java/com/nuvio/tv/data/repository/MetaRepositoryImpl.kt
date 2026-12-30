@@ -402,13 +402,13 @@ class MetaRepositoryImpl @Inject constructor(
                     // when the candidate is the same addon that served the catalog.
                     val normalizedSourceUrl = sourceAddonBaseUrl?.let(::normalizedAddonKey)
 
-                    // One add-on that hangs must not hold up the page: short first, and only when nobody else
-                    // knows the title the slow ones get their time.
-                    val slow = mutableSetOf<Pair<Addon, String>>()
-                    val rounds = if (prioritizedCandidates.size < 2) prioritizedCandidates.map { it to META_LONG_MS }
-                        else prioritizedCandidates.map { it to META_SHORT_MS } + prioritizedCandidates.map { it to META_LONG_MS }
-                    for ((candidate, limit) in rounds) {
-                        if (limit == META_LONG_MS && prioritizedCandidates.size > 1 && candidate !in slow) continue
+                    // One add-on that hangs must not hold up the page: the next one is asked beside it.
+                    fun isSource(addon: Addon) = normalizedSourceUrl != null && normalizedAddonKey(addon.baseUrl) == normalizedSourceUrl
+                    val race = StaggeredRace(
+                        kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]!!, prioritizedCandidates, META_GAP_MS, META_LONG_MS
+                    ) { (addon, candidateType) -> if (isSource(addon)) null else api.getMeta(buildMetaUrl(addon.baseUrl, candidateType, id)) }
+                    while (true) {
+                        val (candidate, answer) = race.next() ?: break
                         val (addon, candidateType) = candidate
                         // If this candidate is the same addon that provided the catalog
                         // data for this item, the item already carries its meta —
@@ -426,10 +426,7 @@ class MetaRepositoryImpl @Inject constructor(
                         loopAddonNames += addon.displayName
                         attempted++
                         try {
-                            val response = kotlinx.coroutines.withTimeoutOrNull(limit) { api.getMeta(url) } ?: run {
-                                slow += candidate
-                                throw java.io.IOException("no answer in $limit ms")
-                            }
+                            val response = answer.getOrThrow() ?: throw java.io.IOException("not asked")
                             if (response.isSuccessful) {
                                 val metaDto = response.body()?.meta
                                 if (metaDto != null) {
@@ -835,5 +832,6 @@ class MetaRepositoryImpl @Inject constructor(
     }
 }
 
-private const val META_SHORT_MS = 5_000L
+/** After this long the next add-on is asked as well. */
+private const val META_GAP_MS = 2_000L
 private const val META_LONG_MS = 40_000L
