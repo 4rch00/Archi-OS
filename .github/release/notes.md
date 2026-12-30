@@ -16,6 +16,9 @@
 **Windows**
 - Favourites sort themselves: best picture first, known channels at the top, doubles at the end
 
+**Phone**
+- New player: light glass with gently rounded corners and one bar at the bottom. Subtitles and audio come first, everything else waits behind the arrow
+
 **Windows and phone**
 - Every catalog chosen for the hero gets its share
 
