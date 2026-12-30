@@ -12,6 +12,7 @@
     <string name="seerr_sign_out">Trennen</string>
     <string name="seerr_no_server">Unter dieser Adresse läuft kein Seerr.</string>
     <string name="seerr_wrong_login">Benutzername oder Passwort stimmt nicht, oder das Konto darf Seerr nicht benutzen.</string>
+    <string name="seerr_series_limit">Du hast diesen Monat schon 2 Serien angefragt. Ab dem Ersten des nächsten Monats geht es wieder.</string>
     <string name="seerr_failed">Das hat nicht geklappt. Probier es gleich noch einmal.</string>
     <string name="seerr_not_allowed">Dein Konto darf das nicht anfragen, oder das Limit ist aufgebraucht.</string>
     <string name="seerr_signed_out">Bitte melde dich bei Seerr neu an.</string>

@@ -12,6 +12,7 @@
     <string name="seerr_sign_out">Disconnect</string>
     <string name="seerr_no_server">There is no Seerr at this address.</string>
     <string name="seerr_wrong_login">User name or password is wrong, or this account may not use Seerr.</string>
+    <string name="seerr_series_limit">You have already requested 2 series this month. From the first of next month it works again.</string>
     <string name="seerr_failed">That did not work. Try again in a moment.</string>
     <string name="seerr_not_allowed">Your account may not request this, or its limit is used up.</string>
     <string name="seerr_signed_out">Seerr wants you to sign in again.</string>

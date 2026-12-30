@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2206).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2210).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -1114,8 +1114,6 @@ private fun german5() = mapOf(
         "Load missing favorites" to "Fehlende Favoriten laden",
         "Loads the lists again whose channels are missing in your favorites." to "Lädt die Listen neu, deren Sender in deinen Favoriten fehlen.",
         "Selected, changed since" to "Gewählt, seitdem geändert",
-        "Load films further ahead" to "Filme weiter vorausladen",
-        "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
         "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
         "The TV has too little free space: about {0} MB more are needed. Delete an app you don't use, then try again." to "Am Fernseher ist zu wenig Speicher frei: Es fehlen noch etwa {0} MB. Lösch eine App, die du nicht brauchst, und versuch es dann noch einmal.",
         "Genre" to "Genre",
@@ -1128,4 +1126,8 @@ private fun german5() = mapOf(
         "Nothing found under this name." to "Unter diesem Namen wurde nichts gefunden.",
         "Type its name, for example Naruto or Saw. Then take out what doesn't belong to it." to "Gib den Namen ein, zum Beispiel Naruto oder Saw. Nimm dann weg, was nicht dazugehört.",
         "Film" to "Film",
+        "Please only request it when you really start this series now, not to store it for later." to "Bitte nur anfragen, wenn du die Serie auch wirklich jetzt anfängst, und nicht auf Vorrat.",
+        "Please only request it when there is no other source at all and you really want to watch this film." to "Bitte nur anfragen, wenn gar keine andere Quelle da ist und du den Film wirklich schauen möchtest.",
+        "Series you can still request this month: {0}" to "So viele Serien kannst du diesen Monat noch anfragen: {0}",
+        "Yes, request it" to "Ja, anfragen",
 )

@@ -69,6 +69,7 @@ private val SeerrProblem.text: Int
         SeerrProblem.WRONG_LOGIN -> R.string.seerr_wrong_login
         SeerrProblem.SIGNED_OUT -> R.string.seerr_signed_out
         SeerrProblem.NOT_ALLOWED -> R.string.seerr_not_allowed
+        SeerrProblem.SERIES_LIMIT -> R.string.seerr_series_limit
         SeerrProblem.FAILED -> R.string.seerr_failed
     }
 
@@ -109,6 +110,7 @@ internal fun SeerrRequestButton(
     var busy by remember(account, type, id) { mutableStateOf(false) }
     var problem by remember(account, type, id) { mutableStateOf<SeerrProblem?>(null) }
     var choosing by remember(account, type, id) { mutableStateOf(false) }
+    var asking by remember(account, type, id) { mutableStateOf(false) }
 
     LaunchedEffect(account, type, id, imdbId) {
         try {
@@ -168,13 +170,50 @@ internal fun SeerrRequestButton(
         onClick = {
             if (progress != null) listed = true
             else if (missing != null && !sent) {
-                if (missing.seasons.size > 1) choosing = true else request(missing.seasons)
+                asking = true
             }
         },
         modifier = Modifier.onFocusChanged { if (it.isFocused) onFocused() }
     )
+    if (asking && missing != null) title?.let { wanted ->
+        ReallyWanted(seerr, wanted, onDismiss = { asking = false }) {
+            asking = false
+            if (missing.seasons.size > 1) choosing = true else request(missing.seasons)
+        }
+    }
     if (choosing && missing != null) {
         SeasonChoice(missing.seasons, onDismiss = { choosing = false }, onRequest = { choosing = false; request(it) })
+    }
+}
+
+/** Every request costs room on somebody's server: a word about that comes first. */
+@Composable
+private fun ReallyWanted(seerr: Seerr, title: SeerrTitle, onDismiss: () -> Unit, onYes: () -> Unit) {
+    var left by remember { mutableStateOf<Int?>(null) }
+    var known by remember { mutableStateOf(!title.series) }
+    var problem by remember { mutableStateOf<SeerrProblem?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            left = seerr.seriesLeft(title)
+            known = true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            problem = (error as? SeerrException)?.problem ?: SeerrProblem.FAILED
+        }
+    }
+    val text = when {
+        problem != null -> stringResource(problem!!.text)
+        left == 0 -> stringResource(SeerrProblem.SERIES_LIMIT.text)
+        title.series -> tr("Please only request it when you really start this series now, not to store it for later.")
+        else -> tr("Please only request it when there is no other source at all and you really want to watch this film.")
+    } + left?.takeIf { it > 0 && problem == null }?.let { "\n\n" + tr("Series you can still request this month: {0}", it) }.orEmpty()
+    val may = known && left != 0 && problem == null
+    NuvioDialog(onDismiss = onDismiss, title = stringResource(R.string.seerr_request), subtitle = text, width = 640.dp) {
+        SettingsDialogActionRow {
+            SettingsDialogActionButton(text = stringResource(R.string.action_cancel), onClick = onDismiss)
+            SettingsDialogActionButton(text = tr("Yes, request it"), onClick = { if (may) onYes() }, primary = true, enabled = may)
+        }
     }
 }
 
