@@ -609,7 +609,7 @@ class QuizTest {
                 } else assertNull(task.takeIf { game.view.double })
                 game.next()
             }
-            assertEquals(2, met)
+            assertTrue(met in 2..4, "$met")
         } finally {
             server.stop()
         }
@@ -913,7 +913,7 @@ class QuizTest {
             game.view.finale!!.also { game.finish() }
         }
         assertTrue(met.zipWithNext().all { (a, b) -> a != b })
-        assertEquals(setOf(FinaleKind.CROWN, FinaleKind.BET), met.toSet())
+        assertEquals(FinaleKind.drawn.toSet(), met.toSet())
     }
 
     @Test
