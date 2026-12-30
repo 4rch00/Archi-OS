@@ -5,7 +5,11 @@ import com.nuvio.app.features.servers.mediabrowser.QuizItem
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.nuvio.app.features.games.QuizActor
 import com.nuvio.app.features.games.QuizFilm
 import com.nuvio.app.features.games.QuizSong
@@ -30,19 +34,42 @@ internal class ServerQuiz() : QuizSongSource {
         }
     }
 
-    private suspend fun items(kinds: String, limit: Int, fields: String?): List<Pair<String, QuizItem>> = withContext(Dispatchers.IO) {
+    private suspend fun items(kinds: String, limit: Int, fields: String?, more: Map<String, String> = emptyMap()): List<Pair<String, QuizItem>> = withContext(Dispatchers.IO) {
         servers().flatMap { (provider, session) ->
             runCatching {
                 provider.quizItems(
                     session,
-                    mapOf("includeItemTypes" to kinds, "recursive" to "true", "sortBy" to "Random", "limit" to "$limit", "fields" to fields, "enableTotalRecordCount" to "false"),
+                    mapOf("includeItemTypes" to kinds, "recursive" to "true", "sortBy" to "Random", "limit" to "$limit", "fields" to fields, "enableTotalRecordCount" to "false") + more,
                 )
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList()).map { session.connection.id to it }
         }
     }
 
-    override suspend fun songs(): List<QuizSong> = items("Audio", 250, null).map { (server, song) ->
-        QuizSong(server, song.id, song.name, song.artists.firstOrNull() ?: song.albumArtist.orEmpty(), song.album.orEmpty(), song.year, ((song.ticks ?: 0L) / 10_000_000L).toInt())
+    /** Well-known names first: in a huge collection a song by chance is one nobody has ever heard, and asking for one takes the server far too long. */
+    override suspend fun songs(): List<QuizSong> {
+        val found = java.util.Collections.synchronizedList(ArrayList<Pair<String, QuizItem>>())
+        for (some in Known.shuffled().take(36).chunked(6)) {
+            coroutineScope {
+                some.map { artist -> async { withTimeoutOrNull(9_000) { items("Audio", 14, null, mapOf("artists" to artist)) }?.let(found::addAll) } }.awaitAll()
+            }
+            if (found.size >= 220) break
+        }
+        // A small collection: simply all of it.
+        if (found.size < 60) withTimeoutOrNull(15_000) { items("Audio", 250, null) }?.let(found::addAll)
+        return found.toList().distinctBy { it.second.id }.map { (server, song) ->
+            QuizSong(server, song.id, song.name, song.artists.firstOrNull() ?: song.albumArtist.orEmpty(), song.album.orEmpty(), song.year, ((song.ticks ?: 0L) / 10_000_000L).toInt())
+        }
+    }
+
+    private companion object {
+        val Known = (
+            "Queen|ABBA|Michael Jackson|Madonna|The Beatles|Elton John|AC/DC|Metallica|Nirvana|Guns N' Roses|Bon Jovi|Eminem|50 Cent|2Pac|Snoop Dogg|Dr. Dre|Drake|Kanye West|JAY-Z|Rihanna|" +
+                "Beyoncé|Lady Gaga|Britney Spears|Christina Aguilera|Shakira|Katy Perry|Taylor Swift|Adele|Ed Sheeran|Bruno Mars|Coldplay|Linkin Park|Red Hot Chili Peppers|Green Day|The Weeknd|Billie Eilish|" +
+                "Dua Lipa|Justin Timberlake|Justin Bieber|David Guetta|Avicii|Calvin Harris|Daft Punk|Depeche Mode|Falco|Rammstein|Die Ärzte|Die Toten Hosen|Peter Fox|Seeed|Sido|Bushido|Cro|Wanda|" +
+                "Bilderbuch|Seiler und Speer|EAV|Rainhard Fendrich|Wolfgang Ambros|STS|Nena|Herbert Grönemeyer|Udo Jürgens|Helene Fischer|Andreas Gabalier|Scooter|Backstreet Boys|Spice Girls|" +
+                "Black Eyed Peas|OutKast|Gorillaz|Robbie Williams|Whitney Houston|Mariah Carey|Prince|David Bowie|The Rolling Stones|Pink Floyd|Bob Marley & The Wailers|U2|The Police|Toto|a-ha|" +
+                "Eurythmics|Bee Gees|Boney M.|Modern Talking|Snap!|Culture Beat|Eiffel 65|Usher|Alicia Keys|P!nk|Avril Lavigne|Kesha|Pitbull|Maroon 5|OneRepublic|Imagine Dragons|Miley Cyrus|Post Malone"
+            ).split('|')
     }
 
     override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
@@ -63,6 +90,7 @@ internal class ServerQuiz() : QuizSongSource {
                     "static" to "false", "audioCodec" to "mp3", "audioBitRate" to "128000", "maxAudioChannels" to "2",
                     "startTimeTicks" to "${clip.from * 10_000_000L}", "playSessionId" to "quiz${System.nanoTime()}",
                 ),
+                "/Audio/${clip.id}/stream" to mapOf("static" to "true"),
             )
         }
         tries.firstNotNullOfOrNull { (path, query) ->
@@ -74,8 +102,8 @@ internal class ServerQuiz() : QuizSongSource {
     private fun read(address: String, signIn: Pair<String, String>, clip: SongClip): ByteArray? = runCatching {
         val http = URL(address).openConnection() as HttpURLConnection
         try {
-            http.connectTimeout = 4_000
-            http.readTimeout = 6_000
+            http.connectTimeout = 6_000
+            http.readTimeout = 10_000
             http.setRequestProperty(signIn.first, signIn.second)
             if (http.responseCode != 200) return null
             // Only the piece that is played; closing ends the work of the server too.
@@ -89,7 +117,10 @@ internal class ServerQuiz() : QuizSongSource {
                     out.write(part, 0, n)
                 }
             }
-            out.toByteArray().takeIf { it.size > if (clip.picture) 2_000 else minOf(most / 2, 40_000) }
+            out.toByteArray().takeIf {
+                if (clip.picture) it.size > 2_000
+                else it.size > minOf(most / 2, 40_000) && (it[0] == 'I'.code.toByte() && it[1] == 'D'.code.toByte() || it[0] == 0xFF.toByte() && it[1].toInt() and 0xE0 == 0xE0)
+            }
         } finally {
             http.disconnect()
         }
