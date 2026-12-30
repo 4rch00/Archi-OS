@@ -8,6 +8,7 @@ What came with every version. Click a version to unfold it.
 **Quiz**
 - 36 themes instead of 10, with over 2,300 questions built in and new ones from the internet
 - Rounds from your own media library, if you have connected one. The app brings no media itself, and without such a library these rounds do not exist
+- Buzzer: the tap that hits the buzzer no longer chooses an answer by accident
 - iPhones: a note on what is different there, and light and sound where other phones vibrate
 - Scribble in the dark: Alucard draws too, and with four players it is two against two
 
@@ -24,6 +25,7 @@ What came with every version. Click a version to unfold it.
 - Favourites sort themselves from the menu of a list, and every source shows how many hits it has
 
 **Windows**
+- The host has a real German voice now. It is fetched once when the quiz is opened (about 100 MB) and then works without the internet
 - The search finds the channels of your playlists too
 - Favourites: type the number a channel should have
 - The icons in the settings stand in one line

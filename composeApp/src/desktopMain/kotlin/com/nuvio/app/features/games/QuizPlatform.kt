@@ -163,9 +163,128 @@ internal fun QuizMusicLoop(music: QuizMusic?, speed: () -> Double = { 1.0 }) {
  */
 @Composable
 internal fun rememberQuizVoice(): (String) -> Unit {
-    val voice = remember { WindowsVoice() }
+    val voice = remember { WindowsVoice().also { it.warm() } }
     androidx.compose.runtime.DisposableEffect(voice) { onDispose { voice.close() } }
     return voice::say
+}
+
+/**
+ * The host's own voice: Thorsten, a free German voice (CC0), spoken by Piper on this computer. It is fetched
+ * once (about 100 MB), checked, and needs no internet afterwards. Until it is there Windows speaks.
+ */
+private object HostVoice {
+    private class Part(val file: String, val address: String, val sha256: String)
+
+    private val parts = listOf(
+        Part("piper.zip", "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip", "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea"),
+        Part("stimme.tar.bz2", "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-thorsten_emotional-medium.tar.bz2", "4e55e6c7ba21700b6fb71e9544e1615bb348f74114799d23395826fdb33ee6f7"),
+    )
+    private const val MODEL = "vits-piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx"
+    private val folder: java.io.File? by lazy { DesktopQuizMemory.folder?.resolve("stimme-1") }
+    private val fetching = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "host-voice").apply { isDaemon = true } }
+    private val turn = java.util.concurrent.atomic.AtomicInteger()
+    private var helper: Process? = null
+    private var said = 0
+
+    val ready: Boolean get() = folder?.resolve("fertig")?.isFile == true
+
+    /** In the background, and only one time; what is broken or half is thrown away. */
+    fun prepare() {
+        val here = folder ?: return
+        if (ready || !fetching.compareAndSet(false, true)) return
+        thread(isDaemon = true, name = "host-voice-load") {
+            val fresh = java.io.File(here.path + ".neu")
+            runCatching {
+                fresh.deleteRecursively()
+                fresh.mkdirs()
+                parts.forEach { part ->
+                    val file = fresh.resolve(part.file)
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    val http = java.net.URI(part.address).toURL().openConnection().apply { connectTimeout = 15_000; readTimeout = 30_000 }
+                    java.security.DigestInputStream(http.getInputStream(), digest).use { input -> file.outputStream().use(input::copyTo) }
+                    check(digest.digest().joinToString("") { "%02x".format(it) } == part.sha256) { "wrong file" }
+                    // Windows brings its own tar, which knows zip and bz2.
+                    val tar = java.io.File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\tar.exe").takeIf { it.isFile }?.path ?: "tar"
+                    val work = ProcessBuilder(tar, "-xf", part.file).directory(fresh).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                    check(work.waitFor(3, java.util.concurrent.TimeUnit.MINUTES) && work.exitValue() == 0) { "not unpacked" }
+                    file.delete()
+                }
+                check(fresh.resolve(MODEL).isFile && fresh.resolve("piper/piper.exe").isFile)
+                // The model says it needs a newer reader than Piper brings, but uses nothing of it.
+                java.io.RandomAccessFile(fresh.resolve(MODEL), "rw").use { it.seek(1); if (it.read() > 8) { it.seek(1); it.write(8) } }
+                fresh.resolve("fertig").writeText("1")
+                here.deleteRecursively()
+                check(fresh.renameTo(here))
+            }.onFailure { fresh.deleteRecursively() }
+            fetching.set(false)
+        }
+    }
+
+    /** False: it cannot speak, somebody else has to. A new line cuts off the one before. */
+    fun say(text: String, otherwise: (String) -> Unit) {
+        val mine = turn.incrementAndGet()
+        worker.execute {
+            if (turn.get() != mine) return@execute
+            val file = runCatching { make(text) }.getOrNull()
+            if (file == null) {
+                stop()
+                if (turn.get() == mine) otherwise(text)
+            } else {
+                thread(isDaemon = true, name = "host-voice-play") { runCatching { play(file, mine) } }
+            }
+        }
+    }
+
+    /** Piper stays open: starting it takes a second, a line only a moment. All names are relative, so no letter in the user's name matters. */
+    private fun make(text: String): java.io.File? {
+        val here = folder ?: return null
+        val running = helper?.takeIf { it.isAlive } ?: ProcessBuilder(
+            here.resolve("piper/piper.exe").path, "-m", MODEL, "--espeak_data", "piper/espeak-ng-data", "--json-input", "--length_scale", "0.95", "--sentence_silence", "0.2",
+        ).directory(here).redirectError(ProcessBuilder.Redirect.DISCARD).start().also { helper = it }
+        val name = "satz${said++ % 4}.wav"
+        val line = buildString {
+            append("{\"text\":\"")
+            text.filter { !it.isSurrogate() && it != '\u200d' && it != '\ufe0f' }.forEach { c ->
+                when {
+                    c == '"' || c == '„' || c == '“' || c == '\\' || c.isISOControl() -> append(' ')
+                    c.code < 128 -> append(c)
+                    else -> append("\\u%04x".format(c.code))
+                }
+            }
+            append("\",\"speaker_id\":0,\"output_file\":\"$name\"}\n")
+        }
+        running.outputStream.apply { write(line.toByteArray(Charsets.US_ASCII)); flush() }
+        // It answers with the name of the file as soon as it is written.
+        val answer = java.util.concurrent.CompletableFuture.supplyAsync { running.inputReader().readLine() }.get(12, java.util.concurrent.TimeUnit.SECONDS)
+        return here.resolve(name).takeIf { answer != null && it.length() > 100 }
+    }
+
+    private fun play(file: java.io.File, mine: Int) {
+        AudioSystem.getAudioInputStream(file.readBytes().inputStream()).use { sound ->
+            AudioSystem.getSourceDataLine(sound.format).use { line ->
+                line.open(sound.format)
+                line.start()
+                val part = ByteArray(4_096)
+                while (turn.get() == mine) {
+                    val n = sound.read(part)
+                    if (n <= 0) break
+                    line.write(part, 0, n)
+                }
+                if (turn.get() == mine) line.drain() else line.stop()
+            }
+        }
+    }
+
+    fun stop() {
+        runCatching { helper?.destroy() }
+        helper = null
+    }
+
+    fun close() {
+        turn.incrementAndGet()
+        worker.execute(::stop)
+    }
 }
 
 private class WindowsVoice {
@@ -175,6 +294,15 @@ private class WindowsVoice {
 
     fun say(text: String) {
         if (!System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) return
+        if (HostVoice.ready) return HostVoice.say(text, ::windows)
+        HostVoice.prepare()
+        windows(text)
+    }
+
+    /** The voice comes while people are still joining. */
+    fun warm() { if (System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) HostVoice.prepare() }
+
+    private fun windows(text: String) {
         thread(isDaemon = true, name = "quiz-voice") {
             runCatching {
                 synchronized(lock) {
@@ -192,6 +320,7 @@ private class WindowsVoice {
 
     fun close() = synchronized(lock) {
         closed = true
+        HostVoice.close()
         runCatching { helper?.destroy() }
         helper = null
     }

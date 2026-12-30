@@ -205,6 +205,7 @@ Archi OS exists thanks to the work of others.
 [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, the apps this fork is based on<br>
 [Nuvio](https://github.com/NuvioMedia) by NuvioMedia, the foundation of all of them<br>
 [NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of Live TV and Sports in Nuvio One<br>
+[Piper](https://github.com/rhasspy/piper) and [Thorsten](https://www.thorsten-voice.de), the voice of the quiz host on Windows<br>
 [Major Mono](https://github.com/googlefonts/majormono), the letters of the logo (SIL Open Font License)
 
 <br>
