@@ -41,11 +41,12 @@ internal fun List<PluginScraper>.toPluginProviderGroups(
     repositories: List<PluginRepositoryItem>,
     groupByRepository: Boolean,
 ): List<PluginProviderGroup> {
+    val own = pluginNames()
     if (!groupByRepository) {
         return map { scraper ->
             PluginProviderGroup(
                 addonId = "plugin:${scraper.id}",
-                addonName = SourceOrder.current().nameOf("plugin:${scraper.id}", scraper.name),
+                addonName = SourceOrder.current().nameOf("plugin:${scraper.id}", own["plugin:${scraper.id}"] ?: scraper.name),
                 scrapers = listOf(scraper),
             )
         }
@@ -56,7 +57,7 @@ internal fun List<PluginScraper>.toPluginProviderGroups(
         .map { (repositoryUrl, scrapers) ->
             PluginProviderGroup(
                 addonId = "plugin-repo:${repositoryUrl.lowercase()}",
-                addonName = SourceOrder.current().nameOf("plugin-repo:${repositoryUrl.lowercase()}", repoNameByUrl[repositoryUrl].orEmpty().ifBlank { repositoryUrl.fallbackRepositoryLabel() }),
+                addonName = SourceOrder.current().nameOf("plugin-repo:${repositoryUrl.lowercase()}", own["plugin-repo:${repositoryUrl.lowercase()}"] ?: repoNameByUrl[repositoryUrl].orEmpty().ifBlank { repositoryUrl.fallbackRepositoryLabel() }),
                 scrapers = scrapers.sortedBy { it.name.lowercase() },
             )
         }

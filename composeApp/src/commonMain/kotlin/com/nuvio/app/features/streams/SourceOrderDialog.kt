@@ -61,10 +61,10 @@ internal fun allSources(): List<OrderedSource> {
         OrderedSource(addon.streamAddonInstanceId(manifest.id), addon.displayTitle.ifBlank { manifest.name }, Res.string.source_kind_addon)
     }
     val plugins = PluginRepository.uiState.value.takeIf { AppFeaturePolicy.pluginsEnabled && it.pluginsEnabled }?.let { state ->
-        val names = state.repositories.associate { it.manifestUrl to it.name }
+        val names = pluginNames()
         val scrapers = state.scrapers.filter { it.enabled }
-        if (state.groupStreamsByRepository) scrapers.map { it.repositoryUrl }.distinct().map { OrderedSource("plugin-repo:${it.lowercase()}", names[it] ?: it, Res.string.source_kind_plugins) }
-        else scrapers.map { OrderedSource("plugin:${it.id}", it.name, Res.string.source_kind_plugin) }
+        if (state.groupStreamsByRepository) scrapers.map { it.repositoryUrl }.distinct().map { OrderedSource("plugin-repo:${it.lowercase()}", names["plugin-repo:${it.lowercase()}"] ?: it, Res.string.source_kind_plugins) }
+        else scrapers.map { OrderedSource("plugin:${it.id}", names["plugin:${it.id}"] ?: it.name, Res.string.source_kind_plugin) }
     }.orEmpty()
     val servers = ServerRepository.enabledConnections().map { OrderedSource(ServerStreams.groupId(it.id), ServerRepository.sourceLabel(it), Res.string.source_kind_server) }
     return addons + plugins + servers

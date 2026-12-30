@@ -94,6 +94,27 @@ internal object SourceOrder {
     }
 }
 
+/**
+ * Two plugins can call themselves the same. The second one then gets a number, counted by their addresses, so that
+ * it is the same one on every device; otherwise they could be neither moved, pinned nor renamed.
+ */
+internal fun <T> numbered(items: List<T>, name: (T) -> String, address: (T) -> String): List<Pair<T, String>> {
+    val seen = HashMap<String, Int>()
+    return items.sortedBy { address(it).lowercase().removeSuffix("/manifest.json").trimEnd('/') }.map { item ->
+        val own = name(item).trim()
+        val count = (seen[own.lowercase()] ?: 0) + 1
+        seen[own.lowercase()] = count
+        item to if (count == 1) own else "$own $count"
+    }
+}
+
+/** What every plugin and collection of plugins is called, by the id it has in the list of streams. */
+internal fun pluginNames(): Map<String, String> {
+    val state = com.nuvio.app.features.plugins.PluginRepository.uiState.value
+    return numbered(state.repositories, { it.name.ifBlank { it.manifestUrl } }, { it.manifestUrl }).associate { (it, own) -> "plugin-repo:${it.manifestUrl.lowercase()}" to own } +
+        numbered(state.scrapers.filter { it.enabled }, { it.name }, { it.repositoryUrl }).associate { (it, own) -> "plugin:${it.id}" to own }
+}
+
 internal expect object SourceOrderStorage {
     fun loadPayload(): String?
     fun savePayload(payload: String)
