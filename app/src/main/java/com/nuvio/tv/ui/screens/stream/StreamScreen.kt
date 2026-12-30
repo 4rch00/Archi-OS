@@ -966,11 +966,12 @@ private fun RightStreamSection(
     // The last chip fetches the sources that were left out at first.
     val moreLabel = if (moreSources > 0) tr("+ {0} more sources", moreSources) else null
     val orderedAddonNames = remember(availableAddons, sourceChips, moreLabel) {
+        val choice = com.nuvio.tv.core.streams.SourceOrder.current()
+        val pinned = choice.always.flatMapTo(HashSet()) { listOf(it, choice.nameOf(it)) }
         buildList {
             addAll(availableAddons)
             sourceChips.forEach { if (it.name !in this) add(it.name) }
-            moreLabel?.let(::add)
-        }
+        }.sortedBy { it !in pinned } + listOfNotNull(moreLabel)
     }
     val firstStreamKey = streams.firstOrNull()?.stableKey(0)
     val refreshFocusRequester = remember { FocusRequester() }
