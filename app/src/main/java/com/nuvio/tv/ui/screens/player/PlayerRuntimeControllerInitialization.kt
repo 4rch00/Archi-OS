@@ -2114,7 +2114,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                              error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED ||
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)
-                        _uiState.update {
+                        if (!goesOnWithMpv(canSwitchToMpvOnFatal)) _uiState.update {
                             it.copy(
                                 error = oneTubeErrorMessage(userFacingError),
                                 showSwitchToMpvErrorAction = canSwitchToMpvOnFatal,

@@ -51,20 +51,22 @@ const W={on:"${t("on")}",off:"${t("off")}",field:"${t("field")}",hint:"${t("hint
 const post=(w,d)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),3000);return fetch(base+'/'+w,{method:'POST',body:new URLSearchParams(d),signal:c.signal}).finally(()=>clearTimeout(t))};
 // One after the other, so nothing overtakes; moves of the pointer are added up while one is on its way.
 let wait,dirty=false,shut=0,line=Promise.resolve(),dx=0,dy=0,moving=false;const send=(w,d)=>{line=line.then(()=>post(w,d)).catch(()=>{});return line};
-const key=k=>{if(navigator.vibrate)navigator.vibrate(12);if(k==='del'){clearTimeout(wait);if(dirty)write();tx.value=tx.value.slice(0,-1)}send('key',{k})};
+const key=k=>{if(navigator.vibrate)navigator.vibrate(12);if(k==='del'&&tx.value){tx.value=[...tx.value].slice(0,-1).join('');dirty=true;typed=performance.now();return write()}if(k==='enter')flushText();send('key',{k})};
 document.querySelectorAll('[data-k]').forEach(b=>{let t,r;const k=b.dataset.k,again=['up','down','left','right','louder','quieter','del'].includes(k);
  const stop=()=>{clearTimeout(t);clearInterval(r)};b.onpointerdown=e=>{e.preventDefault();stop();key(k);if(again)t=setTimeout(()=>{r=setInterval(()=>key(k),130)},420)};b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=()=>false});
-const write=()=>{dirty=false;send('text',{t:tx.value})};
-tx.oninput=()=>{dirty=true;clearTimeout(wait);wait=setTimeout(write,140)};
-tx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(wait);if(dirty)write();key('enter');tx.blur()}};
+const flushText=()=>{clearTimeout(wait);if(dirty){dirty=false;send('text',{t:tx.value})}};
+// Only the newest text, one after the other: what was typed meanwhile goes along with the next one.
+let sending=false,typed=0;const write=()=>{if(sending||!dirty)return;sending=true;dirty=false;const t=tx.value;line=line.then(()=>post('text',{t})).catch(()=>{dirty=true});line.then(()=>{sending=false;if(dirty){clearTimeout(wait);wait=setTimeout(write,30)}})};
+tx.oninput=()=>{dirty=true;typed=performance.now();clearTimeout(wait);wait=setTimeout(write,30)};
+tx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();flushText();key('enter');tx.blur()}};
 q('eye').onclick=()=>{tx.type=tx.type==='password'?'text':'password'};
 const pad=q('touch');if(pad){const p=new Map();let moved=0,at=0,two=false;
  const flush=()=>{if(moving||!dx&&!dy)return;moving=true;const a=dx,b=dy;dx=dy=0;post(two?'scroll':'move',{x:a.toFixed(1),y:b.toFixed(1)}).catch(()=>{}).then(()=>{moving=false;flush()})};
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);p.set(e.pointerId,[e.clientX,e.clientY]);if(p.size===1){moved=0;at=performance.now();two=false}else two=true};
  pad.onpointermove=e=>{const o=p.get(e.pointerId);if(!o)return;const x=e.clientX-o[0],y=e.clientY-o[1];p.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(x)+Math.abs(y);if(two){dy+=y/2}else{const f=1.4+Math.min(2,Math.hypot(x,y)/9);dx+=x*f;dy+=y*f}flush()};
  pad.onpointerup=pad.onpointercancel=e=>{if(p.delete(e.pointerId)&&!p.size&&moved<9&&performance.now()-at<350)key(two?'right-click':'click')}}
-let v='',field=false,bad=0;async function tick(){if(document.hidden)return setTimeout(tick,600);try{const c=new AbortController(),t=setTimeout(()=>c.abort(),4000),r=await fetch(base+'/state?v='+encodeURIComponent(v),{signal:c.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw 0;const s=await r.json();bad=0;v=s.v;st.textContent=W.on;st.className='';if(window.go)go(s);
- if(s.typing!==field){field=s.typing;q('box').className=field?'now':'';tip.textContent=field?W.field:W.hint;tx.type=s.secret?'password':'text';if(field){if(performance.now()-shut>2000)tx.value='';if(navigator.vibrate)navigator.vibrate([20,40,20]);tx.focus()}else{shut=performance.now();tx.blur()}}
+let gone,v='',field=false,bad=0;async function tick(){if(document.hidden)return setTimeout(tick,600);try{const c=new AbortController(),t=setTimeout(()=>c.abort(),4000),r=await fetch(base+'/state?v='+encodeURIComponent(v),{signal:c.signal,cache:'no-store'});clearTimeout(t);if(!r.ok)throw 0;const s=await r.json();bad=0;v=s.v;st.textContent=W.on;st.className='';if(window.go)go(s);
+ if(s.typing!==field){field=s.typing;q('box').className=field?'now':'';tip.textContent=field?W.field:W.hint;tx.type=s.secret?'password':'text';clearTimeout(gone);if(field){if(performance.now()-shut>2000&&performance.now()-typed>4000)tx.value='';if(navigator.vibrate)navigator.vibrate([20,40,20]);tx.focus()}else{shut=performance.now();gone=setTimeout(()=>tx.blur(),1500)}}
  setTimeout(tick,60)}catch(e){if(++bad>1){st.textContent=W.off;st.className='off'}setTimeout(tick,900)}}tick();
 </script>$setup${com.nuvio.tv.games.ArchiTouch.html}</body></html>"""
     }

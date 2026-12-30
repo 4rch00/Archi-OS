@@ -1,5 +1,6 @@
 package com.nuvio.tv.data.repository
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.core.network.NetworkResult
@@ -401,7 +402,14 @@ class MetaRepositoryImpl @Inject constructor(
                     // when the candidate is the same addon that served the catalog.
                     val normalizedSourceUrl = sourceAddonBaseUrl?.let(::normalizedAddonKey)
 
-                    for ((addon, candidateType) in prioritizedCandidates) {
+                    // One add-on that hangs must not hold up the page: short first, and only when nobody else
+                    // knows the title the slow ones get their time.
+                    val slow = mutableSetOf<Pair<Addon, String>>()
+                    val rounds = if (prioritizedCandidates.size < 2) prioritizedCandidates.map { it to META_LONG_MS }
+                        else prioritizedCandidates.map { it to META_SHORT_MS } + prioritizedCandidates.map { it to META_LONG_MS }
+                    for ((candidate, limit) in rounds) {
+                        if (limit == META_LONG_MS && prioritizedCandidates.size > 1 && candidate !in slow) continue
+                        val (addon, candidateType) = candidate
                         // If this candidate is the same addon that provided the catalog
                         // data for this item, the item already carries its meta —
                         // return immediately without making a request and without
@@ -418,7 +426,10 @@ class MetaRepositoryImpl @Inject constructor(
                         loopAddonNames += addon.displayName
                         attempted++
                         try {
-                            val response = api.getMeta(url)
+                            val response = kotlinx.coroutines.withTimeoutOrNull(limit) { api.getMeta(url) } ?: run {
+                                slow += candidate
+                                throw java.io.IOException("no answer in $limit ms")
+                            }
                             if (response.isSuccessful) {
                                 val metaDto = response.body()?.meta
                                 if (metaDto != null) {
@@ -786,6 +797,18 @@ class MetaRepositoryImpl @Inject constructor(
         inFlightPrimaryMeta.clear()
     }
 
+    /** A server lists only the seasons it has; the others come from the add-ons and look for their own sources. */
+    private suspend fun withAllSeasons(meta: Meta): Meta {
+        val imdb = meta.imdbId?.takeIf { it.startsWith("tt") } ?: return meta
+        if (meta.videos.isEmpty()) return meta
+        val all = (kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+            getMetaFromAllAddons("series", imdb, null).first { it !is NetworkResult.Loading }
+        } as? NetworkResult.Success)?.data?.videos ?: return meta
+        val here = meta.videos.mapTo(HashSet()) { it.season to it.episode }
+        val more = all.filter { it.season != null && it.episode != null && (it.season to it.episode) !in here }
+        return if (more.isEmpty()) meta else meta.copy(videos = (meta.videos + more).sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 })))
+    }
+
     private fun serverMeta(ref: ServerItemRef): Flow<NetworkResult<Meta>> = flow {
         val key = ref.encode()
         serverMetaCache[key]?.takeIf { !it.isExpired() }?.let { cached ->
@@ -794,7 +817,7 @@ class MetaRepositoryImpl @Inject constructor(
         }
         emit(NetworkResult.Loading)
         val meta = try {
-            serverCatalog.details(ref).meta
+            withAllSeasons(serverCatalog.details(ref).meta)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -811,3 +834,6 @@ class MetaRepositoryImpl @Inject constructor(
         return addonMetaCache[cacheKey]?.takeIf { !it.isExpired() }?.meta
     }
 }
+
+private const val META_SHORT_MS = 5_000L
+private const val META_LONG_MS = 40_000L

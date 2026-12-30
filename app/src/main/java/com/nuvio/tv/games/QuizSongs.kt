@@ -92,7 +92,9 @@ internal object QuizSongs {
 
     /** Every film is asked about once, each time in another way: stills, close-ups, the story, the cast, the director, the years. */
     internal fun askFilms(found: List<QuizFilm>, random: kotlin.random.Random, thisYear: Int): List<QuizQuestion> {
-        val all = found.filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }
+        val all = found.filter { readable(it.title) }.map { film ->
+            film.copy(title = clean(film.title), cast = film.cast.filter { readable(it.name) }.map { it.copy(name = clean(it.name), role = role(it.role)) }, directors = film.directors.filter(::readable).map(::clean))
+        }.distinctBy { it.title.lowercase() }
         if (all.size < ENOUGH) return emptyList()
         val actors = all.flatMap { film -> film.cast.map { it.name } }.distinct()
         val directors = all.flatMap { it.directors }.distinct()
@@ -138,16 +140,44 @@ internal object QuizSongs {
     /** What it is about, short, and without giving the title away. */
     private fun story(film: QuizFilm): String? {
         val text = film.plot.replace(Regex("\\s+"), " ").trim()
-        if (text.length < 60) return null
+        if (text.length < 60 || !readable(text)) return null
+        // Some servers have the story only in English: nobody has to translate in a quiz.
+        val said = text.lowercase().split(Regex("[^\\p{L}]+"))
+        if (said.count { it in German } < 2 || said.count { it in English } >= said.count { it in German }) return null
         val words = film.title.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 3 }
         var short = if (text.length <= 190) text else text.take(190).substringBeforeLast(' ') + " …"
         (listOf(film.title) + words).forEach { short = short.replace(it, "…", ignoreCase = true) }
         return "„$short“"
     }
 
+    private val German = setOf("der", "die", "das", "und", "ein", "eine", "einer", "einem", "einen", "ist", "mit", "von", "sich", "den", "dem", "auf", "seine", "ihre", "nicht", "wird", "als", "zu")
+    private val English = setOf("the", "and", "of", "his", "her", "with", "is", "to", "a", "an", "their", "who", "from", "for", "on", "by", "he", "she", "they", "when")
+
+    /** An accent that was stored as a character of its own comes together with its letter again. */
+    private fun clean(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim()
+
+    /** Everybody can read it aloud: our letters, digits and ordinary signs. No other alphabets, no ornaments, nothing garbled. */
+    internal fun readable(text: String): Boolean {
+        val whole = clean(text)
+        if (Garbled.containsMatchIn(whole) || whole.none(Char::isLetterOrDigit)) return false
+        return whole.codePoints().allMatch { c ->
+            if (Character.isLetter(c)) Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN
+            else c in 32..126 || c in 0xA0..0xBF || c in 0x2010..0x2026 || c == 0x20AC
+        }
+    }
+    private val Garbled = Regex("[ÃÂ][\u0080-\u00BF]|â€|\uFFFD")
+
+    /** Only a name: "Self", "Nurse #2" or "Narrator (voice)" is no question. */
+    private fun role(text: String): String {
+        val name = clean(text).replace(Regex("\\s*\\([^)]*\\)"), "").substringBefore(" / ").trim()
+        return name.takeIf { readable(it) && '#' !in it && !NoRole.containsMatchIn(it) }.orEmpty()
+    }
+    private val NoRole = Regex("\\b(self|himself|herself|narrator|various|additional|voices?|man|woman|boy|girl|nurse|guard|cop|officer|waiter|waitress|driver|soldier)\\b", RegexOption.IGNORE_CASE)
+
     /** Every song is asked about once, each time in another way. */
     internal fun ask(found: List<QuizSong>, random: kotlin.random.Random, thisYear: Int): List<QuizQuestion> {
-        val songs = found.map { it.copy(title = plain(it.title)) }
+        val songs = found.map { it.copy(title = plain(clean(it.title)), artist = clean(it.artist), album = clean(it.album).takeIf(::readable).orEmpty()) }
+            .filter { readable(it.title) && readable(it.artist) }
             .filter { it.title.isNotBlank() && it.artist.isNotBlank() && it.seconds >= 25 }
             .distinctBy { (it.title + it.artist).lowercase() }
         val artists = songs.map { it.artist }.distinctBy(String::lowercase)

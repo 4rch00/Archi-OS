@@ -1052,6 +1052,7 @@ internal fun PlayerRuntimeController.handleVc1PlaybackFailure(errorMessage: Stri
         ?: _exoPlayer?.playerError?.toDisplayMessage(context)
         ?: return
     if (tryNextStream(displayMessage)) return
+    if (goesOnWithMpv(!clearKeysNeedExoPlayer)) return
     cancelFirstFrameWatchdog()
     cancelStallWatchdog()
     cancelStableProgressReset()

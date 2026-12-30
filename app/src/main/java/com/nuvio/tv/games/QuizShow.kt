@@ -623,8 +623,46 @@ internal fun QuizStage(
         if (view.phase == QuizPhase.QUESTION && !view.paused) view.jokerNews?.let {
             ShowText(it, if (tall) 22 else 28, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).popIn(it).background(GoldBrush, CircleShape).padding(horizontal = 26.dp, vertical = 9.dp), color = Ink, weight = FontWeight.Black, lines = 1)
         }
+        if (!view.paused) RoundCurtain(view)
         // On a wide screen the code never lies over a game: it is there between them, and in the break when a phone is missing.
         if (wayBack != null && (tall || view.phase == QuizPhase.READY)) WayBack(wayBack, tall, Modifier.align(Alignment.BottomEnd).then(if (tall) Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp) else Modifier.padding(end = 56.dp, bottom = 40.dp)))
+    }
+}
+
+private val RoundLines = listOf(
+    "Handys hoch, Köpfe an!", "Wer jetzt aufs Klo geht, ist selber schuld.", "Vergesst alles. Vor allem die letzte Runde.", "Neues Spiel, neue Ausreden.",
+    "Bitte anschnallen. Und kurz nachdenken.", "Jetzt wird abgerechnet!", "Getränke abstellen, Daumen aufwärmen!", "Diesmal aber wirklich.", "Keine Panik. Oder doch.",
+    "Wer lacht, verliert. Wer nichts weiß, auch.", "Achtung, gleich wird es peinlich!", "Der Vorhang geht auf, das Niveau geht runter.", "Einmal tief durchatmen!", "Hier kommt eure nächste Chance.",
+)
+
+/** Between two rounds the curtain falls: nobody can miss that something new begins. */
+@Composable
+private fun RoundCurtain(view: QuizView) {
+    val (key, name) = when {
+        view.phase == QuizPhase.READY -> "r${view.round}" to view.category
+        view.phase == QuizPhase.BOMB && view.hot?.stage == HotStage.INTRO -> "b${view.round}" to "💣 Die heiße Bombe"
+        view.phase == QuizPhase.SPRINT && view.sprint?.stage == SprintStage.INTRO -> "s${view.round}" to "⚡ Wahr oder falsch?"
+        else -> return
+    }
+    val open = remember(key) { Animatable(0f) }
+    val line = remember(key) { RoundLines.random() }
+    LaunchedEffect(key) {
+        delay(2_000)
+        open.animateTo(1f, androidx.compose.animation.core.tween(500))
+    }
+    if (open.value >= 1f) return
+    val tall = LocalTallStage.current
+    val folds = remember { Brush.horizontalGradient(List(13) { if (it % 2 == 0) Color(0xFF4A0D16) else Color(0xFF8E1B2B) }) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = -size.width * open.value }.background(folds))
+            Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = size.width * open.value }.background(folds))
+        }
+        Column(Modifier.graphicsLayer { alpha = (1f - open.value * 2.5f).coerceAtLeast(0f) }.padding(horizontal = 30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 16.dp else 24.dp)) {
+            ShowText("NEUE RUNDE", if (tall) 54 else 120, Modifier.popIn("new$key"), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+            ShowText(name, if (tall) 30 else 50, Modifier.popIn("name$key", 4), weight = FontWeight.Bold, align = TextAlign.Center)
+            ShowText(line, if (tall) 21 else 32, Modifier.popIn("line$key", 7), color = Color(0xFFFFE3E6), align = TextAlign.Center)
+        }
     }
 }
 

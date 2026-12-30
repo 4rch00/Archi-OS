@@ -141,6 +141,15 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(
     }
 }
 
+/** What the button on the error page did: the other player takes over by itself, where it stopped. Once for each stream. */
+internal fun PlayerRuntimeController.goesOnWithMpv(possible: Boolean): Boolean {
+    val inMpv = currentInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER || mpvView != null
+    if (!possible || inMpv || currentStreamUrl.isBlank() || mpvTriedFor == currentStreamUrl) return false
+    mpvTriedFor = currentStreamUrl
+    switchToInternalPlayerEngine(InternalPlayerEngine.MVP_PLAYER, reason = "auto-error")
+    return true
+}
+
 internal fun PlayerRuntimeController.switchInternalPlayerEngineManually() {
     if (currentStreamUrl.isBlank()) return
 
