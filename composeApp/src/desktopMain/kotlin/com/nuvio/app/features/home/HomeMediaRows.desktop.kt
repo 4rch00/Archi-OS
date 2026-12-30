@@ -181,6 +181,7 @@ internal actual object HomeLiveTvFavoritesSource {
     }
 
     init {
+        ChannelSearch.find = ::find
         observeGuide()
         scope.launch {
             while (true) {
@@ -226,35 +227,49 @@ internal actual object HomeLiveTvFavoritesSource {
         val byKey = guide.channels.associateBy { it.key }
         val settings = IptvSettingsStore.load()
         val hiddenGroups = settings.hiddenGroups.toSet()
-        val clock = java.text.SimpleDateFormat(if (settings.use24HourClock) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
+        itemState.value = keys.mapNotNull { byKey[it] }.filter { it.group !in hiddenGroups }.take(30).map { it.card(guide) }
+    }
+
+    /** Every channel whose name holds all the words, the closest name first. */
+    private suspend fun find(words: String): List<HomeLiveTvFavoriteChannel> = kotlinx.coroutines.withContext(Dispatchers.Default) {
+        if (AuthRepository.state.value is AuthState.Authenticated) IptvSession.ensureLoaded(IptvSourceStore.load())
+        val guide = IptvSession.guide
+        val hidden = IptvSettingsStore.load().hiddenGroups.toSet()
+        val parts = words.trim().split(' ').filter(String::isNotBlank)
+        guide.channels
+            .filter { channel -> channel.group !in hidden && parts.all { channel.name.contains(it, ignoreCase = true) } }
+            .sortedBy { com.nuvio.app.features.search.titleDistance(it.name, words) }
+            .take(40)
+            .map { it.card(guide) }
+    }
+
+    private fun com.nuvio.app.features.iptv.LiveChannel.card(guide: com.nuvio.app.features.iptv.IptvGuide): HomeLiveTvFavoriteChannel {
+        val channel = this
+        val clock = java.text.SimpleDateFormat(if (IptvSettingsStore.load().use24HourClock) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
         val now = System.currentTimeMillis()
-        itemState.value = keys.mapNotNull { key ->
-            val channel = byKey[key] ?: return@mapNotNull null
-            if (channel.group in hiddenGroups) return@mapNotNull null
-            val channelPrograms = guide.programs[channel.key].orEmpty().sortedBy { it.startMs }
-            val currentProgram = channelPrograms.firstOrNull { it.isLive(now) }
-            val nextProgram = channelPrograms.firstOrNull { it.startMs > now }
-            val progress = currentProgram?.let { program ->
-                ((now - program.startMs).toFloat() / (program.stopMs - program.startMs).coerceAtLeast(1L))
-                    .coerceIn(0f, 1f)
+        val channelPrograms = guide.programs[channel.key].orEmpty().sortedBy { it.startMs }
+        val currentProgram = channelPrograms.firstOrNull { it.isLive(now) }
+        val nextProgram = channelPrograms.firstOrNull { it.startMs > now }
+        val progress = currentProgram?.let { program ->
+            ((now - program.startMs).toFloat() / (program.stopMs - program.startMs).coerceAtLeast(1L))
+                .coerceIn(0f, 1f)
+        }
+        val remaining = currentProgram?.let { program ->
+            val minutes = ((program.stopMs - now) / 60_000L).coerceAtLeast(0L)
+            when {
+                minutes >= 60 -> tr("{0} h {1} min left", minutes / 60, minutes % 60)
+                else -> tr("{0} min left", minutes)
             }
-            val remaining = currentProgram?.let { program ->
-                val minutes = ((program.stopMs - now) / 60_000L).coerceAtLeast(0L)
-                when {
-                    minutes >= 60 -> tr("{0} h {1} min left", minutes / 60, minutes % 60)
-                    else -> tr("{0} min left", minutes)
-                }
-            }
-            HomeLiveTvFavoriteChannel(
-                key = channel.key,
-                name = channel.name,
-                logo = channel.logo,
-                channelNumber = channel.number,
-                nowPlaying = currentProgram?.title,
-                remainingLabel = remaining,
-                progressFraction = progress,
-                nextProgramLabel = nextProgram?.let { tr("Next: {0} {1}", clock.format(java.util.Date(it.startMs)), it.title) },
-            )
-        }.take(30)
+        }
+        return HomeLiveTvFavoriteChannel(
+            key = channel.key,
+            name = channel.name,
+            logo = channel.logo,
+            channelNumber = channel.number,
+            nowPlaying = currentProgram?.title,
+            remainingLabel = remaining,
+            progressFraction = progress,
+            nextProgramLabel = nextProgram?.let { tr("Next: {0} {1}", clock.format(java.util.Date(it.startMs)), it.title) },
+        )
     }
 }

@@ -95,7 +95,7 @@ object SearchRepository {
         val hasPendingAddonManifests = enabledAddons.hasPendingEnabledManifests()
         val addonManifestErrorMessage = enabledAddons.firstEnabledManifestError()
         val activeAddons = enabledAddons.filter { it.manifest != null }
-        val serverSearches = ServerCatalog.searchTargets()
+        val serverSearches = if (filter.source == null) ServerCatalog.searchTargets() else emptyList()
         if (activeAddons.isEmpty() && serverSearches.isEmpty()) {
             activeJob?.cancel()
             lastRequestKey = null
@@ -111,8 +111,9 @@ object SearchRepository {
             return
         }
 
-        val catalogs = buildSearchRequests(addons = activeAddons, query = normalizedQuery)
-        val genreSources = buildDiscoverSources(activeAddons)
+        val chosenAddons = activeAddons.filter { filter.source == null || it.displayTitle == filter.source }
+        val catalogs = buildSearchRequests(addons = chosenAddons, query = normalizedQuery)
+        val genreSources = buildDiscoverSources(chosenAddons)
         if (catalogs.isEmpty() && serverSearches.isEmpty() && genreSources.isEmpty()) {
             activeJob?.cancel()
             lastRequestKey = null
@@ -343,7 +344,7 @@ object SearchRepository {
     private const val MAX_SEARCH_RESULTS = 60
     private const val MAX_GENRE_PAGES = 5
     private const val ENOUGH_GENRE_RESULTS = 40
-    private const val MAX_YEAR_LISTS = 6
+    private const val MAX_YEAR_LISTS = 10
 
     fun clear() {
         activeJob?.cancel()
@@ -354,6 +355,7 @@ object SearchRepository {
     fun reset() {
         activeJob?.cancel()
         activeDiscoverJob?.cancel()
+        answers.value = emptyMap()
         lastRequestKey = null
         discoverSources = emptyList()
         lastDiscoverRequestKey = null
@@ -598,14 +600,29 @@ object SearchRepository {
                 }
         }
 
-    private suspend fun SearchCatalogRequest.load(forceRefresh: Boolean): List<MetaPreview> =
-        fetchCatalogPage(
-            manifestUrl = requireNotNull(addon.manifest).transportUrl,
+    /** What the add-ons already answered: another area, a letter back or the same words again need no internet. */
+    private val answers = MutableStateFlow<Map<String, List<MetaPreview>>>(emptyMap())
+
+    private suspend fun SearchCatalogRequest.load(forceRefresh: Boolean): List<MetaPreview> {
+        val address = requireNotNull(addon.manifest).transportUrl
+        val key = "$address|$type|$catalogId|${query.lowercase()}|${HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent}"
+        if (!forceRefresh) answers.value[key]?.let { return it }
+        val items = fetchCatalogPage(
+            manifestUrl = address,
             type = type,
             catalogId = catalogId,
             search = query,
             forceRefresh = forceRefresh,
         ).withUnreleasedFilter().items.withSearchPosters()
+        if (items.isNotEmpty()) answers.value = (if (answers.value.size >= MAX_ANSWERS) emptyMap() else answers.value) + (key to items)
+        return items
+    }
+
+    /** The add-ons that can be searched, for choosing one of them. */
+    internal fun sources(addons: List<ManagedAddon>): List<String> =
+        buildSearchRequests(addons.enabledAddons(), "").map { it.addon.displayTitle }.distinct()
+
+    private const val MAX_ANSWERS = 150
 
     private fun loadDiscoverFeed(
         reset: Boolean,

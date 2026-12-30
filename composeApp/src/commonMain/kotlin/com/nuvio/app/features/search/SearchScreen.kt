@@ -58,6 +58,7 @@ import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.isChannelType
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -138,6 +139,20 @@ fun SearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by remember { mutableStateOf(SearchFilter()) }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    val navigation = com.nuvio.app.LocalDesktopSectionNavigation.current
+    val channels by androidx.compose.runtime.produceState(emptyList<com.nuvio.app.features.home.HomeLiveTvFavoriteChannel>(), query, filter.area) {
+        val find = com.nuvio.app.features.home.ChannelSearch.find
+        val words = readSearchWish(query, 2100).words
+        if (find == null || words.length < 2 || filter.area != SearchArea.All && filter.area != SearchArea.Channels) {
+            value = emptyList()
+        } else {
+            delay(200)
+            value = find(words)
+        }
+    }
+    val thisYear = remember { com.nuvio.app.features.watchprogress.CurrentDateProvider.todayIsoDate().take(4).toInt() }
+    val wish = remember(query) { readSearchWish(query, thisYear) }
+    val searchSources = remember(addonsUiState.addons) { SearchRepository.sources(addonsUiState.addons) }
     var observedOfflineState by remember { mutableStateOf(false) }
     val discoverInFocus by remember(query, listState) {
         derivedStateOf {
@@ -314,13 +329,17 @@ fun SearchScreen(
                             },
                         )
                     }
-                    if (query.isNotBlank()) {
-                        SearchFilterBar(
-                            filter = filter,
-                            onFilterChange = { filter = it },
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                        )
-                    }
+                    SearchFilterBar(
+                        filter = filter,
+                        wish = wish,
+                        sources = if (query.isBlank()) emptyList() else searchSources,
+                        onFilterChange = { chosen ->
+                            if (chosen.area != filter.area && query.isBlank()) discoverUiState.typeFor(chosen.area)?.let(SearchRepository::selectDiscoverType)
+                            filter = chosen
+                        },
+                        onTextChange = { query = it },
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                    )
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
                 }
             }
@@ -362,6 +381,15 @@ fun SearchScreen(
                     onPosterLongClick = onPosterLongClick,
                 )
             } else {
+                if (channels.isNotEmpty()) item(key = "search_channels") {
+                    com.nuvio.app.features.home.components.HomeLiveTvFavoritesSection(
+                        channels = channels,
+                        sectionPadding = homeSectionPadding,
+                        onChannelClick = { key -> navigation?.playLiveTvFavorite?.invoke(key) },
+                        modifier = Modifier.padding(bottom = 14.dp),
+                        canHide = false,
+                    )
+                }
                 val normalizedQuery = query.trim()
                 val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
                 when {
@@ -381,6 +409,8 @@ fun SearchScreen(
                             )
                         }
                     }
+
+                    uiState.sections.isEmpty() && channels.isNotEmpty() -> Unit
 
                     uiState.sections.isEmpty() -> {
                         item {
@@ -561,4 +591,12 @@ private fun SearchRecentRow(
             )
         }
     }
+}
+
+/** The kind of the start list that belongs to an area. */
+private fun DiscoverUiState.typeFor(area: SearchArea): String? = when (area) {
+    SearchArea.All -> null
+    SearchArea.Movies -> typeOptions.firstOrNull { it.equals("movie", ignoreCase = true) }
+    SearchArea.Series -> typeOptions.firstOrNull { it.equals("series", ignoreCase = true) }
+    SearchArea.Channels -> typeOptions.firstOrNull(::isChannelType)
 }

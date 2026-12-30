@@ -55,6 +55,7 @@ internal fun HomeLiveTvFavoritesSection(
     sectionPadding: Dp,
     onChannelClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    canHide: Boolean = true,
 ) {
     if (channels.isEmpty()) return
     val listState = rememberLazyListState()
@@ -66,7 +67,7 @@ internal fun HomeLiveTvFavoritesSection(
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
             )
-            IconButton(onClick = {
+            if (canHide) IconButton(onClick = {
                 HomeLiveTvFavoritesSource.setShown(false)
                 NuvioToastController.show(tr("Channels hidden from the home page"), actionLabel = tr("Undo"), onAction = { HomeLiveTvFavoritesSource.setShown(true) })
             }) {

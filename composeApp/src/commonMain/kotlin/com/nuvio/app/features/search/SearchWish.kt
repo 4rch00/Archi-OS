@@ -10,6 +10,8 @@ enum class SearchArea { All, Movies, Series, Channels }
 data class SearchFilter(
     val area: SearchArea = SearchArea.All,
     val years: IntRange? = null,
+    /** Only this add-on. */
+    val source: String? = null,
 )
 
 /** What somebody means with "Matrix 1999", "Krimi 2010-2015", "ab 2020" or "Komödie 90er". */
@@ -42,6 +44,11 @@ internal enum class SearchGenre(private vararg val names: String) {
     ;
 
     fun matches(option: String): Boolean = option.trim().lowercase() in names
+
+    /** Its name as it is shown and typed, always one that [matches] understands. */
+    val title: String
+        get() = com.nuvio.app.core.i18n.tr(if (this == SciFi) "Sci-Fi" else if (this == Music) "Musical" else name).takeIf(::matches)
+            ?: names.first().replaceFirstChar(Char::uppercase)
 
     companion object {
         fun of(words: String): SearchGenre? = entries.firstOrNull { it.matches(words) }
@@ -93,6 +100,26 @@ internal fun otherSpellings(words: String): List<String> = listOf(
     words.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss"),
     words.replace(Regex("[-_.:]"), " ").replace(Regex("\\s+"), " ").trim(),
 ).filter { it != words && it.isNotBlank() }.distinct()
+
+/** The text of the field after a year or a genre was chosen; the field stays the only place that decides. */
+internal fun searchText(words: String, years: IntRange?): String {
+    val name = words.trim()
+    val time = when {
+        years == null -> ""
+        years.last >= FAR_YEAR -> "ab ${years.first}"
+        years.first == years.last && name.isNotEmpty() -> "${years.first}"
+        else -> "${years.first}-${years.last}"
+    }
+    return "$name $time".trim()
+}
+
+/** "1990 – 1999", "1999" or "2020 –". */
+internal fun yearsLabel(years: IntRange): String = when {
+    years.first == years.last -> "${years.first}"
+    years.last >= FAR_YEAR -> "${years.first} –"
+    years.first <= EARLY_YEAR -> "– ${years.last}"
+    else -> "${years.first} – ${years.last}"
+}
 
 private val fourDigits = Regex("\\d{4}")
 

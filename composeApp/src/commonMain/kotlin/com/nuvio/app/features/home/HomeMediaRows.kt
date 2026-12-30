@@ -41,6 +41,11 @@ internal expect object HomeYouTubeContinueWatchingSource {
     fun hide(videoId: String)
 }
 
+/** The channels of the playlists for the search page; set where there is Live TV. */
+internal object ChannelSearch {
+    var find: (suspend (words: String) -> List<HomeLiveTvFavoriteChannel>)? = null
+}
+
 internal expect object HomeLiveTvFavoritesSource {
     val items: StateFlow<List<HomeLiveTvFavoriteChannel>>
     /** Whether the row is wanted on Home; every profile decides for itself. */
