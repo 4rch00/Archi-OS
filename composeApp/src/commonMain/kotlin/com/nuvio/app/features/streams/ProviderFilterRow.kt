@@ -86,15 +86,17 @@ internal fun ProviderFilterRow(
     },
     filterChip: (@Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit)? = null,
 ) {
-    val addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }
+    val always = if (orderable) SourceOrder.current().always else emptySet()
+    // The pinned ones stand in front.
+    val addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }.sortedBy { it.addonId !in always }
     val pinnedSourceIds by rememberPinnedStreamSourceIds()
     var pinSheetTarget by remember { mutableStateOf<PinTarget?>(null) }
     val chip: @Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit =
         filterChip ?: { group, isSelected, onClick ->
             FilterChip(
-                label = group?.addonName ?: stringResource(Res.string.collections_tab_all),
+                label = group?.let { if (it.streams.isEmpty()) it.addonName else "${it.addonName}  ${it.streams.size}" } ?: stringResource(Res.string.collections_tab_all),
                 isSelected = isSelected,
-                isPinned = group != null && group.soleSourcePin()?.key in pinnedSourceIds,
+                isPinned = group != null && (group.addonId in SourceOrder.current().always || group.soleSourcePin()?.key in pinnedSourceIds),
                 onClick = onClick,
                 onLongClick = group?.let { pinnedGroup -> { pinSheetTarget = pinnedGroup.soleSourcePin() } },
             )
@@ -113,15 +115,16 @@ internal fun ProviderFilterRow(
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
+        chip(null, selectedFilter == null) { onFilterSelected(null) }
+        addonGroups.forEach { group ->
+            chip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
+        }
+        // The sources come first; what is done with the list stands behind them.
         if (onRefresh != null) {
             refreshChip(isRefreshing, onRefresh)
         }
         if (orderable) OrderChip(onRefresh)
         if (more > 0) FilterChip(label = com.nuvio.app.core.i18n.tr("+ {0} more sources", more), isSelected = false, onClick = StreamsRepository::loadMore)
-        chip(null, selectedFilter == null) { onFilterSelected(null) }
-        addonGroups.forEach { group ->
-            chip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
-        }
     }
 
     StreamSourcePinSheet(
