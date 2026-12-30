@@ -138,28 +138,6 @@ internal fun throughFog(view: QuizView): String {
     return foggy(view.question, part)
 }
 
-/** The same thirty pictures as on the phones; the answer stands out only at the end. */
-@Composable
-internal fun OddOne(view: QuizView, revealed: Boolean, self: QuizPlayer?, onAnswer: (Int) -> Unit) {
-    val tall = LocalTallStage.current
-    val shape = RoundedCornerShape(16.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        view.choices.withIndex().chunked(if (tall) 5 else 10).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (i, picture) ->
-                    val hit = revealed && i == view.rightChoice
-                    val open = self != null && self.choice == null && !revealed
-                    Box(
-                        Modifier.weight(1f).height(if (tall) 84.dp else 92.dp).alpha(if (revealed && !hit) 0.3f else 1f).then(if (open) Modifier.press(shape) { onAnswer(i) } else Modifier)
-                            .background(if (hit) Color(0xFF3D2E10) else Raised, shape).border(4.dp, if (hit || self?.choice == i) Gold else Color.Transparent, shape),
-                        contentAlignment = Alignment.Center,
-                    ) { ShowText(picture, if (tall) 40 else 48) }
-                }
-            }
-        }
-    }
-}
-
 /* ---------------------------------------------------------------- the race */
 
 /** Everybody has a lane, and every right answer is a step ahead. */
@@ -271,7 +249,12 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                     show.rules.forEachIndexed { i, rule -> ShowText(rule, if (tall) 24 else 34, Modifier.popIn("r$i", i * 5), weight = FontWeight.SemiBold, align = TextAlign.Center) }
                     if (said != null) HostSays(said, if (tall) 180 else 260)
                 }
-                ShowStage.BET -> {
+                ShowStage.BET -> if (show.kind == FinaleKind.BOXES) {
+                    ShowText("Frage ${show.step} von ${ShowdownRules.BOX_STEPS}: Der Erste mit der richtigen Antwort öffnet eine Kiste!", if (tall) 22 else 28, color = Gold, weight = FontWeight.Bold, align = TextAlign.Center)
+                    Asked(show, open, onShow)
+                    TimeLeft(view, ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
+                    Everyone(view, show)
+                } else {
                     ShowText("Frage ${show.step} von ${ShowdownRules.BET_STEPS}", 28, color = Soft)
                     ShowText(show.category, if (tall) 56 else 92, Modifier.popIn("b${show.step}"), weight = FontWeight.Black, align = TextAlign.Center)
                     ShowText("Wie viel traust du dir zu? Setz am Handy.", if (tall) 24 else 34, color = Gold, weight = FontWeight.SemiBold, align = TextAlign.Center)
@@ -280,7 +263,6 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                     Everyone(view, show)
                 }
                 ShowStage.PLAY -> when (show.kind) {
-                    FinaleKind.BATS -> Hunt(view, show, open, onShow)
                     FinaleKind.HIDE -> {
                         Rooms(show)
                         ShowText("Sucht euch am Handy ein Versteck. Psst!", if (tall) 26 else 38, weight = FontWeight.Bold, align = TextAlign.Center)
@@ -301,28 +283,25 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                     }
                     FinaleKind.BOXES -> {
                         Boxes(view, show)
-                        ShowText("Sucht euch am Handy eine Kiste aus!", if (tall) 26 else 38, weight = FontWeight.Bold, align = TextAlign.Center)
-                        if (open) Options(show.options) { onShow(show.step, it) }
+                        ShowText(show.text, if (tall) 26 else 38, weight = FontWeight.Bold, align = TextAlign.Center)
+                        ShowText("Jetzt wird eine Kiste geöffnet …", if (tall) 22 else 28, color = Gold, weight = FontWeight.Bold)
+                        if (open && self!!.id == show.holder) Options(show.options) { onShow(show.step, it) }
                         TimeLeft(view, ShowdownRules.HIDE_MS, Modifier.fillMaxWidth(0.7f))
                         Everyone(view, show)
                     }
                     else -> {
-                        ShowText(show.question, if (tall) 30 else 46, Modifier.popIn("q${show.step}"), weight = FontWeight.Bold, align = TextAlign.Center)
-                        if (open) Options(show.options) { onShow(show.step, it) }
-                        else show.answers.chunked(if (tall) 1 else 2).forEachIndexed { row, part ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { part.forEachIndexed { i, text -> Chip(text, if (tall) 24 else 32, Modifier.weight(1f).popIn("a${show.step}", row * 2 + i), Raised) } }
-                        }
+                        if (show.kind == FinaleKind.CROWN) ShowText("Frage ${show.step} von ${ShowdownRules.CROWN_STEPS}   ·   👑 " + (view.players.firstOrNull { it.id == show.holder }?.name ?: "noch frei"), if (tall) 24 else 32, color = Gold, weight = FontWeight.Black)
+                        Asked(show, open, onShow)
                         TimeLeft(view, if (show.kind == FinaleKind.LAST) ShowdownRules.LAST_MS else ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
                         Everyone(view, show)
                     }
                 }
                 ShowStage.SHOW -> {
                     if (show.kind == FinaleKind.HIDE) Rooms(show)
-                    if (show.kind == FinaleKind.BOXES) Boxes(view, show)
-                    if (show.kind == FinaleKind.BATS) ShowText(show.sign, if (tall) 110 else 170)
-                    if (show.kind == FinaleKind.BET) ShowText(show.question, if (tall) 24 else 34, color = Soft, weight = FontWeight.Bold, align = TextAlign.Center)
+                    if (show.kind == FinaleKind.BOXES && show.inside.isNotEmpty()) Boxes(view, show)
+                    if (show.kind == FinaleKind.BET || show.kind == FinaleKind.CROWN) ShowText(show.question, if (tall) 24 else 34, color = Soft, weight = FontWeight.Bold, align = TextAlign.Center)
                     ShowText(show.text, if (tall) 32 else 48, Modifier.popIn("t${show.step}", 2), weight = FontWeight.Black, align = TextAlign.Center)
-                    if (said != null && show.kind != FinaleKind.BATS) HostSays(said, if (tall) 150 else 190)
+                    if (said != null) HostSays(said, if (tall) 150 else 190)
                     Everyone(view, show)
                 }
                 ShowStage.DONE -> {
@@ -345,6 +324,17 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
             Pill("Überspringen", start = true, onClick = onNext)
         }
         SideRanking(view, true)
+    }
+}
+
+/** The question with its answers; on the device that runs the game they can be tapped. */
+@Composable
+private fun Asked(show: Showdown, open: Boolean, onShow: (Int, Int) -> Unit) {
+    val tall = LocalTallStage.current
+    ShowText(show.question, if (tall) 30 else 46, Modifier.popIn("q${show.step}"), weight = FontWeight.Bold, align = TextAlign.Center)
+    if (open) Options(show.options) { onShow(show.step, it) }
+    else show.answers.chunked(if (tall) 1 else 2).forEachIndexed { row, part ->
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { part.forEachIndexed { i, text -> Chip(text, if (tall) 24 else 32, Modifier.weight(1f).popIn("a${show.step}", row * 2 + i), Raised) } }
     }
 }
 
@@ -434,25 +424,6 @@ private fun Boxes(view: QuizView, show: Showdown) {
             }
         }
     }
-}
-
-/** Nothing, nothing, nothing, and then something flies past. */
-@Composable
-private fun Hunt(view: QuizView, show: Showdown, open: Boolean, onShow: (Int, Int) -> Unit) {
-    val tall = LocalTallStage.current
-    var there by remember(show.step) { mutableStateOf(false) }
-    LaunchedEffect(show.step, show.goAt) {
-        delay((show.goAt - System.currentTimeMillis()).coerceAtLeast(0))
-        there = true
-    }
-    ShowText("${show.step} von ${ShowdownRules.BAT_STEPS}", 28, color = Soft)
-    Box(
-        Modifier.size(if (tall) 340.dp else 400.dp).then(
-            if (open) Modifier.press(CircleShape) { onShow(show.step, if (there) (System.currentTimeMillis() - show.goAt).toInt().coerceIn(0, ShowdownRules.WINDOW_MS.toInt()) else -1) } else Modifier,
-        ).background(Color(0xFF17140E), CircleShape).border(5.dp, if (there) Gold else Gold.copy(alpha = 0.3f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { if (there) ShowText(show.sign, if (tall) 150 else 200, Modifier.popIn("s${show.step}")) else ShowText("🌙", if (tall) 70 else 90, Modifier.alpha(0.4f)) }
-    ShowText("Nur bei der Fledermaus tippen, und zwar schnell!", if (tall) 25 else 36, color = Gold, weight = FontWeight.Bold, align = TextAlign.Center)
 }
 
 /* ---------------------------------------------------------------- back into the game */

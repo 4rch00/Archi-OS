@@ -12,7 +12,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class SourceChoice(
     val order: List<String> = emptyList(),
-    val names: Map<String, String> = emptyMap()
+    val names: Map<String, String> = emptyMap(),
+    /** These are asked and shown every time, however far down they stand. */
+    val always: Set<String> = emptySet()
 ) {
     fun nameOf(own: String): String = names[own]?.takeIf(String::isNotBlank) ?: own
 
@@ -89,6 +91,9 @@ object SourceOrder {
     /** An empty name brings back the source's own. */
     fun rename(own: String, name: String) =
         save(current().let { it.copy(names = if (name.isBlank()) it.names - own else it.names + (own to name.trim())) })
+
+    fun setAlways(own: String, always: Boolean) =
+        save(current().let { it.copy(always = if (always) it.always + own else it.always - own) })
 
     fun reset() = save(SourceChoice())
 

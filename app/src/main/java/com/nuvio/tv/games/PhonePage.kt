@@ -12,10 +12,12 @@ internal object PhonePage {
 <meta name="theme-color" content="#0b0b0d"><title>$title</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-html,body{height:100%}html{background:#0b0a08}body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 60% at 50% -10%,#4a3712 0,#1b1509 45%,#0b0a08 100%);will-change:transform}body{margin:0;user-select:none;-webkit-user-select:none;color:#f5f5f7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
+html,body{height:100%}html{background:#0b0a08}body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 70% at 50% -10%,var(--floor,#4a3712) 0,#14110b 60%,#0b0a08 100%);will-change:transform}body{margin:0;user-select:none;-webkit-user-select:none;color:#f5f5f7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
 padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;min-height:28px}
-header span:last-child{color:#a0a0a8;font-variant-numeric:tabular-nums}
+header{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;min-height:48px}header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pts{font-size:21px;font-weight:900;color:var(--light,#ffc857);background:#ffffff12;border-radius:99px;padding:7px 16px;font-variant-numeric:tabular-nums}#pts:empty{visibility:hidden}
+#hold{justify-self:end;width:48px;height:48px;padding:0;border-radius:50%;background:#ffffff14;font-size:19px;visibility:hidden}
 #bar{flex:none;height:6px;border-radius:9px;background:#26262a;overflow:hidden;margin:12px 0 4px;visibility:hidden}#bar i{display:block;height:100%;width:100%;background:#ffc857;border-radius:9px;transform-origin:left;will-change:transform}#bar.hot i{background:#ff5d5d}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
 h1{font-size:27px;margin:0;line-height:1.2;text-wrap:balance}h2{font-size:21px;margin:8px 0;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}p{color:#a0a0a8;margin:0;font-size:16px;line-height:1.45}
@@ -26,20 +28,20 @@ button{font:inherit;font-weight:700;border:0;border-radius:16px;color:#fff;paddi
 h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-start;padding-top:10px}main.top p{text-align:left}
 .man{display:flex;align-items:center;gap:8px;text-align:left;background:#17140ecc;border-radius:14px;padding:8px 12px;font-weight:700}.man span{flex:1;overflow-wrap:anywhere}.man button{background:#2a251b;font-size:14px;padding:9px 11px;border-radius:10px}.man.off{opacity:.5}
 .main{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05;font-size:19px;padding:17px}
-.duo{display:flex;justify-content:center;gap:10px}
+.duo{display:flex;justify-content:center;gap:10px;margin-top:10px}.duo:empty{display:none}
 .tip{color:#f4f4f6;font-weight:600}.say{background:#f7f3e8;color:#241a05;font-weight:700;font-size:19px;border-radius:18px;padding:14px 18px;text-wrap:balance}.rules{background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.rules h3{margin:0 0 6px}.rules p{margin:6px 0;font-size:15px}
 .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.faces button{background:none;padding:4px;border-radius:50%;line-height:0}.faces button img{width:100%;height:auto;aspect-ratio:1}.faces button.on{background:#ffc857}.face{display:inline-block;width:1.7em;height:1.7em;vertical-align:middle}.big.face{display:block;width:150px;height:150px;margin:0 auto}.faces button:disabled{opacity:.2}.bomb{background:#5a1a1a;color:#ffe3e3;border-radius:14px;padding:11px 14px;font-weight:700;font-size:16px}
 .q{color:#f5f5f7;font-size:22px;font-weight:700;line-height:1.3;text-wrap:balance;margin:0;overflow-wrap:anywhere}.score{display:flex;flex-direction:column;gap:5px}.score div{display:flex;gap:8px;background:#ffffff0d;border-radius:11px;padding:8px 13px;font-weight:600;text-align:left}.score div span{flex:1;overflow-wrap:anywhere}.score .me{background:#ffc857;color:#241a05}.score small{color:#5fd79a;font-size:14px}.score .me small{color:#1d6b3f}
 .logo{display:block;width:min(100%,320px);aspect-ratio:12/7;margin:0 auto}
 .link{background:none;color:#ffc857;font-size:16px}
-.g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:430px}
-.g button{font-size:18px;min-height:110px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
+.g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:300px;max-height:460px}
+.g button{font-size:19px;min-height:132px;border-radius:22px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
 .c0{background:#2f6fd6}.c1{background:#c98a12}.c2{background:#219a63}.c3{background:#cf3f4c}.dim{opacity:.22}.pick{outline:4px solid #fff}
-.big{font-size:72px;font-weight:800;line-height:1.1}.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}.gold{color:#ffc857}.g button{box-shadow:inset 0 -5px 0 #0003;animation:pop .4s both}.g button:nth-child(2){animation-delay:.07s}.g button:nth-child(3){animation-delay:.14s}.g button:nth-child(4){animation-delay:.21s}
+.big{font-size:72px;font-weight:800;line-height:1.1}.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}.gold{color:var(--light,#ffc857)}.g button{box-shadow:inset 0 -5px 0 #0003;animation:pop .4s both}.g button:nth-child(2){animation-delay:.07s}.g button:nth-child(3){animation-delay:.14s}.g button:nth-child(4){animation-delay:.21s}
 @keyframes pop{from{transform:scale(.6);opacity:0}}.dim{animation:none!important}.pick{animation:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 $style</style></head><body>
-<header><span id="who">$title</span><span id="pts"></span></header><div id="bar"><i></i></div><main id="m"></main>
+<header><span id="who">$title</span><b id="pts"></b><button id="hold" aria-label="Pause">⏸</button></header><div id="bar"><i></i></div><main id="m"></main>
 <script>
 const GAME='$title',ICON='$icon';
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
@@ -104,13 +106,15 @@ const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
 // Ending the round takes a second tap, so nobody does it by accident.
 const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');b.sure=1;b.textContent='Wirklich beenden?';setTimeout(()=>{b.sure=0;b.textContent='Runde beenden'},3000)},'link');return b};
 const quit=()=>{const b=btn('Ich höre auf',()=>{if(b.sure){left=true;return act('leave')}b.sure=1;b.textContent='Wirklich aufhören?';setTimeout(()=>{b.sure=0;b.textContent='Ich höre auf'},3000)},'link');return b};
-const hold=()=>btn('Pause',()=>act('pause'),'link');
+// The pause has one place, up in the corner, so nobody hits it by mistake while tapping fast.
+const hold=()=>'';
+const corner=s=>{const b=document.getElementById('hold');b.onclick=()=>act('pause');b.style.visibility=s&&s.known&&!s.paused&&s.phase!=='LOBBY'&&s.phase!=='END'?'visible':'hidden'};
 const duo=(...b)=>{const r=el('div',null,'duo');r.append(...b);return r};
 // Everyone's points, on the phones when there is no big screen.
 const score=t=>{const b=el('div',null,'score');t.forEach(([n,p,add,me],i)=>{const r=el('div',null,me?'me':'');r.append(el('b',i+1+'.'),el('span',n));if(+add>0)r.append(el('small','+'+add));r.append(el('b',p));b.append(r)});return b};
 const row=(...b)=>{const r=el('div',null,'row');r.append(...b);return r};
 $draw
-const gone=()=>{shown='left';bar.style.visibility='hidden';pts.textContent='';show(el('div','👋','big pop'),el('h1','Bis bald!'),el('p','Die anderen spielen ohne dich weiter. Deine Punkte bleiben.'),btn('Doch wieder mitspielen',()=>{left=false;shown='';tick()},'main'))};
+const gone=()=>{shown='left';corner();bar.style.visibility='hidden';pts.textContent='';show(el('div','👋','big pop'),el('h1','Bis bald!'),el('p','Die anderen spielen ohne dich weiter. Deine Punkte bleiben.'),btn('Doch wieder mitspielen',()=>{left=false;shown='';tick()},'main'))};
 let busy=false,again=0;
 async function tick(){
  if(left)return shown==='left'?0:gone();
@@ -121,7 +125,7 @@ async function tick(){
  try{const s=await ask1('state?id='+encodeURIComponent(id)+'&v='+encodeURIComponent(shown?seen:''));
   seen=s.v||'';handy=!!s.handy;cur=s;curAt=performance.now();
   // Another game was opened on the big screen: this page comes along.
-  if(s.game&&s.game!==GAME)return location.reload();draw(s);fails=0}
+  if(s.game&&s.game!==GAME)return location.reload();corner(s);if(s.light){const r=document.documentElement.style;r.setProperty('--light','#'+s.light);r.setProperty('--floor','#'+s.floor)}draw(s);fails=0}
  catch(e){if(++fails===4){shown='off';bar.style.visibility='hidden';show(el('h1','Verbindung weg'),el('p','Das Spiel wartet auf dich. Ist dein Handy im selben WLAN? Es geht von selbst weiter, dein Platz und deine Punkte bleiben. Klappt es nicht, scann den Code noch einmal.'),btn('Neu verbinden',()=>location.reload(),'main'))}}
  // The next question goes out at once: the game answers as soon as there is something new.
  busy=false;again=setTimeout(tick,fails?350:15)}

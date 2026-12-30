@@ -100,6 +100,8 @@ class UpdateViewModel @Inject constructor(
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {
         if (!force && !_uiState.value.updateBannerEnabled) return
+        // A check starts everything anew: never in the middle of a download or an install.
+        if (_uiState.value.isDownloading || _uiState.value.isInstalling) return
 
         updateCheckJob?.cancel()
         updateCheckJob = viewModelScope.launch {
@@ -128,9 +130,6 @@ class UpdateViewModel @Inject constructor(
                     val installedUpdate = _uiState.value.installedUpdate?.let { installed ->
                         if (installed.tag == update.tag) update else installed
                     }
-                    if (remoteNewer && downloadedFile == null && update.tag != dismissedTag && !BuildConfig.IS_DEBUG_BUILD) {
-                        UpdateJobService.scheduleCheckNow(context, manual = force)
-                    }
                     val shouldShow = UpdateBannerPolicy.shouldShow(
                         isRemoteNewer = remoteNewer,
                         force = force,
@@ -138,6 +137,10 @@ class UpdateViewModel @Inject constructor(
                         dismissedTag = dismissedTag,
                         updateTag = update.tag
                     )
+                    // The card offers the download itself; two at once would only wait for each other.
+                    if (!shouldShow && remoteNewer && downloadedFile == null && update.tag != dismissedTag && !BuildConfig.IS_DEBUG_BUILD) {
+                        UpdateJobService.scheduleCheckNow(context, manual = force)
+                    }
 
                     _uiState.update { state ->
                         state.copy(
@@ -270,8 +273,19 @@ class UpdateViewModel @Inject constructor(
 
     fun downloadUpdate() {
         val update = _uiState.value.update ?: return
+        if (_uiState.value.isDownloading) return
+        updateCheckJob?.cancel()
 
         viewModelScope.launch {
+            // The background job may be loading the same file already: then its progress is the one to show.
+            val watching = launch {
+                downloadStore.progress.collect { running ->
+                    val total = running?.totalBytes?.takeIf { it > 0 }
+                    if (running?.tag == update.tag && total != null) _uiState.update {
+                        it.copy(downloadProgress = (running.downloadedBytes.toFloat() / total).coerceIn(0f, 1f), downloadedBytes = running.downloadedBytes)
+                    }
+                }
+            }
             _uiState.update {
                 it.copy(
                     isDownloading = true,
@@ -292,6 +306,8 @@ class UpdateViewModel @Inject constructor(
                     _uiState.update { it.copy(downloadProgress = progress, downloadedBytes = downloaded) }
                 }
             }
+
+            watching.cancel()
 
             result
                 .onSuccess { file ->

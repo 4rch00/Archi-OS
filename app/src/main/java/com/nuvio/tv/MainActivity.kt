@@ -3189,8 +3189,8 @@ private fun ModernSidebarScaffold(
                     .width(openSidebarWidth)
                     .padding(start = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs, top = NuvioTheme.spacing.lg, bottom = NuvioTheme.spacing.md, end = NuvioTheme.spacing.sm)
                     .graphicsLayer {
-                        // It only fades: shrinking on the way out looked like a twitch after every choice.
-                        alpha = sidebarSurfaceAlpha
+                        // It only fades, together with the shade behind it: anything else looked like a twitch.
+                        alpha = sidebarExpandProgress
                     }
                     .selectableGroup()
                     .onFocusChanged { sidebarHasFocus = it.hasFocus }
@@ -3308,10 +3308,6 @@ private fun ModernSidebarScaffold(
                         .graphicsLayer {
                             val progress = sidebarExpandProgress
                             alpha = 1f - progress
-                            val s = 0.9f + (0.1f * (1f - progress))
-                            scaleX = s
-                            scaleY = s
-                            transformOrigin = TransformOrigin(0f, 0f)
                         },
                     onExpand = {
                         isSidebarExpanded = true

@@ -88,7 +88,7 @@ internal fun SettingsPhoneCode(modifier: Modifier = Modifier) {
     val address = PhoneRemote.address ?: return
     val code = remember(address) { runCatching { QrCodeGenerator.generate("$address#s", 420, margin = 1) }.getOrNull() } ?: return
     Row(
-        modifier.background(NuvioTheme.colors.Background).padding(start = 14.dp, top = 8.dp),
+        modifier.padding(start = 14.dp, top = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Image(code.asImageBitmap(), contentDescription = address, modifier = Modifier.size(52.dp))

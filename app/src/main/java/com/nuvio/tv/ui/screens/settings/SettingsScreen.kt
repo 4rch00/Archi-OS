@@ -557,8 +557,6 @@ fun SettingsScreen(
                             // no longer composed, which is what the retry there is for.
                             .focusRestorer()
                             .fillMaxSize()
-                            // Below it the code for the phone has its own place.
-                            .padding(bottom = 124.dp)
                             .onFocusChanged { state ->
                                 val justGainedFocus = !railHadFocus && state.hasFocus
                                 railHadFocus = state.hasFocus
@@ -651,6 +649,8 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        // At the end of the list: there it takes no room away from the pages.
+                        item(key = "phone_code") { SettingsPhoneCode(Modifier.fillMaxWidth()) }
                         item(key = "archi_signature") {
                             Row(
                                 modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 8.dp),
@@ -663,7 +663,6 @@ fun SettingsScreen(
                         }
                     }
                     SettingsVerticalScrollIndicators(state = railListState)
-                    SettingsPhoneCode(Modifier.align(androidx.compose.ui.Alignment.BottomStart).fillMaxWidth())
                 }
 
                 Box(

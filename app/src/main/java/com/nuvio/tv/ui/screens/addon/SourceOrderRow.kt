@@ -3,6 +3,7 @@
 package com.nuvio.tv.ui.screens.addon
 
 import androidx.annotation.StringRes
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,7 +105,7 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit, viewModel: SourceOrderView
         onDismiss = onDismiss,
         title = stringResource(R.string.source_order_title),
         subtitle = stringResource(if (sources?.isEmpty() == true) R.string.source_order_empty else R.string.source_order_how),
-        width = 760.dp,
+        width = 900.dp,
         usePlatformDefaultWidth = false,
         contentSpacing = NuvioTheme.spacing.sm,
         scrollContent = true
@@ -131,6 +132,11 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit, viewModel: SourceOrderView
                             color = NuvioTheme.colors.TextSecondary
                         )
                     }
+                    val always = source.name in choice.always
+                    SettingsDialogActionButton(
+                        text = if (always) "✓ " + tr("Always show") else tr("Always show"),
+                        onClick = { SourceOrder.setAlways(source.name, !always) }, primary = always
+                    )
                     // Both stay focusable at the ends, so the focus never jumps away while moving.
                     SettingsDialogActionButton(text = "▲", onClick = { if (index > 0) move(index, index - 1) })
                     SettingsDialogActionButton(text = "▼", onClick = { if (index < shown.lastIndex) move(index, index + 1) })
@@ -139,7 +145,7 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit, viewModel: SourceOrderView
             }
         }
         SettingsDialogActionRow {
-            if (choice.order.isNotEmpty() || choice.names.isNotEmpty()) {
+            if (choice != com.nuvio.tv.core.streams.SourceChoice()) {
                 SettingsDialogActionButton(text = stringResource(R.string.source_order_reset), onClick = SourceOrder::reset)
             }
             SettingsDialogActionButton(text = stringResource(R.string.source_order_done), onClick = onDismiss, primary = true)

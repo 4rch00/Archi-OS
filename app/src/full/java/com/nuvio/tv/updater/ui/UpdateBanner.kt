@@ -77,7 +77,7 @@ internal fun UpdateBanner(
     val status = when {
         isInstalledUpdate -> stringResource(R.string.update_installed_message)
         state.errorMessage != null -> state.errorMessage.orEmpty()
-        state.isInstalling -> tr("Checking and installing. The TV takes over in a moment, please do not switch it off.")
+        state.isInstalling -> tr("Checking and installing. The app closes for this, and the TV may need up to two minutes before it opens again.")
         state.isDownloading && state.downloadProgress != null -> update.assetSizeBytes?.let {
             tr("{0} of {1}", Formatter.formatShortFileSize(context, state.downloadedBytes), Formatter.formatShortFileSize(context, it))
         } ?: stringResource(R.string.update_downloading_progress, percent)

@@ -24,7 +24,7 @@ internal fun liveTvChannelVisibility(
 ): LiveTvChannelVisibility {
     // A hidden playlist group can still supply custom groups, but never the all-channels picker.
     // A playlist this profile doesn't show supplies nothing at all, custom groups included.
-    val kept = if (user.groupTagFilters.isEmpty()) emptySet() else user.keptChannelKeys
+    val kept = if (user.groupTagFilters.isEmpty()) emptySet() else user.keptChannelKeys + user.favorites
     val tagMatcher = user.groupTagFilters.takeIf { it.isNotEmpty() }
         ?.let { com.nuvio.tv.livetv.model.LiveTvGroupTags.Matcher(it) }
     val notHidden = if (user.hiddenChannels.isEmpty() && user.hiddenPlaylists.isEmpty() && tagMatcher == null)

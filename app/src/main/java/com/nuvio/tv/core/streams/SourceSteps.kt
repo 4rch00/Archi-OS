@@ -26,14 +26,17 @@ object SourceSteps {
 
     /** [nameOf]: what a plugin is called in the row; [wanted]: the source of the last episode, always among the first. */
     fun of(servers: Int, addons: List<String>, scrapers: List<ScraperInfo>, wanted: String?, nameOf: (ScraperInfo) -> String): First {
+        val always = SourceOrder.current().always
         val place = SourceOrder.current().order.withIndex().associate { it.value to it.index }
         // The plugins of one collection count as one source, also when they are listed one by one.
         val collections = scrapers.groupBy { it.repositoryId }
         val units = addons.map { ("a" + it) to (place[it] ?: Int.MAX_VALUE) } +
             collections.map { (id, all) -> ("p" + id) to all.minOf { place[nameOf(it)] ?: Int.MAX_VALUE } }
-        val chosen = units.sortedBy { it.second }.take((FIRST - servers).coerceAtLeast(2)).map { it.first }.toSet()
+        val chosen = units.sortedBy { it.second }.take((FIRST - servers).coerceAtLeast(2)).map { it.first }.toSet() +
+            addons.filter { it in always }.map { "a$it" }
         val ownAddons = addons.filter { ("a" + it) in chosen }.toSet()
         val ownPlugins = collections.filterKeys { ("p" + it) in chosen }.values.flatten().sortedBy { place[nameOf(it)] ?: Int.MAX_VALUE }.take(PLUGINS).map { it.id }.toMutableSet()
+        if (always.isNotEmpty()) scrapers.filter { nameOf(it) in always }.take(PLUGINS).forEach { ownPlugins += it.id }
         if (!wanted.isNullOrEmpty()) scrapers.firstOrNull { it.id in wanted }?.let { ownPlugins += it.id }
         val asked = scrapers.filter { it.id in ownPlugins }.map(nameOf).toSet()
         val rest = scrapers.filter { it.id !in ownPlugins }
