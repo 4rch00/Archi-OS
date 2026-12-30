@@ -19,6 +19,7 @@ object CrashCapture {
     private const val FILE_NAME = "last_crash.txt"
 
     fun install(app: Application) {
+        com.nuvio.tv.livetv.data.FavoriteKeeper.init(app)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {

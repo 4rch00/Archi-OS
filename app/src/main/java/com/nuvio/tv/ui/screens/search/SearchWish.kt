@@ -129,7 +129,7 @@ internal fun searchAreaOf(type: String): SearchArea = when {
 
 /** Whether a catalogue of this type can hold what is looked for. */
 internal fun String.mayHold(area: SearchArea): Boolean = when (area) {
-    SearchArea.All -> true
+    SearchArea.All -> !isChannelType(this)
     SearchArea.Movies -> !equals("series", ignoreCase = true) && !isChannelType(this)
     SearchArea.Series -> !equals("movie", ignoreCase = true) && !isChannelType(this)
     SearchArea.Channels -> isChannelType(this)
@@ -201,7 +201,7 @@ internal fun searchSections(rows: List<CatalogRow>, words: String, filter: Searc
         SearchArea.Movies to ContentType.MOVIE,
         SearchArea.Series to ContentType.SERIES,
         SearchArea.Channels to ContentType.TV,
-    ).filter { (area, _) -> filter.area == SearchArea.All || filter.area == area }
+    ).filter { (area, _) -> if (filter.area == SearchArea.All) area != SearchArea.Channels else filter.area == area }
         .mapNotNull { (area, type) ->
             // Channels have no year.
             val wanted = filter.copy(area = area, years = filter.years.takeIf { area != SearchArea.Channels })
@@ -225,5 +225,6 @@ private fun List<MetaPreview>.withoutNoise(words: String): List<MetaPreview> {
     val wanted = words.plain().split(' ').filter { it.length > 1 }
     if (wanted.isEmpty()) return this
     val exact = filter { item -> item.name.plain().let { name -> wanted.all { it in name } } }
-    return (if (exact.size >= 5) exact else this).take(40)
+    // They are sorted already: behind the ones that fit there is only room for a few others.
+    return if (exact.isEmpty()) take(20) else if (exact.size >= 4) exact.take(30) else (exact + (this - exact.toSet()).take(6))
 }

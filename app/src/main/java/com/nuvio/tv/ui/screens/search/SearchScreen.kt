@@ -350,7 +350,7 @@ fun SearchScreen(
     val liveTvResults = com.nuvio.tv.livetv.ui.rememberLiveTvSearchResults(
         query = wantedWords,
         onOpened = onOpenLiveTv,
-        enabled = searchScope.live && (searchArea == SearchArea.All || searchArea == SearchArea.Channels)
+        enabled = searchScope.live && searchArea == SearchArea.Channels
     )
     val liveTvRowFocusRequester = remember { FocusRequester() }
     val hasLiveTvResults = trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH && liveTvResults.hits.isNotEmpty()

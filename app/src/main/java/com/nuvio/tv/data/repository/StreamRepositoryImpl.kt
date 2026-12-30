@@ -110,7 +110,58 @@ class StreamRepositoryImpl @Inject constructor(
         val usenetSources: UsenetSourceConfiguration
     )
 
+    @dagger.hilt.EntryPoint
+    @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+    internal interface TitleNumbers {
+        fun metaRepository(): com.nuvio.tv.domain.repository.MetaRepository
+    }
+
+    /** What a title from the search is called at the add-ons, kept until the app ends. */
+    private val sourceIds = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Most add-ons know a title only by its IMDb number. One that comes from the search with TMDB's found no
+     * source at all, because nobody was even asked: here it gets the number that more of them understand.
+     */
+    private suspend fun sourceId(type: String, videoId: String): String {
+        if (!videoId.startsWith("tmdb:")) return videoId
+        sourceIds[videoId]?.let { return it }
+        val parts = videoId.split(':')
+        val imdb = withTimeoutOrNull(6_000L) {
+            try {
+                val titles = dagger.hilt.android.EntryPointAccessors.fromApplication(context, TitleNumbers::class.java).metaRepository()
+                val found = titles.getMetaFromAllAddons(type, parts.take(2).joinToString(":")).first { it !is NetworkResult.Loading }
+                (found as? NetworkResult.Success)?.data?.imdbId
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                null
+            }
+        }?.takeIf { it.startsWith("tt") } ?: return videoId
+        val other = (listOf(imdb) + parts.drop(2)).joinToString(":")
+        val addons = captureSourceConfiguration().addons
+        val best = if (addons.count { it.supportsStreamResource(type, other) } >= addons.count { it.supportsStreamResource(type, videoId) }) other else videoId
+        sourceIds[videoId] = best
+        return best
+    }
+
     override fun getStreamsFromAllAddons(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        forceRefresh: Boolean,
+        priorityBingeGroup: String?,
+        preferredPluginOnly: Boolean,
+        continuePluginOnly: Boolean
+    ): Flow<NetworkResult<List<AddonStreams>>> = flow {
+        if (videoId.startsWith("tmdb:")) emit(NetworkResult.Loading)
+        val id = sourceId(type, videoId)
+        if (id != videoId && SourceSteps.isWide(type, videoId)) SourceSteps.widen(type, id)
+        emitAll(searchAllSources(type, id, season, episode, forceRefresh, priorityBingeGroup, preferredPluginOnly, continuePluginOnly))
+    }
+
+    private fun searchAllSources(
         type: String,
         videoId: String,
         season: Int?,
@@ -201,7 +252,7 @@ class StreamRepositoryImpl @Inject constructor(
 
     override suspend fun sourcesLeft(type: String, videoId: String): SourcesLeft =
         if (serverStreams.isNativeRequest(videoId) || SourceSteps.isWide(type, videoId)) SourcesLeft()
-        else firstSources(captureSourceConfiguration(), type, videoId, wanted = null).left
+        else firstSources(captureSourceConfiguration(), type, sourceIds[videoId] ?: videoId, wanted = null).left
 
     /** What was there and what came now, a collection that answers twice in one group. */
     private fun together(had: List<AddonStreams>, now: List<AddonStreams>): List<AddonStreams> {
@@ -217,7 +268,7 @@ class StreamRepositoryImpl @Inject constructor(
         season: Int?,
         episode: Int?
     ): List<AddonStreams>? = streamSearchSessions.peek(
-        buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
+        buildStreamSearchRequestKey(captureSourceConfiguration(), type, sourceIds[videoId] ?: videoId, season, episode)
     )
 
     private fun buildStreamSearchRequestKey(

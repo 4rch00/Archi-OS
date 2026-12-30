@@ -2003,6 +2003,7 @@ class LiveTvViewModel @Inject constructor(
             channelKeyLookup.find(displayChannels.value, k)
                 ?: playback.playingChannel?.takeIf { it.key == k }
                 ?: userState.value.favoriteStubs[k]
+                ?: com.nuvio.tv.livetv.data.FavoriteKeeper.find(k)
         }
 
     /**
@@ -2461,7 +2462,7 @@ internal fun buildUi(
         s
     }
     val favorites = if (rowOnly && groupIdRaw != ChannelGroup.FAVORITES) emptyList() else user.favorites.mapNotNull { key ->
-        favoritePool[key] ?: user.favoriteStubs[key]?.let { stub ->
+        favoritePool[key]?.also { com.nuvio.tv.livetv.data.FavoriteKeeper.seen(it) } ?: user.favoriteStubs[key]?.let { stub ->
             if (key in user.hiddenChannels) return@let null
             val identity = com.nuvio.tv.livetv.data.AddonChannels.refIdentity(stub.url)
             when {
@@ -2469,7 +2470,7 @@ internal fun buildUi(
                 identity in suppressedIdentities -> null
                 else -> importedByIdentity[identity] ?: stub
             }
-        }
+        } ?: com.nuvio.tv.livetv.data.FavoriteKeeper.find(key)?.takeIf { key !in user.favoriteStubs && key !in user.hiddenChannels && it.groupId !in lockedIds }
     }.distinctBy { it.key }
     val recent = if (rowOnly && groupIdRaw != ChannelGroup.RECENT) emptyList() else user.recent.mapNotNull { byKey[it] }
 

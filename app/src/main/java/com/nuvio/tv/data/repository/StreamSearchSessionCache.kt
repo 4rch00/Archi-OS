@@ -116,6 +116,10 @@ internal class StreamSearchSessionCache(
             if (forceRefresh) {
                 sessions.remove(key)?.cancelAndComplete()
             } else {
+                // "Nothing found" is not remembered: opening the page again asks again.
+                val known = sessions[key]
+                val done = known?.completedAtMs
+                if (known != null && done != null && known.lastSuccessfulResult == null && nowMs() - done > 5_000L) sessions.remove(key)?.cancelAndComplete()
                 sessions[key]?.let { return@withLock it }
             }
 

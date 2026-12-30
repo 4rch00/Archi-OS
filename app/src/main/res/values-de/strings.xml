@@ -4253,7 +4253,7 @@
     <string name="music_sync_copy_body">%1$d Lieder wurden hier ohne YouTube-Konto gespeichert. Du kannst sie auch diesem Konto hinzufügen.</string>
     <string name="music_sync_copy_yes">Hinzufügen</string>
     <string name="music_sync_copy_no">Getrennt lassen</string>
-    <string name="search_area_all">Alles</string>
+    <string name="search_area_all">Filme und Serien</string>
     <string name="search_area_movies">Filme</string>
     <string name="search_area_series">Serien</string>
     <string name="search_area_channels">Sender</string>

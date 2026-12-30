@@ -87,7 +87,9 @@ object MemoryBudget {
             physicalRamBytes = NuvioExoPlayerPerformanceHelper.getDevicePhysicalRamBytes(context),
             // Android's own low-RAM flag catches devices whose heap looks large but whose
             // system is still 1 GB class (or an OEM low-RAM build).
-            androidLowRam = activityManager?.isLowRamDevice == true,
+            // Televisions with 2 GB belong there too: a 4K picture and the big channel lists leave them hardly any.
+            androidLowRam = activityManager?.isLowRamDevice == true ||
+                NuvioExoPlayerPerformanceHelper.getDevicePhysicalRamBytes(context) in 1L..2_300_000_000L,
         )
         Log.i(TAG, "Memory budget: $snapshot")
     }
