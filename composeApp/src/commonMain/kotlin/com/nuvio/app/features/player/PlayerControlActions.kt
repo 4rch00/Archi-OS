@@ -8,12 +8,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,7 +77,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.AppIconResource
-import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.nuvioTypeScale
 import nuvio.composeapp.generated.resources.*
@@ -92,84 +89,38 @@ internal fun playerOrientationToggleIcon(isPortraitPlayback: Boolean): ImageVect
 internal fun playerOrientationToggleLabel(isPortraitPlayback: Boolean): StringResource =
     if (isPortraitPlayback) Res.string.player_action_rotate_landscape else Res.string.player_action_rotate_portrait
 
+/** What concerns the device rather than the film: it waits behind the arrow of the bar. */
 @Composable
-internal fun PlayerToolbar(
+internal fun playerDeviceActions(
+    onPictureInPictureClick: (() -> Unit)?,
+    onOrientationToggleClick: (() -> Unit)?,
+    isPortraitPlayback: Boolean,
+    onPartyClick: (() -> Unit)?,
+    partyActive: Boolean,
+    onCastClick: (() -> Unit)?,
+    isCasting: Boolean,
     isLocked: Boolean,
     onLockToggle: () -> Unit,
-    onBack: () -> Unit,
-    onCastClick: (() -> Unit)? = null,
-    isCasting: Boolean = false,
-    modifier: Modifier = Modifier,
-    onPartyClick: (() -> Unit)? = null,
-    partyActive: Boolean = false,
-    onOrientationToggleClick: (() -> Unit)? = null,
-    isPortraitPlayback: Boolean = false,
-    onPictureInPictureClick: (() -> Unit)? = null,
-) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.weight(1f))
-        // Toolbar actions share one liquid-glass capsule; close sits in its own glass circle.
-        Row(
-            modifier = Modifier.playerLiquidGlass(
-                shape = PlayerGlassCapsule,
-                refractionHeight = 8.dp,
-                refractionAmount = 12.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            onPictureInPictureClick?.let {
-                PlayerAction(
-                    description = stringResource(Res.string.compose_player_picture_in_picture),
-                    icon = Icons.Rounded.PictureInPictureAlt,
-                    onClick = it,
-                )
-            }
-            onOrientationToggleClick?.let {
-                PlayerAction(
-                    description = stringResource(playerOrientationToggleLabel(isPortraitPlayback)),
-                    icon = playerOrientationToggleIcon(isPortraitPlayback),
-                    onClick = it,
-                )
-            }
-            if (onPartyClick != null) {
-                PlayerAction(
-                    description = stringResource(Res.string.party_title),
-                    icon = Icons.Rounded.Groups,
-                    onClick = onPartyClick,
-                    tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
-                )
-            }
-            onCastClick?.let {
-                PlayerAction(
-                    description = stringResource(Res.string.player_cast),
-                    icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
-                    onClick = it,
-                )
-            }
-            PlayerAction(
-                description = stringResource(
-                    if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
-                ),
-                icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                onClick = onLockToggle,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        NuvioBackButton(
-            onClick = onBack,
-            modifier = Modifier.playerLiquidGlass(CircleShape, refractionHeight = 8.dp, refractionAmount = 12.dp),
-            shape = CircleShape,
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            buttonSize = 48.dp,
-            iconSize = 24.dp,
-            contentDescription = stringResource(Res.string.compose_player_close),
-        )
+): List<PlayerControlAction> = buildList {
+    onCastClick?.let { add(PlayerControlAction(stringResource(Res.string.player_cast), it, icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast)) }
+    onPictureInPictureClick?.let { add(PlayerControlAction(stringResource(Res.string.compose_player_picture_in_picture), it, icon = Icons.Rounded.PictureInPictureAlt)) }
+    onOrientationToggleClick?.let {
+        add(PlayerControlAction(stringResource(playerOrientationToggleLabel(isPortraitPlayback)), it, icon = playerOrientationToggleIcon(isPortraitPlayback)))
     }
+    onPartyClick?.let {
+        add(PlayerControlAction(stringResource(Res.string.party_title), it, icon = Icons.Rounded.Groups, tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White))
+    }
+    add(
+        PlayerControlAction(
+            stringResource(if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls), onLockToggle,
+            icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+        ),
+    )
 }
 
 @Composable
 internal fun PlayerControlActions(
+    moreActions: List<PlayerControlAction> = emptyList(),
     playbackSnapshot: PlayerPlaybackSnapshot,
     displayedPositionMs: Long,
     showRemainingTime: Boolean,
@@ -314,7 +265,7 @@ internal fun PlayerControlActions(
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val toolbarLayout = playerSettings.toolbarLayout
     val primaryActions = contextActions + toolbarLayout.visibleButtons.mapNotNull { b -> if (hideSubtitles && b == PlayerToolbarButton.SUBTITLES) null else availableActions[b] }
-    val secondaryActions = toolbarLayout.hiddenButtons.mapNotNull { b -> if (hideSubtitles && b == PlayerToolbarButton.SUBTITLES) null else availableActions[b] }
+    val secondaryActions = toolbarLayout.hiddenButtons.mapNotNull { b -> if (hideSubtitles && b == PlayerToolbarButton.SUBTITLES) null else availableActions[b] } + moreActions
     val hasOverflow = secondaryActions.isNotEmpty()
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -501,7 +452,7 @@ internal fun playerContextActions(): List<PlayerControlAction> {
     )
 }
 
-internal val PlayerGlassCapsule = RoundedCornerShape(percent = 50)
+internal val PlayerGlassCapsule = RoundedCornerShape(14.dp)
 
 // Upstream's flat action list, used by the fold layout (FoldControls). The regular toolbar
 // builds its actions from the fork's customizable toolbar layout above.

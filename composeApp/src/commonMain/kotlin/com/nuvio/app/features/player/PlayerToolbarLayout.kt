@@ -54,18 +54,18 @@ data class PlayerToolbarLayout(val entries: List<PlayerToolbarEntry>) {
     companion object {
         val Default = PlayerToolbarLayout(
             listOf(
-                PlayerToolbarButton.NEXT_EPISODE,
-                PlayerToolbarButton.SPEED,
-                PlayerToolbarButton.RESIZE,
                 PlayerToolbarButton.SUBTITLES,
-                PlayerToolbarButton.CHAPTERS,
-                PlayerToolbarButton.NIGHT_MODE,
+                PlayerToolbarButton.AUDIO,
+                PlayerToolbarButton.SOURCES,
+                PlayerToolbarButton.EPISODES,
+                PlayerToolbarButton.NEXT_EPISODE,
+                PlayerToolbarButton.RESIZE,
             ).map { PlayerToolbarEntry(it, visible = true) } +
                 listOf(
-                    PlayerToolbarButton.AUDIO,
                     PlayerToolbarButton.QUALITY,
-                    PlayerToolbarButton.SOURCES,
-                    PlayerToolbarButton.EPISODES,
+                    PlayerToolbarButton.SPEED,
+                    PlayerToolbarButton.CHAPTERS,
+                    PlayerToolbarButton.NIGHT_MODE,
                     PlayerToolbarButton.RATE,
                     PlayerToolbarButton.EXTERNAL_PLAYER,
                     PlayerToolbarButton.PLAYBACK_INFO,

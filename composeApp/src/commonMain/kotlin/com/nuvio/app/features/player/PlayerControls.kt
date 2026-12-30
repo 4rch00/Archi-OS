@@ -335,21 +335,20 @@ internal fun PlayerControlsShell(
                 )
             } else {
                 if (showPlaybackControls) {
-                    PlayerToolbar(
-                        isLocked = isLocked,
-                        onLockToggle = onLockToggle,
-                        onBack = onBack,
-                        onCastClick = onCastClick,
-                        isCasting = isCasting,
-                        onPartyClick = onPartyClick,
-                        partyActive = partyActive,
-                        onOrientationToggleClick = onOrientationToggleClick,
-                        isPortraitPlayback = isPortraitPlayback,
-                        onPictureInPictureClick = onPictureInPictureClick,
+                    // Only the way out stands up here; everything else waits in the one bar below.
+                    NuvioBackButton(
+                        onClick = onBack,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .windowInsetsPadding(playerToolbarTopInsets(metrics))
-                            .padding(horizontal = metrics.horizontalPadding),
+                            .padding(horizontal = metrics.horizontalPadding)
+                            .playerLiquidGlass(PlayerGlassCapsule, refractionHeight = 8.dp, refractionAmount = 12.dp),
+                        shape = PlayerGlassCapsule,
+                        containerColor = Color.Transparent,
+                        contentColor = Color.White,
+                        buttonSize = 48.dp,
+                        iconSize = 24.dp,
+                        contentDescription = stringResource(Res.string.compose_player_close),
                     )
                 }
                 ParentalGuideOverlay(
@@ -493,6 +492,9 @@ internal fun PlayerControlsShell(
                         )
                     }
                     PlayerControlActions(
+                        moreActions = playerDeviceActions(
+                            onPictureInPictureClick, onOrientationToggleClick, isPortraitPlayback, onPartyClick, partyActive, onCastClick, isCasting, isLocked, onLockToggle,
+                        ),
                         playbackSnapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
                         showRemainingTime = showRemainingTime,
@@ -922,7 +924,7 @@ private fun SideControlButton(
     Box(
         modifier = Modifier
             .playerLiquidGlass(
-                shape = CircleShape,
+                shape = PlayerGlassCapsule,
                 refractionHeight = 8.dp,
                 refractionAmount = 12.dp,
             )
@@ -984,7 +986,7 @@ internal fun PlayPauseControlButton(
     Box(
         modifier = Modifier
             .playerLiquidGlass(
-                shape = CircleShape,
+                shape = PlayerGlassCapsule,
                 refractionHeight = 10.dp,
                 refractionAmount = 14.dp,
             )

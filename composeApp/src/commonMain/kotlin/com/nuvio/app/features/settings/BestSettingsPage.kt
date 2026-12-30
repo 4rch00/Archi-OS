@@ -2,7 +2,6 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.CheckCircle
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,29 +66,25 @@ internal enum class BestSetting(
         { if (it) PlayerSettingsRepository.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE) },
     ),
     Loading(Res.string.best_setting_loading, { it.showLoadingOverlay }, PlayerSettingsRepository::setShowLoadingOverlay),
-    Cache(null, { it.vodCacheEnabled }, PlayerSettingsRepository::setVodCacheEnabled, "Load films further ahead"),
-    Upscaling(null, { it.nvidiaRtxSuperResolutionEnabled }, PlayerSettingsRepository::setNvidiaRtxSuperResolutionEnabled, "Sharper picture with an NVIDIA RTX card"),
+    Cache(null, { it.vodDiskCacheEnabled }, PlayerSettingsRepository::setVodDiskCacheEnabled, "Load films further ahead"),
 }
 
 /** How much a device is asked to do. What a set doesn't name stays as it is. */
 internal enum class SettingsSet(val title: String, val text: String, val values: Map<BestSetting, Boolean>) {
     Auto(
         "Auto optimization", "Looks at this device and takes the best it can do without stuttering",
-        // A computer hangs on the power supply, a phone on its battery.
-        reliable + mapOf(BestSetting.Cache to isDesktop),
+        reliable + mapOf(BestSetting.Cache to false),
     ),
-    Minimal("Minimal", "Saves data and battery: nothing is loaded ahead", reliable + mapOf(BestSetting.PrepareEpisode to false, BestSetting.Cache to false) + upscaling(false)),
-    Balanced("Balanced", "A smooth picture and all the comfort, without straining the device", reliable + mapOf(BestSetting.Cache to false) + upscaling(false)),
-    Maximum("Maximum", "Films load further ahead and the picture gets everything the device can do", reliable + mapOf(BestSetting.Cache to true) + upscaling(true));
+    Minimal("Minimal", "Saves data and battery: nothing is loaded ahead", reliable + mapOf(BestSetting.PrepareEpisode to false, BestSetting.Cache to false)),
+    Balanced("Balanced", "A smooth picture and all the comfort, without straining the device", reliable + mapOf(BestSetting.Cache to false)),
+    Maximum("Maximum", "Films load further ahead and the picture gets everything the device can do", reliable + mapOf(BestSetting.Cache to true));
 
     fun changes(current: PlayerSettingsUiState): Map<BestSetting, Boolean> =
         values.filter { (setting, on) -> setting.isOn(current) != on }
 }
 
-private fun upscaling(on: Boolean): Map<BestSetting, Boolean> = if (isDesktop) mapOf(BestSetting.Upscaling to on) else emptyMap()
-
 private val reliable: Map<BestSetting, Boolean>
-    get() = (BestSetting.entries - setOf(BestSetting.PressPlay, BestSetting.Cache, BestSetting.Upscaling)).associateWith { true }
+    get() = (BestSetting.entries - setOf(BestSetting.PressPlay, BestSetting.Cache)).associateWith { true }
 
 /** Applies a set and can take the last one back exactly, as long as the app is open. */
 internal object BestSettings {
