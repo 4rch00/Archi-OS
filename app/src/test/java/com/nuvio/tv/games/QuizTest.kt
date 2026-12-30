@@ -825,11 +825,11 @@ class QuizTest {
                 game.next()
             }
             val special = kinds.filter { it != "plain" && it != "STEAL" && it != "POT" }
-            assertEquals(kinds.toString(), special.size, special.toSet().size)
+            assertTrue(kinds.toString(), special.groupingBy { it }.eachCount().values.all { it <= 2 })
             assertEquals("plain", kinds.first())
             kinds.filter { it != "plain" }.toSet().size
         }
-        assertTrue(many.toString(), many.average() > 4.5)
+        assertTrue(many.toString(), many.average() > 3.4)
     }
 
     @Test

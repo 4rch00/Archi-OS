@@ -35,9 +35,9 @@ import kotlin.coroutines.coroutineContext
 private const val TAG = "StartupSyncService"
 private const val FORCE_RESYNC_MIN_INTERVAL_MS = 30_000L
 private const val FULL_STARTUP_PULL_TTL_MS = 6 * 60 * 60 * 1000L
-private const val FOREGROUND_ACTIVITY_PULL_DELAY_MS = 2_500L
-private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
-private const val PERIODIC_SURFACE_PULL_INTERVAL_MS = 10 * 60_000L
+private const val FOREGROUND_ACTIVITY_PULL_DELAY_MS = 800L
+private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 20_000L
+private const val PERIODIC_SURFACE_PULL_INTERVAL_MS = 2 * 60_000L
 
 internal data class SurfacePullFreshness(
     val key: String? = null,
@@ -147,6 +147,8 @@ class StartupSyncService @Inject constructor(
             while (true) {
                 delay(PERIODIC_SURFACE_PULL_INTERVAL_MS)
                 liveTvCloudSync.get().syncSoon()
+                // The settings too: until now they only came with the start of the app.
+                profileSettingsSyncService.requestForegroundPull()
                 scheduleActivityPull(reason = "periodic")
             }
         }
@@ -175,6 +177,7 @@ class StartupSyncService @Inject constructor(
 
     fun requestForegroundSync() {
         liveTvCloudSync.get().syncSoon()
+        profileSettingsSyncService.requestForegroundPull()
         scheduleActivityPull(
             reason = "foreground",
             delayMs = FOREGROUND_ACTIVITY_PULL_DELAY_MS,

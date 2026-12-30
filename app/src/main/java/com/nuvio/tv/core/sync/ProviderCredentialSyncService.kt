@@ -38,8 +38,8 @@ import javax.inject.Singleton
 
 private const val PROVIDER_CREDENTIAL_TAG = "ProviderCredentialSync"
 private const val PROVIDER_CREDENTIAL_PUSH_DEBOUNCE_MS = 500L
-private const val PROVIDER_CREDENTIAL_FOREGROUND_DELAY_MS = 2500L
-private const val PROVIDER_CREDENTIAL_FOREGROUND_MIN_INTERVAL_MS = 60_000L
+private const val PROVIDER_CREDENTIAL_FOREGROUND_DELAY_MS = 800L
+private const val PROVIDER_CREDENTIAL_FOREGROUND_MIN_INTERVAL_MS = 15_000L
 private const val API_KEY_FIELD = "api_key"
 private const val CLIENT_ID_FIELD = "client_id"
 
