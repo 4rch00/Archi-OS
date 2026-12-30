@@ -59,6 +59,7 @@ private val SeerrProblem.text: StringResource
         SeerrProblem.WRONG_LOGIN -> Res.string.seerr_wrong_login
         SeerrProblem.SIGNED_OUT -> Res.string.seerr_signed_out
         SeerrProblem.NOT_ALLOWED -> Res.string.seerr_not_allowed
+        SeerrProblem.SERIES_LIMIT -> Res.string.seerr_series_limit
         SeerrProblem.FAILED -> Res.string.seerr_failed
     }
 
@@ -91,6 +92,7 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
     var sent by remember(account, type, id) { mutableStateOf(false) }
     var busy by remember(account, type, id) { mutableStateOf(false) }
     var problem by remember(account, type, id) { mutableStateOf<SeerrProblem?>(null) }
+    var asking by remember(account, type, id) { mutableStateOf(false) }
     var choosing by remember(account, type, id) { mutableStateOf(false) }
 
     LaunchedEffect(account, type, id) {
@@ -163,10 +165,45 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
         val server = if (problem == null) seerrServerName() else null
         Text(stringResource(text) + server?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (missing != null && !sent) {
-            Button(enabled = !busy, onClick = { if (missing.seasons.size > 1) choosing = true else request(missing.seasons) }) { Text(stringResource(Res.string.seerr_request), fontWeight = FontWeight.SemiBold) }
+            Button(enabled = !busy, onClick = { asking = true }) { Text(stringResource(Res.string.seerr_request), fontWeight = FontWeight.SemiBold) }
         }
     }
+    if (asking && missing != null) title?.let { wanted ->
+        ReallyWanted(wanted, { asking = false }) { asking = false; if (missing.seasons.size > 1) choosing = true else request(missing.seasons) }
+    }
     if (choosing && missing != null) SeasonChoice(missing.seasons, { choosing = false }) { choosing = false; request(it) }
+}
+
+/** Every request costs room on somebody's server: a word about that comes first. */
+@Composable
+private fun ReallyWanted(title: SeerrTitle, onDismiss: () -> Unit, onYes: () -> Unit) {
+    var left by remember { mutableStateOf<Int?>(null) }
+    var known by remember { mutableStateOf(!title.series) }
+    var problem by remember { mutableStateOf<SeerrProblem?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            left = Seerr.seriesLeft(title)
+            known = true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            problem = (error as? SeerrException)?.problem ?: SeerrProblem.FAILED
+        }
+    }
+    val text = when {
+        problem != null -> stringResource(problem!!.text)
+        left == 0 -> stringResource(SeerrProblem.SERIES_LIMIT.text)
+        title.series -> tr("Please only request it when you really start this series now, not to store it for later.")
+        else -> tr("Please only request it when there is no other source at all and you really want to watch this film.")
+    } + left?.takeIf { it > 0 && problem == null }?.let { "\n\n" + tr("Series you can still request this month: {0}", it) }.orEmpty()
+    val may = known && left != 0 && problem == null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.seerr_request)) },
+        text = { Text(text) },
+        confirmButton = { TextButton(enabled = may, onClick = onYes) { Text(tr("Yes, request it")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
