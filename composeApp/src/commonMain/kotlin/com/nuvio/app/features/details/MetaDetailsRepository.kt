@@ -207,7 +207,7 @@ object MetaDetailsRepository {
         val requestKey = "$type:$id"
         cachedMetaByRequestKey[requestKey]?.let { return it.baseMeta }
         ServerItemRef.parse(id)?.let { ref ->
-            return runCatching { withAllSeasons(ServerCatalog.details(ref).meta) }
+            return runCatching { ServerCatalog.details(ref).let { withAllSeasons(it.meta, it.externalIds.tmdb) } }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
                 ?.also { if (cacheResult) cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = it) }
@@ -232,10 +232,10 @@ object MetaDetailsRepository {
     }
 
     /** A server lists only the seasons it has; the others come from the add-ons and look for their own sources. */
-    private suspend fun withAllSeasons(meta: MetaDetails): MetaDetails {
-        val imdb = meta.imdbId?.takeIf { it.startsWith("tt") } ?: return meta
+    private suspend fun withAllSeasons(meta: MetaDetails, tmdb: Long?): MetaDetails {
+        val number = meta.imdbId?.takeIf { it.startsWith("tt") } ?: tmdb?.let { "tmdb:$it" } ?: return meta
         if (meta.videos.isEmpty()) return meta
-        val all = withTimeoutOrNull(8_000L) { fetch("series", imdb) }?.videos ?: return meta
+        val all = withTimeoutOrNull(8_000L) { fetch("series", number) }?.videos ?: return meta
         val here = meta.videos.map { it.season to it.episode }.toSet()
         val more = all.filter { it.season != null && it.episode != null && (it.season to it.episode) !in here }
         return if (more.isEmpty()) meta else meta.copy(videos = (meta.videos + more).sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 })))
@@ -257,7 +257,7 @@ object MetaDetailsRepository {
                     ServerUserStateProjection.apply(details)
                     cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = meta)
                     _uiState.value = MetaDetailsUiState(meta = meta)
-                    val whole = withAllSeasons(meta)
+                    val whole = withAllSeasons(meta, details.externalIds.tmdb)
                     if (whole !== meta && activeRequestKey == requestKey) {
                         cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = whole)
                         _uiState.value = MetaDetailsUiState(meta = whole)
