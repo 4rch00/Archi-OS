@@ -300,3 +300,14 @@ internal fun standingOf(details: SeerrDetails, series: Boolean): SeerrStanding {
         else -> SeerrStanding.Requested(progressOf(media, open.minOfOrNull { it.status ?: 2 }))
     }
 }
+
+private fun hostOf(address: String) = address.substringAfter("://").substringBefore('/').substringBefore(':').lowercase()
+
+/** The server that Seerr belongs to: the one at the same address, or else Seerr's own address. Null while there is only one. */
+internal fun serverBehind(seerr: String, servers: List<Pair<String, String>>): String? {
+    if (servers.size < 2) return null
+    val host = hostOf(seerr)
+    fun home(name: String) = if (name.all { it.isDigit() || it == '.' }) name else name.split('.').takeLast(2).joinToString(".")
+    val same = servers.filter { hostOf(it.second) == host }.ifEmpty { servers.filter { home(hostOf(it.second)) == home(host) } }
+    return same.singleOrNull()?.first ?: host
+}

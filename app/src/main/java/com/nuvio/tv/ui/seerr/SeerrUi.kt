@@ -55,7 +55,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SeerrViewModel @Inject constructor(val seerr: Seerr) : ViewModel()
+class SeerrViewModel @Inject constructor(val seerr: Seerr, private val servers: com.nuvio.tv.data.mediaserver.ServerRepository) : ViewModel() {
+    /** With several servers: the one Seerr belongs to. */
+    internal fun serverName(): String? = seerr.account.value?.let { account ->
+        com.nuvio.tv.data.seerr.serverBehind(account.address, servers.enabledConnections().map { servers.sourceLabel(it) to it.address })
+    }
+}
 
 @get:StringRes
 private val SeerrProblem.text: Int
@@ -159,7 +164,7 @@ internal fun SeerrRequestButton(
                 missing.partly -> R.string.seerr_request_seasons
                 else -> R.string.seerr_request
             }
-        ),
+        ) + (if (problem == null && missing != null && !sent) viewModel.serverName()?.let { " · $it" }.orEmpty() else ""),
         onClick = {
             if (progress != null) listed = true
             else if (missing != null && !sent) {

@@ -302,7 +302,9 @@ internal fun AddonFilterChips(
     chipListState: LazyListState = rememberLazyListState(),
     debugTag: String = "AddonFilterChips",
     moreLabel: String? = null,
-    onMore: () -> Unit = {}
+    onMore: () -> Unit = {},
+    /** How many links each source has. */
+    counts: Map<String, Int> = emptyMap()
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val chipMap = sourceChips.associateBy { it.name }
@@ -506,6 +508,7 @@ internal fun AddonFilterChips(
             val requesterIdx = if (hasRefresh) i + 2 else i + 1
             SourceStatusFilterChip(
                 name = addon,
+                count = counts[addon] ?: 0,
                 isSelected = selectedAddon == addon,
                 status = chipStatus,
                 isSelectable = isSelectable,

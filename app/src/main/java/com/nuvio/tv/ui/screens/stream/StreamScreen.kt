@@ -573,6 +573,7 @@ fun StreamScreen(
 
                 // Right side - Streams container
                 RightStreamSection(
+                    sourceCounts = remember(uiState.allStreams) { uiState.allStreams.groupingBy { it.addonName }.eachCount() },
                     moreSources = uiState.moreSources,
                     onMoreSources = { viewModel.onEvent(StreamScreenEvent.OnMoreSources) },
                     isLoading = uiState.isLoading,
@@ -909,6 +910,7 @@ private fun LeftContentSection(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun RightStreamSection(
+    sourceCounts: Map<String, Int>,
     moreSources: Int,
     onMoreSources: () -> Unit,
     isLoading: Boolean,
@@ -1151,6 +1153,7 @@ private fun RightStreamSection(
                             externalOrderedNames = orderedAddonNames,
                             moreLabel = moreLabel,
                             onMore = onMoreSources,
+                            counts = sourceCounts,
                             chipListState = chipListState,
                             debugTag = "StreamScreen"
                         )

@@ -2903,6 +2903,11 @@ private fun LiveTvGuideScreenBody(
                     }) else add(favAddText to {
                         viewModel.setGroupFavorite(g.id, true); groupMenu = null
                     })
+                    // The best copy of every channel first, known ones on top, the doubles at the end.
+                    if ((g.id == ChannelGroup.FAVORITES || isCustom) && g.count > 1) add(tr("Sort automatically") to {
+                        groupMenu = null
+                        viewModel.sortListByName(g.id, bestFirst = true)
+                    })
                     // Favorites / your own groups: put them in A–Z order once (you can still move channels after).
                     if ((g.id == ChannelGroup.FAVORITES || isCustom) && g.count > 1) add(sortAzText to {
                         groupMenu = null

@@ -45,7 +45,8 @@ fun SourceStatusFilterChip(
     isSelectable: Boolean = true,
     onClick: () -> Unit,
     onFocusSelect: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    count: Int = 0
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val isError = status == SourceChipStatus.ERROR
@@ -136,7 +137,7 @@ fun SourceStatusFilterChip(
         shape = FilterChipDefaults.shape(shape = RoundedCornerShape(20.dp))
     ) {
         Text(
-            text = com.nuvio.tv.ui.screens.addon.sourceLabel(name),
+            text = com.nuvio.tv.ui.screens.addon.sourceLabel(name) + if (count > 0) "  $count" else "",
             modifier = Modifier.shimmer(isLoading),
             style = MaterialTheme.typography.labelLarge.copy(
                 textDirection = name.contentTextDirection()
