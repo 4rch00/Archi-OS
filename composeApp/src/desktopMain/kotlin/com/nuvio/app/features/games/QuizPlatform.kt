@@ -173,6 +173,11 @@ internal fun rememberQuizVoice(): (String) -> Unit {
  * The host's own voice: Thorsten, a free German voice (CC0), spoken by Piper on this computer. It is fetched
  * once (about 100 MB), checked, and needs no internet afterwards. Until it is there Windows speaks.
  */
+/** Is he still speaking? Windows' own voice does not say so, there it is counted by the length of the line. */
+internal fun hostTalks(): Boolean = HostVoice.talking || System.currentTimeMillis() < windowsTalksUntil
+
+@Volatile private var windowsTalksUntil = 0L
+
 private object HostVoice {
     private class Part(val file: String, val address: String, val sha256: String)
 
@@ -187,6 +192,8 @@ private object HostVoice {
     private val turn = java.util.concurrent.atomic.AtomicInteger()
     private var helper: Process? = null
     private var said = 0
+    @Volatile var talking = false
+        private set
 
     /** How far it is, in percent; -1: it did not come. */
     var loaded by androidx.compose.runtime.mutableStateOf(0)
@@ -260,14 +267,22 @@ private object HostVoice {
     /** False: it cannot speak, somebody else has to. A new line cuts off the one before. */
     fun say(text: String, otherwise: (String) -> Unit) {
         val mine = turn.incrementAndGet()
+        talking = text.isNotEmpty()
+        if (text.isEmpty()) return
         worker.execute {
             if (turn.get() != mine) return@execute
             val file = runCatching { make(text) }.getOrNull()
             if (file == null) {
                 stop()
-                if (turn.get() == mine) otherwise(text)
+                if (turn.get() == mine) {
+                    talking = false
+                    otherwise(text)
+                }
             } else {
-                thread(isDaemon = true, name = "host-voice-play") { runCatching { play(file, mine) } }
+                thread(isDaemon = true, name = "host-voice-play") {
+                    runCatching { play(file, mine) }
+                    if (turn.get() == mine) talking = false
+                }
             }
         }
     }
@@ -320,6 +335,7 @@ private object HostVoice {
 
     fun close() {
         turn.incrementAndGet()
+        talking = false
         worker.execute(::stop)
     }
 }
@@ -340,6 +356,13 @@ private class WindowsVoice {
     fun warm() { if (System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) HostVoice.prepare() }
 
     private fun windows(text: String) {
+        if (text.isEmpty()) {
+            // Only cut off when he is really still at it: a new start takes a moment.
+            if (System.currentTimeMillis() < windowsTalksUntil) synchronized(lock) { runCatching { helper?.destroy() }; helper = null }
+            windowsTalksUntil = 0L
+            return
+        }
+        windowsTalksUntil = System.currentTimeMillis() + 900 + text.length * 68L
         thread(isDaemon = true, name = "quiz-voice") {
             runCatching {
                 synchronized(lock) {
@@ -357,6 +380,7 @@ private class WindowsVoice {
 
     fun close() = synchronized(lock) {
         closed = true
+        windowsTalksUntil = 0L
         HostVoice.close()
         runCatching { helper?.destroy() }
         helper = null

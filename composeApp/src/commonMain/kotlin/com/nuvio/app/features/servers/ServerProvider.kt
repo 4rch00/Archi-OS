@@ -122,7 +122,7 @@ internal fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: Server
             query.year == null || entry.year == null || kotlin.math.abs(query.year - entry.year) <= 1
     }
     if (byIds.isNotEmpty()) return byIds
-    // Badly kept libraries have no ids at all: then the same name in the same year is the film.
+    // Badly kept or fresh entries have no ids, or only ones nobody can compare: then the same name in the same year is the film.
     val names = listOfNotNull(query.name, query.originalName).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    return entries.filter { it.ids.catalogIds().isEmpty() && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
+    return entries.filter { !it.ids.conflictsWith(query.ids) && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
 }

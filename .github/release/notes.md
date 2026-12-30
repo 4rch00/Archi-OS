@@ -1,3 +1,14 @@
+## 0.5.2 Beta (4R0S05.2)
+
+**Your own server**
+- A film or series that was only just requested appears as a source as soon as the server has it. Until now "not there" was remembered for up to an hour, or until the app was restarted
+- Titles are also recognised when the server knows them by a different kind of number
+- One library that does not answer no longer hides what the others have
+
+**Quiz**
+- The QR code no longer covers questions and answers: it is there between the rounds and in the break when a phone is missing
+- The next round waits until the host has finished his sentence, and he no longer starts a new one just before it
+
 ## 0.5.1 Beta (4R0S05.1)
 
 **Quiz**
