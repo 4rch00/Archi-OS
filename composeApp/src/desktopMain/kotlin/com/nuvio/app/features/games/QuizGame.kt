@@ -32,6 +32,8 @@ internal data class QuizSettings(
     val forms: Boolean = false,
     /** Special rounds come by chance, without anyone choosing them. */
     val surprises: Boolean = false,
+    /** How much Alucard knows: 0 little, 1 some, 2 a lot. */
+    val botSkill: Int = 0,
     /** Alucard plays along; null: whenever somebody is alone. */
     val bot: Boolean? = false,
 )
@@ -389,7 +391,7 @@ internal class QuizGame(
             answer(bot.id, view.round, random.nextInt(2))
         } else {
             val right = rightNow
-            val knows = random.nextDouble() < when (deck[view.round].level) { 1 -> 0.8; 2 -> 0.6; else -> 0.42 }
+            val knows = random.nextDouble() < when (deck[view.round].level) { 1 -> 0.8; 2 -> 0.6; else -> 0.42 } * when (view.settings.botSkill) { 0 -> 0.4; 1 -> 0.7; else -> 1.0 }
             answer(bot.id, view.round, if (knows) right else (right + 1 + random.nextInt(3)) % view.choices.size)
         }
     }

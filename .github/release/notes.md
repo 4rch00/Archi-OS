@@ -8,6 +8,7 @@
 - "End round" is small and out of the way of the answers
 - The host on Windows: another sound, seven ways of speaking to choose from, and you can see when his voice is ready
 - The bomb round has many more lines
+- Alucard knows less by default, and how good he is can be chosen
 
 **Archi stapelt hoch**
 - Tips on what fits can be turned off
