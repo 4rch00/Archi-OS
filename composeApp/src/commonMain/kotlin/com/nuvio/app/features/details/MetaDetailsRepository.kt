@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -150,30 +151,17 @@ object MetaDetailsRepository {
                 return@launch
             }
 
-            // One add-on that hangs must not hold up the page: short first, and only when nobody else
-            // knows the title the slow ones get their time.
-            val slow = mutableSetOf<AddonManifest>()
-            val rounds = if (manifests.size < 2) manifests.map { it to 0L } else manifests.map { it to FETCH_TIMEOUT_MS } + manifests.map { it to 0L }
-            for ((manifest, limit) in rounds) {
-                if (limit == 0L && manifests.size > 1 && manifest !in slow) continue
-                val result = withContext(Dispatchers.Default) {
-                    var answered = limit == 0L
-                    val found = if (limit == 0L) tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
-                        else withTimeoutOrNull(limit) { tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false).also { answered = true } }
-                    if (!answered) slow += manifest
-                    found
-                }
-                if (result != null) {
-                    publishLoadedMeta(
-                        requestKey = requestKey,
-                        meta = result,
-                        fallbackItemId = metaLookupId,
-                        fallbackItemType = type,
-                        mdbListSettings = mdbListSettings,
-                        metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
-                    )
-                    return@launch
-                }
+            val result = firstMeta(manifests, type, metaLookupId)
+            if (result != null) {
+                publishLoadedMeta(
+                    requestKey = requestKey,
+                    meta = result,
+                    fallbackItemId = metaLookupId,
+                    fallbackItemType = type,
+                    mdbListSettings = mdbListSettings,
+                    metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
+                )
+                return@launch
             }
 
             val tmdbMeta = tryFetchTmdbFallbackMeta(type = type, id = id)
@@ -228,16 +216,12 @@ object MetaDetailsRepository {
         val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
         val manifests = findReadyMetaManifests(type = type, id = metaLookupId)
 
-        for (manifest in manifests) {
-            val result = withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-                tryFetchMeta(manifest, type, metaLookupId, includeMdbList = false)
+        val result = firstMeta(manifests, type, metaLookupId)
+        if (result != null) {
+            if (cacheResult) {
+                cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
             }
-            if (result != null) {
-                if (cacheResult) {
-                    cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
-                }
-                return result
-            }
+            return result
         }
 
         return tryFetchTmdbFallbackMeta(type = type, id = id)?.also { result ->
@@ -294,9 +278,36 @@ object MetaDetailsRepository {
     }
 
     private const val FETCH_TIMEOUT_MS = 5_000L
+    private const val META_GAP_MS = 2_000L
+    private const val META_LONG_MS = 30_000L
     private const val METADATA_PROVIDER_READY_TIMEOUT_MS = 10_000L
     private const val TMDB_ENRICH_TIMEOUT_MS = 5_000L
     private const val MDBLIST_ENRICH_TIMEOUT_MS = 5_000L
+
+    /**
+     * Asks one add-on after the other, but nobody waits long for one that hangs: after a moment the next one is
+     * asked as well, and the first that knows the title wins.
+     */
+    private suspend fun firstMeta(manifests: List<AddonManifest>, type: String, id: String): MetaDetails? = kotlinx.coroutines.coroutineScope {
+        val left = ArrayDeque(manifests)
+        val open = ArrayList<kotlinx.coroutines.Deferred<MetaDetails?>>()
+        var found: MetaDetails? = null
+        while (found == null) {
+            left.removeFirstOrNull()?.let { manifest -> open += async(Dispatchers.Default) { tryFetchMeta(manifest, type, id, includeMdbList = false) } }
+            if (open.isEmpty()) break
+            val done = withTimeoutOrNull(if (left.isEmpty()) META_LONG_MS else META_GAP_MS) {
+                kotlinx.coroutines.selects.select { open.forEach { one -> one.onAwait { one to it } } }
+            }
+            if (done == null) {
+                if (left.isEmpty()) break
+                continue
+            }
+            open.remove(done.first)
+            found = done.second
+        }
+        open.forEach { it.cancel() }
+        found
+    }
 
     private suspend fun tryFetchMeta(
         manifest: AddonManifest,

@@ -1373,6 +1373,8 @@ compose.desktop {
             // The app lies under Program Files, where it may not write: the file has a folder of its own, made at the first start.
             "-XX:+AutoCreateSharedArchive".takeIf { isWindowsHost },
             "-XX:SharedArchiveFile=C:/ProgramData/4RCHI0S/start.jsa".takeIf { isWindowsHost },
+            // If it ever breaks down, the reason stays beside it on the computer.
+            "-XX:ErrorFile=C:/ProgramData/4RCHI0S/absturz-%p.log".takeIf { isWindowsHost },
             // A picture right after the double click, long before the window can be there.
             "-splash:\$APPDIR/resources/splash.png".takeIf { isWindowsHost },
             "--add-opens=java.desktop/java.awt=ALL-UNNAMED",

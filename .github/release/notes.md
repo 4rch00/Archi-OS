@@ -7,7 +7,7 @@
 - A series opened from the server shows all its seasons, not only those the server has
 
 **Films and series**
-- An add-on that hangs no longer holds up the page of a film: the next one takes over after a few seconds
+- An add-on that hangs no longer holds up the page of a film: after two seconds the next one is asked as well, and whoever answers first wins
 - TV: when a video does not run, the other player takes over by itself and goes on at the same place
 
 **Search**
