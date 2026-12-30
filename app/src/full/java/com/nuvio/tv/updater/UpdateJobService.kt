@@ -115,6 +115,8 @@ class UpdateJobService : JobService() {
         if (!VersionUtils.isRemoteNewer(update.tag, BuildConfig.VERSION_NAME)) return
         if (update.tag == preferences.ignoredTag.first()) return
 
+        // Little room on the device: only the card installs it, without keeping a file.
+        if (downloadStore.isTight(update)) return
         playbackPolicy.checkpoint()
         val downloadContext = currentCoroutineContext()
         downloadStore.download(update) { _, _ ->

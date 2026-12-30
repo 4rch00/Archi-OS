@@ -1,5 +1,6 @@
 package com.nuvio.tv.updater
 
+import com.nuvio.tv.core.i18n.tr
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.BuildConfig
@@ -90,6 +91,8 @@ class UpdateDownloadStore @Inject constructor(
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> }
     ): Result<File> = downloadMutex.withLock {
         downloadedFileFor(update)?.let { return@withLock Result.success(it) }
+        // Never in the background until nothing is left: the card then takes the way without a file.
+        if (isTight(update)) return@withLock Result.failure(IllegalStateException("Too little room to keep the update"))
         val destination = destinationFor(update)
         _progress.value = UpdateDownloadProgress(update.tag, 0L, update.assetSizeBytes)
         try {
@@ -106,6 +109,26 @@ class UpdateDownloadStore @Inject constructor(
             }
         } finally {
             _progress.value = null
+        }
+    }
+
+    /** The file itself, the system's copy of it and what it compiles from that: with less room than this, an update fails. */
+    fun isTight(update: AppUpdate): Boolean {
+        val size = update.assetSizeBytes ?: return false
+        return update.assetSha256 != null && context.filesDir.usableSpace < size * 3 + SPARE_BYTES
+    }
+
+    /** The way for devices with little room, see [ApkInstaller.installWhileLoading]. */
+    suspend fun installWhileLoading(update: AppUpdate, onProgress: (Long, Long?) -> Unit): Result<Unit> = downloadMutex.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                clearLocked()
+                runCatching { coil3.SingletonImageLoader.get(context).diskCache?.clear() }
+                val size = requireNotNull(update.assetSizeBytes)
+                val missing = size + SPARE_BYTES / 2 - context.filesDir.usableSpace
+                if (missing > 0) error(tr("The TV has too little free space: about {0} MB more are needed. Delete an app you don't use, then try again.", missing / 1_000_000 + 1))
+                ApkInstaller.installWhileLoading(context, size) { output -> apkDownloader.stream(update.assetUrl, output, update.assetSha256, onProgress) }
+            }
         }
     }
 
@@ -186,6 +209,7 @@ class UpdateDownloadStore @Inject constructor(
 
     internal companion object {
         private const val TAG = "UpdateDownload"
+        private const val SPARE_BYTES = 150_000_000L
 
         internal fun pendingCleanupAction(tag: String, installedVersion: String): PendingCleanupAction {
             val remote = VersionUtils.parse(tag) ?: return PendingCleanupAction.UNRESOLVED

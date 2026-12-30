@@ -275,6 +275,7 @@ class UpdateViewModel @Inject constructor(
         val update = _uiState.value.update ?: return
         if (_uiState.value.isDownloading) return
         updateCheckJob?.cancel()
+        if (_uiState.value.downloadedApkPath == null && downloadStore.isTight(update)) return installWhileLoading(update)
 
         viewModelScope.launch {
             // The background job may be loading the same file already: then its progress is the one to show.
@@ -332,6 +333,27 @@ class UpdateViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    /** Little room on the device: the update is installed while it loads, without ever keeping a file of its own. */
+    private fun installWhileLoading(update: AppUpdate) {
+        if (!ApkInstaller.canRequestPackageInstalls(context)) {
+            _uiState.update { it.copy(showUnknownSourcesDialog = true, showBanner = true) }
+            return
+        }
+        _uiState.update { it.copy(isDownloading = true, downloadProgress = 0f, errorMessage = null) }
+        viewModelScope.launch {
+            val result = downloadStore.installWhileLoading(update) { downloaded, sent ->
+                val total = sent ?: update.assetSizeBytes
+                _uiState.update { it.copy(downloadProgress = total?.takeIf { all -> all > 0 }?.let { all -> (downloaded.toFloat() / all).coerceIn(0f, 1f) }, downloadedBytes = downloaded) }
+            }
+            _uiState.update {
+                it.copy(
+                    isDownloading = false, downloadProgress = null, showBanner = true,
+                    errorMessage = result.exceptionOrNull()?.let { error -> error.message ?: context.getString(R.string.update_error_download_failed) }
+                )
+            }
         }
     }
 

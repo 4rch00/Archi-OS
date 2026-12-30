@@ -93,6 +93,42 @@ object ApkInstaller {
     }
 
     /**
+     * For a device with little room: the update goes straight to the system while it is loading, so it never lies
+     * on the storage twice. [write] has to throw when the file is not what the release says; then nothing is installed.
+     * That it carries this app's own name and signature is checked by the system.
+     */
+    fun installWhileLoading(context: Context, sizeBytes: Long, write: (java.io.OutputStream) -> Unit) {
+        val packageInstaller = context.packageManager.packageInstaller
+        // Left over from earlier attempts, and as large as the app itself.
+        packageInstaller.mySessions.forEach { old -> runCatching { packageInstaller.abandonSession(old.sessionId) } }
+        val sessionId = packageInstaller.createSession(
+            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                setInstallLocation(PackageInfo.INSTALL_LOCATION_AUTO)
+                // Knowing the size, the system makes room itself by dropping caches.
+                setSize(sizeBytes)
+            }
+        )
+        try {
+            packageInstaller.openSession(sessionId).use { session ->
+                session.openWrite("base.apk", 0, sizeBytes).use { output ->
+                    write(output)
+                    session.fsync(output)
+                }
+                UpdateRelaunchReceiver.requestReopen(context)
+                session.commit(
+                    UpdateInstallResultReceiver.statusReceiver(
+                        context = context, sessionId = sessionId, apkFile = File(context.filesDir, "updates/none"), background = false, withDexMetadata = false
+                    ).intentSender
+                )
+            }
+        } catch (e: Exception) {
+            runCatching { packageInstaller.abandonSession(sessionId) }
+            throw e
+        }
+    }
+
+    /**
      * Hands the APK to the system installer screen, which stays up while the app is closed for the install and
      * offers to open it again.
      */

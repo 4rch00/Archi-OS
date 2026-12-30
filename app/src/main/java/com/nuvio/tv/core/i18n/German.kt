@@ -1111,7 +1111,6 @@ private fun german5() = mapOf(
         "Always show" to "Immer anzeigen",
         "Load missing favorites" to "Fehlende Favoriten laden",
         "Loads the lists again whose channels are missing in your favorites." to "Lädt die Listen neu, deren Sender in deinen Favoriten fehlen.",
-        "Auto optimization" to "Autooptimierung",
         "Minimal" to "Minimal",
         "Balanced" to "Ausbalanciert",
         "Maximum" to "Maximum",
@@ -1125,4 +1124,5 @@ private fun german5() = mapOf(
         "Load films further ahead" to "Filme weiter vorausladen",
         "Sharper picture with an NVIDIA RTX card" to "Schärferes Bild mit einer NVIDIA-RTX-Karte",
         "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
+        "The TV has too little free space: about {0} MB more are needed. Delete an app you don't use, then try again." to "Am Fernseher ist zu wenig Speicher frei: Es fehlen noch etwa {0} MB. Lösch eine App, die du nicht brauchst, und versuch es dann noch einmal.",
 )
