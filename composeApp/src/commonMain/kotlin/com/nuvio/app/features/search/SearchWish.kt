@@ -194,5 +194,6 @@ private fun List<MetaPreview>.withoutNoise(words: String): List<MetaPreview> {
     val wanted = words.plain().split(' ').filter { it.length > 1 }
     if (wanted.isEmpty()) return this
     val exact = filter { item -> item.name.plain().let { name -> wanted.all { it in name } } }
-    return (if (exact.size >= 5) exact else this).take(40)
+    // They are sorted already: behind the ones that fit there is only room for a few others.
+    return if (exact.isEmpty()) take(20) else if (exact.size >= 4) exact.take(30) else (exact + (this - exact.toSet()).take(6))
 }

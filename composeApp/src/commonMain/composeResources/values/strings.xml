@@ -4437,7 +4437,7 @@
     <string name="new_source_rows_hint">%1$s has been added. You will find everything else in Search.</string>
     <string name="new_source_all">All</string>
     <string name="new_source_none">None</string>
-    <string name="search_area_all">Everything</string>
+    <string name="search_area_all">Films and series</string>
     <string name="search_area_movies">Movies</string>
     <string name="search_area_series">Series</string>
     <string name="search_area_channels">Channels</string>

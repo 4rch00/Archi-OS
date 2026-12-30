@@ -295,7 +295,7 @@ object SearchRepository {
     }
 
     private fun String.mayHold(area: SearchArea): Boolean = when (area) {
-        SearchArea.All -> true
+        SearchArea.All -> !isChannelType(this)
         SearchArea.Movies -> !equals("series", ignoreCase = true) && !isChannelType(this)
         SearchArea.Series -> !equals("movie", ignoreCase = true) && !isChannelType(this)
         SearchArea.Channels -> isChannelType(this)
