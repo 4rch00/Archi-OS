@@ -159,7 +159,7 @@ class ServerCatalog @Inject constructor(
         catalog(row.addonBaseUrl, row.addonId, row.addonName, row.catalogId, row.catalogName, row.apiType, skip, row.extraArgs)
 
     suspend fun details(ref: ServerItemRef): ServerItemDetails =
-        repository.call(ref.connectionId) { provider, session -> provider.details(session, ref.itemId) }
+        repository.callAnywhere(ref.connectionId) { provider, session -> provider.details(session, ref.itemId) }
             .also { detailsLoaded.tryEmit(it) }
 
     private fun addonFor(connection: ServerConnection): Addon? {
