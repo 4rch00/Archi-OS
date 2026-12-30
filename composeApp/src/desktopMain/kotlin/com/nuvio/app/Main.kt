@@ -86,7 +86,6 @@ import javax.swing.JComponent
 private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
 private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
-@OptIn(ExperimentalComposeUiApi::class)
 /** What went wrong last stays on this computer, in a file of its own; nothing is sent. */
 private fun keepLastError() {
     val before = Thread.getDefaultUncaughtExceptionHandler()
@@ -99,6 +98,7 @@ private fun keepLastError() {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     if (System.getProperty("nuvio.desktop.smokePlayerUrl") == null && System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL") == null && !OneWindow.claim(args)) return
     com.nuvio.app.features.games.QuizSongs.source = com.nuvio.app.features.servers.ServerQuiz()
