@@ -35,6 +35,7 @@ internal class PartyServer(
         val v = game.view
         if (v.seats.none { it.id == id && !it.bot }) return false
         when {
+            what == "game" -> return v.leader == id && v.phase == PartyPhase.LOBBY && GameWish.ask(value, id)
             what == "pause" -> return true.also { game.pause(id) }
             what == "leave" -> return true.also { game.leave(id) }
             what == "resume" && v.pausedBy == id -> return true.also { game.resume() }

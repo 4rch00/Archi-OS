@@ -8,14 +8,15 @@ import androidx.compose.runtime.setValue
 internal data class QuizSong(val source: String, val id: String, val title: String, val artist: String, val album: String, val year: Int?, val seconds: Int)
 
 /** One film or series of the own collection that has a picture. */
-internal data class QuizFilm(val source: String, val id: String, val title: String, val year: Int?, val series: Boolean, val cast: List<QuizActor> = emptyList())
+internal data class QuizFilm(val source: String, val id: String, val title: String, val year: Int?, val series: Boolean, val cast: List<QuizActor> = emptyList(), val directors: List<String> = emptyList(), val plot: String = "")
 
 /** [picture]: under which id the server has a photo. */
 internal data class QuizActor(val name: String, val role: String, val picture: String?)
 
 /**
  * What the big screen plays or shows for a question. Never goes to the phones: it would give the answer away.
- * [speed]: 1 is normal. [picture]: a still that is uncovered bit by bit, nothing to hear.
+ * [speed]: 1 is normal. [picture]: a still, nothing to hear; it is
+ * uncovered bit by bit, or with [speed] 2 seen from very near first.
  */
 internal data class SongClip(val source: String, val id: String, val from: Int, val seconds: Int, val speed: Float = 1f, val picture: Boolean = false)
 
@@ -54,14 +55,21 @@ internal object QuizSongs {
     /** The ordinary themes for the finale and the special rounds when only music or only films are played. */
     val related = mapOf(TITLE to setOf("Musik", "Rap & Pop"), FILMS to setOf("Film & Serien", "Kultserien", "Superhelden", "Märchen & Zeichentrick"))
 
+    /** Which of them was opened from the page of the games; the next quiz starts with it. */
+    var wanted: String? = null
+    private var at = 0L
+
     private val kept = LinkedHashMap<SongClip, ByteArray>()
 
     suspend fun load() {
         val from = source ?: return
+        // What works is kept for a while, what is missing is looked for again.
+        if (modes.size == 2 && System.currentTimeMillis() - at < 30 * 60_000L) return
+        at = System.currentTimeMillis()
         val year = java.time.Year.now().value
         val random = kotlin.random.Random.Default
-        films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, random, year) }.orEmpty().delivered()
-        songs = runCatching { from.songs() }.getOrNull()?.let { ask(it, random, year) }.orEmpty().delivered()
+        if (films.isEmpty()) films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, random, year) }.orEmpty().delivered()
+        if (songs.isEmpty()) songs = runCatching { from.songs() }.getOrNull()?.let { ask(it, random, year) }.orEmpty().delivered()
     }
 
     /** Two out of five really have to arrive, or there is no such round at all. */
@@ -82,41 +90,59 @@ internal object QuizSongs {
         return found
     }
 
-    /** A still that is uncovered, or simply the year of a film. */
+    /** Every film is asked about once, each time in another way: stills, close-ups, the story, the cast, the director, the years. */
     internal fun askFilms(found: List<QuizFilm>, random: kotlin.random.Random, thisYear: Int): List<QuizQuestion> {
         val all = found.filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }
         if (all.size < ENOUGH) return emptyList()
         val actors = all.flatMap { film -> film.cast.map { it.name } }.distinct()
+        val directors = all.flatMap { it.directors }.distinct()
         return all.shuffled(random).mapNotNull { film ->
-            val clip = SongClip(film.source, film.id, 0, 0, picture = true)
-            val same = all.filter { it.series == film.series && it.title != film.title }
+            val name = "„${film.title}“"
+            fun clip(near: Boolean = false) = SongClip(film.source, film.id, 0, 0, if (near) 2f else 1f, picture = true)
+            fun ask(text: String, right: String, wrong: List<String>, level: Int, family: String, clip: SongClip? = clip()) = QuizQuestion(FILMS, text, right, wrong, level, family, clip)
             // Films of the same time are harder to tell apart.
-            val wrong = same.shuffled(random).sortedBy { if (film.year != null && it.year != null) kotlin.math.abs(it.year - film.year) / 10 else 9 }.take(8).shuffled(random).take(3).map { it.title }
+            val wrong = all.filter { it.series == film.series && it.title != film.title }.shuffled(random)
+                .sortedBy { if (film.year != null && it.year != null) kotlin.math.abs(it.year - film.year) / 10 else 9 }.take(8).shuffled(random).take(3).map { it.title }
             if (wrong.size < 3) return@mapNotNull null
             val what = if (film.series) "Welche Serie" else "Welcher Film"
+            val here = film.cast.map { it.name }.distinct()
+            val strangers = (actors - here.toSet()).shuffled(random).take(3)
             val star = film.cast.take(4).randomOrNull(random)
-            if (star != null && random.nextInt(2) == 0) {
-                val name = "„${film.title}“"
-                val here = film.cast.map { it.name }.toSet()
-                val strangers = (actors - here).shuffled(random).take(3)
-                val face = star.picture?.let { SongClip(film.source, it, 0, 0, picture = true) }
-                val roles = film.cast.filter { it.name != star.name }.map { it.role }.filter { it.isNotBlank() && !it.equals(star.role, true) }.distinct().shuffled(random).take(3)
-                val without = all.filter { other -> other.cast.isNotEmpty() && other.title != film.title && other.cast.none { it.name == star.name } }.shuffled(random).take(3).map { it.title }
-                buildList {
-                    if (strangers.size == 3) add(QuizQuestion(FILMS, "Wer spielt in $name mit?", star.name, strangers, 2, "cast", clip))
-                    if (strangers.size == 3 && face != null) add(QuizQuestion(FILMS, "Wer ist das?", star.name, strangers, 2, "face", face))
-                    if (star.role.isNotBlank() && roles.size == 3) add(QuizQuestion(FILMS, "Wen spielt ${star.name} in $name?", star.role, roles, 3, "role", clip))
-                    if (without.size == 3 && face != null) add(QuizQuestion(FILMS, "Wo spielt ${star.name} mit?", film.title, without, 2, "where", face))
-                }.randomOrNull(random)?.let { return@mapNotNull it }
-            }
+            val face = star?.picture?.let { SongClip(film.source, it, 0, 0, picture = true) }
+            val roles = film.cast.filter { it.name != star?.name }.map { it.role }.filter { it.isNotBlank() && !it.equals(star?.role, true) }.distinct().shuffled(random).take(3)
+            val without = all.filter { other -> other.cast.isNotEmpty() && other.title != film.title && other.cast.none { it.name == star?.name } }.shuffled(random).take(3).map { it.title }
             val year = film.year?.takeIf { !film.series && it in 1920..thisYear }
-            if (year != null && random.nextInt(5) == 0) {
-                val years = (-12..12).filter { kotlin.math.abs(it) >= 3 && year + it <= thisYear }.shuffled(random).take(3).map { "${year + it}" }
-                QuizQuestion(FILMS, "Aus welchem Jahr ist „${film.title}“?", "$year", years, 3, "filmyear", clip)
-            } else {
-                QuizQuestion(FILMS, "$what ist das?", film.title, wrong, if (wrong.any { it.length > 25 }) 2 else 1 + random.nextInt(2), "still", clip)
+            val later = all.filter { !it.series && it.year != null && year != null && it.year > year }.shuffled(random).take(3).map { it.title }
+            val story = story(film)
+            val other = (directors - film.directors.toSet()).shuffled(random).take(3)
+            val kinds = buildList {
+                repeat(2) { add(ask("$what ist das?", film.title, wrong, 1, "still")) }
+                repeat(2) { add(ask("Ganz nah dran! $what ist das?", film.title, wrong, 2, "near", clip(near = true))) }
+                if (story != null) repeat(3) { add(ask("$what ist das? $story", film.title, wrong, 2, "story", null)) }
+                if (strangers.size == 3 && star != null) {
+                    add(ask("Wer spielt in $name mit?", star.name, strangers, 2, "cast"))
+                    if (face != null) repeat(2) { add(ask("Wer ist das?", star.name, strangers, 2, "face", face)) }
+                }
+                if (strangers.isNotEmpty() && here.size >= 3) add(ask("Wer spielt in $name NICHT mit?", strangers.first(), here.take(6).shuffled(random).take(3), 3, "missing"))
+                if (star != null && star.role.isNotBlank() && roles.size == 3) add(ask("Wen spielt ${star.name} in $name?", star.role, roles, 3, "role"))
+                if (star != null && without.size == 3) add(ask("Wo spielt ${star.name} mit?", film.title, without, 2, "where", face))
+                if (film.directors.isNotEmpty() && other.size == 3) add(ask("Wer führte bei $name Regie?", film.directors.first(), other, 3, "director"))
+                if (year != null) add(ask("Aus welchem Jahr ist $name?", "$year", (-12..12).filter { kotlin.math.abs(it) >= 3 && year + it <= thisYear }.shuffled(random).take(3).map { "${year + it}" }, 3, "filmyear"))
+                if (later.size == 3) add(ask("Welcher dieser Filme ist der älteste?", film.title, later, 3, "oldest", null))
             }
-        }
+            // A kind first, then the question: what is there more often is not asked more often.
+            kinds.map { it.family }.distinct().random(random).let { kind -> kinds.first { it.family == kind } }
+        }.filter { it.wrong.size == 3 && (it.wrong + it.right).distinctBy(String::lowercase).size == 4 }
+    }
+
+    /** What it is about, short, and without giving the title away. */
+    private fun story(film: QuizFilm): String? {
+        val text = film.plot.replace(Regex("\\s+"), " ").trim()
+        if (text.length < 60) return null
+        val words = film.title.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 3 }
+        var short = if (text.length <= 190) text else text.take(190).substringBeforeLast(' ') + " …"
+        (listOf(film.title) + words).forEach { short = short.replace(it, "…", ignoreCase = true) }
+        return "„$short“"
     }
 
     /** Every song is asked about once, each time in another way. */

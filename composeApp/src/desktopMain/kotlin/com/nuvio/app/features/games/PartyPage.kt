@@ -52,7 +52,7 @@ function lead(s){
  show(el('h1','Du bist Spielleiter 👑'),s.record?el('p',s.record,'tip'):'',go,s.needed?el('p',need(s.needed)):'',rules(s),el('h3','Mitspieler'),...people,
   ...s.options.flatMap(([k,t,now,all,multi])=>[el('h3',t),row(...all.map(([v,l])=>btn(l,()=>act('set-'+k,multi?now^(1<<v):v),(multi?now>>v&1:v===now)?'on':'')))]),
   el('h3','Extras'),row(s.canBot?btn('🧛 Alucard spielt mit',()=>act('bot',s.bot?'0':'1'),s.bot?'on':''):'',btn('Sprüche',()=>act('talk',s.talk?'0':'1'),s.talk?'on':'')),
-  btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
+  btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),swap(s),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
 function draw(s){
  if(s.faces)faces=s.faces;if(s.known&&!name)name=s.name;if(s.known&&s.phase==='PLAY')editing=false;if(editing)return;
  if(!s.known){

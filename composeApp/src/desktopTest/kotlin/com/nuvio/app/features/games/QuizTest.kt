@@ -1158,11 +1158,13 @@ class QuizTest {
             game.tick()
         }
         assertEquals(2, broken)
-        val films = (1..40).map { QuizFilm("s", "f$it", "Film $it", 1980 + it, it % 3 == 0, (0..5).map { n -> QuizActor("Star ${(it * 3 + n) % 50}", "Rolle $it-$n", "p$n".takeIf { n % 2 == 0 }) }) }
+        val films = (1..40).map { QuizFilm("s", "f$it", "Film $it", 1980 + it, it % 3 == 0, (0..5).map { n -> QuizActor("Star ${(it * 3 + n) % 50}", "Rolle $it-$n", "p$n".takeIf { n % 2 == 0 }) }, listOf("Regie ${it % 9}"), "Eine lange Geschichte über Film $it und seine Freunde, die in einer kleinen Stadt ein großes Abenteuer erleben.") }
         QuizSongs.askFilms(films, Random(2), 2026).also { assertTrue(it.size > 30) }.forEach { q ->
             assertEquals(4, (q.wrong + q.right).distinct().size)
-            assertTrue(q.clip!!.picture)
+            assertTrue(q.clip?.picture != false)
         }
+        assertTrue(QuizSongs.askFilms(films, Random(2), 2026).map { it.family }.distinct().size >= 8)
+        assertTrue(QuizSongs.askFilms(films, Random(2), 2026).none { it.family == "story" && it.right in it.text })
         // Only songs, also when nothing else is chosen.
         game.lobby()
         game.change(QuizSettings(rounds = 10, categories = setOf(QuizSongs.TITLE)))

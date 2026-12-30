@@ -1,3 +1,23 @@
+## 0.5.1 Beta (4R0S05.1)
+
+**Quiz**
+- Rounds from your own library now also work with very large collections, and there are two games of their own on the games page as soon as the library answers
+- Far more kinds of questions there: close-ups, stories, directors, cast, roles, years
+- The question fills the screen, the host stands in the middle. Everybody sees the points of all on the phone
+- Whoever leads can choose another game on the phone
+- "End round" is small and out of the way of the answers
+- The host on Windows: another sound, seven ways of speaking to choose from, and you can see when his voice is ready
+- The bomb round has many more lines
+
+**Archi stapelt hoch**
+- Tips on what fits can be turned off
+
+**Android TV**
+- The side menu no longer seems to grow when it closes
+
+**Windows**
+- Plain pictures in the installer
+
 ## 0.5.0 Beta (4R0S05)
 
 **Quiz**
