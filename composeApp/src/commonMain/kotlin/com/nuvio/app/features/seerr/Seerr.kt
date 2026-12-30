@@ -21,7 +21,7 @@ internal data class SeerrAccount(val address: String, val session: String, val u
     override fun toString(): String = "SeerrAccount($user)"
 }
 
-internal enum class SeerrProblem { NO_SERVER, WRONG_LOGIN, SIGNED_OUT, NOT_ALLOWED, FAILED }
+internal enum class SeerrProblem { NO_SERVER, WRONG_LOGIN, SIGNED_OUT, NOT_ALLOWED, SERIES_LIMIT, FAILED }
 
 internal class SeerrException(val problem: SeerrProblem) : Exception(problem.name)
 
@@ -112,8 +112,24 @@ internal object Seerr {
         return SeerrTitle(tmdbId, series, standingOf(json.decodeFromString(SeerrDetails.serializer(), answer.body), series))
     }
 
+    /** How many more series may be requested this month; null: no limit here. Asked at the server, so another device or signing in anew changes nothing. */
+    suspend fun seriesLeft(title: SeerrTitle): Int? {
+        if (!title.series) return null
+        val account = load() ?: throw SeerrException(SeerrProblem.SIGNED_OUT)
+        suspend fun get(path: String): String {
+            val answer = send("GET", "${account.address}/api/v1/$path", "", account.session)
+            if (answer.status !in 200..299) throw problem(answer.status)
+            return answer.body
+        }
+        val me = json.decodeFromString(SeerrMe.serializer(), get("auth/me"))
+        if (me.boss) return null
+        val before = seriesIn(kotlin.time.Clock.System.now().toString().take(7), json.decodeFromString(SeerrRequests.serializer(), get("user/${me.id}/requests?take=100&skip=0")).results)
+        return if (title.tmdbId in before) null else (SERIES_A_MONTH - before.size).coerceAtLeast(0)
+    }
+
     suspend fun request(title: SeerrTitle, seasons: List<Int>) {
         val account = load() ?: throw SeerrException(SeerrProblem.SIGNED_OUT)
+        if (seriesLeft(title) == 0) throw SeerrException(SeerrProblem.SERIES_LIMIT)
         val body = buildJsonObject {
             put("mediaType", if (title.series) "tv" else "movie")
             put("mediaId", title.tmdbId)
@@ -249,13 +265,23 @@ internal fun progressOf(media: SeerrMedia?, asked: Int?): SeerrProgress {
 }
 
 @Serializable
-internal data class SeerrMe(val id: Int = 0)
+internal data class SeerrMe(val id: Int = 0, val permissions: Long = 0) {
+    /** Whoever runs this Seerr; Seerr itself says who that is. */
+    val boss: Boolean get() = permissions and 2L != 0L
+}
+
+/** So many different series everybody but the one who runs it may request in a month. */
+internal const val SERIES_A_MONTH = 2
+
+/** The series of [month] ("2026-12"); declined ones do not count, more seasons of the same one count once. */
+internal fun seriesIn(month: String, asked: List<SeerrAsked>): Set<Int> =
+    asked.filter { it.type == "tv" && it.status != 3 && it.createdAt.startsWith(month) }.mapNotNullTo(HashSet()) { it.media?.tmdbId }
 
 @Serializable
 internal data class SeerrRequests(val results: List<SeerrAsked> = emptyList())
 
 @Serializable
-internal data class SeerrAsked(val status: Int? = null, val type: String = "", val media: SeerrMedia? = null)
+internal data class SeerrAsked(val createdAt: String = "", val status: Int? = null, val type: String = "", val media: SeerrMedia? = null)
 
 @Serializable
 internal data class SeerrName(val title: String? = null, val name: String? = null)
