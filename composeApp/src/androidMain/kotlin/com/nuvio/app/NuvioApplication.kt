@@ -158,6 +158,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.app.features.youtube.YouTubeAccountLinkHost.clear = {
             com.nuvio.app.youtube.YouTubeAccountLink.clearAll(this)
         }
+        com.nuvio.app.games.QuizSongs.source = com.nuvio.app.games.ServerQuiz(this)
         com.nuvio.app.features.games.GamesHost.screen = { com.nuvio.app.games.GamesScreen() }
         com.nuvio.app.features.music.MusicHost.screen = { modifier ->
             Box(modifier) { com.nuvio.app.music.MusicScreen() }

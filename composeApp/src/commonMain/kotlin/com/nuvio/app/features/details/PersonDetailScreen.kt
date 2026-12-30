@@ -109,10 +109,10 @@ fun PersonDetailScreen(
 
     LaunchedEffect(personId) {
         uiState = PersonDetailUiState.Loading
-        val detail = TmdbMetadataService.fetchPersonDetail(
+        val detail = (if (personId > 0) TmdbMetadataService.fetchPersonDetail(
             personId = personId,
             preferCrewCredits = preferCrew,
-        )
+        ) else null) ?: personFromAddons(personName)
         uiState = if (detail != null) {
             val pattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
                 repo.ensureLoaded()
@@ -1233,4 +1233,14 @@ private fun formatDateForDisplay(date: String): String? {
     } else {
         null
     }
+}
+
+/** Without TMDB the add-ons are asked for the name; most of them also know who plays in a film. */
+private suspend fun personFromAddons(name: String): PersonDetail? {
+    val found = com.nuvio.app.features.search.SearchRepository.lookUp(name, com.nuvio.app.features.addons.AddonRepository.uiState.value.addons).distinctBy { it.id }
+    if (found.isEmpty()) return null
+    return PersonDetail(
+        tmdbId = 0, name = name, biography = null, birthday = null, deathday = null, placeOfBirth = null, profilePhoto = null, knownFor = null,
+        movieCredits = found.filter { it.type.equals("movie", ignoreCase = true) }, tvCredits = found.filter { it.type.equals("series", ignoreCase = true) },
+    )
 }

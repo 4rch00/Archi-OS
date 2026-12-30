@@ -10,6 +10,8 @@ internal data class QuizQuestion(
     val level: Int = 1,
     /** Questions of one kind ("the capital of …"); a round does not ask the same kind again and again. */
     val family: String = "",
+    /** A piece of a song that is played with it. */
+    val clip: SongClip? = null,
 )
 
 /** Archi OS' own questions: category | level | question | right answer | three wrong ones. */

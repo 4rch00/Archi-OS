@@ -97,7 +97,8 @@ internal object AppUpdaterRepository {
             AppUpdate(
                 tag = tag,
                 title = release.name?.takeIf { it.isNotBlank() } ?: tag,
-                notes = release.body.orEmpty(),
+                // Below this line stands what is only for the web page.
+                notes = release.body.orEmpty().substringBefore("<!-- page -->").trim(),
                 releaseUrl = release.htmlUrl,
                 assetName = asset.name,
                 assetUrl = asset.browserDownloadUrl,

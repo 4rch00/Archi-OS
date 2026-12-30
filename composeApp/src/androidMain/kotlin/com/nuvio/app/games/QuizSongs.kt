@@ -1,0 +1,167 @@
+package com.nuvio.app.games
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** One song of the household's own collection. */
+internal data class QuizSong(val source: String, val id: String, val title: String, val artist: String, val album: String, val year: Int?, val seconds: Int)
+
+/** One film or series of the own collection that has a picture. */
+internal data class QuizFilm(val source: String, val id: String, val title: String, val year: Int?, val series: Boolean, val cast: List<QuizActor> = emptyList())
+
+/** [picture]: under which id the server has a photo. */
+internal data class QuizActor(val name: String, val role: String, val picture: String?)
+
+/**
+ * What the big screen plays or shows for a question. Never goes to the phones: it would give the answer away.
+ * [speed]: 1 is normal. [picture]: a still that is uncovered bit by bit, nothing to hear.
+ */
+internal data class SongClip(val source: String, val id: String, val from: Int, val seconds: Int, val speed: Float = 1f, val picture: Boolean = false)
+
+/** Where the songs come from; every app brings its own. */
+internal interface QuizSongSource {
+    suspend fun songs(): List<QuizSong>
+    suspend fun films(): List<QuizFilm>
+    /** The whole piece, or null when the server does not deliver it. Everything is there before the question stands on the screen. */
+    suspend fun fetch(clip: SongClip): ByteArray?
+    fun play(sound: ByteArray, clip: SongClip)
+    fun stop()
+}
+
+/**
+ * Music and film rounds: questions about songs and films of the household's own Jellyfin or Emby. The app
+ * brings none itself; without enough of them, or with a server that does not deliver, nothing of this can be seen.
+ */
+internal object QuizSongs {
+    const val TITLE = "🎵 Eure Musik"
+    private const val ENOUGH = 20
+
+    const val FILMS = "🎬 Eure Filme"
+    private const val KEPT = 6
+
+    @Volatile var source: QuizSongSource? = null
+    private var songs by mutableStateOf<List<QuizQuestion>>(emptyList())
+    private var films by mutableStateOf<List<QuizQuestion>>(emptyList())
+    val questions: List<QuizQuestion> get() = songs + films
+
+    /** What can be played now, each also as a game of its own. */
+    val modes: List<String> get() = listOfNotNull(TITLE.takeIf { songs.isNotEmpty() }, FILMS.takeIf { films.isNotEmpty() })
+
+    /** All categories that can be chosen now. */
+    val categories: List<String> get() = modes + QuizQuestions.categories
+
+    /** The ordinary themes for the finale and the special rounds when only music or only films are played. */
+    val related = mapOf(TITLE to setOf("Musik", "Rap & Pop"), FILMS to setOf("Film & Serien", "Kultserien", "Superhelden", "Märchen & Zeichentrick"))
+
+    private val kept = LinkedHashMap<SongClip, ByteArray>()
+
+    suspend fun load() {
+        val from = source ?: return
+        val year = java.time.Year.now().value
+        val random = kotlin.random.Random.Default
+        songs = runCatching { from.songs() }.getOrNull()?.let { ask(it, random, year) }.orEmpty().delivered()
+        films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, random, year) }.orEmpty().delivered()
+    }
+
+    /** Two of them really have to arrive, or there is no such round at all. */
+    private suspend fun List<QuizQuestion>.delivered(): List<QuizQuestion> {
+        val tries = mapNotNull { it.clip }.take(2)
+        return if (tries.isNotEmpty() && tries.all { bytes(it) != null }) this else emptyList()
+    }
+
+    /** From the memory, or fetched now; null: it does not come. */
+    suspend fun bytes(clip: SongClip): ByteArray? {
+        synchronized(kept) { kept[clip] }?.let { return it }
+        val found = runCatching { source?.fetch(clip) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return null
+        synchronized(kept) {
+            kept[clip] = found
+            while (kept.size > KEPT) kept.remove(kept.keys.first())
+        }
+        return found
+    }
+
+    /** A still that is uncovered, or simply the year of a film. */
+    internal fun askFilms(found: List<QuizFilm>, random: kotlin.random.Random, thisYear: Int): List<QuizQuestion> {
+        val all = found.filter { it.title.isNotBlank() }.distinctBy { it.title.lowercase() }
+        if (all.size < ENOUGH) return emptyList()
+        val actors = all.flatMap { film -> film.cast.map { it.name } }.distinct()
+        return all.shuffled(random).mapNotNull { film ->
+            val clip = SongClip(film.source, film.id, 0, 0, picture = true)
+            val same = all.filter { it.series == film.series && it.title != film.title }
+            // Films of the same time are harder to tell apart.
+            val wrong = same.shuffled(random).sortedBy { if (film.year != null && it.year != null) kotlin.math.abs(it.year - film.year) / 10 else 9 }.take(8).shuffled(random).take(3).map { it.title }
+            if (wrong.size < 3) return@mapNotNull null
+            val what = if (film.series) "Welche Serie" else "Welcher Film"
+            val star = film.cast.take(4).randomOrNull(random)
+            if (star != null && random.nextInt(2) == 0) {
+                val name = "„${film.title}“"
+                val here = film.cast.map { it.name }.toSet()
+                val strangers = (actors - here).shuffled(random).take(3)
+                val face = star.picture?.let { SongClip(film.source, it, 0, 0, picture = true) }
+                val roles = film.cast.filter { it.name != star.name }.map { it.role }.filter { it.isNotBlank() && !it.equals(star.role, true) }.distinct().shuffled(random).take(3)
+                val without = all.filter { other -> other.cast.isNotEmpty() && other.title != film.title && other.cast.none { it.name == star.name } }.shuffled(random).take(3).map { it.title }
+                buildList {
+                    if (strangers.size == 3) add(QuizQuestion(FILMS, "Wer spielt in $name mit?", star.name, strangers, 2, "cast", clip))
+                    if (strangers.size == 3 && face != null) add(QuizQuestion(FILMS, "Wer ist das?", star.name, strangers, 2, "face", face))
+                    if (star.role.isNotBlank() && roles.size == 3) add(QuizQuestion(FILMS, "Wen spielt ${star.name} in $name?", star.role, roles, 3, "role", clip))
+                    if (without.size == 3 && face != null) add(QuizQuestion(FILMS, "Wo spielt ${star.name} mit?", film.title, without, 2, "where", face))
+                }.randomOrNull(random)?.let { return@mapNotNull it }
+            }
+            val year = film.year?.takeIf { !film.series && it in 1920..thisYear }
+            if (year != null && random.nextInt(5) == 0) {
+                val years = (-12..12).filter { kotlin.math.abs(it) >= 3 && year + it <= thisYear }.shuffled(random).take(3).map { "${year + it}" }
+                QuizQuestion(FILMS, "Aus welchem Jahr ist „${film.title}“?", "$year", years, 3, "filmyear", clip)
+            } else {
+                QuizQuestion(FILMS, "$what ist das?", film.title, wrong, if (wrong.any { it.length > 25 }) 2 else 1 + random.nextInt(2), "still", clip)
+            }
+        }
+    }
+
+    /** Every song is asked about once, each time in another way. */
+    internal fun ask(found: List<QuizSong>, random: kotlin.random.Random, thisYear: Int): List<QuizQuestion> {
+        val songs = found.map { it.copy(title = plain(it.title)) }
+            .filter { it.title.isNotBlank() && it.artist.isNotBlank() && it.seconds >= 25 }
+            .distinctBy { (it.title + it.artist).lowercase() }
+        val artists = songs.map { it.artist }.distinctBy(String::lowercase)
+        val albums = songs.map { it.album }.filter(String::isNotBlank).distinctBy(String::lowercase)
+        if (songs.size < ENOUGH || artists.size < 4) return emptyList()
+        fun others(all: List<String>, right: String) = all.filter { !it.equals(right, true) }.shuffled(random).distinctBy(String::lowercase).take(3)
+        return songs.shuffled(random).map { song ->
+            // Not the beginning: that is often quiet. Somewhere in the first half there is singing.
+            fun clip(seconds: Int, speed: Float = 1f) = SongClip(song.source, song.id, if (song.seconds < 60) 0 else (song.seconds * (0.22 + random.nextDouble() * 0.23)).toInt(), seconds, speed)
+            val near = songs.filter { it.artist.equals(song.artist, true) }.map { it.title }
+            val titles = (others(near, song.title).take(1) + others(songs.map { it.title }, song.title)).distinctBy(String::lowercase).filter { !it.equals(song.title, true) }.take(3)
+            fun title(text: String, level: Int, seconds: Int, speed: Float = 1f) = QuizQuestion(TITLE, text, song.title, titles, level, "song$seconds$speed", clip(seconds, speed))
+            val kinds = buildList {
+                repeat(4) { add { title("Welcher Song ist das?", 1, LONG) } }
+                repeat(3) { add { QuizQuestion(TITLE, "Von wem ist dieser Song?", song.artist, others(artists, song.artist), 1, "artist", clip(LONG)) } }
+                repeat(2) { add { title("Nur drei Sekunden! Welcher Song ist das?", 2, 3) } }
+                val more = near.distinctBy(String::lowercase).filter { !it.equals(song.title, true) }
+                val stranger = songs.filter { s -> !s.artist.equals(song.artist, true) && near.none { it.equals(s.title, true) } }.randomOrNull(random)
+                if (more.size >= 3 && stranger != null) add {
+                    QuizQuestion(TITLE, "Hier läuft ${song.artist}. Welcher Song ist NICHT davon?", stranger.title, more.shuffled(random).take(3), 3, "stranger", clip(LONG))
+                }
+                add { title("🐿️ Viel zu schnell! Welcher Song ist das?", 2, LONG, 1.45f) }
+                add { title("🐌 In Zeitlupe! Welcher Song ist das?", 3, LONG, 0.72f) }
+                val year = song.year?.takeIf { it in 1930..thisYear }
+                if (year != null) add {
+                    val wrong = (-12..12).filter { kotlin.math.abs(it) >= 3 && year + it <= thisYear }.shuffled(random).take(3).map { "${year + it}" }
+                    QuizQuestion(TITLE, "Aus welchem Jahr ist diese Aufnahme?", "$year", wrong, 3, "year", clip(LONG))
+                }
+                if (albums.size >= 4 && song.album.isNotBlank() && !song.album.contains(song.title, true)) add {
+                    QuizQuestion(TITLE, "Auf welchem Album ist dieser Song?", song.album, others(albums, song.album), 3, "album", clip(LONG))
+                }
+            }
+            kinds.random(random)()
+        }.filter { it.wrong.size == 3 }
+    }
+
+    /** "Song (Remastered 2011) [feat. Somebody]" is just "Song". */
+    internal fun plain(title: String): String = title
+        .replace(Regex("\\s*[\\[(][^\\])]*(remaster|feat|ft\\.|version|edit|mono|stereo|live|bonus|deluxe|explicit)[^\\])]*[\\])]", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s+-\\s+.*(remaster|version|edit|mono|stereo|live).*$", RegexOption.IGNORE_CASE), "")
+        .trim()
+
+    private const val LONG = 24
+}

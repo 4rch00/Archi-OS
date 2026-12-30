@@ -121,8 +121,8 @@ internal fun DetailsDestination(
             }
         },
         onCastClick = { person, avatarTransitionKey ->
-            val tmdbId = person.tmdbId
-            if (tmdbId != null && tmdbId > 0) {
+            val tmdbId = person.tmdbId ?: 0
+            if (person.name.isNotBlank()) {
                 navController.navigate(
                     PersonDetailRoute(
                         personId = tmdbId,
