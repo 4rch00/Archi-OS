@@ -15,10 +15,13 @@ val LocalSideMenuFit = compositionLocalOf { true }
 /** Smallest size the menu shrinks to; below this it scrolls as before so items stay readable. */
 private const val MIN_MENU_SCALE = 0.7f
 
+/** The size it had last, so the menu opens in it instead of shrinking into it. */
+private var lastScale = 1f
+
 /** One size for the whole menu: the pages and what stands at its bottom (clock, options). */
 @androidx.compose.runtime.Stable
 class SideMenuScale {
-    internal var scale by androidx.compose.runtime.mutableFloatStateOf(1f)
+    internal var scale by androidx.compose.runtime.mutableFloatStateOf(lastScale)
     internal var pinnedHeight by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
@@ -38,7 +41,10 @@ fun Modifier.shrinkToFit(enabled: Boolean, available: Dp, originX: Float, menu: 
         val room = available.roundToPx() + menu.pinnedHeight * menu.scale
         val all = p.height + menu.pinnedHeight
         val scale = if (all <= room || all == 0) 1f else (room / all).coerceIn(MIN_MENU_SCALE, 1f)
-        if (kotlin.math.abs(scale - menu.scale) > 0.004f) menu.scale = scale
+        if (kotlin.math.abs(scale - menu.scale) > 0.004f) {
+            menu.scale = scale
+            lastScale = scale
+        }
         val h = ceil(p.height * scale).toInt()
         layout(p.width, h) { p.placeScaled(this, scale, originX) }
     }

@@ -1479,6 +1479,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     val sideMenuLine = liveTvSettingsNow.sideMenuLine
                     // (The Live TV sub-list is gone: every page is in the one menu again. These stay
                     // so the menus' wiring is unchanged; nothing opens a sub-list any more.)
+                    val menuScope = androidx.compose.runtime.rememberCoroutineScope()
                     var liveTvGroupOpen by remember { mutableStateOf(false) }
                     var sidebarOpenNow by remember { mutableStateOf(false) }
                     val rootRoutes = remember(discoverLocation, liveTvInSidebar, onDemandInSidebar, recordingsFromGuide) {
@@ -1676,7 +1677,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                             sidebarOpenNow = expanded
                                             sidebarOpenForBack = expanded
                                             // Closed: ready for next time (unchanged when opening).
-                                            if (!expanded) liveTvGroupOpen = false
+                                            // Only once the menu has faded out: fewer rows made it grow for a moment.
+                                            if (!expanded) menuScope.launch { delay(600); if (!sidebarOpenNow) liveTvGroupOpen = false }
                                         }
                                     )
                                 } else {
@@ -1702,7 +1704,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                             sidebarOpenNow = expanded
                                             sidebarOpenForBack = expanded
                                             // Closed: ready for next time (unchanged when opening).
-                                            if (!expanded) liveTvGroupOpen = false
+                                            // Only once the menu has faded out: fewer rows made it grow for a moment.
+                                            if (!expanded) menuScope.launch { delay(600); if (!sidebarOpenNow) liveTvGroupOpen = false }
                                         }
                                     )
                                 }
@@ -2602,7 +2605,7 @@ private fun LegacySidebarButton(
         null
     }
     val itemScale by animateFloatAsState(
-        targetValue = if (isFocused && expanded) 1.1f else 1f,
+        targetValue = 1f,
         animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast, easing = NuvioMotion.tokens.easings.standard),
         label = "legacySidebarItemScale"
     )
