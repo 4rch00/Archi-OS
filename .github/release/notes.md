@@ -4,6 +4,7 @@
 - New player, the same on TV, phone and computer: light glass with gently rounded corners and one bar at the bottom. Subtitles and audio come first, everything else waits behind the arrow
 - New logo and app icon: plain and elegant in black and greys, the same on every device
 - Two plugins with the same name can now be moved, pinned and renamed one by one, and both appear on the TV
+- Sources: the pinned ones come first, each says how many links it has, and "more sources" stands at the end. On the computer all of them are in view
 - Auto optimization, Minimal, Balanced and Maximum: chosen for each device on its own, and always marked clearly
 - The games turn like a wheel, the chosen one is the largest
 - The same row from two add-ons is shown only once, both add-ons stay on

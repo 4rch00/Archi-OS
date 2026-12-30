@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
@@ -69,13 +70,16 @@ internal fun ProviderFilterRow(
     },
     filterChip: @Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit = { group, isSelected, onClick ->
         FilterChip(
-            label = group?.addonName ?: stringResource(Res.string.collections_tab_all),
+            label = group?.let { if (it.streams.isEmpty()) it.addonName else "${it.addonName}  ${it.streams.size}" } ?: stringResource(Res.string.collections_tab_all),
             isSelected = isSelected,
+            icon = if (group != null && group.addonId in SourceOrder.current().always) Icons.Rounded.PushPin else null,
             onClick = onClick,
         )
     },
 ) {
-    val addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }
+    val always = if (orderable) SourceOrder.current().always else emptySet()
+    // The pinned ones stand in front.
+    val addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }.sortedBy { it.addonId !in always }
     LaunchedEffect(addonGroups, selectedFilter) {
         if (selectedFilter != null && addonGroups.none { it.addonId == selectedFilter }) {
             onFilterSelected(null)
@@ -83,6 +87,27 @@ internal fun ProviderFilterRow(
     }
     if (addonGroups.isEmpty() && onRefresh == null) return
 
+    val chips: @Composable () -> Unit = {
+        filterChip(null, selectedFilter == null) { onFilterSelected(null) }
+        addonGroups.forEach { group ->
+            filterChip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
+        }
+        // The sources come first; what is done with the list stands behind them.
+        if (onRefresh != null) {
+            refreshChip(isRefreshing, onRefresh)
+        }
+        if (orderable) OrderChip(onRefresh)
+        if (more > 0) FilterChip(label = com.nuvio.app.core.i18n.tr("+ {0} more sources", more), isSelected = false, onClick = StreamsRepository::loadMore)
+    }
+    if (orderable) {
+        // All sources at one glance: what doesn't fit goes on in the next line.
+        androidx.compose.foundation.layout.FlowRow(
+            modifier = modifier.fillMaxWidth().padding(contentPadding),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+        ) { chips() }
+        return
+    }
     val scrollState = rememberScrollState()
     Row(
         modifier = modifier
@@ -91,17 +116,7 @@ internal fun ProviderFilterRow(
             .horizontalScroll(scrollState)
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-        if (onRefresh != null) {
-            refreshChip(isRefreshing, onRefresh)
-        }
-        if (orderable) OrderChip(onRefresh)
-        if (more > 0) FilterChip(label = com.nuvio.app.core.i18n.tr("+ {0} more sources", more), isSelected = false, onClick = StreamsRepository::loadMore)
-        filterChip(null, selectedFilter == null) { onFilterSelected(null) }
-        addonGroups.forEach { group ->
-            filterChip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
-        }
-    }
+    ) { chips() }
 }
 
 @Composable
