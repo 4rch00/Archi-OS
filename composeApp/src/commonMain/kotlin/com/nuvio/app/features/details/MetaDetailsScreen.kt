@@ -2510,6 +2510,8 @@ private fun ConfiguredMetaSections(
     fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
+                // Below each other: some of the callers put a section into a box.
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 DetailActions(
                     playLabel = playButtonLabel,
                     playEnabled = isPrimaryPlayEnabled,
@@ -2539,6 +2541,7 @@ private fun ConfiguredMetaSections(
                 com.nuvio.app.features.details.components.FilmParts(meta, onOpenMeta, Modifier.padding(horizontal = horizontalScrollPadding, vertical = 8.dp))
                 com.nuvio.app.features.playlists.AddToPlaylistButton(meta.toLibraryItem(0L).toMetaPreview(), Modifier.padding(horizontal = horizontalScrollPadding))
                 com.nuvio.app.features.seerr.SeerrRequest(meta.type, meta.id, Modifier.padding(horizontal = horizontalScrollPadding, vertical = 8.dp), meta.imdbId)
+                }
             }
             MetaScreenSectionKey.OVERVIEW -> {
                 DetailMetaInfo(

@@ -15,23 +15,26 @@ internal enum class QuizExtraMoment { BOMB, BOOM, CASTLE, AWAKE, MIRROR, THEFT, 
  * origin, faith, love life or anything else a person is.
  * "{a}" is the person it is about, "{b}" another one, "{r}" the right answer.
  */
-internal class QuizMaster(private val random: Random = Random.Default) {
-    private val lately = ArrayDeque<String>()
+internal class QuizMaster(private val random: Random = Random.Default, before: String = "", private val remember: (String) -> Unit = {}) {
+    /** Fingerprints of what was said, the latest last. */
+    private val lately = ArrayDeque(before.split(',').filter { it.isNotEmpty() })
+    private fun mark(line: String) = Integer.toHexString(line.hashCode())
 
     /** Everything once before anything comes again, and then what was said longest ago. */
     private fun rested(lines: List<String>): List<String> =
-        lines.filter { it !in lately }.ifEmpty { lines.sortedBy(lately::lastIndexOf).take((lines.size / 2).coerceAtLeast(1)) }
+        lines.filter { mark(it) !in lately }.ifEmpty { lines.sortedBy { lately.lastIndexOf(mark(it)) }.take((lines.size / 2).coerceAtLeast(1)) }
 
     /** His own lines, and those of the one a bit milder: twice as many before anything comes again. */
     private fun voices(tone: QuizTone): List<QuizTone> = listOfNotNull(tone, QuizTone.entries.getOrNull(tone.ordinal - 1)?.takeIf { it != QuizTone.NICE })
 
     private fun chosen(lines: List<String>): String = rested(lines).random(random).also {
-        lately += it
-        while (lately.size > 300) lately.removeFirst()
+        lately += mark(it)
+        while (lately.size > 700) lately.removeFirst()
+        remember(lately.joinToString(","))
     }
 
     fun line(moment: QuizMoment, tone: QuizTone, a: String = "", b: String = "", right: String = ""): String {
-        return chosen(voices(tone).flatMap { Lines.getValue(it)[moment].orEmpty() }.ifEmpty { Lines.getValue(QuizTone.CHEEKY).getValue(moment) }).replace("{a}", a).replace("{b}", b).replace("{r}", right)
+        return chosen(voices(tone).flatMap { Lines.getValue(it)[moment].orEmpty() + QuizLines.more(moment, it) }.ifEmpty { Lines.getValue(QuizTone.CHEEKY).getValue(moment) }).replace("{a}", a).replace("{b}", b).replace("{r}", right)
     }
 
     /**
@@ -46,6 +49,14 @@ internal class QuizMaster(private val random: Random = Random.Default) {
         }
         if (view.nobodyKnew) return people.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
         return people.filter { it.choice == view.rightChoice && random.nextInt(3) == 0 }.associate { it.id to line(QuizMoment.PRAISE, tone, it.name) }
+    }
+
+    /** Just so, about somebody or nobody. */
+    fun chat(view: QuizView, tone: QuizTone): String {
+        val people = view.players.filter { !it.out && !it.bot }
+        val name = people.randomOrNull(random)?.name
+        val other = people.filter { it.name != name }.randomOrNull(random)?.name
+        return chosen(QuizLines.chat(tone).filter { (name != null || "{a}" !in it) && (other != null || "{b}" !in it) }).replace("{a}", name.orEmpty()).replace("{b}", other.orEmpty())
     }
 
     /** For the parts of the show that are no quiz. */
@@ -90,8 +101,8 @@ internal class QuizMaster(private val random: Random = Random.Default) {
             options.isNotEmpty() -> options[random.nextInt(options.size)]
             // Now and then a kind word, or what he takes for one.
             hit.isNotEmpty() && random.nextInt(3) == 0 -> QuizMoment.PRAISE to one(hit)
-            // He does not have to say something every time.
-            random.nextInt(3) == 0 -> return null
+            // Now and then he thinks of something else.
+            random.nextInt(4) == 0 -> return chat(view, tone)
             slow.isNotEmpty() && random.nextBoolean() -> QuizMoment.SLOW to one(slow)
             missed.isNotEmpty() && (last !in missed || random.nextInt(3) > 0) -> QuizMoment.WRONG to one(missed)
             people.size > 2 && view.round >= 2 -> QuizMoment.LAST_PLACE to last.name

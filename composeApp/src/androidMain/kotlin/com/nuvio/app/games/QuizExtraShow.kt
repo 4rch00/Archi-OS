@@ -162,13 +162,13 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
             Column(Modifier.width(if (tall) 330.dp else 560.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     own && self != null -> {
-                        ShowText(if (hot.solved) "Wem wirfst du sie zu?" else hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
-                        OwnButtons(if (hot.solved) hot.buttons(view.players) else hot.task.choices, onHot)
+                        ShowText(hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
+                        OwnButtons(hot.task.choices, onHot)
                     }
                     hot.stage == HotStage.INTRO -> ShowText("Wer sie hat, löst am Handy schnell eine kleine Aufgabe und wirft sie jemandem zu. ${holder.name} fängt an!", if (tall) 23 else 30, color = Light, weight = FontWeight.SemiBold, align = TextAlign.Center)
                     hot.stage == HotStage.RUN -> {
                         ShowText("${holder.name} hat sie!", if (tall) 32 else 46, Modifier.popIn("h${hot.passes}"), weight = FontWeight.Black, align = TextAlign.Center)
-                        ShowText(if (hot.solved) "Wohin damit?" else hot.task.text, if (tall) 22 else 28, color = Soft, align = TextAlign.Center)
+                        ShowText(hot.task.text, if (tall) 22 else 28, color = Soft, align = TextAlign.Center)
                     }
                     else -> ShowText("${holder.name} hat es erwischt!", if (tall) 32 else 46, Modifier.popIn("boom", 3), color = Light, weight = FontWeight.Black, align = TextAlign.Center)
                 }

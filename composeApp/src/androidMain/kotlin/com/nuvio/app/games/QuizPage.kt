@@ -19,7 +19,7 @@ function lead(s){
  const levels=['Gemischt','Leicht','Mittel','Schwer'],tones=['Brav','Frech','Gnadenlos','Vernichtend','Aus'],again=m.classList.contains('top'),y=scrollY;
  show(el('h1','Du bist Spielleiter 👑'),btn("Los geht's!",()=>act('start'),'main'),
   ...topic('people','Mitspieler',s.people.length+' dabei',...people,el('p','Mit 👑 gibst du die Leitung weiter.'),line('🧛 Alucard spielt mit','Allein ist er immer dabei.',s.bot,flip('bot',s.bot)),el('h3','Teams'),pick('teams',[0,2,3,4],s.teams,n=>n?n+' Teams':'Jeder für sich'),s.teams?btn('🎲 Neu mischen',()=>act('mix')):'',s.teams?el('p','Es zählt der Schnitt der Punkte, also ist jede Größe fair.'):''),
-  ...topic('length','Runde',s.minutes?s.minutes+' Minuten':s.roundsSet?s.roundsSet+' Fragen':'Nur Finale',el('h3','Wie viele Fragen?'),pick('rounds',[5,10,15,20,0],s.minutes?-1:s.roundsSet,n=>n||'Nur Finale'),el('h3','Oder nach Zeit, mit Bestenliste'),pick('minutes',[10,20,45],s.minutes,n=>n+' Minuten'),el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,n=>n+' s')),
+  ...topic('length','Runde',s.minutes?s.minutes+' Minuten':s.roundsSet?s.roundsSet+' Fragen':'Nur Finale',el('h3','Wie viele Fragen?'),pick('rounds',[10,15,20,30,0],s.minutes?-1:s.roundsSet,n=>n||'Nur Finale'),el('h3','Oder nach Zeit, mit Bestenliste'),pick('minutes',[10,20,45],s.minutes,n=>n+' Minuten'),el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,n=>n+' s')),
   ...topic('kinds','Spielarten',[s.forms,s.surprises,s.estimates,s.bombs,s.buzzer,s.jokersOn].filter(Boolean).length+' an',line('🧩 Zuordnen und Sortieren','Ohne Zeitdruck.',s.forms,flip('forms',s.forms)),line('🎲 Sonderrunden','Punkteklau, Bombenrunde, Rennen, „Wer von euch?“ und mehr. Wann, weiß keiner.',s.surprises,flip('surprises',s.surprises)),line('🔢 Viele Schätzfragen','Jede fünfte Frage ist eine Zahl.',s.estimates,flip('estimates',s.estimates)),line('🃏 Joker','Jeder bekommt zwei, ausgelost.',s.jokersOn,flip('jokers',s.jokersOn)),line('🔴 Buzzer-Runden','Der Schnellste am Handy darf antworten.',s.buzzer,flip('buzzer',s.buzzer)),line('💣 Bombenrunde','Eine eigene Runde zur Halbzeit.',s.bombs,flip('bomb',s.bombs)),el('p','Ein Finale kommt immer, und jedes Mal ein anderes.')),
   ...topic('topics','Fragen',levels[s.level],el('h3','Schwierigkeit'),row(...levels.map((n,i)=>btn(n,()=>act('level',i),i===s.level?'on':''))),el('h3','Kategorien'),row(btn('Alle',()=>act('category'),s.chosen.length?'':'on'),...s.categories.map(c=>btn(c,()=>act('category',c),s.chosen.includes(c)?'on':'')))),
   ...topic('host','Showmaster',tones[s.tone],row(...tones.map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),el('p','Vernichtend heißt: Wer falsch liegt, bekommt es persönlich aufs Handy.')),
@@ -31,7 +31,7 @@ let work={round:-1,list:[]};
 /* Matching and sorting fill places one after the other, picking switches things on and off. */
 function solve(s){
  const places=s.form==='MATCH'?s.side:s.form==='SORT'?s.items.map((x,i)=>i+1+'.'):null;
- if(work.round!==s.round)work={round:s.round,list:places?places.map(()=>-1):[]};
+ const mark=s.round+s.question+s.items.join();if(work.round!==mark)work={round:mark,list:places?places.map(()=>-1):[]};
  if(s.mine.length||work.sent){show(asks(s),el('div','✅','big pop'),el('h1','Fertig!'),el('p','Die anderen haben jetzt noch kurz Zeit.','tip'),duo(hold(),s.leader?stop():''));if(!s.mine.length)sure('solve',{round:s.round,list:work.list.join()});return}
  const buzz=()=>{if(navigator.vibrate)navigator.vibrate(15)};
  const paint=()=>{
@@ -48,7 +48,7 @@ function steal(s){
  show(el('div','🦊','big pop'),el('h1','Du warst am schnellsten!'),el('p','Wen bestiehlst du?','tip'),g,hold())}
 function race(s){
  const n=(s.hits-s.misses)*100;
- if(s.stage==='INTRO')return show(el('div','🏃','big pop'),el('h1','Wahr oder falsch?','gold'),el('p','30 Sekunden, so viele du schaffst. Richtig bringt 100 Punkte, falsch kostet 100.'),el('p','Mach dich bereit …','tip'),hold());
+ if(s.stage==='INTRO')return show(el('div','🏃','big pop'),el('h1','Wahr oder falsch?','gold'),el('p','45 Sekunden, so viele du schaffst. Richtig bringt 100 Punkte, falsch kostet 100.'),el('p','Mach dich bereit …','tip'),hold());
  if(s.stage==='SHOW')return say1(el('div',s.gained>0?'🏁':'🐌','big pop'),el('h1',s.gained>0?'+'+s.gained+' Punkte':'Keine Punkte'),el('p',s.hits+' richtig, '+s.misses+' falsch','tip'),s.table?score(s.table):'');
  if(!s.claim)return show(el('div','😳','big pop'),el('h1','Du hast alle geschafft!'),hold());
  if(s.turn&&navigator.vibrate)navigator.vibrate(s.lastHit?20:[60,40,60]);
@@ -56,27 +56,23 @@ function race(s){
  show(el('p',s.turn?(s.lastHit?'✅ Richtig!':'❌ Falsch!')+'   Stand: '+Math.max(0,n):'Los!',s.turn&&!s.lastHit?'':'gold'),el('h2',s.topic),el('h1',s.claim,'claim'),box,hold())}
 let fogRun=0;
 const fog=(e,text)=>{const my=++fogRun,t=()=>{if(my!==fogRun||!e.isConnected&&t.n++>3)return;const p=Math.min(1,(1-Math.max(0,endAt-performance.now())/total)/.7);e.textContent=[...text].map((c,i)=>c===' '||(i*37+11)%100<p*100?c:'•').join('');if(p<1)setTimeout(t,120)};t.n=0;t()};
-let hunt=0;
 function finale(s){
- const n=x=>(x<0?'−':'+')+Math.abs(x),end=()=>duo(hold(),s.leader?stop():''),mine=++hunt;
+ const n=x=>(x<0?'−':'+')+Math.abs(x),end=()=>duo(hold(),s.leader?stop():'');
  if(s.stage==='INTRO')return say1(el('p',s.final?'Das Finale':'Zwischendurch'),el('h1',s.finaleTitle,'gold pop'),rules(s));
  if(s.stage==='DONE')return say1(el('div',s.gain>0?'💰':s.gain<0?'🦇':'🤷','big pop'),el('h1',s.gain?n(s.gain)+' Punkte im Finale':'Außer Spesen nichts gewesen'),s.table?score(s.table):'',el('p','Gleich kommt die Siegerehrung.','tip'));
  if(s.stage==='SHOW'){if(navigator.vibrate)navigator.vibrate(s.mark<0?[200,60,300]:40);return say1(s.box?el('h1',s.box,'gold pop'):el('div',s.mark>0?'🎉':(s.show==='HIGHER'||s.show==='LAST')&&!s.alive?'👋':s.show==='HIDE'?(s.alive?'🕯️':'👻'):s.mark<0?'😬':'🤷','big pop'),s.mark?el('h1',n(s.mark)+' Punkte'):'',el('p',s.found,'tip'),s.show==='HIDE'?el('p',s.alive?'Deine Kerzen: '+'🕯️'.repeat(s.candles):'Du bist ein Geist.','gold'):'')}
- if(s.show==='BATS'){
-  let at=0,done=false;const pad=el('button','Warte …','pad');
-  const tap=()=>{if(done)return;const t=at?Math.round(performance.now()-at):-1;if(t>2000)return;done=true;pad.className='pad '+(t<0?'bad':'ok');pad.textContent=t<0?'Zu früh!':t+' ms';if(navigator.vibrate)navigator.vibrate(30);sure('show',{step:s.turn,value:t})};
-  pad.onpointerdown=tap;pad.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')tap()};
-  if(s.pick===-9)setTimeout(()=>{if(mine!==hunt||done)return;pad.textContent=s.sign;pad.className='pad sign';requestAnimationFrame(()=>{at=performance.now()})},s.go);
-  show(el('p','Nur bei der Fledermaus tippen!','gold'),pad,end());return}
+ if(s.show==='BOXES'&&s.stage==='PLAY'&&!s.crown)return show(el('div','🎁','big pop'),el('h1',s.chooser+' wusste es zuerst'),el('p',s.found),el('p','Drück die Daumen. Oder das Gegenteil.','tip'),end());
  if(s.pick!==-9)return show(el('div','🤫','big pop'),el('h1','Ist notiert'),el('p','Verrat es niemandem! Die anderen überlegen noch.','tip'),end());
  if(s.show==='HIGHER'&&!s.alive)return show(el('div','🍿','big'),el('h1','Du bist raus'),el('p','Schau zu, wie die anderen auch noch danebenliegen.','tip'),end());
- let done=false;const g=el('div',null,s.show==='BOXES'?'g boxes':s.show==='BET'&&s.stage==='PLAY'||s.show==='LAST'?'g':'throw');
+ let done=false;const g=el('div',null,s.show==='BOXES'&&s.stage==='PLAY'?'g boxes':s.show==='BET'&&s.stage==='PLAY'||s.show==='LAST'||s.show==='CROWN'||s.show==='BOXES'?'g':'throw');
  s.buttons.forEach((t,k)=>g.append(btn(t,()=>{if(done)return;done=true;[...g.children].forEach((x,i)=>x.classList.add(i===k?'pick':'dim'));sure('show',{step:s.turn,value:k})},'c'+k%4)));
  if(s.show==='HIDE')show(el('p',s.alive?'🕯️'.repeat(s.candles):'👻'),el('h1',s.alive?'Wo versteckst du dich?':'Du bist ein Geist. Wohin schickst du Alucard?'),g,end());
  else if(s.show==='HIGHER')show(el('p',s.category),el('p',s.question,'q'),g,end());
  else if(s.show==='LAST')show(el('p',s.alive?'🪦 Falsch heißt raus!':'👻 Du bist raus. Rate mit und hol dir Punkte!','gold'),el('p',s.question,'q'),g,end());
- else if(s.show==='BOXES')show(el('div','🎁','big pop'),el('h1','Welche Kiste nimmst du?'),g,end());
- else if(s.stage==='BET')show(el('p','Frage '+s.turn+' von 3'),el('h1',s.category,'gold pop'),el('p','Wie viel setzt du?','tip'),g,end());
+ else if(s.show==='BOXES'&&s.stage==='BET')show(el('p','Frage '+s.turn+' von '+s.steps+' · Der Schnellste öffnet eine Kiste','gold'),el('p',s.question,'q'),g,end());
+ else if(s.show==='BOXES'){if(navigator.vibrate)navigator.vibrate(80);show(el('div','🎁','big pop'),el('h1','Du warst der Erste! Welche Kiste?'),g,end())}
+ else if(s.show==='CROWN')show(el('p',(s.crown?'👑 Du trägst die Krone! ':'👑 '+(s.chooser||'Noch keiner')+' · ')+'Frage '+s.turn+' von '+s.steps,'gold'),el('p',s.question,'q'),g,end());
+ else if(s.stage==='BET')show(el('p','Frage '+s.turn+' von '+s.steps),el('h1',s.category,'gold pop'),el('p','Wie viel setzt du?','tip'),g,end());
  else show(el('p','Dein Einsatz: '+s.bet,'gold'),el('p',s.question,'q'),g,end())}
 const LOOK=()=>handy?'':'👀 Schau auf den großen Bildschirm!',SENT=()=>handy?'✅ Antwort ist drin.':'✅ Antwort ist drin. Schau auf den großen Bildschirm!';
 const took=()=>Math.max(0,Math.round(total-Math.max(0,endAt-performance.now()))),asks=s=>s.question?el('p',s.question,'q'):'';
@@ -90,11 +86,11 @@ function buzzer(s){
  const b=el('button','BUZZER','buzz');b.onpointerdown=()=>{if(b.disabled)return;b.disabled=true;if(navigator.vibrate)navigator.vibrate(60);post('buzz',{id,step:s.step}).catch(()=>{b.disabled=false})};
  b.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')b.onpointerdown()};show(head,el('p',s.question,'q'),b,end())}
 function bomb(s){
- if(s.stage==='INTRO'){show(el('div','💣','big pop'),el('h1','Die Bombe!','gold'),el('p','Hast du sie, lös schnell die kleine Aufgabe und wirf sie jemandem zu. Bei wem sie hochgeht, der verliert 1000 Punkte.'),el('p',s.mine?'Du fängst an!':s.holder+' fängt an.','tip'),hold());return}
+ if(s.stage==='INTRO'){show(el('div','💣','big pop'),el('h1','Die Bombe!','gold'),el('p','Hast du sie, lös schnell die kleine Aufgabe, dann fliegt sie zum Nächsten. Bei wem sie hochgeht, der verliert 1000 Punkte.'),el('p',s.mine?'Du fängst an!':s.holder+' fängt an.','tip'),hold());return}
  if(s.stage==='BOOM'){if(navigator.vibrate)navigator.vibrate(s.mine?[300,80,500]:80);show(el('div',s.mine?'💥':'😎','big pop'),el('h1',s.mine?'Bumm! '+(s.lost?'−'+s.lost+' Punkte':'Zum Glück hattest du nichts zu verlieren.'):'Überlebt! +'+s.gained),el('p',s.mine?'':s.holder+' hat es erwischt.'),hold());return}
  if(!s.mine){show(el('div','😅','big'),el('h1',s.holder+' hat die Bombe'),el('p','Mach dich bereit, gleich kann sie bei dir landen!','tip'),duo(hold(),s.leader?stop():''));return}
- if(navigator.vibrate&&!s.throwing)navigator.vibrate(60);
- const g=el('div',null,'throw'),tip=el('p',s.wait?'Falsch! Kurz warten …':s.throwing?'Schnell weg damit!':'Du hast die Bombe!','bomb');let done=false;
+ if(navigator.vibrate)navigator.vibrate(60);
+ const g=el('div',null,'throw'),tip=el('p',s.wait?'Falsch! Kurz warten …':'Du hast die Bombe!','bomb');let done=false;
  const list=s.buttons.map((t,n)=>{const b=el('button',t,'c'+n%4);b.onclick=()=>{if(done)return;done=true;list.forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));const go=(k=0)=>post('hot',{id,turn:s.turn,choice:n}).catch(()=>{if(k<6)setTimeout(()=>go(k+1),120)});go()};return b});
  if(s.wait){list.forEach(b=>b.disabled=true);setTimeout(()=>{list.forEach(b=>b.disabled=false);tip.textContent='Nächster Versuch!'},s.wait+60)}
  g.append(...list);show(el('div','💣','big shake'),tip,el('h1',s.task),g)}
@@ -109,12 +105,12 @@ function castle(s){
   show(el('p','Deine Beute'),el('div',s.loot,'big gold pop'),el('p','Im nächsten Raum liegen '+s.worth+' Punkte. Oder Alucard wacht auf …','tip'),btn('🕯️ Tiefer hinein',go(1),'deeper'),btn('🚪 Raus mit der Beute',go(0),'main'),hold())}}
 function guess(s){
  const i=el('input'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip'),b=btn('Schätzen',()=>{const n=i.value.replace(/\D/g,'');if(!n||picked>=0)return i.focus();picked=1;pend={round:s.round,number:n,took:took()};i.disabled=b.disabled=true;tip.textContent=SENT();i.blur();send()},'main');
- picked=s.choice>=0?1:pend&&pend.round===s.round?1:-1;i.inputMode='numeric';i.maxLength=9;i.placeholder='Deine Zahl';i.autocomplete='off';i.onkeydown=e=>{if(e.key==='Enter')b.click()};
+ picked=s.choice>=0?1:pend&&pend.round===s.round?1:-1;i.inputMode='numeric';i.maxLength=9;i.placeholder=s.unit==='Jahr'?'Jahreszahl':'Zahl in '+s.unit;i.autocomplete='off';i.onkeydown=e=>{if(e.key==='Enter')b.click()};
  if(picked>=0){i.value=s.guess||pend?.number||'';i.disabled=b.disabled=true;tip.textContent=SENT()}
- show(asks(s),tip,i,b,duo(hold(),s.leader?stop():''));if(picked<0)i.focus()}
+ show(asks(s),tip,el('h2',s.unit==='Jahr'?'Gesucht ist ein Jahr':'Antwort in: '+s.unit,'gold'),i,b,duo(hold(),s.leader?stop():''));if(picked<0)i.focus()}
 const rules=s=>{const r=el('div',null,'rules');r.append(el('h3','So geht’s'),...(s.rules||[]).map(t=>el('p',t)));return r};
 function ask(s){
- const g=el('div',null,s.kind==='ODD'?'odd':'g'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT();
+ const g=el('div',null,'g'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT();
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
   let at;b.onpointerdown=()=>{at=took()};
   b.onclick=()=>{if(picked>=0)return;const t=at??took();picked=n;tip.textContent=SENT();[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
@@ -122,15 +118,24 @@ function ask(s){
  if(s.choice===8)tip.textContent='🚫 Bei dieser Frage setzt du aus.';
  if(s.hidden&&s.hidden.length){s.hidden.forEach(n=>{const b=g.children[n];b.disabled=true;b.classList.add('dim')});if(picked<0&&s.joked.includes('Chance'))tip.textContent='🍀 Falsch! Du hast noch einen Versuch.'}
  if(s.spied)s.spied.forEach((t,n)=>{if(t)g.children[n].append(el('small',' 👀 '+t))});
- const jokers=el('div',null,'jokers'),own=()=>jokers.replaceChildren(...s.jokers.map(j=>btn(j[1],()=>{if(picked>=0)return;const play=t=>{jokers.replaceChildren(el('p',j[1]+(t?': '+t:''),'gold'));post('joker',{id,round:s.round,joker:j[0],target:t||''}).catch(()=>{jokers.replaceChildren(el('p','Zu spät oder schon geantwortet.','tip'));setTimeout(own,1200)})};
+ const jokers=el('div',null,'jokers'),own=()=>jokers.replaceChildren(el('p','🃏 Dein Joker: Antippen, bevor du antwortest','gold'),...s.jokers.map(j=>btn(j[1],()=>{if(picked>=0)return;const play=t=>{jokers.replaceChildren(el('p',j[1]+(t?': '+t:''),'gold'));post('joker',{id,round:s.round,joker:j[0],target:t||''}).catch(()=>{jokers.replaceChildren(el('p','Zu spät oder schon geantwortet.','tip'));setTimeout(own,1200)})};
   if(j[3])jokers.replaceChildren(el('p',j[2],'tip'),...s.others.map(n=>btn(n,()=>play(n))),btn('↩',own));else play()},'joker')));
+ if(s.joking&&s.jokers&&s.jokers.length&&picked<0)jokers.classList.add('lit');
  if(s.joked)jokers.append(el('p','Gespielt: '+s.joked,'gold'));else if(s.joking&&s.jokers&&s.jokers.length&&picked<0)own();
  const q=asks(s);if(q&&s.kind==='FOG')fog(q,s.question);
  // Nobody has to gamble.
  const no=s.kind==='RISK'||s.kind==='ALLIN'?btn(picked===9?'Gekniffen 🐔':'🐔 Lieber kneifen',()=>{if(picked>=0)return;picked=9;tip.textContent='Gekniffen. Sicher ist sicher.';[...g.children].forEach(x=>x.classList.add('dim'));pend={round:s.round,choice:9,took:took()};send()},'deeper'):'';
- show(q,s.special?el('p',s.special,'gold'):'',tip,g,jokers,no,duo(hold(),s.leader?stop():''))}
+ show(q,s.special?el('p',s.special,'gold'):'',tip,jokers,g,no,duo(hold(),s.leader?stop():''))}
 // The answer goes out again until the game has it: a short hiccup must not cost anyone the points.
 const send=(n=0)=>{const p=pend;if(p)post('number' in p?'guess':'answer',{id,...p}).catch(()=>{if(pend===p&&n<20)setTimeout(()=>send(n+1),150)})};
+const sheet=(rows)=>{const l=el('div',null,'marks');rows.forEach(([t,k,x])=>{const r=el('div',null,k);r.append(el('b',k==='ok'?'✓':k==='no'?'✗':''),el('span',t),x?el('small',x):'');l.append(r)});return l};
+// The four answers again: green is right, red is what somebody took by mistake.
+const answers=s=>sheet(s.choices.map((t,n)=>[t,n===s.right?'ok':n===s.choice?'no':'',n===s.choice?'deine Antwort':'']));
+function compared(s){
+ const own=s.mine||[],named=i=>s.items[own[i]]??'nichts';
+ if(s.form==='MATCH')return sheet(s.solved.map((t,i)=>{const ok=t===s.side[i]+' → '+named(i);return[t,own.length?ok?'ok':'no':'',ok||!own.length?'':'du: '+named(i)]}));
+ if(s.form==='SORT')return sheet(s.solved.map((t,i)=>{const ok=t===i+1+'. '+named(i);return[t,own.length?ok?'ok':'no':'',ok||!own.length?'':'du: '+named(i)]}));
+ const mine=own.map(n=>s.items[n]);return sheet([...s.solved.map(t=>[t,mine.includes(t)?'ok':'',mine.includes(t)?'':'hat gefehlt']),...mine.filter(t=>!s.solved.includes(t)).map(t=>[t,'no','war falsch'])])}
 function draw(s){
  if(s.faces)faces=s.faces;if(s.known&&!name)name=s.name;
  // The round started while somebody was still changing the name.
@@ -145,7 +150,7 @@ function draw(s){
  if(s.phase==='QUESTION'&&!s.paused&&s.choice<0&&pend&&pend.round===s.round)send();
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
  named(who,s.avatar,s.name+(s.teams?' · '+s.teamName:''));pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
- endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION'&&!s.relaxed||s.stage==='RUN'&&s.phase==='SPRINT'||s.phase==='BUZZ'&&s.stage!=='SHOW'||s.stage==='CHOOSE'||s.stage==='BET'||s.stage==='PLAY'&&s.show!=='BATS';bar.style.visibility=hot?'visible':'hidden';
+ endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION'&&!s.relaxed||s.stage==='RUN'&&s.phase==='SPRINT'||s.phase==='BUZZ'&&s.stage!=='SHOW'||s.stage==='CHOOSE'||s.stage==='BET'||s.stage==='PLAY';bar.style.visibility=hot?'visible':'hidden';
  if(s.paused){hot=false;bar.style.visibility='hidden'}
  const key=s.phase+s.round+[s.stage,s.turn,s.room,s.deeper,s.pick]+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.minutes,s.estimates,s.bombs,s.buzzer,s.jokersOn,s.forms,s.surprises,s.bot,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'')+(s.phase==='QUESTION'?JSON.stringify([s.joked,s.hidden,s.spied,s.choice===8]):'')+(s.phase==='EXPLAIN'?s.title+s.okay+s.unclear:'');if(key===shown)return;shown=key;
  if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'),el('p',LOOK(),'tip'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
@@ -155,18 +160,18 @@ function draw(s){
  else if(s.phase==='LOBBY'){const c=el('button','Name und Gesicht ändern','link');c.onclick=()=>{editing=true;join()};show(pic(s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',GAME,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),c,btn('Mein Spielerpass',passport,'link'))}
  else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+(s.rounds?' von '+s.rounds:s.minutesLeft>0?' · noch '+s.minutesLeft+(s.minutesLeft===1?' Minute':' Minuten'):'')),el('h1',s.category,'gold pop'),s.special?el('p',s.special,'gold pop'):'',s.form?el('h1',s.formTitle):'',el('p',s.form?s.how+' Ohne Zeitdruck!':s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK(),'tip'));
  else if(s.phase==='QUESTION')s.form?solve(s):s.estimate?guess(s):ask(s);
- else if(s.phase==='EXPLAIN'){const go=btn(s.pause?'👍 Weiter':'👍 Verstanden',()=>{go.disabled=true;go.classList.add('dim');sure('okay',{})},'main');show(s.pause?'':el('p','Neues Spiel'),el('h1',s.title,'gold'),rules(s),s.jokers&&s.jokers.length&&s.title.includes('Joker')?el('p','Du hast: '+s.jokers.map(j=>j[1]).join(' und '),'gold'):'',s.okay?el('p',s.unclear.length?'✅ Warten auf '+s.unclear.join(', '):'✅ Gleich geht es los','tip'):go,duo(hold(),s.leader?btn('Nicht warten',()=>act('next'),'link'):''))}
+ else if(s.phase==='EXPLAIN'){const go=btn(s.pause?'👍 Weiter':'👍 Verstanden',()=>{go.disabled=true;go.classList.add('dim');sure('okay',{})},'main');show(s.pause?'':el('p','Neues Spiel'),el('h1',s.title,'gold'),rules(s),...(s.jokers&&s.jokers.length&&s.title.includes('Joker')?[el('h1','🎉 Du bekommst zwei Joker!','pop'),...s.jokers.map(j=>{const c=el('div',null,'card pop');c.append(el('h2',j[1]),el('p',j[2]));return c})]:[]),s.okay?el('p',s.unclear.length?'✅ Warten auf '+s.unclear.join(', '):'✅ Gleich geht es los','tip'):go,duo(hold(),s.leader?btn('Nicht warten',()=>act('next'),'link'):''))}
  else if(s.phase==='BUZZ')buzzer(s);
  else if(s.phase==='BOMB')bomb(s);
  else if(s.phase==='STEAL')steal(s);
  else if(s.phase==='SPRINT')race(s);
  else if(s.phase==='SIDE')finale(s);
  else if(s.phase==='FINALE')s.show?finale(s):castle(s);
- else if(s.phase==='REVEAL'&&s.form){const ok=s.choice===0,l=el('div',null,'rules');l.append(el('h3',s.form==='OUT'?'Das gehörte nicht dazu':'So stimmt es'),...s.solved.map(t=>el('p',t)));if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);
+ else if(s.phase==='REVEAL'&&s.form){const ok=s.choice===0,l=compared(s);if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);
   show(el('div',ok?'🎉':s.gained?'👍':'😬','big pop'),el('h1',s.choice<0?'Nicht fertig geworden':ok?'Alles richtig! +'+s.gained:s.gained?'Teilweise richtig: +'+s.gained:'Leider nichts'),l,s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Weiter',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else if(s.phase==='REVEAL'&&['POLL','STAGE','MINORITY'].includes(s.kind)){const ok=s.gained>0;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);show(el('div',ok?'🙌':'🤷','big pop'),el('h1',ok?(s.kind==='MINORITY'?'Einzigartig! +':s.kind==='STAGE'?'Applaus! +':'Mit der Mehrheit! +')+s.gained:s.choice<0?'Enthalten':s.kind==='MINORITY'?'Das wollten zu viele':'Ganz allein mit der Meinung'),el('p',(s.kind==='MINORITY'?'Am seltensten: ':'Die meisten sagen: ')+s.choices[s.right],'tip'),s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next),...(s.leader?[btn('Weiter',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice===8?'🚫':s.choice<0?'⏰':s.choice===9?'🐔':'😬'),'big pop'),el('h1',s.estimate&&s.choice>=0?(ok?'Am nächsten dran! +':'Geschätzt: +')+s.gained:s.kind==='DUEL'&&s.right<0?'Keiner von beiden!':ok?(s.gained>0?'Richtig! +'+s.gained:s.gained<0?'Richtig, aber zu langsam! −'+-s.gained:'Richtig, aber nicht als Erster'):s.choice<0?'Zu langsam':s.choice===8?'Ausgesetzt':s.choice===9?'Gekniffen':(s.kind==='TRAP'&&s.gained<0?'Mitten in die Falle!':'Leider falsch')+(s.gained<0?' −'+-s.gained:'')),
-  s.remark&&!ok?el('p',s.remark,'insult pop'):'',ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):s.right<0?'Das Duell geht an niemanden.':(s.kind==='ODD'?'Das war das Bild: ':'Richtig war: ')+s.choices[s.right]+(ok||s.choice<0||s.choice>3?'':'. Du hattest: '+s.choices[s.choice])+' · Platz '+s.rank),s.remark&&ok?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
+  s.remark&&!ok?el('p',s.remark,'insult pop'):'',ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',s.estimate?el('p','Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:'')):s.right<0||s.kind==='DUEL'?el('p',s.right<0?'Das Duell geht an niemanden.':'Gewonnen hat '+s.choices[s.right]+'.'):answers(s),el('p','Platz '+s.rank),s.remark&&ok?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else show(pic(s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),s.table?score(s.table):'',...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}""",
         style = """.insult{background:#b3202c;color:#fff;font-weight:900;font-size:33px;line-height:1.15;border-radius:24px;padding:26px 20px;text-wrap:balance;overflow-wrap:anywhere;box-shadow:0 10px 40px #b3202c88}.throw{display:grid;gap:12px}.throw button{font-size:23px;padding:20px 14px;overflow-wrap:anywhere}.deeper{background:#5a1a1a;font-size:19px;padding:17px}
 .topic{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#17140ecc;border:1px solid #ffffff14;padding:18px;font-size:19px;text-align:left}.topic small{color:#ffc857;font-size:15px;font-weight:600}.topic.on{border-color:#ffc857}
@@ -174,10 +179,10 @@ function draw(s){
 .opt i{width:50px;height:30px;border-radius:99px;background:#4a4232;position:relative;flex:none;transition:background .2s}.opt i::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#f7f4ec;transition:left .2s}.opt.on i{background:#ffc857}.opt.on i::after{left:24px}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}.chips button{background:#2a251b;font-size:17px;padding:16px 10px;overflow-wrap:anywhere}.chips .on{background:#ffc857;color:#241a05}
 .place{display:flex;gap:10px;align-items:center;background:#ffffff0d;text-align:left;font-size:16px;padding:13px 14px;border:2px solid transparent}.g button,.throw button,.chips button{hyphens:auto;-webkit-hyphens:auto}.place b{flex:1;overflow-wrap:anywhere}.place.short b{flex:0 0 26px}.place span{flex:1.2;color:#ffc857;overflow-wrap:anywhere}.place.next{border-color:#ffc857}.place.next span{color:#a0a0a8;font-weight:500}
-.odd{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.odd button{background:#2a251b;font-size:32px;padding:10px 0;border-radius:14px}.odd .pick{background:#3d2e10}
 .g.boxes{flex:none;grid-template-columns:repeat(3,1fr)}.g.boxes button{min-height:84px;font-size:16px}
 .race{display:grid;grid-template-columns:1fr 1fr;gap:12px}.race button{font-size:22px;padding:46px 8px}.race.gone{opacity:.4}.claim{font-size:30px;min-height:110px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
-.pad{flex:1;max-height:440px;min-height:260px;font-size:40px;background:#2a251b;border-radius:28px;touch-action:none}.pad.sign{font-size:130px;background:#3d2e10}.pad.ok{background:#219a63}.pad.bad{background:#8f2430}
+.jokers.lit{background:#ffc85714;border:1px solid #ffc85766;border-radius:18px;padding:10px}.jokers.lit button{animation:glow 1.6s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 18px #ffc857aa}}.card{background:linear-gradient(160deg,#5a4112,#2a1f0a);border:2px solid #ffc857;border-radius:20px;padding:12px 16px}.card h2{color:#ffc857;margin:0 0 4px}
+.marks{display:flex;flex-direction:column;gap:7px}.marks div{display:flex;align-items:center;gap:10px;background:#ffffff0d;border-radius:13px;padding:11px 14px;text-align:left;font-weight:600}.marks b{width:20px;flex:none}.marks span{flex:1;overflow-wrap:anywhere}.marks small{color:#fff;opacity:.85;font-size:13px}.marks .ok{background:#1c7d50}.marks .no{background:#a32d38}
 .jokers{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.jokers p{width:100%;margin:0}.jokers button{background:#3d2e10;border:1px solid #ffc857;font-size:16px;padding:12px 16px}.g small{display:block;font-size:13px;font-weight:600}
 .buzz{align-self:center;width:min(74vw,320px);aspect-ratio:1;border-radius:50%;font-size:38px;font-weight:900;color:#fff;background:radial-gradient(circle at 38% 30%,#ff6b5e,#d3202c 60%,#8f0f1a);border:10px solid #2a251b;box-shadow:0 14px 0 #5a0a12,0 24px 40px #000a;touch-action:none}.buzz:active,.buzz:disabled{transform:translateY(10px);box-shadow:0 4px 0 #5a0a12}
 .shake{animation:shake .35s linear infinite}@keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}""",

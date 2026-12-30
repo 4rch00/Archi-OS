@@ -105,19 +105,3 @@ internal object QuizScales {
         QuizScale("Wie weit ist der Planet von der Sonne weg?", "weiter", "näher", "Mio. km", "Merkur=58; Venus=108; Erde=150; Mars=228; Jupiter=778; Saturn=1430; Uranus=2870; Neptun=4500"),
     )
 }
-
-/** Many of a kind, and one that only looks like it. */
-internal object QuizOddOnes {
-    const val CELLS = 30
-    private val pairs = listOf(
-        "🐶" to "🐺", "🦊" to "🐻", "🐥" to "🐤", "🍎" to "🍅", "🍋" to "🍌", "🌕" to "🌝", "😀" to "😃", "😅" to "😂", "🐸" to "🐲", "🍪" to "🥯",
-        "🚗" to "🚕", "🌲" to "🌳", "🐢" to "🐊", "⚽" to "🏐", "🎃" to "🍊", "🐝" to "🪲", "🧁" to "🍦", "🦉" to "🦅", "🕐" to "🕑", "🦇" to "🐦‍⬛", "💙" to "💜", "🐧" to "🐦",
-    )
-
-    /** The cells, and the odd one's place. */
-    fun next(random: Random): Pair<List<String>, Int> {
-        val (many, odd) = pairs.random(random).let { if (random.nextBoolean()) it else it.second to it.first }
-        val at = random.nextInt(CELLS)
-        return List(CELLS) { if (it == at) odd else many } to at
-    }
-}

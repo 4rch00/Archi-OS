@@ -55,8 +55,11 @@ internal object QuizRiddles {
         ),
         table(
             "Welcher Film steckt in den Bildern? %",
-            "🚢🧊💔=Titanic; 🦁👑=Der König der Löwen; 🦖🏝️=Jurassic Park; 🐠🔍=Findet Nemo; 👻🚫=Ghostbusters; 🕷️🧑=Spider-Man; 🏠👦🎄=Kevin – Allein zu Haus; 💍🌋🧙=Der Herr der Ringe; 🐀👨‍🍳=Ratatouille; 🎈🏠👴=Oben; " +
-                "🦇🧑🌃=Batman; ❄️👭⛄=Die Eiskönigin; 🐼🥋=Kung Fu Panda; 🧟‍♂️🐶💊=I Am Legend; 🍫🏭=Charlie und die Schokoladenfabrik; 🚗⚡⏰=Zurück in die Zukunft; 👽🚲🌕=E.T.; 🏴‍☠️🌊=Fluch der Karibik; 🤖❤️🌱=WALL·E; 🧸🤠🚀=Toy Story",
+            "🚢🧊💔=Titanic; 🦁👑=Der König der Löwen; 🦖🏝️=Jurassic Park; 🐠🔍=Findet Nemo; 👻🚫=Ghostbusters; 🕷️🧑=Spider-Man; 🏠👦🎄=Kevin – Allein zu Haus; 💍🌋🧙=Der Herr der Ringe; 🎈🏠👴=Oben; " +
+                "🦇🧑🌃=Batman; ❄️👭⛄=Die Eiskönigin; 🐼🥋=Kung Fu Panda; 🧟‍♂️🐶💊=I Am Legend; 🍫🏭=Charlie und die Schokoladenfabrik; 🚗⚡⏰=Zurück in die Zukunft; 👽🚲🌕=E.T.; 🏴‍☠️🌊=Fluch der Karibik; 🤖❤️🌱=WALL·E; 🧸🤠🚀=Toy Story; " +
+                "🦈🏖️😱=Der weiße Hai; 🥊🇺🇸🏆=Rocky; 🤵🔫🍸=James Bond; 👨‍🚀🌽🕳️=Interstellar; 💊🔴🔵=Matrix; 🐷🐑🏆=Ein Schweinchen namens Babe; 🌪️👠🐕=Der Zauberer von Oz; 🧙‍♂️⚡🏰=Harry Potter; 🦍🏙️✈️=King Kong; 🚌💣=Speed; 🏃🍫🪑=Forrest Gump; " +
+                "🐜🧑=Ant-Man; 🕺🪩=Saturday Night Fever; 🍉💃=Dirty Dancing; 🧜‍♀️🌊=Arielle; 🥀👹👸=Die Schöne und das Biest; 🧞🪔=Aladdin; 🐘👂🎪=Dumbo; 🐺💃🧛=Twilight; 👗💄💗=Barbie; ⚔️🏛️🦁=Gladiator; 🐕🐕🐕🧥=101 Dalmatiner; 🍌🟡👓=Minions; " +
+                "🃏😢=Joker; 🏝️🏐=Cast Away; 🎭👻🎶=Das Phantom der Oper; 🐀👨‍🍳=Ratatouille; 👨‍👩‍👧‍👦🦸=Die Unglaublichen; 😀😢😡🧠=Alles steht Kopf",
         ),
         table(
             "Welches Wort steckt dahinter? %",
@@ -86,9 +89,11 @@ internal object QuizRiddles {
         ),
     ).flatten()
 
-    fun next(used: MutableSet<String>, random: Random): QuizQuestion = when (random.nextInt(5)) {
-        0 -> words(random)
-        1 -> sums(random)
+    fun next(used: MutableSet<String>, random: Random): QuizQuestion = when (random.nextInt(8)) {
+        0, 1 -> words(random)
+        2 -> sums(random)
+        // The pictures are what people like best.
+        3, 4, 5 -> fresh(all.filter { "in den Bildern" in it.text }, used, random) { it.text }
         else -> fresh(all, used, random) { it.text }
     }
 }
@@ -131,6 +136,10 @@ internal object QuizBreaks {
         "Alle gleichzeitig: Zeigt auf den, der als Nächster die Runde Getränke holt!", "Alle kurz aufstehen, einmal schütteln, hinsetzen. Das war euer Sport für heute.", "Wer jetzt als Letzter die Hand hebt, holt die Snacks!",
         "Stoßt an! Womit, ist Alucard egal, Hauptsache nicht mit ihm.", "Tauscht die Plätze. Vielleicht lag es ja am Sofa.", "Schaut euch zehn Sekunden ernst an. Wer lacht, sagt etwas Nettes über seinen linken Nachbarn.",
         "Alle machen gleichzeitig ihr Lieblingstier nach. Drei, zwei, eins, los!", "Klatscht für den Letzten. Er hat es sich nicht verdient, aber er braucht es.",
+        "Alle summen gleichzeitig dasselbe Lied. Abgesprochen wird nichts.", "Jeder sagt schnell, was er als Letztes gegessen hat. Der Peinlichste holt Nachschub.", "Macht ein Gruppenfoto. Alle schauen so, als hätten sie die letzte Frage gewusst.",
+        "Zwanzig Sekunden Stille. Wer zuerst redet, erzählt einen Witz.", "Zeigt alle gleichzeitig auf den, der heute am meisten schummelt.", "Schreibt mit dem Finger eine Zahl in die Luft. Der linke Nachbar muss sie erraten.",
+        "Alle stehen auf einem Bein, bis es weitergeht. Ja, wirklich alle.", "Der Älteste darf jetzt dem Jüngsten eine Frage stellen. Punkte gibt es keine, nur Ehre.", "Trommelwirbel auf dem Tisch, bitte! Danke. Es passiert trotzdem nichts.",
+        "Sagt gemeinsam: Alucard ist der beste Moderator der Welt. Lauter!", "Jeder macht sein bestes Siegergesicht. Man weiß ja nie, ob man es noch braucht.",
     )
 
     fun next(people: List<QuizPlayer>, random: Random): Pair<String, List<String>> {

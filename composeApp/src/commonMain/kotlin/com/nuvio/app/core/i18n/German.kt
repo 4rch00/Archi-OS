@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(486).apply { putAll(german1()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(490).apply { putAll(german1()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -250,10 +250,12 @@ private fun german1() = mapOf(
         "{0} channels" to "{0} Sender",
         "‹ The film before" to "‹ Der Film davor",
         "The sequel ›" to "Die Fortsetzung ›",
-        "Checking and installing. The TV takes over in a moment, please do not switch it off." to "Wird geprüft und installiert. Gleich übernimmt der Fernseher, bitte nicht ausschalten.",
         "Installing…" to "Wird installiert …",
         "{0} of {1}" to "{0} von {1}",
         "Hand Dolby and DTS on unchanged" to "Dolby und DTS unverändert weitergeben",
         "Only for an amplifier or soundbar that can play Atmos or DTS. If a film has no sound, switch this off." to "Nur für Verstärker oder Soundbars, die Atmos oder DTS abspielen können. Hat ein Film keinen Ton, ausschalten.",
         "Alucard asleep" to "Alucard schläft",
+        "Checking and installing. The app closes for this, and the TV may need up to two minutes before it opens again." to "Wird geprüft und installiert. Die App schließt sich dabei, und der Fernseher braucht bis zu zwei Minuten, bis sie wieder aufgeht.",
+        "Always show" to "Immer anzeigen",
+        "The pin keeps a source always in the list, on all your devices." to "Mit der Nadel bleibt eine Quelle immer in der Liste, auf allen deinen Geräten.",
 )

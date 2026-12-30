@@ -108,44 +108,49 @@ internal fun rememberQuizMemory(): QuizMemory {
 
 /** Plays [music] over and over; another one or null ends it. Silent while the app is in the background. */
 @Composable
-internal fun QuizMusicLoop(music: QuizMusic?) {
+internal fun QuizMusicLoop(music: QuizMusic?, speed: () -> Double = { 1.0 }) {
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(music, owner) {
-        if (music == null) return@DisposableEffect onDispose { }
-        val lock = Any()
-        var track: AudioTrack? = null
-        var wanted = false
-        var over = false
-        fun follow() = synchronized(lock) {
-            runCatching { if (over || !wanted) track?.pause() else track?.play() }
-        }
+    val band = remember { QuizBand() }
+    val fast = androidx.compose.runtime.rememberUpdatedState(speed)
+    androidx.compose.runtime.SideEffect { band.wanted = music }
+    androidx.compose.runtime.DisposableEffect(band, owner) {
+        val running = java.util.concurrent.atomic.AtomicBoolean(true)
+        val here = java.util.concurrent.atomic.AtomicBoolean(false)
         val observer = androidx.lifecycle.LifecycleEventObserver { source, _ ->
-            wanted = source.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-            follow()
+            here.set(source.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
         }
         owner.lifecycle.addObserver(observer)
         thread(isDaemon = true, name = "quiz-music") {
             runCatching {
-                val samples = music.samples
-                val made = AudioTrack.Builder()
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO)
+                val part = ShortArray(QuizSound.RATE / 20)
+                val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                     .setAudioFormat(
                         AudioFormat.Builder().setSampleRate(QuizSound.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
                     )
-                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(samples.size * 2).build()
-                made.write(samples, 0, samples.size)
-                made.setLoopPoints(0, samples.size, -1)
-                synchronized(lock) { if (over) made.release() else track = made }
-                follow()
+                    // Half a second in store, so a busy moment is never heard.
+                    .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(QuizSound.RATE).build()
+                try {
+                    while (running.get()) {
+                        if (!here.get() || band.silent) {
+                            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
+                            Thread.sleep(60)
+                            continue
+                        }
+                        if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+                        band.speed = runCatching { fast.value() }.getOrDefault(1.0)
+                        band.fill(part)
+                        if (track.write(part, 0, part.size) < 0) break
+                    }
+                } finally {
+                    track.release()
+                }
             }
         }
         onDispose {
+            running.set(false)
             owner.lifecycle.removeObserver(observer)
-            synchronized(lock) {
-                over = true
-                runCatching { track?.release() }
-                track = null
-            }
         }
     }
 }
