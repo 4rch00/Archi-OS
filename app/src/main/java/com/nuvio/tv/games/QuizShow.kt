@@ -227,6 +227,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         pool = { QuizQuestions.all + QuizSongs.questions },
         grace = 400,
         explains = true,
+        talking = ::hostTalks,
         onChange = {
             if (it.settings.botSkill != view.settings.botSkill) memory.put("botSkill", "${it.settings.botSkill}")
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
@@ -622,9 +623,8 @@ internal fun QuizStage(
         if (view.phase == QuizPhase.QUESTION && !view.paused) view.jokerNews?.let {
             ShowText(it, if (tall) 22 else 28, Modifier.align(Alignment.TopCenter).padding(top = 14.dp).popIn(it).background(GoldBrush, CircleShape).padding(horizontal = 26.dp, vertical = 9.dp), color = Ink, weight = FontWeight.Black, lines = 1)
         }
-        // Beside the points there is room for a word; where people stand in a ring only the code fits.
-        val beside = view.phase == QuizPhase.SPRINT || view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL || view.phase == QuizPhase.FINALE || view.phase == QuizPhase.SIDE
-        if (wayBack != null) WayBack(wayBack, tall || beside, Modifier.align(if (!tall && (view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL)) Alignment.TopEnd else Alignment.BottomEnd).then(if (tall) Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp) else Modifier.padding(end = 56.dp, bottom = 40.dp).then(if (beside) Modifier.width(370.dp) else Modifier)))
+        // On a wide screen the code never lies over a game: it is there between them, and in the break when a phone is missing.
+        if (wayBack != null && (tall || view.phase == QuizPhase.READY)) WayBack(wayBack, tall, Modifier.align(Alignment.BottomEnd).then(if (tall) Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp) else Modifier.padding(end = 56.dp, bottom = 40.dp)))
     }
 }
 
@@ -744,7 +744,7 @@ private fun QuizHostTalk(room: QuizRoom) {
     var missed by remember { mutableStateOf<String?>(null) }
     fun say(line: String?) {
         room.said = line
-        if (line != null && room.voice) voice(line)
+        if (room.voice) voice(line.orEmpty())
     }
     LaunchedEffect(view.players.map { it.id }) {
         val fresh = view.players.filter { it.id !in known }
@@ -758,7 +758,6 @@ private fun QuizHostTalk(room: QuizRoom) {
             view.phase == QuizPhase.LOBBY && view.players.isNotEmpty() -> 24_000L
             view.phase == QuizPhase.EXPLAIN -> 17_000L
             view.phase == QuizPhase.QUESTION && view.relaxed -> 15_000L
-            view.phase == QuizPhase.REVEAL || view.phase == QuizPhase.SPRINT -> 11_000L
             else -> return@LaunchedEffect
         }
         while (true) {
@@ -790,7 +789,7 @@ private fun QuizHostTalk(room: QuizRoom) {
             )
             QuizPhase.QUESTION -> {
                 before = view
-                room.said = null
+                say(null)
             }
             QuizPhase.REVEAL -> {
                 delay(700)
@@ -812,7 +811,7 @@ private fun QuizHostTalk(room: QuizRoom) {
         val holder = view.players.firstOrNull { it.id == hot.holder }?.name.orEmpty()
         when (hot.stage) {
             HotStage.INTRO -> say(room.master.extra(QuizExtraMoment.BOMB, tone, holder))
-            HotStage.RUN -> room.said = null
+            HotStage.RUN -> say(null)
             HotStage.BOOM -> {
                 delay(1_100)
                 say(room.master.extra(QuizExtraMoment.BOOM, tone, holder))

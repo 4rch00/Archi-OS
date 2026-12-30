@@ -57,9 +57,9 @@ internal fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: Server
         (entry.ids.imdb != null && query.ids.imdb != null) || yearsClose(query.year, entry.year)
     }
     if (byIds.isNotEmpty()) return byIds
-    // Badly kept libraries have no ids at all: then the same name in the same year is the film.
+    // Badly kept or fresh entries have no ids, or only ones nobody can compare: then the same name in the same year is the film.
     val names = listOfNotNull(query.name, query.originalName).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    return entries.filter { it.ids.catalogIds().isEmpty() && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
+    return entries.filter { !it.ids.conflictsWith(query.ids) && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
 }
 
 @Singleton
@@ -210,13 +210,15 @@ class ServerMatcher internal constructor(
         val now = System.currentTimeMillis()
         val lookup = synchronized(lock) {
             lookups[key]?.takeIf { existing ->
-                !forceRefresh && !existing.failed && existing.revision == revision && now - existing.startedAtMs < LOOKUP_TTL_MS
+                !forceRefresh && !existing.failed && existing.revision == revision && now - existing.startedAtMs < (if (existing.empty) EMPTY_TTL_MS else LOOKUP_TTL_MS)
             }?.let { return it }
             TitleLookup(revision, now).also { lookups[key] = it }
         }
         scope.launch {
             try {
-                lookup.result.complete(findTitle(connection, query, libraries))
+                val found = findTitle(connection, query, libraries)
+                lookup.empty = found?.isEmpty() == true
+                lookup.result.complete(found)
             } catch (error: Throwable) {
                 lookup.failed = true
                 lookup.result.completeExceptionally(error)
@@ -232,10 +234,21 @@ class ServerMatcher internal constructor(
         libraries: List<ServerLibrary>
     ): List<String>? = coroutineScope {
         val found = libraries.map { library ->
-            async { repository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) } }
+            async {
+                try {
+                    Result.success(repository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) })
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
         }.awaitAll()
-        if (found.any { it == null }) return@coroutineScope null
-        found.flatMap { verifiedTitleMatches(it.orEmpty(), query) }.distinct()
+        // One library that does not answer must not hide what another one has.
+        val matches = found.flatMap { verifiedTitleMatches(it.getOrNull().orEmpty(), query) }.distinct()
+        if (matches.isNotEmpty()) return@coroutineScope matches
+        found.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+        if (found.any { it.getOrNull() == null }) null else matches
     }
 
     private suspend fun index(connection: ServerConnection, library: ServerLibrary, forceRefresh: Boolean): LibraryIndex {
@@ -338,15 +351,20 @@ class ServerMatcher internal constructor(
 
         @Volatile
         var failed = false
+
+        @Volatile
+        var empty = false
     }
 
     private companion object {
         const val TAG = "ServerMatcher"
         const val INDEX_PAGE_SIZE = 500
         const val INDEX_TTL_MS = 120 * 60_000L
-        const val INDEX_NEWS_MS = 10 * 60_000L
+        const val INDEX_NEWS_MS = 2 * 60_000L
         const val INDEX_WAIT_MS = 30_000L
         const val LOOKUP_TTL_MS = 60 * 60_000L
+        /** What was only just requested can arrive any minute. */
+        const val EMPTY_TTL_MS = 20_000L
         const val LOOKUP_WAIT_MS = 22_000L
         const val MEMORY_NEWS_MS = 12 * 60 * 60_000L
         const val LOOKUP_CACHE_SIZE = 300

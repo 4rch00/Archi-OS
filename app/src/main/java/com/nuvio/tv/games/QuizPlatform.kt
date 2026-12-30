@@ -178,6 +178,11 @@ internal fun rememberQuizVoice(): (String) -> Unit {
 /** How Google, Samsung and others mark the voices of men. */
 private val MEN = listOf("-deb-", "-deg-", "SMTm", "#male", "-male")
 
+/** Is he still speaking? */
+internal fun hostTalks(): Boolean = talker?.speaks() == true
+
+@Volatile private var talker: DeviceVoice? = null
+
 private class DeviceVoice(context: android.content.Context) {
     private var ready = false
     private var waiting: String? = null
@@ -202,9 +207,16 @@ private class DeviceVoice(context: android.content.Context) {
         }.getOrNull()
     }
 
+    fun speaks(): Boolean = ready && runCatching { speech?.isSpeaking == true }.getOrDefault(false)
+
     fun say(text: String) {
+        talker = this
         if (!ready) {
-            waiting = text
+            waiting = text.ifEmpty { null }
+            return
+        }
+        if (text.isEmpty()) {
+            runCatching { speech?.stop() }
             return
         }
         runCatching { speech?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "quiz") }
@@ -212,6 +224,7 @@ private class DeviceVoice(context: android.content.Context) {
 
     fun close() {
         ready = false
+        if (talker === this) talker = null
         runCatching { speech?.shutdown() }
         speech = null
     }
