@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -220,6 +221,7 @@ internal fun IptvFavoritesDialog(
                                 }
                                 SmallAction(stringResource(Res.string.favorites_unmark)) { marked = emptySet() }
                             } else if (chosen.size > 1) {
+                                SmallAction(tr("Sort automatically")) { chosen = IptvFavoriteSort.sorted(chosen) { it.name } }
                                 SmallAction(stringResource(Res.string.favorites_sort)) { chosen = chosen.sortedBy { it.name.lowercase() } }
                                 // Nothing is lost before Save.
                                 SmallAction(stringResource(Res.string.favorites_remove_all)) { chosen = emptyList() }

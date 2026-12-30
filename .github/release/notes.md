@@ -1,3 +1,21 @@
+## 0.4.14 Beta
+
+**Everywhere**
+- New logo and app icon: plain and elegant, the same on every device
+- Two plugins with the same name can now be moved, pinned and renamed one by one, and both appear on the TV
+
+**Android TV**
+- Missing favourites: the lists they belong to are loaded again by themselves, and there is a button for it in the Live TV settings
+- Curio rows can be hidden from the start page
+- The trailer starts with sound after a few seconds on a title
+- The clock is easier to read on bright pictures
+
+**Windows**
+- Favourites sort themselves: best picture first, known channels at the top, doubles at the end
+
+**Windows and phone**
+- Every catalog chosen for the hero gets its share
+
 ## 0.4.13 Beta
 
 **Quiz**

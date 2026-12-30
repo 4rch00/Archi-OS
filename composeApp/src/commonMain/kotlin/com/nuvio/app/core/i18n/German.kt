@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2102).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2104).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -1076,4 +1076,5 @@ private fun german5() = mapOf(
         "Always show" to "Immer anzeigen",
         "The pin keeps a source always in the list, on all your devices." to "Mit der Nadel bleibt eine Quelle immer in der Liste, auf allen deinen Geräten.",
         "Original name" to "Ursprünglicher Name",
+        "Sort automatically" to "Automatisch sortieren",
 )
