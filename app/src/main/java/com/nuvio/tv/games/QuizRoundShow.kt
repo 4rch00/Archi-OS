@@ -290,16 +290,17 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                         Everyone(view, show)
                     }
                     else -> {
+                        if (show.kind in FinaleKind.races) ShowText(if (show.kind == FinaleKind.TOWER) "Wer ist zuerst im ${ShowdownRules.FLOORS}. Stock?" else "${show.kind.icon} Frage ${show.step} von ${ShowdownRules.steps(show.kind)}", if (tall) 24 else 32, color = Gold, weight = FontWeight.Black)
                         if (show.kind == FinaleKind.CROWN) ShowText("Frage ${show.step} von ${ShowdownRules.CROWN_STEPS}   ·   👑 " + (view.players.firstOrNull { it.id == show.holder }?.name ?: "noch frei"), if (tall) 24 else 32, color = Gold, weight = FontWeight.Black)
                         Asked(show, open, onShow)
-                        TimeLeft(view, if (show.kind == FinaleKind.LAST) ShowdownRules.LAST_MS else ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
+                        TimeLeft(view, if (show.kind == FinaleKind.LAST || show.kind == FinaleKind.CROWN || show.kind in FinaleKind.races) ShowdownRules.LAST_MS else ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
                         Everyone(view, show)
                     }
                 }
                 ShowStage.SHOW -> {
                     if (show.kind == FinaleKind.HIDE) Rooms(show)
                     if (show.kind == FinaleKind.BOXES && show.inside.isNotEmpty()) Boxes(view, show)
-                    if (show.kind == FinaleKind.BET || show.kind == FinaleKind.CROWN) ShowText(show.question, if (tall) 24 else 34, color = Soft, weight = FontWeight.Bold, align = TextAlign.Center)
+                    if (show.kind == FinaleKind.BET || show.kind == FinaleKind.CROWN || show.kind in FinaleKind.races) ShowText(show.question, if (tall) 24 else 34, color = Soft, weight = FontWeight.Bold, align = TextAlign.Center)
                     ShowText(show.text, if (tall) 32 else 48, Modifier.popIn("t${show.step}", 2), weight = FontWeight.Black, align = TextAlign.Center)
                     if (said != null) HostSays(said, if (tall) 150 else 190)
                     Everyone(view, show)
@@ -348,7 +349,7 @@ private fun Everyone(view: QuizView, show: Showdown) {
         view.players.filter { !it.out }.forEach { player ->
             val mark = show.marks[player.id] ?: 0
             val lives = show.lives[player.id] ?: 0
-            val candles = if (show.kind == FinaleKind.HIGHER || show.kind == FinaleKind.LAST) (if (lives > 0) "dabei" else "raus") else if (show.kind != FinaleKind.HIDE) "" else if (lives > 0) "🕯️".repeat(lives) else "👻"
+            val candles = if (show.kind == FinaleKind.TOWER) "🗼 $lives" else if (show.kind == FinaleKind.CHAIN) (if (lives > 0) "🔥 $lives" else "") else if (show.kind == FinaleKind.HIGHER || show.kind == FinaleKind.LAST) (if (lives > 0) "dabei" else "raus") else if (show.kind != FinaleKind.HIDE) "" else if (lives > 0) "🕯️".repeat(lives) else "👻"
             val text = if (show.stage == ShowStage.SHOW) listOf(candles, if (mark != 0) signed(mark) else "").filter { it.isNotEmpty() }.joinToString("  ").ifEmpty { "±0" } else candles + if (player.id in show.picks) "  ✓" else if (candles.isEmpty()) "…" else ""
             Person(player, text, if (show.stage == ShowStage.SHOW && mark < 0) Red else Gold, Modifier.alpha(if (show.alive(player.id)) 1f else 0.6f))
         }
