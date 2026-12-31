@@ -2804,6 +2804,11 @@ private fun ModernSidebarScaffold(
             pillExpandRequestCount++
         }
     }
+    // Behind the open menu the pill is already small: closing the menu used to show its wide label first,
+    // which looked as if the menu grew once more.
+    LaunchedEffect(isSidebarExpanded) {
+        if (isSidebarExpanded) isFloatingPillIconOnly = true
+    }
 
     // Live TV fork: Back with the menu open returns Home; once Home is showing it is the exit prompt.
     val backFromMenu: () -> Unit = {

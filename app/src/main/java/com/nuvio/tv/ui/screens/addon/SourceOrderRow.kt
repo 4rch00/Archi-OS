@@ -5,6 +5,8 @@ package com.nuvio.tv.ui.screens.addon
 import androidx.annotation.StringRes
 import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -114,8 +116,12 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit, viewModel: SourceOrderView
         shown.forEachIndexed { index, source ->
             // The key keeps the focus on the button of the source that moves.
             key(source.name) {
+                // The list follows the source that is being moved.
+                val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                var held by remember { mutableStateOf(false) }
+                LaunchedEffect(index) { if (held) view.bringIntoView() }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().bringIntoViewRequester(view).onFocusChanged { held = it.hasFocus },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
                 ) {
