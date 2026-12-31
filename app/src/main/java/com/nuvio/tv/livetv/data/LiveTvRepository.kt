@@ -1908,6 +1908,7 @@ class LiveTvRepository @Inject constructor(
                 embeddedEpgUrls.clear()
                 embeddedEpgUrls.putAll(epg.filterKeys { it in liveIds })
                 if (activeProfileId() != profileId) return@withContext false
+                val shown = fitting(list)
                 if (outdated || strayFound) {
                     if (strayFound && !outdated) LIVE_REPORT.add("Saved channel list had channels from a turned-off playlist: taking them out")
                     // Kept for [buildChannels] (it reuses the playlists that haven't changed and
@@ -1915,20 +1916,20 @@ class LiveTvRepository @Inject constructor(
                     // Older rows are still displayed, but their cached playlist files need
                     // parsing once more to populate the newly stored metadata.
                     val savedSegments = if (storedVersion >= 10) segmentsOf(stored) else emptyMap()
-                    reusable = Reusable(list, savedSegments)
+                    reusable = Reusable(shown, savedSegments)
                     // Shown as it is in the meantime: the channels (and the stored guide) are on
                     // screen straight away while the playlists that changed are read again,
                     // instead of an empty Live TV until that's done. (An update cut short, for
                     // one, left the saved list out of date and every start looked like a reload.)
                     if (list.isNotEmpty()) {
                         loadGroupOrder()
-                        _channels.value = list
+                        _channels.value = shown
                         builtSegments = savedSegments
                     }
                     return@withContext false
                 }
                 loadGroupOrder()
-                _channels.value = list
+                _channels.value = shown
                 builtSegments = segmentsOf(stored)
                 true
             }
@@ -4569,6 +4570,14 @@ class LiveTvRepository @Inject constructor(
         else -> context.withAppLocale().resources.getQuantityString(R.plurals.iptv_repository_status_adding_playlists, names.size, names.size)
     }
 
+    /** See [SmallLineup]: only on devices with little memory, and only for giant lists. */
+    private suspend fun fitting(all: List<LiveChannel>): List<LiveChannel> {
+        if (!com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier || all.size <= SmallLineup.GIANT) return all
+        val cut = SmallLineup.of(all, prefs.userState.first())
+        if (cut.size < all.size) LIVE_REPORT.add("Little memory: ${cut.size} of ${all.size} channels kept (yours, your language, then the first)")
+        return cut
+    }
+
     private class ChannelEntryFailure(cause: Throwable) : RuntimeException(cause)
 
     /**
@@ -4776,7 +4785,7 @@ class LiveTvRepository @Inject constructor(
         // A playlist switched off while the channels were being read: leave its channels out
         // (it was already taken out of the guide, and this would have put it back).
         val stillOn = prefs.currentPlaylists().filter { it.liveEnabled }.mapTo(HashSet()) { it.id }
-        val kept = if (out.all { it.sourceId in stillOn }) out else out.filter { it.sourceId in stillOn }
+        val kept = fitting(if (out.all { it.sourceId in stillOn }) out else out.filter { it.sourceId in stillOn })
         if (activeProfileId() != profileId) return@withContext
         clearRecentGuideDemand()
         seriesChannelIndex = null
