@@ -14,6 +14,16 @@ internal data class PublicInfo(
 )
 
 @Serializable
+internal data class QuickConnectState(
+    @SerialName("Code") val code: String? = null,
+    @SerialName("Secret") val secret: String? = null,
+    @SerialName("Authenticated") val authenticated: Boolean = false,
+)
+
+@Serializable
+internal data class QuickConnectRequest(@SerialName("Secret") val secret: String)
+
+@Serializable
 internal data class AuthRequest(
     @SerialName("Username") val username: String,
     @SerialName("Pw") val password: String,

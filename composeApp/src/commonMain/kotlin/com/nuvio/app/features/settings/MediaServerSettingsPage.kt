@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -241,6 +242,8 @@ private fun MediaServerSettingsBody(
             )
         }
 
+        if (provider?.signsInByCode == true) LetDeviceIn(connection, isTablet)
+
         Button(
             onClick = { confirmRemove = true },
             modifier = Modifier
@@ -281,6 +284,50 @@ private fun MediaServerSettingsBody(
             },
             onDismiss = { signIn = null },
         )
+    }
+}
+
+/** Another device shows a code; typed here it is signed in, without the password. */
+@Composable
+private fun LetDeviceIn(connection: ServerConnection, isTablet: Boolean) {
+    val tokens = MaterialTheme.nuvio
+    val scope = rememberCoroutineScope()
+    var code by remember(connection.id) { mutableStateOf("") }
+    var busy by remember(connection.id) { mutableStateOf(false) }
+    SettingsGroup(isTablet = isTablet) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
+        ) {
+            Text(text = com.nuvio.app.core.i18n.tr("Sign in another device"), style = MaterialTheme.typography.titleMedium, color = tokens.colors.textPrimary)
+            Text(
+                text = com.nuvio.app.core.i18n.tr("Choose \"With a code\" on the TV and type the code it shows. No password needed."),
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textMuted,
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = code,
+                onValueChange = { text -> code = text.filter(Char::isDigit).take(6) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(com.nuvio.app.core.i18n.tr("Code")) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+            )
+            Button(
+                enabled = code.length == 6 && !busy,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val done = runCatching { ServerRepository.call(connection.id) { provider, session -> provider.approveCode(session, code) } }
+                            .onFailure { if (it is CancellationException) throw it }
+                            .getOrDefault(false)
+                        busy = false
+                        if (done) code = ""
+                        NuvioToastController.show(com.nuvio.app.core.i18n.tr(if (done) tr("Done. The other device signs in now.") else tr("That code was not accepted.")))
+                    }
+                },
+            ) { Text(com.nuvio.app.core.i18n.tr("Let it in")) }
+        }
     }
 }
 
