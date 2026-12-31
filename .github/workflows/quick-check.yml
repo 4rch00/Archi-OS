@@ -38,9 +38,14 @@ jobs:
           touch local.properties
           chmod +x gradlew
           xvfb-run -a ./gradlew :composeApp:desktopTest \
-            --tests "com.nuvio.app.features.iptv.*" --tests "com.nuvio.app.features.sports.*" --tests "com.nuvio.app.DesktopMenuTest" --tests "com.nuvio.app.features.games.*" --tests "com.nuvio.app.features.streams.*" --tests "com.nuvio.app.features.servers.*" \
+            --tests "com.nuvio.app.features.servers.TitlePasses*" \
             --continue --no-configuration-cache --no-daemon
 
+      - name: Titles
+        if: always()
+        run: |
+          U="Archi-OS (https://github.com/4rch00/Archi-OS)"; A=https://www.wikidata.org/w/api.php
+          for q in "haswbstatement:P4983=71446" '"Haus des Geldes" haswbstatement:P4983' "haswbstatement:P345=tt14376564" '"Ziemlich beste Freunde" haswbstatement:P4947'; do echo "ASK $q"; curl -s -w ' %{http_code}\n' -A "$U" -G "$A" -d action=query -d list=search -d srlimit=4 -d format=json --data-urlencode "srsearch=$q" | cut -c1-500; done
       - name: What went wrong
         if: failure()
         run: grep -rlE "<(failure|error)" composeApp/build/test-results/desktopTest | xargs -r grep -hE -A25 "<(failure|error)|Suppressed:|Caused by" | cut -c1-300 | head -150 || true

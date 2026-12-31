@@ -23,6 +23,8 @@ class TitlePassesLiveTest {
         one("Ziemlich beste Freunde", "tt1675434") { titles.find(false, name = "Ziemlich beste Freunde", year = 2011) }
         one("Breaking Bad", "tt0903747") { titles.find(true, name = "Breaking Bad", year = 2008) }
         one("Oppenheimer tmdb", "tt15398776") { titles.find(false, tmdb = 872585) }
+        java.io.File("build/previews").mkdirs()
+        java.io.File("build/previews/titles.txt").writeText("TITLES\n$log\n")
         assertEquals("", if ("WRONG" in log) log.toString() else "")
         println("TITLES\n$log")
     }
