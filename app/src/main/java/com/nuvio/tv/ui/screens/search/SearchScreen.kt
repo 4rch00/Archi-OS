@@ -415,13 +415,24 @@ fun SearchScreen(
         })
         true
     }
-    val visibleCatalogRows = remember(uiState.catalogRows, searchScope.catalog, wantedWords, searchFilter, searchSource) {
+    val foundAreas = remember(uiState.catalogRows, searchScope.catalog, wantedWords, searchFilter, searchSource) {
         if (!searchScope.catalog) emptyList() else searchSections(
             rows = searchSource?.let { source -> uiState.catalogRows.filter { it.addonName == source } } ?: uiState.catalogRows,
             // The titles of a genre stay in the order of the add-on.
             words = wantedWords.takeIf { searchWish.genre == null && searchWish.words.isNotBlank() }.orEmpty(),
             filter = searchFilter
         )
+    }
+    // What was found stands below each other, as many as fit beside each other: first two lines of each kind, more on demand.
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val perLine = remember(screenWidth, uiState.posterCardWidthDp) { ((screenWidth - 110) / (uiState.posterCardWidthDp + 16)).coerceAtLeast(3) }
+    val linesOf = remember(uiState.submittedQuery, searchFilter) { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    val linesNow = linesOf.toMap()
+    val visibleCatalogRows = remember(foundAreas, linesNow, perLine) {
+        foundAreas.flatMap { area ->
+            area.items.chunked(perLine).take(linesNow[area.catalogId] ?: 2)
+                .mapIndexed { line, items -> area.copy(addonId = "search#$line", items = items) }
+        }
     }
     // Clean up stale keys when the rows change.
     val visibleRowKeys = remember(visibleCatalogRows) { visibleCatalogRows.mapTo(mutableSetOf()) { it.stableKey() } }
@@ -1015,6 +1026,7 @@ fun SearchScreen(
                                 showSeeAll = false,
                                 showPosterLabels = uiState.posterLabelsEnabled,
                                 showAddonName = false,
+                                showTitle = catalogRow.addonId == "search#0",
                                 showCatalogTypeSuffix = false,
                                 enableRowFocusRestorer = true,
                                 rowFocusRequester = rowFocusRequester,
@@ -1064,7 +1076,7 @@ fun SearchScreen(
                                         viewModel.prefetchMetaOnFocus(item.id, item.rawType)
                                     }
                                     lastFocusedRowKey = catalogKey
-                                    if (itemIndex >= catalogRow.items.size - LOAD_MORE_BEFORE_END) {
+                                    if (visibleCatalogRows.getOrNull(index + 1)?.catalogId != catalogRow.catalogId && itemIndex >= catalogRow.items.size - LOAD_MORE_BEFORE_END) {
                                         uiState.catalogRows
                                             .filter { it.hasMore && !it.isLoading && searchAreaOf(it.apiType).name == catalogRow.catalogId }
                                             .forEach {
@@ -1089,6 +1101,15 @@ fun SearchScreen(
                                     viewModel.posterOptions.show(item, item.sourceAddonBaseUrl.orEmpty())
                                 }
                             )
+                            val lines = linesOf[catalogRow.catalogId] ?: 2
+                            val waiting = foundAreas.firstOrNull { it.catalogId == catalogRow.catalogId }?.let { it.items.size > lines * perLine } == true
+                            if (waiting && catalogRow.addonId == "search#${lines - 1}") {
+                                Box(Modifier.padding(start = 48.dp, top = 8.dp, bottom = 16.dp)) {
+                                    com.nuvio.tv.ui.screens.settings.SettingsDialogActionButton(
+                                        text = com.nuvio.tv.core.i18n.tr("Show more"), onClick = { linesOf[catalogRow.catalogId] = lines + 2 }
+                                    )
+                                }
+                            }
                         }
 
                         // Results are up but more catalogs are still answering, as on mobile.

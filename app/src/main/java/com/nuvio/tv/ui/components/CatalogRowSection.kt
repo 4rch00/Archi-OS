@@ -92,6 +92,8 @@ fun CatalogRowSection(
     showPosterLabels: Boolean = true,
     showImdbRatings: Boolean = true,
     showAddonName: Boolean = true,
+    /** False for a row that goes on with the one above. */
+    showTitle: Boolean = true,
     showCatalogTypeSuffix: Boolean = true,
     focusedPosterBackdropExpandEnabled: Boolean = false,
     focusedPosterBackdropExpandDelaySeconds: Int = 3,
@@ -344,7 +346,7 @@ fun CatalogRowSection(
             }
         } else Modifier
     )) {
-        Row(
+        if (showTitle) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.md),

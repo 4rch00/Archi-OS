@@ -57,7 +57,8 @@ class SourceOrderViewModel @Inject constructor(
     suspend fun sources(): List<SourceEntry> = buildList {
         servers.enabledConnections().forEach { add(SourceEntry(servers.sourceLabel(it), R.string.source_kind_server)) }
         addons.getInstalledAddons().first().enabledAddons()
-            .filter { addon -> addon.resources.any { it.name == "stream" } }
+            // Sources for sports or channels only have no place among those of films and series.
+            .filter { addon -> addon.resources.any { r -> r.name == "stream" && r.types.ifEmpty { addon.rawTypes }.any { it.lowercase() in setOf("movie", "series", "anime") } } }
             .forEach { add(SourceEntry(it.displayName, R.string.source_kind_addon)) }
         if (plugins.pluginsEnabled.first()) {
             val scrapers = plugins.enabledScrapers.first()
