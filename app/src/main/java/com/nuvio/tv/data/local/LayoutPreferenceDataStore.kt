@@ -258,7 +258,7 @@ class LayoutPreferenceDataStore @Inject constructor(
     }
 
     val modernSidebarBlurEnabled: Flow<Boolean> = profileFlow { prefs ->
-        prefs[modernSidebarBlurEnabledKey] ?: false
+        !com.nuvio.tv.core.diagnostics.SafeStart.active && (prefs[modernSidebarBlurEnabledKey] ?: false)
     }
 
     val modernLandscapePostersEnabled: Flow<Boolean> = profileFlow { prefs ->
@@ -316,7 +316,7 @@ class LayoutPreferenceDataStore @Inject constructor(
     }
 
     val focusedPosterBackdropTrailerEnabled: Flow<Boolean> = profileFlow { prefs ->
-        prefs[focusedPosterBackdropTrailerEnabledKey] ?: true
+        !com.nuvio.tv.core.diagnostics.SafeStart.active && (prefs[focusedPosterBackdropTrailerEnabledKey] ?: true)
     }
 
     val focusedPosterBackdropTrailerMuted: Flow<Boolean> = profileFlow { prefs ->

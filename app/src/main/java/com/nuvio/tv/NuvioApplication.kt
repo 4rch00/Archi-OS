@@ -196,8 +196,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         val imageOkHttpClient by lazy {
             val imageDispatcher = okhttp3.Dispatcher().apply {
-                maxRequests = 32
-                maxRequestsPerHost = 16
+                maxRequests = if (com.nuvio.tv.core.diagnostics.SafeStart.active) 6 else 32
+                maxRequestsPerHost = if (com.nuvio.tv.core.diagnostics.SafeStart.active) 4 else 16
             }
             OkHttpClient.Builder()
                 .dispatcher(imageDispatcher)
