@@ -6,6 +6,9 @@ The first stable version.
 - Titles from the search are now asked for by the number the add-ons understand. Before, some of them showed no source at all
 - "Nothing found" is not remembered any more: opening the page again asks again
 
+**Player**
+- TV: one player for everything. What it cannot play, another built-in engine takes over by itself at the same place, also when only the picture or only the sound is missing
+
 **Live TV**
 - TV: favorites stay visible even while the lists are loading or a provider answers with only half of them
 - TV: televisions with little memory load the channel lists only when they are needed
