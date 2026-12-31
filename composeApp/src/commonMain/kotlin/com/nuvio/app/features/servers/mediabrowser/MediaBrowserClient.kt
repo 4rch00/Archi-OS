@@ -84,7 +84,9 @@ internal class MediaBrowserClient(
         append("MediaBrowser Client=\"Nuvio\", Device=\"")
         append(getPlatform().name.headerValue())
         append("\", DeviceId=\"")
-        append(deviceId.headerValue())
+        // Every sign-in names a device of its own. Jellyfin ends all sign-ins of the device that signs in, and it notes a
+        // shared one under whoever used it last: signing in on one device used to throw all the others out.
+        append((if (token == null) "$deviceId-${kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString(36)}" else deviceId).headerValue())
         append("\", Version=\"")
         append(AppVersionConfig.VERSION_NAME.headerValue())
         append('"')
