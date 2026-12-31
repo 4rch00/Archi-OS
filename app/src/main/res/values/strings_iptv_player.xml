@@ -73,7 +73,7 @@
 
     <string name="iptv_player_provider_stopped">"The provider stopped sending this show. Try again, or skip to another point"</string>
     <string name="iptv_player_recording_failed">"This recording couldn't be played"</string>
-    <string name="favorites_waiting">%1$d of your %2$d favorites have no channel right now. They stay saved and come back by themselves. %3$s</string>
+    <string name="favorites_waiting">%1$d of your %2$d favorites are not available right now. They stay saved and come back by themselves.</string>
     <string name="favorites_waiting_gone">list removed</string>
     <string name="favorites_waiting_off">list is off</string>
     <string name="favorites_waiting_missing">not in the list</string>

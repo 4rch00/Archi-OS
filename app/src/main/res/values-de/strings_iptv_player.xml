@@ -72,7 +72,7 @@
     <string name="iptv_player_recording_failed">"Diese Aufnahme konnte nicht abgespielt werden"</string>
     <string name="iptv_gear_audio_sync">"Audio-Synchronisierung"</string>
     <string name="iptv_gear_audio_sync_reset">"Audio-Synchronisierung zurücksetzen"</string>
-    <string name="favorites_waiting">%1$d von deinen %2$d Favoriten haben gerade keinen Sender. Sie bleiben gespeichert und kommen von selbst zurück. %3$s</string>
+    <string name="favorites_waiting">%1$d von %2$d Favoriten sind gerade nicht da. Sie bleiben gespeichert und kommen von selbst zurück.</string>
     <string name="favorites_waiting_gone">Liste entfernt</string>
     <string name="favorites_waiting_off">Liste ist aus</string>
     <string name="favorites_waiting_missing">nicht in der Liste</string>
