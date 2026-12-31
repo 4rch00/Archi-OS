@@ -6,6 +6,7 @@
 - Slow add-ons get more time instead of being dropped
 
 **Live TV on Fire TV and small televisions**
+- TV: lists with far more than 15,000 channels are cut down on televisions with little memory: your favorites, recent channels and own groups stay, then your language, then the first ones. Bigger devices keep everything
 - TV: starts saving memory much earlier, so a channel that hangs no longer takes the whole app with it
 - TV: changing to the backup channel no longer goes through every list first
 
