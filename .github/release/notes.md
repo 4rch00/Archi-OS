@@ -5,6 +5,10 @@
 - What was found is kept on the device, so the next time is instant
 - Slow add-ons get more time instead of being dropped
 
+**Live TV on Fire TV and small televisions**
+- TV: starts saving memory much earlier, so a channel that hangs no longer takes the whole app with it
+- TV: changing to the backup channel no longer goes through every list first
+
 **Old sticks**
 - TV: on devices with 1 GB nothing runs in the background any more, neither after switching on nor beside the open page
 - TV: when the app breaks down twice right after opening, it starts in this calm mode by itself on every device
