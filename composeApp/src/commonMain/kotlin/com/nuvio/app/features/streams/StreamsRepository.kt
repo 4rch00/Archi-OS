@@ -203,7 +203,10 @@ object StreamsRepository {
             activeJob = scope.launch {
                 TitleSourceIds.look(type, videoId, parentMetaId, season, episode)
                 // Somebody may have opened another title meanwhile.
-                if (activeRequestKey == requestKey) load(type, videoId, parentMetaId, season, episode, manualSelection, forceRefresh = true, widening = widening)
+                if (activeRequestKey == requestKey) {
+                    activeRequestKey = null
+                    load(type, videoId, parentMetaId, season, episode, manualSelection, forceRefresh = forceRefresh, widening = widening)
+                }
             }
             return
         }
