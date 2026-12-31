@@ -1,4 +1,6 @@
-## 0.6.2 (4R0S06.2)
+## 0.6.2 Beta (4R0S06.2)
+
+Archi OS is a beta again: the first stable version will be 4R0S 1.0.0.
 
 **Every poster finds every source**
 - Each title now has a pass of its own: all its numbers and its names in German, English and the original. Whatever catalogue or language a poster comes from, add-ons and servers are asked with what they understand
@@ -35,8 +37,6 @@
 - The very frequent exchange between devices is taken back: it got in the way of the servers, sources disappeared while they were being asked
 
 ## 0.6.0 (4R0S06)
-
-The first stable version.
 
 **Sources**
 - Titles from the search are now asked for by the number the add-ons understand. Before, some of them showed no source at all

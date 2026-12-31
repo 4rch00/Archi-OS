@@ -3,7 +3,9 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
-<summary><b>0.6.2 (4R0S06.2)</b></summary>
+<summary><b>0.6.2 Beta (4R0S06.2)</b></summary>
+
+Archi OS is a beta again: the first stable version will be 4R0S 1.0.0.
 
 **Every poster finds every source**
 - Each title now has a pass of its own: all its numbers and its names in German, English and the original. Whatever catalogue or language a poster comes from, add-ons and servers are asked with what they understand
@@ -46,8 +48,6 @@ What came with every version. Click a version to unfold it.
 
 <details>
 <summary><b>0.6.0 (4R0S06)</b></summary>
-
-The first stable version.
 
 **Sources**
 - Titles from the search are now asked for by the number the add-ons understand. Before, some of them showed no source at all
