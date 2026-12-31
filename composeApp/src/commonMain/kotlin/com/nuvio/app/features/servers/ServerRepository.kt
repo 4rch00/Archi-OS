@@ -150,7 +150,8 @@ object ServerRepository {
                 val renewed = renewed(provider, current, error) ?: throw error
                 block(provider, renewed)
             }.also {
-                if (startedGeneration != generation && !stillThere(connection, startedProfile)) throw CancellationException("Server scope changed")
+                // The answer still counts when the list was only read again meanwhile; before, the source vanished without a word.
+                if (startedGeneration != generation && loadedProfileId != startedProfile && !stillThere(connection, startedProfile)) throw CancellationException("Server scope changed")
                 setFailure(connectionId, null)
             }
         } catch (error: ServerException) {
