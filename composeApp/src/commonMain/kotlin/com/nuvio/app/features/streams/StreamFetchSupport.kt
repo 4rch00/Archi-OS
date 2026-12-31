@@ -15,6 +15,8 @@ internal data class InstalledStreamAddonTarget(
     val addonName: String,
     val addonId: String,
     val manifest: AddonManifest,
+    /** Asked with this number instead of the page's own. */
+    val sourceId: String? = null,
 )
 
 internal fun ManagedAddon.streamAddonInstanceId(manifestId: String): String =

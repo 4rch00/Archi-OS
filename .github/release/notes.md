@@ -1,3 +1,30 @@
+## 0.6.0 (4R0S06)
+
+The first stable version.
+
+**Sources**
+- Titles from the search are now asked for by the number the add-ons understand. Before, some of them showed no source at all
+- "Nothing found" is not remembered any more: opening the page again asks again
+
+**Live TV**
+- TV: favorites stay visible even while the lists are loading or a provider answers with only half of them
+- TV: televisions with little memory load the channel lists only when they are needed
+
+**Search**
+- Starts with films and series; channels have an area of their own
+- Fewer results that only sound alike
+
+**Quiz**
+- Seven different finales, none comes twice before all have been played
+- The winner gets the whole screen
+- Sorting, matching and picking stay for several rounds
+
+**Requests**
+- A short reminder before every request, and two series a month for everybody who does not run the server
+
+**Between your devices**
+- Changes reach the other devices much sooner, settings included, without restarting the app
+
 ## 0.5.2 Beta (4R0S05.2)
 
 **Your own server**

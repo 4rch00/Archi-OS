@@ -4,7 +4,7 @@
 
 <br><br>
 
-<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/4rch00/Archi-OS?label=beta&color=2a2a2c&labelColor=111112&style=for-the-badge" alt="Latest version"></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/4rch00/Archi-OS?label=version&color=2a2a2c&labelColor=111112&style=for-the-badge" alt="Latest version"></a>
 <a href="../../releases"><img src="https://img.shields.io/github/downloads/4rch00/Archi-OS/total?color=2a2a2c&labelColor=111112&style=for-the-badge" alt="Downloads"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-2a2a2c?labelColor=111112&style=for-the-badge" alt="Licence: GPL-3.0"></a>
 
@@ -33,11 +33,11 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 
 ## Download
 
-<a href="../../releases/download/0.5.2/Archi-OS-Windows-4R0S05.2-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
-<a href="../../releases/download/0.5.2/Archi-OS-TV-4R0S05.2-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
-<a href="../../releases/download/0.5.2/Archi-OS-Mobile-4R0S05.2-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
+<a href="../../releases/download/0.6.0/Archi-OS-Windows-4R0S06-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
+<a href="../../releases/download/0.6.0/Archi-OS-TV-4R0S06-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
+<a href="../../releases/download/0.6.0/Archi-OS-Mobile-4R0S06-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
-Beta. All three apps find new versions themselves.<br>
+All three apps find new versions themselves.<br>
 Archi OS installs next to Nuvio One, so you can keep both.
 
 <details>

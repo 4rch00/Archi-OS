@@ -434,7 +434,7 @@ jobs:
           page = f"https://github.com/{repo}/releases"
           release = {
               "tag_name": version,
-              "name": f"{os.environ['LABEL']} · Archi OS {version} (Beta)",
+              "name": f"{os.environ['LABEL']} · Archi OS {version}",
               "body": pathlib.Path("page.md").read_text(encoding="utf-8"),
               "draft": False,
               "prerelease": False,
@@ -452,4 +452,4 @@ jobs:
           pathlib.Path("releases.json").write_text(json.dumps([release], indent=1), encoding="utf-8")
           PY
           gh release create "$VERSION" files/* SHA256SUMS.txt releases.json --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$LABEL · Archi OS $VERSION (Beta)" --notes-file page.md --latest
+            --target "$GITHUB_SHA" --title "$LABEL · Archi OS $VERSION" --notes-file page.md --latest

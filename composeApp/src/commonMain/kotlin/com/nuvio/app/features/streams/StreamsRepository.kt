@@ -176,6 +176,16 @@ object StreamsRepository {
             return
         }
 
+        if (TitleSourceIds.missing(videoId)) {
+            _uiState.update { it.copy(isAnyLoading = true) }
+            activeJob = scope.launch {
+                TitleSourceIds.look(type, videoId)
+                // Somebody may have opened another title meanwhile.
+                if (activeRequestKey == requestKey) load(type, videoId, parentMetaId, season, episode, manualSelection, forceRefresh = true, widening = widening)
+            }
+            return
+        }
+
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
         val allServers = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
         val preferredGroupIds = allServers.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
@@ -203,12 +213,14 @@ object StreamsRepository {
         val allAddons = installedAddons
             .mapNotNull { addon ->
                 val manifest = addon.manifest ?: return@mapNotNull null
-                if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
+                val sourceId = if (manifest.supportsStream(type, videoId)) null
+                    else TitleSourceIds.other(videoId)?.takeIf { manifest.supportsStream(type, it) } ?: return@mapNotNull null
 
                 InstalledStreamAddonTarget(
                     addonName = SourceOrder.current().nameOf(addon.streamAddonInstanceId(manifest.id), addon.displayTitle.ifBlank { manifest.name }),
                     addonId = addon.streamAddonInstanceId(manifest.id),
                     manifest = manifest,
+                    sourceId = sourceId,
                 )
             }
 
