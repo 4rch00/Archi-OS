@@ -3,6 +3,20 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.2 (4R0S06.2)</b></summary>
+
+**Every poster finds every source**
+- Each title now has a pass of its own: all its numbers and its names in German, English and the original. Whatever catalogue or language a poster comes from, add-ons and servers are asked with what they understand
+- What was found is kept on the device, so the next time is instant
+- Slow add-ons get more time instead of being dropped
+
+**Old sticks**
+- TV: on devices with 1 GB nothing runs in the background any more, neither after switching on nor beside the open page
+- TV: when the app breaks down twice right after opening, it starts in this calm mode by itself on every device
+
+</details>
+
+<details>
 <summary><b>0.6.1 (4R0S06.1)</b></summary>
 
 **Sources**
