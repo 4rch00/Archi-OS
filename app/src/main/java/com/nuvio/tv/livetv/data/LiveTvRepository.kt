@@ -3543,7 +3543,7 @@ class LiveTvRepository @Inject constructor(
         // The viewport already requests listings around the cursor as it moves.
         // Avoid a second, multi-day speculative read on constrained TVs.
         if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier ||
-            isSmallLiveTvHeap(Runtime.getRuntime().maxMemory())) return
+            isSmallLiveTvHeap(liveTvHeapBytes())) return
         val keys = channelKeys.asSequence().filter { it.isNotBlank() }.distinct().take(guidePrefetchLimit).toList()
         fullRangeJob?.cancel()
         val token = guideShowing.get()
@@ -4786,7 +4786,7 @@ class LiveTvRepository @Inject constructor(
 
     private fun largeGuideWork(channelCount: Int = _channels.value.size): Boolean =
         channelCount >= LiveTvMemoryPolicy.LARGE_PLAYLIST_CHANNELS &&
-            isSmallLiveTvHeap(Runtime.getRuntime().maxMemory())
+            isSmallLiveTvHeap(liveTvHeapBytes())
 
     /** Holds guide work for the preview window, for a limited time (see [GuidePreviewHold]). */
     private val previewHold = GuidePreviewHold()
@@ -4907,7 +4907,7 @@ class LiveTvRepository @Inject constructor(
                     val rt = Runtime.getRuntime()
                     val used = rt.totalMemory() - rt.freeMemory()
                     if (BackgroundWork.heavyJobs.value > 0 ||
-                        LiveTvMemoryPolicy.deferGuideRetry(used, rt.maxMemory(), _channels.value.size)
+                        LiveTvMemoryPolicy.deferGuideRetry(used, liveTvHeapBytes(), _channels.value.size)
                     ) {
                         LIVE_REPORT.add("Guide: retry $tries of 3 deferred (busy or low headroom, ${used / 1048576} MiB used)")
                         return@withLock
@@ -5186,7 +5186,7 @@ class LiveTvRepository @Inject constructor(
             val runtime = Runtime.getRuntime()
             fun usedHeap() = runtime.totalMemory() - runtime.freeMemory()
             val memoryGate = GuideMemoryGate(
-                maxBytes = runtime.maxMemory(),
+                maxBytes = liveTvHeapBytes(),
                 usedBytes = ::usedHeap,
                 cleanUp = { System.gc() },
                 report = { LIVE_REPORT.add("Guide \"${target.name}\": $it") }

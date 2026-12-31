@@ -93,7 +93,7 @@ internal class LowMemoryLoadControl(
 
     private companion object {
         const val HOLD_US = 12_000_000L
-        val MAX_MEMORY: Long = Runtime.getRuntime().maxMemory()
+        val MAX_MEMORY: Long = com.nuvio.tv.livetv.data.liveTvHeapBytes()
         val SMALL_MEMORY: Boolean = com.nuvio.tv.livetv.data.isSmallLiveTvHeap(MAX_MEMORY)
         @Volatile var notedAt = 0L
 

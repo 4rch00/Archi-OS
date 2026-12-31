@@ -53,7 +53,7 @@ object MemoryPressure {
             while (true) {
                 delay(CHECK_MS)
                 val rt = Runtime.getRuntime()
-                val max = rt.maxMemory()
+                val max = liveTvHeapBytes()
                 val used = rt.totalMemory() - rt.freeMemory()
                 // Two readings in a row, so garbage the app is about to clear doesn't count.
                 highReadings = if (max > 0 && used > max * HIGH_SHARE) highReadings + 1 else 0

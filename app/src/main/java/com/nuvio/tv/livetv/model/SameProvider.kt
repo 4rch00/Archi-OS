@@ -30,6 +30,9 @@ internal class SameProvider private constructor(private val twins: Map<String, I
         private class Known(val size: Int, val first: LiveChannel, val last: LiveChannel, val found: SameProvider)
         @kotlin.concurrent.Volatile private var known: Known? = null
 
+        /** What was found last, without going through the lists again: a change of channel must not wait for that. */
+        val latest: SameProvider get() = known?.found ?: NONE
+
         /** [channels] in the order of the lists; the first one of a provider leads. */
         fun of(channels: List<LiveChannel>): SameProvider {
             if (channels.isEmpty()) return NONE
