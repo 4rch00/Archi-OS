@@ -104,13 +104,13 @@ internal object LiveTvCloudSync {
         LiveTvDriveSync.importListener = { scope.launch { runImport() } }
         scope.launch { AuthRepository.state.collect { onAuthState(it) } }
         scope.launch {
-            LiveTvSyncLocal.changes.drop(1).debounce(2_000).collect {
+            LiveTvSyncLocal.changes.drop(1).debounce(8_000).collect {
                 if (!applying && isOn()) syncIfChanged()
             }
         }
         scope.launch {
             while (isActive) {
-                delay(2 * 60_000L)
+                delay(10 * 60_000L)
                 if (isOn()) syncNow()
             }
         }

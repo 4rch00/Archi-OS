@@ -2,6 +2,7 @@
 
 **Sources**
 - No matter which catalogue a poster comes from: when its number is unknown to the add-ons, the title is found by name and year and asked for by the right one
+- The very frequent exchange between devices is taken back: it got in the way of the servers, sources disappeared while they were being asked
 
 ## 0.6.0 (4R0S06)
 

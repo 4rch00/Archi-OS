@@ -31,10 +31,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-private const val FOREGROUND_PULL_DELAY_MS = 800L
-private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 20_000L
+private const val FOREGROUND_PULL_DELAY_MS = 2500L
+private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
 private const val FULL_PULL_MIN_INTERVAL_MS = 10_000L
-private const val PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS = 2 * 60_000L
+private const val PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS = 10 * 60_000L
 
 internal enum class ProfileSyncStep {
     Addons,
@@ -314,8 +314,6 @@ object SyncManager {
         pullHome = { profileId ->
             CollectionSyncService.pullFromServer(profileId)
             HomeCatalogSettingsSyncService.refreshFromServer(profileId)
-            // The settings too: until now they only came with the start of the app.
-            ProfileSettingsSync.pull(profileId)
         },
     )
 
