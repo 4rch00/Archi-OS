@@ -1793,6 +1793,13 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onTracksChanged(tracks: Tracks) {
                         updateAvailableTracks(tracks)
+                        // Sound without a picture, or a picture without sound: this player reports no error for that.
+                        val blind = tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
+                        val mute = tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)
+                        if ((blind || mute) && !isStalker && !clearKeysNeedExoPlayer) {
+                            val url = currentStreamUrl
+                            scope.launch { if (url == currentStreamUrl && _exoPlayer != null) goesOnElsewhere(true) }
+                        }
                     }
 
                     override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -2053,6 +2060,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                             return
                         }
 
+                        // The link answered, only this player cannot do anything with it.
+                        if (error.errorCode in 3000..5999 && !isStalker && !permanentUsenetFailure && goesOnElsewhere(!clearKeysNeedExoPlayer)) return
+
                         // ── Main Engine Failover ──
                         if (!isStalker && !permanentUsenetFailure && maybeAutoSwitchInternalPlayerOnStartupError(detailedError = detailedError, allowEngineFailover = allowEngineFailover)) {
                             return
@@ -2063,6 +2073,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (tryServerFallback()) {
                             return
                         }
+                        if (error.errorCode in 1000..1999 && !isStalker && !permanentUsenetFailure && goesOnElsewhere(!clearKeysNeedExoPlayer)) return
                         if (tryNextStream(detailedError)) return
 
                         if (rebufferStartedAtMs != 0L) {
@@ -2114,7 +2125,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                              error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED ||
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)
-                        if (!goesOnWithMpv(canSwitchToMpvOnFatal)) _uiState.update {
+                        if (!goesOnElsewhere(canSwitchToMpvOnFatal)) _uiState.update {
                             it.copy(
                                 error = oneTubeErrorMessage(userFacingError),
                                 showSwitchToMpvErrorAction = canSwitchToMpvOnFatal,

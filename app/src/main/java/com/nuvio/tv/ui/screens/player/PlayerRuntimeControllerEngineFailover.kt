@@ -141,12 +141,26 @@ internal fun PlayerRuntimeController.switchToInternalPlayerEngine(
     }
 }
 
-/** What the button on the error page did: the other player takes over by itself, where it stopped. Once for each stream. */
-internal fun PlayerRuntimeController.goesOnWithMpv(possible: Boolean): Boolean {
-    val inMpv = currentInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER || mpvView != null
-    if (!possible || inMpv || currentStreamUrl.isBlank() || mpvTriedFor == currentStreamUrl) return false
-    mpvTriedFor = currentStreamUrl
-    switchToInternalPlayerEngine(InternalPlayerEngine.MVP_PLAYER, reason = "auto-error")
+/**
+ * One player for everything: what one engine cannot play the next one takes over by itself, where it stopped.
+ * Every engine gets one try for a stream, so nothing goes round in circles; VLC only when it is installed.
+ */
+internal fun PlayerRuntimeController.goesOnElsewhere(possible: Boolean): Boolean {
+    if (!possible || currentStreamUrl.isBlank()) return false
+    if (enginesTriedFor != currentStreamUrl) {
+        enginesTriedFor = currentStreamUrl
+        enginesTried.clear()
+    }
+    enginesTried += when {
+        currentInternalPlayerEngine == InternalPlayerEngine.VLC_PLAYER -> InternalPlayerEngine.VLC_PLAYER
+        currentInternalPlayerEngine == InternalPlayerEngine.MVP_PLAYER || mpvView != null -> InternalPlayerEngine.MVP_PLAYER
+        else -> InternalPlayerEngine.EXOPLAYER
+    }
+    val next = listOf(InternalPlayerEngine.EXOPLAYER, InternalPlayerEngine.MVP_PLAYER, InternalPlayerEngine.VLC_PLAYER).firstOrNull {
+        it !in enginesTried && (it != InternalPlayerEngine.VLC_PLAYER || com.nuvio.tv.core.player.VlcEngineRuntime.isInstalled(context))
+    } ?: return false
+    enginesTried += next
+    switchToInternalPlayerEngine(next, reason = "auto-error")
     return true
 }
 

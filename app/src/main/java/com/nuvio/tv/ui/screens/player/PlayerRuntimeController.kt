@@ -655,7 +655,8 @@ class PlayerRuntimeController(
     internal var hasScannedTextTracksOnce: Boolean = false
     internal var streamReuseLastLinkEnabled: Boolean = false
     internal var autoSwitchInternalPlayerOnErrorEnabled: Boolean = false
-    internal var mpvTriedFor: String? = null
+    internal var enginesTriedFor: String? = null
+    internal val enginesTried = HashSet<com.nuvio.tv.data.local.InternalPlayerEngine>()
     internal var startupEngineFailoverTriggered: Boolean = false
     internal var runtimeInternalPlayerEngineOverride: InternalPlayerEngine? = null
     internal var resolvedAutoPlayerEngine: InternalPlayerEngine? = null

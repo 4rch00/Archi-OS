@@ -1051,8 +1051,8 @@ internal fun PlayerRuntimeController.handleVc1PlaybackFailure(errorMessage: Stri
     val displayMessage = errorMessage?.takeIf { it.isNotBlank() }
         ?: _exoPlayer?.playerError?.toDisplayMessage(context)
         ?: return
+    if (goesOnElsewhere(!clearKeysNeedExoPlayer)) return
     if (tryNextStream(displayMessage)) return
-    if (goesOnWithMpv(!clearKeysNeedExoPlayer)) return
     cancelFirstFrameWatchdog()
     cancelStallWatchdog()
     cancelStableProgressReset()

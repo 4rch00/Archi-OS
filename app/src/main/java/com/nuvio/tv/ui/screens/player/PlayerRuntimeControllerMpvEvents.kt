@@ -295,6 +295,7 @@ internal fun PlayerRuntimeController.handleMpvPlaybackError(
         }
         val retryCanHelp = httpCode == null || !isPermanentHttpStatus(httpCode)
         if (retryCanHelp && attemptMpvAutoRetry(detailedError = detailedError, savedPosition = savedPosition)) return
+        if (httpCode == null && goesOnElsewhere(!com.nuvio.tv.core.player.isStalkerPlaybackAddress(currentStreamUrl))) return
         if (tryNextStream(detailedError)) return
 
         finishLoadingDiagnostics("mpv_error")
