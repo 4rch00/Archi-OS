@@ -468,6 +468,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         // Live TV fork: a fresh open of the app (not a rebuild of the same screen), so "Start in
         // Full Screen" runs again even if Android kept the app running in the background.
         if (savedInstanceState == null) com.nuvio.tv.livetv.ui.LiveTvAppOpens.count++
+        if (savedInstanceState == null) com.nuvio.tv.core.diagnostics.SafeStart.opened()
         // Live TV fork: start reading the saved channel list and guide as the app opens (before
         // any screen, even the profile picker), so Live TV is ready when you get to it.
         // Switching profile can change the language; recreate so the UI picks it up.
@@ -477,7 +478,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                 if (current != appliedLocaleTag) recreate()
             }
         }
-        lifecycleScope.launch { runCatching { com.nuvio.tv.livetv.startup.LiveTvPreload.start(this@MainActivity) } }
+        if (!com.nuvio.tv.core.diagnostics.SafeStart.active) lifecycleScope.launch { runCatching { com.nuvio.tv.livetv.startup.LiveTvPreload.start(this@MainActivity) } }
         // Resolve and normalize launcher component entries at startup.
         runCatching { appIconManager.state.value }
         // Navigation sounds: load the chosen sound once, then keep the player's enabled/volume in
@@ -540,8 +541,10 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         // and the Calendar (your shows' new episodes, for Home and the Calendar page).
         // Both start off the main thread: their graphs used to be constructed inside onCreate.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // An old stick first gets its page, much later the rest.
+            if (com.nuvio.tv.core.diagnostics.SafeStart.active) delay(90_000)
             runCatching { liveTvRecordingScheduler.start() }
-            runCatching {
+            if (!com.nuvio.tv.core.diagnostics.SafeStart.active) runCatching {
                 com.nuvio.tv.livetv.calendar.CalendarHomeFeed.init(this@MainActivity)
                 calendarRepository.start()
             }
@@ -2037,7 +2040,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         externalPlaybackTracker.raiseAutoNextOverlayOnReturn()
         super.onStart()
         startupSyncService.startPeriodicSurfacePulls()
-        androidTvChannelSyncService.onForegroundChanged(true)
+        if (!com.nuvio.tv.core.diagnostics.SafeStart.active) androidTvChannelSyncService.onForegroundChanged(true)
         com.nuvio.tv.remote.PhoneRemote.resume(this)
         // Live TV fork: make sure the launcher rows exist once the app has loaded its channels.
         // On a low-RAM TV, let startup sync and the first screen settle before drawing 36 cards.
@@ -2045,7 +2048,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         pendingLauncherRows?.cancel()
         pendingLauncherRows = lifecycleScope.launch {
             delay(launcherRowsDelay)
-            com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext)
+            if (!com.nuvio.tv.core.diagnostics.SafeStart.active) com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext)
         }
     }
 
@@ -2060,14 +2063,15 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         com.nuvio.tv.remote.PhoneRemote.pause(this)
         com.nuvio.tv.livetv.startup.startupWork.finish(startupWorkToken)
         super.onStop()
+        com.nuvio.tv.core.diagnostics.SafeStart.fine()
         startupSyncService.stopPeriodicSurfacePulls()
         // App going to background (e.g. user returning to the launcher): reconcile the
         // Continue Watching channel once so Projectivy repaints it with fresh progress.
-        androidTvChannelSyncService.onForegroundChanged(false)
+        if (!com.nuvio.tv.core.diagnostics.SafeStart.active) androidTvChannelSyncService.onForegroundChanged(false)
         // This immediate refresh supersedes a delayed startup refresh on a quick return to Home.
         pendingLauncherRows?.cancel()
         pendingLauncherRows = null
-        runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext) }
+        if (!com.nuvio.tv.core.diagnostics.SafeStart.active) runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext) }
     }
 
     override fun onDestroy() {

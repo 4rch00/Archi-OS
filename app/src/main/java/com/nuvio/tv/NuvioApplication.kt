@@ -121,6 +121,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
         MemoryBudget.init(this)
+        com.nuvio.tv.core.diagnostics.SafeStart.init(this)
         com.nuvio.tv.core.tmdb.TmdbKey.init(this)
         com.nuvio.tv.data.local.BadStreamLinks.init(this)
         com.nuvio.tv.data.mediaserver.ServerMemory.init(this)
@@ -173,13 +174,13 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                     com.nuvio.tv.livetv.startup.startupWork.awaitReveal(4_000L)
                 }
             }
-            runCatching { startupEntryPoint().androidTvChannelSyncService().start() }
+            if (!com.nuvio.tv.core.diagnostics.SafeStart.active) runCatching { startupEntryPoint().androidTvChannelSyncService().start() }
             runCatching { startupEntryPoint().serverUserStateProjection().start() }
             // Curio's engine builds picks once a day and after new ratings or history, so it has to be
             // alive before the Curio page is opened. Created late, to stay out of the first-frame window.
             runCatching {
                 Thread.sleep(8_000)
-                startupEntryPoint().curioPicksSource()
+                if (!com.nuvio.tv.core.diagnostics.SafeStart.active) startupEntryPoint().curioPicksSource()
             }
         }.start()
         // Load locale synchronously so it's available before Activity.attachBaseContext.

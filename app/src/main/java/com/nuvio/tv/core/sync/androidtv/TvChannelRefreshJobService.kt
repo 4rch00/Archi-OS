@@ -56,6 +56,7 @@ class TvChannelRefreshJobService : JobService() {
     private val reconcileMutex = Mutex()
 
     override fun onStartJob(params: JobParameters): Boolean {
+        if (com.nuvio.tv.core.diagnostics.SafeStart.active) return false
         val id = params.jobId
         jobs.remove(id)?.cancel()
         val job = scope.launch(start = CoroutineStart.LAZY) {

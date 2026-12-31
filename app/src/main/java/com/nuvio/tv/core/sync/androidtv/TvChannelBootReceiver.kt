@@ -7,6 +7,7 @@ import androidx.tvprovider.media.tv.TvContractCompat
 
 class TvChannelBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (com.nuvio.tv.core.diagnostics.SafeStart.active) return
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,
             TvContractCompat.ACTION_INITIALIZE_PROGRAMS -> {

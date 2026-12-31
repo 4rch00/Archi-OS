@@ -82,6 +82,7 @@ object LiveTvPreload {
         if (!settings.showInSidebar || playlists.none { it.liveEnabled }) return
         // With little memory the lists stay on standby until Live TV, sports or a row with channels needs them.
         if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier && startRoute != com.nuvio.tv.ui.navigation.Screen.LiveTv.route) return
+        if (com.nuvio.tv.core.diagnostics.SafeStart.active) return
         entry.liveTvRepository().ensureLoaded(updateCheckDelayMs = 20_000)
     }
 }
