@@ -110,6 +110,15 @@ class StreamRepositoryImpl @Inject constructor(
         val usenetSources: UsenetSourceConfiguration
     )
 
+    /** A catalogue with numbers of its own: name and year say which title it is. Only a clear match counts. */
+    private suspend fun idByName(type: String, name: String, year: String?): String? = withContext(Dispatchers.IO) {
+        val http = java.net.URL("https://v3-cinemeta.strem.io/catalog/$type/top/search=${android.net.Uri.encode(name)}.json").openConnection().apply { connectTimeout = 4_000; readTimeout = 4_000 }
+        val metas = org.json.JSONObject(http.getInputStream().bufferedReader().use { it.readText() }).optJSONArray("metas") ?: return@withContext null
+        fun String.bare() = lowercase().filter { it.isLetterOrDigit() }
+        val same = (0 until metas.length()).map { metas.getJSONObject(it) }.filter { it.optString("name").bare() == name.bare() && it.optString("id").startsWith("tt") }
+        (if (year == null) same.singleOrNull() else same.firstOrNull { it.optString("releaseInfo").startsWith(year) })?.optString("id")
+    }
+
     @dagger.hilt.EntryPoint
     @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
     internal interface TitleNumbers {
@@ -123,22 +132,31 @@ class StreamRepositoryImpl @Inject constructor(
      * Most add-ons know a title only by its IMDb number. One that comes from the search with TMDB's found no
      * source at all, because nobody was even asked: here it gets the number that more of them understand.
      */
-    private suspend fun sourceId(type: String, videoId: String): String {
-        if (!videoId.startsWith("tmdb:")) return videoId
+    private suspend fun sourceId(type: String, videoId: String, season: Int?, episode: Int?): String {
+        if (type != "movie" && type != "series" || videoId.startsWith("tt") || serverStreams.isNativeRequest(videoId) ||
+            listOf("kitsu:", "mal:", "anilist:", "anidb:").any { videoId.startsWith(it) }) return videoId
         sourceIds[videoId]?.let { return it }
         val parts = videoId.split(':')
-        val imdb = withTimeoutOrNull(6_000L) {
+        val tmdb = videoId.startsWith("tmdb:")
+        val title = when {
+            tmdb -> parts.take(2).joinToString(":")
+            season != null && episode != null -> videoId.removeSuffix(":$season:$episode")
+            else -> videoId
+        }
+        val imdb = withTimeoutOrNull(9_000L) {
             try {
                 val titles = dagger.hilt.android.EntryPointAccessors.fromApplication(context, TitleNumbers::class.java).metaRepository()
-                val found = titles.getMetaFromAllAddons(type, parts.take(2).joinToString(":")).first { it !is NetworkResult.Loading }
-                (found as? NetworkResult.Success)?.data?.imdbId
+                val found = titles.getMetaFromAllAddons(type, title).first { it !is NetworkResult.Loading }
+                (found as? NetworkResult.Success)?.data?.let { meta ->
+                    meta.imdbId?.takeIf { it.startsWith("tt") } ?: idByName(type, meta.name, Regex("(19|20)\\d\\d").find(meta.releaseInfo.orEmpty())?.value)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 null
             }
         }?.takeIf { it.startsWith("tt") } ?: return videoId
-        val other = (listOf(imdb) + parts.drop(2)).joinToString(":")
+        val other = if (season != null && episode != null) "$imdb:$season:$episode" else (listOf(imdb) + if (tmdb) parts.drop(2) else emptyList()).joinToString(":")
         val addons = captureSourceConfiguration().addons
         val best = if (addons.count { it.supportsStreamResource(type, other) } >= addons.count { it.supportsStreamResource(type, videoId) }) other else videoId
         sourceIds[videoId] = best
@@ -155,8 +173,8 @@ class StreamRepositoryImpl @Inject constructor(
         preferredPluginOnly: Boolean,
         continuePluginOnly: Boolean
     ): Flow<NetworkResult<List<AddonStreams>>> = flow {
-        if (videoId.startsWith("tmdb:")) emit(NetworkResult.Loading)
-        val id = sourceId(type, videoId)
+        if (!videoId.startsWith("tt")) emit(NetworkResult.Loading)
+        val id = sourceId(type, videoId, season, episode)
         if (id != videoId && SourceSteps.isWide(type, videoId)) SourceSteps.widen(type, id)
         emitAll(searchAllSources(type, id, season, episode, forceRefresh, priorityBingeGroup, preferredPluginOnly, continuePluginOnly))
     }
