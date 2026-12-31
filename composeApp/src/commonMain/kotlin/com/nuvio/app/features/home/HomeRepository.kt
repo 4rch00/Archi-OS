@@ -63,7 +63,18 @@ object HomeRepository {
     private var lastErrorMessage: String? = null
     private var loadedAt: Map<String, TimeMark> = emptyMap()
 
+    /** So many rows are fetched and shown; the rest waits until somebody wants it. */
+    val rowsWanted = MutableStateFlow(FIRST_HOME_ROWS)
+    private var latestAddons: List<ManagedAddon> = emptyList()
+
+    fun showMoreRows() {
+        rowsWanted.value += MORE_HOME_ROWS
+        activeRequestKey = null
+        refresh(latestAddons)
+    }
+
     fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
+        latestAddons = addons
         val activeAddons = addons.enabledAddons()
         val requests = buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
@@ -105,7 +116,9 @@ object HomeRepository {
             }
 
             // Rows that were loaded a moment ago stay as they are when another add-on answers.
-            val pending = ordered.filter { force || !isFresh(it.cacheKey) }
+            // Only what is shown is fetched: the first rows, more when asked for, and what the big picture needs.
+            val wanted = ordered.withIndex().filter { (place, request) -> place < rowsWanted.value || settings.preferences[request.key]?.heroSourceEnabled == true }.map { it.value }
+            val pending = wanted.filter { force || !isFresh(it.cacheKey) }
             val lock = Mutex()
             val changes = MutableStateFlow(0)
             var firstErrorMessage: String? = null
@@ -557,6 +570,8 @@ object HomeRepository {
         source.catalogRouteKey()
 }
 
+private const val FIRST_HOME_ROWS = 6
+private const val MORE_HOME_ROWS = 4
 private const val HOME_HERO_ITEM_LIMIT = 8
 private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8

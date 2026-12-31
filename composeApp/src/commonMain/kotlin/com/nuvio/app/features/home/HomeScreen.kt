@@ -919,8 +919,13 @@ fun HomeScreen(
     val enabledHomeItems = remember(homeSettingsUiState.items) {
         homeSettingsUiState.items.filter { it.enabled }
     }
-    val keyedEnabledHomeItems = remember(enabledHomeItems) {
-        enabledHomeItems.withDuplicateSafeLazyKeys(HomeCatalogSettingsItem::key)
+    val rowsWanted by HomeRepository.rowsWanted.collectAsStateWithLifecycle()
+    val shownHomeItems = remember(enabledHomeItems, rowsWanted) {
+        var catalogs = 0
+        enabledHomeItems.takeWhile { it.isCollection || ++catalogs <= rowsWanted }
+    }
+    val keyedEnabledHomeItems = remember(shownHomeItems) {
+        shownHomeItems.withDuplicateSafeLazyKeys(HomeCatalogSettingsItem::key)
     }
     val resolvedBadgeInputs = remember(activeProfileId, effectiveWatchProgressSource) {
         mutableStateOf<Triple<WatchedUiState, List<WatchProgressEntry>, String>?>(null)
@@ -1325,6 +1330,14 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                    if (shownHomeItems.size < enabledHomeItems.size) {
+                        item(key = "home_more_rows", contentType = "more") {
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = HomeRepository::showMoreRows,
+                                modifier = Modifier.padding(horizontal = homeSectionPadding, vertical = 12.dp),
+                            ) { androidx.compose.material3.Text(com.nuvio.app.core.i18n.tr("Show more categories")) }
                         }
                     }
                 }

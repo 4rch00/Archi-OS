@@ -10,6 +10,11 @@
 - TV: starts saving memory much earlier, so a channel that hangs no longer takes the whole app with it
 - TV: changing to the backup channel no longer goes through every list first
 
+**Home**
+- PC and phone: the first six rows load by themselves, "Show more categories" brings four more each time, so Home starts lighter
+- PC and phone: up to six catalogs for the big picture on top
+- TV: the tile of the app says 4R0S
+
 **Search and sources**
 - TV: results stand below each other and fit the screen, first two lines of films and two of series, more on demand
 - PC and phone: refresh and order stand in front of "All"

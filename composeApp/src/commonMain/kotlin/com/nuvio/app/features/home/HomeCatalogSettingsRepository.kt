@@ -97,7 +97,9 @@ private data class StoredHomeCatalogSettingsPayload(
 )
 
 object HomeCatalogSettingsRepository {
-    const val HERO_SOURCE_SELECTION_LIMIT = 2
+    const val HERO_SOURCE_SELECTION_LIMIT = 6
+    /** Chosen by itself while nobody has chosen; more only by hand. */
+    private const val HERO_SOURCES_AT_FIRST = 2
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -457,7 +459,7 @@ object HomeCatalogSettingsRepository {
                 false
             } else {
                 (stored?.heroSourceEnabled ?: (entry.key !in channelKeys)) &&
-                    enabledHeroSourceCount < HERO_SOURCE_SELECTION_LIMIT
+                    enabledHeroSourceCount < (if (stored != null) HERO_SOURCE_SELECTION_LIMIT else HERO_SOURCES_AT_FIRST)
             }
             if (heroSourceEnabled) {
                 enabledHeroSourceCount += 1
