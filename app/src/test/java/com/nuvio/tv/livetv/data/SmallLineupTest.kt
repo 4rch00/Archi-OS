@@ -18,7 +18,7 @@ class SmallLineupTest {
     fun `a giant list keeps what is used and the own language`() {
         val giant = (1..40_000).map { channel("big", it, if (it > 39_000) "DE | Sport" else "XX") }
         val small = (1..500).map { channel("small", it, "XX") }
-        val cut = SmallLineup.of(giant + small, LiveUserState(favorites = listOf("big|30000")), Locale.GERMANY)
+        val cut = SmallLineup.of(giant + small, LiveUserState(favorites = listOf("big|30000")), locale = Locale.GERMANY)
         val keys = cut.mapTo(HashSet()) { it.key }
         assertTrue("big|30000" in keys)
         assertTrue((39_001..40_000).all { "big|$it" in keys })
@@ -30,6 +30,6 @@ class SmallLineupTest {
     @Test
     fun `ordinary lists stay whole`() {
         val list = (1..5_000).map { channel("a", it, "XX") }
-        assertSame(list, SmallLineup.of(list, LiveUserState(), Locale.GERMANY))
+        assertSame(list, SmallLineup.of(list, LiveUserState(), locale = Locale.GERMANY))
     }
 }

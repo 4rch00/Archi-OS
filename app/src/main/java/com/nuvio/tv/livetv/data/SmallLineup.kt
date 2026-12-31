@@ -14,11 +14,13 @@ internal object SmallLineup {
     const val GIANT = 15_000
     const val ROOM = 10_000
 
-    fun of(channels: List<LiveChannel>, user: LiveUserState, locale: Locale = Locale.getDefault()): List<LiveChannel> {
+    fun of(channels: List<LiveChannel>, user: LiveUserState, inUse: Set<String> = emptySet(), locale: Locale = Locale.getDefault()): List<LiveChannel> {
         val giants = channels.groupingBy { it.sourceId }.eachCount().filterValues { it > GIANT }.keys
         if (giants.isEmpty()) return channels
         val used = HashSet<String>()
         fun use(key: String) { used += ChannelPlacement.baseKeyOf(key) }
+        // Everything with a setting of its own stays, too.
+        inUse.forEach(::use)
         user.favorites.forEach(::use)
         user.recent.forEach(::use)
         user.customGroups.forEach { it.channelKeys.forEach(::use) }

@@ -4505,6 +4505,11 @@ class LiveTvRepository @Inject constructor(
                 lost.remove(channel.key)
                 if (lost.isEmpty()) break
             }
+            // A giant list is cut down here (see [SmallLineup]): a channel missing from it was not renamed.
+            if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier && lost.isNotEmpty()) {
+                val giants = prefs.currentPlaylists().filter { it.channelCount > SmallLineup.GIANT }.mapTo(HashSet()) { it.id }
+                lost.removeAll { it.substringBefore('|') in giants }
+            }
             val links = HashMap<String, String>()
             if (lost.isNotEmpty()) for (channel in before.orEmpty()) {
                 if (channel.key in lost) links[channel.key] = channel.url
@@ -4573,7 +4578,7 @@ class LiveTvRepository @Inject constructor(
     /** See [SmallLineup]: only on devices with little memory, and only for giant lists. */
     private suspend fun fitting(all: List<LiveChannel>): List<LiveChannel> {
         if (!com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier || all.size <= SmallLineup.GIANT) return all
-        val cut = SmallLineup.of(all, prefs.userState.first())
+        val cut = SmallLineup.of(all, prefs.userState.first(), prefs.channelKeysInUse())
         if (cut.size < all.size) LIVE_REPORT.add("Little memory: ${cut.size} of ${all.size} channels kept (yours, your language, then the first)")
         return cut
     }
