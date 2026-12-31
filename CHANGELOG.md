@@ -21,6 +21,7 @@ Archi OS is a beta again: the first stable version will be 4R0S 1.0.0.
 - PC and phone: the first six rows load by themselves, "Show more categories" brings four more each time, so Home starts lighter
 - PC and phone: up to six catalogs for the big picture on top
 - TV: the tile of the app says 4R0S
+- TV: the side menu closes without growing first
 
 **Search and sources**
 - TV: results stand below each other and fit the screen, first two lines of films and two of series, more on demand
