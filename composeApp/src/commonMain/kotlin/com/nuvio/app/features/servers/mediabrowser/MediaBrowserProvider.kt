@@ -343,6 +343,13 @@ internal abstract class MediaBrowserProvider(
         val found = titleEntries(session, library, filter)
         if (verifiedTitleMatches(found, query).isNotEmpty()) return found
         val retried = titleRetryQuery(query)?.let { found + titleEntries(session, library, it) } ?: found
+        // Then under each of its other names.
+        val tried = listOfNotNull(query.name, query.originalName).mapTo(HashSet()) { it.bare() }
+        for (name in if (asksByName) query.names.filter { tried.add(it.bare()) }.take(4) else emptyList()) {
+            val renamed = titleLookupQuery(query.copy(name = name)) ?: continue
+            val under = titleEntries(session, library, renamed)
+            if (verifiedTitleMatches(under, query).isNotEmpty()) return under
+        }
         // The server may know the film by another name altogether: then its ids have to be compared.
         if (!asksByName || verifiedTitleMatches(retried, query).isNotEmpty()) return retried
         // A German title is unknown to a server that keeps its films in English. The year is the same in every

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.servers.Titles
 import com.nuvio.app.features.details.MetaDetailsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,8 +14,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal object TitleSourceIds {
     private val known = MutableStateFlow<Map<String, String>>(emptyMap())
 
+    /** When a look-up came to nothing: it is worth another try soon. */
+    private val nothing = MutableStateFlow<Map<String, Long>>(emptyMap())
+
     /** Still to be looked up. */
-    fun missing(videoId: String): Boolean = !videoId.startsWith("tt") && NOT_HERE.none { videoId.startsWith(it) } && videoId !in known.value
+    fun missing(videoId: String): Boolean = !videoId.startsWith("tt") && NOT_HERE.none { videoId.startsWith(it) } &&
+        (videoId !in known.value || nothing.value[videoId]?.let { nowMs() - it > 20_000L } == true)
+
+    private fun nowMs() = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
     fun other(videoId: String): String? = known.value[videoId]?.takeIf { it != videoId }
 
@@ -38,8 +45,11 @@ internal object TitleSourceIds {
         val title = if (tmdb) parts.take(2).joinToString(":") else parentId ?: videoId
         val imdb = withTimeoutOrNull(9_000L) {
             try {
-                MetaDetailsRepository.fetch(type, title)?.let { meta ->
-                    meta.imdbId?.takeIf { it.startsWith("tt") } ?: byName(type, meta.name, Regex("(19|20)\\d\\d").find(meta.releaseInfo.orEmpty())?.value)
+                val series = type != "movie"
+                (if (tmdb) Titles.find(series, tmdb = parts.getOrNull(1)?.toLongOrNull())?.imdb else null) ?: MetaDetailsRepository.fetch(type, title)?.let { meta ->
+                    meta.imdbId?.takeIf { it.startsWith("tt") } ?: Regex("(19|20)\\d\\d").find(meta.releaseInfo.orEmpty())?.value.let { year ->
+                        Titles.find(series, name = meta.name, year = year?.toIntOrNull())?.imdb ?: byName(type, meta.name, year)
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -47,6 +57,7 @@ internal object TitleSourceIds {
                 null
             }
         }?.takeIf { it.startsWith("tt") }
+        nothing.update { if (imdb == null) it + (videoId to nowMs()) else it - videoId }
         known.update { it + (videoId to if (imdb == null) videoId else if (season != null && episode != null) "$imdb:$season:$episode" else (listOf(imdb) + if (tmdb) parts.drop(2) else emptyList()).joinToString(":")) }
     }
 }

@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeout
  */
 internal object SourceGuard {
     private const val STRIKES = 3
-    private const val WARY_FOR_MS = 10 * 60_000L
+    private const val WARY_FOR_MS = 3 * 60_000L
     private const val HICCUP_MS = 4_000L
 
     private class Record(val strikes: Int, val at: Long)
@@ -37,7 +37,7 @@ internal object SourceGuard {
 
     fun failed(source: String) = records.update { it + (source to Record((it[source]?.strikes ?: 0) + 1, epochMs())) }
 
-    suspend fun <T> run(source: String, usual: Long = 20_000L, wary: Long = 6_000L, block: suspend () -> T): T {
+    suspend fun <T> run(source: String, usual: Long = 30_000L, wary: Long = 12_000L, block: suspend () -> T): T {
         val limit = limit(source, usual, wary)
         val started = epochMs()
         return try {

@@ -97,6 +97,8 @@ data class ServerTitleQuery(
     val name: String?,
     val year: Int?,
     val originalName: String? = null,
+    /** What it is called in other languages. */
+    val names: List<String> = emptyList(),
 )
 
 data class ServerEpisode(
@@ -123,6 +125,6 @@ internal fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: Server
     }
     if (byIds.isNotEmpty()) return byIds
     // Badly kept or fresh entries have no ids, or only ones nobody can compare: then the same name in the same year is the film.
-    val names = listOfNotNull(query.name, query.originalName).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    return entries.filter { !it.ids.conflictsWith(query.ids) && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
+    val names = (listOfNotNull(query.name, query.originalName) + query.names).map { it.bare() }.filter { it.isNotEmpty() }
+    return entries.filter { !it.ids.conflictsWith(query.ids) && it.year != null && query.year != null && kotlin.math.abs(it.year - query.year) <= 1 && it.name?.bare() in names }.map { it.itemId }
 }
