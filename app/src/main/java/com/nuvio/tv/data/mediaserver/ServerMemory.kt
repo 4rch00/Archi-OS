@@ -8,9 +8,13 @@ internal object ServerMemory {
     private const val MOST = 600
     @Volatile private var store: SharedPreferences? = null
 
+    @Volatile var passes: SharedPreferences? = null
+        private set
+
     val ready: Boolean get() = store != null
 
     fun init(context: Context) {
+        passes = context.applicationContext.getSharedPreferences("title_passes", Context.MODE_PRIVATE)
         store = context.applicationContext.getSharedPreferences("server_titles", Context.MODE_PRIVATE)
     }
 

@@ -117,7 +117,9 @@ data class ServerTitleQuery(
     val ids: TrackingExternalIds,
     val name: String?,
     val year: Int?,
-    val originalName: String? = null
+    val originalName: String? = null,
+    /** What it is called in other languages. */
+    val names: List<String> = emptyList(),
 )
 
 data class ServerEpisode(

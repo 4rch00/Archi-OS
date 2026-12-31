@@ -58,8 +58,8 @@ internal fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: Server
     }
     if (byIds.isNotEmpty()) return byIds
     // Badly kept or fresh entries have no ids, or only ones nobody can compare: then the same name in the same year is the film.
-    val names = listOfNotNull(query.name, query.originalName).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-    return entries.filter { !it.ids.conflictsWith(query.ids) && it.year != null && it.year == query.year && it.name?.trim()?.lowercase() in names }.map { it.itemId }
+    val names = (listOfNotNull(query.name, query.originalName) + query.names).map { it.bare() }.filter { it.isNotEmpty() }
+    return entries.filter { !it.ids.conflictsWith(query.ids) && it.year != null && query.year != null && kotlin.math.abs(it.year - query.year) <= 1 && it.name?.bare() in names }.map { it.itemId }
 }
 
 @Singleton
@@ -165,7 +165,18 @@ class ServerMatcher internal constructor(
         val libraries = connection.selectedLibraries(request.kind)
         val original = ids.tmdb?.let { originalTitle(it, request.kind) }?.takeIf { it.isNotBlank() }
         val query = ServerTitleQuery(ids, request.name, request.year, original)
-        lookupItemIds(connection, request.kind, query, libraries, forceRefresh)?.let { return it }
+        val first = lookupItemIds(connection, request.kind, query, libraries, forceRefresh)
+        if (!first.isNullOrEmpty()) return first
+        // Not under this name and number: with all its names, in every language, and all its numbers.
+        passOf(request, ids)?.let { pass ->
+            val whole = ServerTitleQuery(
+                ids.copy(imdb = ids.imdb ?: pass.imdb, tmdb = ids.tmdb ?: pass.tmdb, tvdb = ids.tvdb ?: pass.tvdb),
+                request.name ?: pass.names.firstOrNull(), request.year ?: pass.year, original, pass.names,
+            )
+            val found = lookupItemIds(connection, request.kind, whole, libraries, forceRefresh)
+            if (!found.isNullOrEmpty()) return found
+        }
+        if (first != null) return first
         if (request.name == null) {
             fetchTitleName(request)?.let { title ->
                 val named = query.copy(name = title.name, year = title.year)
@@ -307,13 +318,18 @@ class ServerMatcher internal constructor(
         return title
     }
 
+    private suspend fun passOf(request: MatchRequest, ids: TrackingExternalIds): TitlePass? {
+        if (!ServerMemory.ready) return null
+        return Titles.find(request.kind != ServerMediaKind.MOVIE, ids.imdb, ids.tmdb, request.name, request.year)
+    }
+
     private suspend fun withConvertedIds(request: MatchRequest): TrackingExternalIds {
         val ids = withConvertedImdb(request)
         if (ids.tmdb != null) return ids
         val imdb = ids.imdb ?: return ids
         val tmdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
             runCatching { tmdbService.ensureTmdbId(imdb, request.kind.contentType) }.getOrNull()
-        }?.toLongOrNull() ?: openTmdb(imdb, request.kind) ?: return ids
+        }?.toLongOrNull() ?: openTmdb(imdb, request.kind) ?: passOf(request, ids)?.tmdb ?: return ids
         return ids.copy(tmdb = tmdb)
     }
 
@@ -365,7 +381,7 @@ class ServerMatcher internal constructor(
         synchronized(lock) { convertedImdb[tmdb] }?.let { return ids.copy(imdb = it) }
         val imdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
             runCatching { tmdbService.tmdbToImdb(tmdb.toInt(), request.kind.contentType) }.getOrNull()
-        }?.takeIf { it.startsWith("tt") } ?: imdbOfAddon(request) ?: return ids
+        }?.takeIf { it.startsWith("tt") } ?: passOf(request, ids)?.imdb ?: imdbOfAddon(request) ?: return ids
         synchronized(lock) { convertedImdb[tmdb] = imdb }
         return ids.copy(imdb = imdb)
     }

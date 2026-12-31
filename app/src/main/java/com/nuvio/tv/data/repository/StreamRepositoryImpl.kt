@@ -145,10 +145,15 @@ class StreamRepositoryImpl @Inject constructor(
         }
         val imdb = withTimeoutOrNull(9_000L) {
             try {
+                val series = type != "movie"
+                val direct = if (tmdb) com.nuvio.tv.data.mediaserver.Titles.find(series, tmdb = parts.getOrNull(1)?.toLongOrNull())?.imdb else null
+                if (direct != null) return@withTimeoutOrNull direct
                 val titles = dagger.hilt.android.EntryPointAccessors.fromApplication(context, TitleNumbers::class.java).metaRepository()
                 val found = titles.getMetaFromAllAddons(type, title).first { it !is NetworkResult.Loading }
                 (found as? NetworkResult.Success)?.data?.let { meta ->
-                    meta.imdbId?.takeIf { it.startsWith("tt") } ?: idByName(type, meta.name, Regex("(19|20)\\d\\d").find(meta.releaseInfo.orEmpty())?.value)
+                    meta.imdbId?.takeIf { it.startsWith("tt") } ?: Regex("(19|20)\\d\\d").find(meta.releaseInfo.orEmpty())?.value.let { year ->
+                        com.nuvio.tv.data.mediaserver.Titles.find(series, name = meta.name, year = year?.toIntOrNull())?.imdb ?: idByName(type, meta.name, year)
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
