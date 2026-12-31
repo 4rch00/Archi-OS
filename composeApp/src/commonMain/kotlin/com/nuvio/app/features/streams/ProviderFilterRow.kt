@@ -115,15 +115,13 @@ internal fun ProviderFilterRow(
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
+        // What is done with the list stands in front, always in the same place.
+        if (onRefresh != null) refreshChip(isRefreshing, onRefresh)
+        if (orderable) OrderChip(onRefresh)
         chip(null, selectedFilter == null) { onFilterSelected(null) }
         addonGroups.forEach { group ->
             chip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
         }
-        // The sources come first; what is done with the list stands behind them.
-        if (onRefresh != null) {
-            refreshChip(isRefreshing, onRefresh)
-        }
-        if (orderable) OrderChip(onRefresh)
         if (more > 0) FilterChip(label = com.nuvio.app.core.i18n.tr("+ {0} more sources", more), isSelected = false, onClick = StreamsRepository::loadMore)
     }
 

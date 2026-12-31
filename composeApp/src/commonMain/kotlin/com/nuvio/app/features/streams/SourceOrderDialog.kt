@@ -53,11 +53,14 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 /** One source as it stands in the list: [own] is what it calls itself. */
 internal class OrderedSource(val id: String, val own: String, val kind: StringResource)
 
+/** Sources for sports or channels only have no place among those of films and series. */
+private fun isFilmOrSeries(type: String) = type.lowercase() in setOf("movie", "series", "anime")
+
 /** Everything that can bring streams, in the order it has without a choice. */
 internal fun allSources(): List<OrderedSource> {
     PluginRepository.initialize()
     val addons = AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
-        val manifest = addon.manifest?.takeIf { it.resources.any { resource -> resource.name == "stream" } } ?: return@mapNotNull null
+        val manifest = addon.manifest?.takeIf { it.resources.any { resource -> resource.name == "stream" && resource.types.any(::isFilmOrSeries) } } ?: return@mapNotNull null
         OrderedSource(addon.streamAddonInstanceId(manifest.id), addon.displayTitle.ifBlank { manifest.name }, Res.string.source_kind_addon)
     }
     val plugins = PluginRepository.uiState.value.takeIf { AppFeaturePolicy.pluginsEnabled && it.pluginsEnabled }?.let { state ->
