@@ -161,13 +161,13 @@ class LiveTvCloudSync @Inject constructor(
         // This TV's Live TV settings changed: sync shortly after (not for per-TV things like the
         // last channel watched, which aren't part of the setup).
         scope.launch {
-            prefs.changes.drop(1).debounce(2_000).collect {
+            prefs.changes.drop(1).debounce(8_000).collect {
                 if (!applying && isOn()) syncIfChanged()
             }
         }
         scope.launch {
             while (isActive) {
-                delay(2 * 60_000L)
+                delay(10 * 60_000L)
                 com.nuvio.tv.livetv.data.BackgroundWork.awaitLiveHold()
                 if (isOn()) syncNow()
             }

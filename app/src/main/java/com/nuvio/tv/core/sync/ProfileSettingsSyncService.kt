@@ -62,9 +62,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ProfileSettingsSyncService"
-private const val SETTINGS_PUSH_DEBOUNCE_MS = 600L
-private const val FOREGROUND_PULL_DELAY_MS = 800L
-private const val FOREGROUND_PULL_MIN_INTERVAL_MS = 15_000L
+private const val SETTINGS_PUSH_DEBOUNCE_MS = 1500L
+private const val FOREGROUND_PULL_DELAY_MS = 2500L
+private const val FOREGROUND_PULL_MIN_INTERVAL_MS = 60_000L
 private const val SETTINGS_SYNC_PLATFORM = "tv"
 private const val PLAYER_SETTINGS_FEATURE = "player_settings"
 

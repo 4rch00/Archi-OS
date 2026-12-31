@@ -187,7 +187,7 @@ class MediaServerSyncService @Inject constructor(
         const val TAG = "MediaServerSync"
         const val PUSH_DEBOUNCE_MS = 500L
         const val PROFILE_SYNC_DEBOUNCE_MS = 1000L
-        const val FOREGROUND_DELAY_MS = 800L
-        const val FOREGROUND_MIN_INTERVAL_MS = 15_000L
+        const val FOREGROUND_DELAY_MS = 2500L
+        const val FOREGROUND_MIN_INTERVAL_MS = 60_000L
     }
 }
