@@ -22,7 +22,11 @@ import kotlinx.coroutines.launch
 
 data class ServerSignInState(
     val connecting: Boolean = false,
-    val error: ServerFailure? = null
+    val error: ServerFailure? = null,
+    /** To be typed on a device that is signed in. */
+    val code: String? = null,
+    /** This server does not let anybody in with a code. */
+    val noCode: Boolean = false
 )
 
 @HiltViewModel
@@ -52,7 +56,39 @@ class MediaServersViewModel @Inject constructor(
 
     fun provider(connection: ServerConnection): ServerProvider? = repository.provider(connection)
 
+    private var byCode: kotlinx.coroutines.Job? = null
+
+    fun connectByCode(provider: ServerProvider, address: String, onConnected: (ServerConnection) -> Unit) {
+        byCode?.cancel()
+        mutableSignIn.value = ServerSignInState(connecting = true)
+        byCode = viewModelScope.launch {
+            try {
+                val ticket = provider.signInCode(address)
+                if (ticket == null) {
+                    mutableSignIn.value = ServerSignInState(noCode = true)
+                    return@launch
+                }
+                mutableSignIn.value = ServerSignInState(code = ticket.code)
+                val connection = repository.connect(provider) {
+                    var signedIn = provider.signInWithCode(ticket)
+                    while (signedIn == null) {
+                        kotlinx.coroutines.delay(3_000)
+                        signedIn = provider.signInWithCode(ticket)
+                    }
+                    signedIn
+                }
+                mutableSignIn.value = ServerSignInState()
+                onConnected(connection)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mutableSignIn.value = ServerSignInState(error = (error as? ServerException)?.failure ?: ServerFailure.FAILED)
+            }
+        }
+    }
+
     fun resetSignIn() {
+        byCode?.cancel()
         mutableSignIn.value = ServerSignInState()
     }
 

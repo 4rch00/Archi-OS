@@ -132,7 +132,8 @@ object PhoneRemote {
         @Volatile private var typing = false
         @Volatile private var asked = 0L
         @Volatile private var looking = false
-        override val stamp: String get() = (if (typing) "t" else "n") + edition
+        @Volatile private var fieldNo = 0
+        override val stamp: String get() = (if (typing) "t" else "n") + edition + "f" + fieldNo
 
         override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? = when {
             post && what == "key" -> done(fields["k"].orEmpty().let { k -> k in KEYS || k == "hold" || k == "louder" || k == "quieter" }).also { main.post { press(fields["k"].orEmpty()) } }
@@ -149,7 +150,7 @@ object PhoneRemote {
                     main.post(look)
                 }
                 await(fields["v"])
-                json(JSONObject().put("v", stamp).put("typing", typing).put("secret", false)
+                json(JSONObject().put("v", stamp).put("typing", typing).put("field", fieldNo).put("secret", false)
                     .put("pages", JSONObject(pages)).put("notes", org.json.JSONArray(notes.map { org.json.JSONArray(listOf(it.first, it.second)) })).toString())
             }
             else -> null
@@ -158,11 +159,20 @@ object PhoneRemote {
         /** Looks whether a text field is open, but only while a phone is asking. */
         private val look = object : Runnable {
             private var turn = 0
+            private var seen: String? = null
 
             override fun run() {
                 val activity = front.get()
                 val was = typing
                 typing = activity != null && runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
+                // Another field than before: what was written for the last one must not land in this one.
+                if (typing && activity != null) {
+                    val now = fieldNow(activity)
+                    if (now != null && now != seen) {
+                        if (seen != null) fieldNo++
+                        seen = now
+                    }
+                } else seen = null
                 // The phone is the keyboard now; the TV's own (Amazon's on a Fire TV) only covers the picture.
                 if (typing && activity != null && (!was || ++turn % 6 == 0)) runCatching { keyboard(activity).hideSoftInputFromWindow(window(activity).windowToken, 0) }
                 if (activity != null && SystemClock.elapsedRealtime() - asked < 5_000) main.postDelayed(this, 250) else {
@@ -203,6 +213,15 @@ object PhoneRemote {
             }
         }
     }
+
+    /** Tells the open text field from the others: which view, what kind of text, and where it is on the screen. */
+    private fun fieldNow(activity: Activity): String? = runCatching {
+        val view = window(activity).findFocus() ?: return null
+        val info = android.view.inputmethod.EditorInfo()
+        view.onCreateInputConnection(info) ?: return null
+        val spot = android.graphics.Rect().also { view.getFocusedRect(it) }
+        "${System.identityHashCode(view)}|${info.inputType}|${info.imeOptions}|${spot.left},${spot.top}"
+    }.getOrNull()
 
     /** What stands in the open text field becomes [text]. */
     private fun write(text: String) {

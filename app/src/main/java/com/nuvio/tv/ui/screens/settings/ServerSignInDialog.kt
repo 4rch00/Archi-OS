@@ -60,6 +60,7 @@ internal fun ServerSignInDialog(
     }
 
     LaunchedEffect(Unit) { viewModel.resetSignIn() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.resetSignIn() } }
 
     NuvioDialog(
         onDismiss = { if (!state.connecting) onDismiss() },
@@ -100,6 +101,24 @@ internal fun ServerSignInDialog(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        if (password != password.trim()) Text(
+            text = com.nuvio.tv.core.i18n.tr("There is a space before or after the password."),
+            style = MaterialTheme.typography.bodySmall,
+            color = NuvioTheme.colors.TextSecondary
+        )
+        state.code?.let { code ->
+            Text(text = code, style = MaterialTheme.typography.displaySmall, color = NuvioTheme.colors.TextPrimary)
+            Text(
+                text = com.nuvio.tv.core.i18n.tr("Open this server in 4R0S on a phone or PC that is signed in, choose \"Sign in another device\" and type the code. The TV goes on by itself."),
+                style = MaterialTheme.typography.bodySmall,
+                color = NuvioTheme.colors.TextSecondary
+            )
+        }
+        if (state.noCode) Text(
+            text = com.nuvio.tv.core.i18n.tr("This server does not allow signing in with a code. Whoever runs it can switch on Quick Connect."),
+            style = MaterialTheme.typography.bodySmall,
+            color = NuvioTheme.colors.Error
+        )
         state.error?.let { failure ->
             Text(
                 text = failure.signInMessage(provider),
@@ -112,6 +131,11 @@ internal fun ServerSignInDialog(
                 text = stringResource(R.string.action_cancel),
                 onClick = onDismiss,
                 enabled = !state.connecting
+            )
+            if (provider.signsInByCode) SettingsDialogActionButton(
+                text = com.nuvio.tv.core.i18n.tr("With a code"),
+                onClick = { viewModel.connectByCode(provider, address, onConnected) },
+                enabled = !state.connecting && address.isNotBlank()
             )
             SettingsDialogActionButton(
                 text = stringResource(if (state.connecting) R.string.servers_connecting else R.string.servers_connect),

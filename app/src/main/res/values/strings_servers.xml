@@ -31,7 +31,7 @@
     <string name="servers_status_disabled">Disabled</string>
     <string name="servers_status_auth">Sign in again</string>
     <string name="servers_status_unreachable">Server unavailable</string>
-    <string name="servers_error_auth">Incorrect username or password.</string>
+    <string name="servers_error_auth">The server refused the sign-in. Name or password may be wrong, but the same answer also comes when too many devices are signed in or the user is locked.</string>
     <string name="servers_error_address">Enter a valid server address.</string>
     <string name="servers_error_unreachable">Could not reach the server.</string>
     <string name="servers_error_unsupported">%1$s %2$s or later is required.</string>

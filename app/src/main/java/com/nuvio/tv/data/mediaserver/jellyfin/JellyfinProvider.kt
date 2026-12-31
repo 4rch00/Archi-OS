@@ -13,6 +13,7 @@ internal class JellyfinProvider(
 ) : MediaBrowserProvider(authorizationHeader = "Authorization", apiPath = "", http = http, identity = identity) {
     override val id: String = "jellyfin"
     override val displayName: String = "Jellyfin"
+    override val signsInByCode: Boolean = true
     override val minimumVersion: String = "10.9"
 
     override fun viewsEndpoint(userId: String) = Endpoint("/UserViews", mapOf("userId" to userId))

@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2214).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2232).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -1132,4 +1132,13 @@ private fun german5() = mapOf(
         "Yes, request it" to "Ja, anfragen",
         "Show more" to "Mehr anzeigen",
         "Show more categories" to "Weitere Kategorien",
+        "There is a space before or after the password." to "Vor oder nach dem Passwort steht ein Leerzeichen.",
+        "Open this server in 4R0S on a phone or PC that is signed in, choose \"Sign in another device\" and type the code. The TV goes on by itself." to "Öffne diesen Server in 4R0S auf einem Handy oder PC, der schon angemeldet ist, und gib den Code unter „Anderes Gerät anmelden“ ein. Der Fernseher macht dann von selbst weiter.",
+        "This server does not allow signing in with a code. Whoever runs it can switch on Quick Connect." to "Dieser Server erlaubt keine Anmeldung mit Code. Der Betreiber kann dafür „Quick Connect“ einschalten.",
+        "With a code" to "Mit Code",
+        "Sign in another device" to "Anderes Gerät anmelden",
+        "Choose \"With a code\" on the TV and type the code it shows. No password needed." to "Wähle am Fernseher „Mit Code“ und gib den angezeigten Code hier ein. Ein Passwort brauchst du nicht.",
+        "Done. The other device signs in now." to "Erledigt. Das andere Gerät meldet sich jetzt an.",
+        "That code was not accepted." to "Dieser Code wurde nicht angenommen.",
+        "Let it in" to "Anmelden",
 )

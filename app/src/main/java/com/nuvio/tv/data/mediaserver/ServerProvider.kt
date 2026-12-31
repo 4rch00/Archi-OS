@@ -10,6 +10,9 @@ enum class ServerCapability {
     TRANSCODING
 }
 
+/** [secret] never leaves the device; only [code] is shown. */
+class ServerSignInTicket(val code: String, val secret: String, val address: String, val device: String)
+
 interface ServerProvider {
     val id: String
     val displayName: String
@@ -21,6 +24,18 @@ interface ServerProvider {
         get() = true
 
     suspend fun signIn(address: String, username: String, password: String): ServerSignIn = unsupported()
+
+    /** True when a device that is signed in can let another one in with a short code. */
+    val signsInByCode: Boolean
+        get() = false
+
+    /** A code to be confirmed on another device, null when the server does not allow that. */
+    suspend fun signInCode(address: String): ServerSignInTicket? = null
+
+    /** Null while nobody has confirmed the code yet. */
+    suspend fun signInWithCode(ticket: ServerSignInTicket): ServerSignIn? = null
+
+    suspend fun approveCode(session: ServerSession, code: String): Boolean = unsupported()
 
     suspend fun libraries(session: ServerSession): List<ServerLibrary>
 
