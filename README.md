@@ -33,9 +33,9 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 
 ## Download
 
-<a href="../../releases/download/0.6.0/Archi-OS-Windows-4R0S06-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
-<a href="../../releases/download/0.6.0/Archi-OS-TV-4R0S06-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
-<a href="../../releases/download/0.6.0/Archi-OS-Mobile-4R0S06-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
+<a href="../../releases/download/0.6.1/Archi-OS-Windows-4R0S06.1-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
+<a href="../../releases/download/0.6.1/Archi-OS-TV-4R0S06.1-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
+<a href="../../releases/download/0.6.1/Archi-OS-Mobile-4R0S06.1-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
 All three apps find new versions themselves.<br>
 Archi OS installs next to Nuvio One, so you can keep both.

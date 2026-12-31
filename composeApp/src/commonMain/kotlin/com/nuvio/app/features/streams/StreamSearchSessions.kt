@@ -290,7 +290,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                 val completion = PluginRepository.executeScraper(
                     scraper = scraper,
                     tmdbId = pluginContentId(
-                        videoId = targets.videoId,
+                        videoId = if (targets.videoId.startsWith("tmdb:")) targets.videoId else TitleSourceIds.other(targets.videoId) ?: targets.videoId,
                         season = targets.season,
                         episode = targets.episode,
                     ),

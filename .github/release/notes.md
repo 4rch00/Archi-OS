@@ -1,3 +1,8 @@
+## 0.6.1 (4R0S06.1)
+
+**Sources**
+- No matter which catalogue a poster comes from: when its number is unknown to the add-ons, the title is found by name and year and asked for by the right one
+
 ## 0.6.0 (4R0S06)
 
 The first stable version.

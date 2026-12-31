@@ -14,21 +14,39 @@ internal object TitleSourceIds {
     private val known = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Still to be looked up. */
-    fun missing(videoId: String): Boolean = videoId.startsWith("tmdb:") && videoId !in known.value
+    fun missing(videoId: String): Boolean = !videoId.startsWith("tt") && NOT_HERE.none { videoId.startsWith(it) } && videoId !in known.value
 
     fun other(videoId: String): String? = known.value[videoId]?.takeIf { it != videoId }
 
-    suspend fun look(type: String, videoId: String) {
+    /** Anime counts its seasons differently, a server knows its own titles. */
+    private val NOT_HERE = listOf("kitsu:", "mal:", "anilist:", "anidb:", "srv")
+
+    /** A catalogue with numbers of its own: name and year say which title it is. Only a clear match counts. */
+    private suspend fun byName(type: String, name: String, year: String?): String? {
+        val asked = name.encodeToByteArray().joinToString("") { "%" + (it.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0') }
+        val text = com.nuvio.app.features.addons.httpGetText("https://v3-cinemeta.strem.io/catalog/$type/top/search=$asked.json")
+        val metas = (kotlinx.serialization.json.Json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject)?.get("metas") as? kotlinx.serialization.json.JsonArray ?: return null
+        fun kotlinx.serialization.json.JsonElement.text(key: String) = ((this as? kotlinx.serialization.json.JsonObject)?.get(key) as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+        fun String.bare() = lowercase().filter { it.isLetterOrDigit() }
+        val same = metas.filter { it.text("name").bare() == name.bare() && it.text("id").startsWith("tt") }
+        return (if (year == null) same.singleOrNull() else same.firstOrNull { it.text("releaseInfo").startsWith(year) })?.text("id")
+    }
+
+    suspend fun look(type: String, videoId: String, parentId: String? = null, season: Int? = null, episode: Int? = null) {
         val parts = videoId.split(':')
-        val imdb = withTimeoutOrNull(6_000L) {
+        val tmdb = videoId.startsWith("tmdb:")
+        val title = if (tmdb) parts.take(2).joinToString(":") else parentId ?: videoId
+        val imdb = withTimeoutOrNull(9_000L) {
             try {
-                MetaDetailsRepository.fetch(type, parts.take(2).joinToString(":"))?.imdbId
+                MetaDetailsRepository.fetch(type, title)?.let { meta ->
+                    meta.imdbId?.takeIf { it.startsWith("tt") } ?: byName(type, meta.name, Regex("(19|20)\\d\\d").find(meta.releaseInfo.orEmpty())?.value)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 null
             }
         }?.takeIf { it.startsWith("tt") }
-        known.update { it + (videoId to if (imdb == null) videoId else (listOf(imdb) + parts.drop(2)).joinToString(":")) }
+        known.update { it + (videoId to if (imdb == null) videoId else if (season != null && episode != null) "$imdb:$season:$episode" else (listOf(imdb) + if (tmdb) parts.drop(2) else emptyList()).joinToString(":")) }
     }
 }

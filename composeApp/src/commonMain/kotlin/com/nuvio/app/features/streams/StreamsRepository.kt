@@ -176,10 +176,10 @@ object StreamsRepository {
             return
         }
 
-        if (TitleSourceIds.missing(videoId)) {
+        if ((type == "movie" || type == "series") && !ServerStreams.isNativeRequest(videoId) && TitleSourceIds.missing(videoId)) {
             _uiState.update { it.copy(isAnyLoading = true) }
             activeJob = scope.launch {
-                TitleSourceIds.look(type, videoId)
+                TitleSourceIds.look(type, videoId, parentMetaId, season, episode)
                 // Somebody may have opened another title meanwhile.
                 if (activeRequestKey == requestKey) load(type, videoId, parentMetaId, season, episode, manualSelection, forceRefresh = true, widening = widening)
             }
@@ -187,7 +187,7 @@ object StreamsRepository {
         }
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
-        val allServers = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
+        val allServers = ServerStreams.sources(type, if (videoId.startsWith("tmdb:")) videoId else TitleSourceIds.other(videoId) ?: videoId, season, episode, forceRefresh)
         val preferredGroupIds = allServers.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {

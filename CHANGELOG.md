@@ -3,6 +3,14 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.1 (4R0S06.1)</b></summary>
+
+**Sources**
+- No matter which catalogue a poster comes from: when its number is unknown to the add-ons, the title is found by name and year and asked for by the right one
+
+</details>
+
+<details>
 <summary><b>0.6.0 (4R0S06)</b></summary>
 
 The first stable version.
