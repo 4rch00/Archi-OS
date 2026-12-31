@@ -16,6 +16,9 @@
 - The order of the sources no longer lists add-ons that only bring sports or channels
 - PC and phone: a profile that uses the main profile's add-ons no longer shows arrows that do nothing, but says why
 
+**Jellyfin and Emby**
+- Signing in on one device no longer ends the sign-in on the others. Update all your devices, then sign in once more
+
 **Old sticks**
 - TV: on devices with 1 GB nothing runs in the background any more, neither after switching on nor beside the open page
 - TV: when the app breaks down twice right after opening, it starts in this calm mode by itself on every device
