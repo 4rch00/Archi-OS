@@ -173,6 +173,9 @@ internal fun AddonsSettingsPageContent(
             EmptyStateCard(usePersonalMediaCopy = usePersonalMediaCopy)
         } else {
             val lastIndex = uiState.addons.lastIndex
+            // Such a profile shows the main one's add-ons: the arrows would do nothing.
+            val usesMainAddons = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle().value.activeProfile?.let { it.profileIndex != 1 && it.usesPrimaryAddons } == true
+            if (usesMainAddons) Text(stringResource(Res.string.profile_primary_addons_required), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             uiState.addons.forEachIndexed { index, addon ->
                 val manifest = addon.manifest
                 val behaviorHints = manifest?.behaviorHints
@@ -180,12 +183,12 @@ internal fun AddonsSettingsPageContent(
                 val configureUrl = addon.manifestUrl.toConfigureUrl()
                 InstalledAddonCard(
                     addon = addon,
-                    onMoveUpClick = if (index > 0) {
+                    onMoveUpClick = if (index > 0 && !usesMainAddons) {
                         { AddonRepository.moveAddon(index, index - 1) }
                     } else {
                         null
                     },
-                    onMoveDownClick = if (index < lastIndex) {
+                    onMoveDownClick = if (index < lastIndex && !usesMainAddons) {
                         { AddonRepository.moveAddon(index, index + 1) }
                     } else {
                         null
