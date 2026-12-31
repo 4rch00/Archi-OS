@@ -138,7 +138,7 @@ internal class ServerMatcher(
         // Not under this name and number: with all its names, in every language, and all its numbers.
         passOf(request, ids)?.let { pass ->
             val whole = ServerTitleQuery(
-                ids.copy(imdb = ids.imdb ?: pass.imdb, tmdb = ids.tmdb ?: pass.tmdb, tvdb = ids.tvdb ?: pass.tvdb),
+                ids.copy(imdb = ids.imdb ?: pass.imdb, tmdb = ids.tmdb ?: pass.tmdb, tvdb = ids.tvdb ?: pass.tvdb?.toString()),
                 request.name ?: pass.names.firstOrNull(), request.year ?: pass.year, original, pass.names,
             )
             val found = lookupItemIds(connection, request.kind, whole, libraries, forceRefresh)
