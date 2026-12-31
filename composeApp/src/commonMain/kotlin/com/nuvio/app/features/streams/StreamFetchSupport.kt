@@ -17,6 +17,8 @@ internal data class InstalledStreamAddonTarget(
     val manifest: AddonManifest,
     /** The installed addon's URL, which places built-in Usenet among the addons. */
     val manifestUrl: String = "",
+    /** Asked with this number instead of the page's own. */
+    val sourceId: String? = null,
 )
 
 internal fun ManagedAddon.streamAddonInstanceId(manifestId: String): String =
