@@ -1279,13 +1279,13 @@ fun HomeScreen(
                                 }
                             }
                         }
-                    }
-                    if (shownHomeItems.size < enabledHomeItems.size) {
-                        item(key = "home_more_rows", contentType = "more") {
-                            androidx.compose.material3.FilledTonalButton(
-                                onClick = HomeRepository::showMoreRows,
-                                modifier = Modifier.padding(horizontal = homeSectionPadding, vertical = 12.dp),
-                            ) { androidx.compose.material3.Text(com.nuvio.app.core.i18n.tr("Show more categories")) }
+                        if (shownHomeItems.size < enabledHomeItems.size) {
+                            item(key = "home_more_rows", contentType = "more") {
+                                androidx.compose.material3.FilledTonalButton(
+                                    onClick = HomeRepository::showMoreRows,
+                                    modifier = Modifier.padding(horizontal = homeSectionPadding, vertical = 12.dp),
+                                ) { androidx.compose.material3.Text(com.nuvio.app.core.i18n.tr("Show more categories")) }
+                            }
                         }
                     }
                 }
