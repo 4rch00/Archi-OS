@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers.mediabrowser
 
+import com.nuvio.app.features.servers.ServerSignInTicket
 import com.nuvio.app.features.servers.bare
 import com.nuvio.app.features.servers.ServerCandidate
 import com.nuvio.app.features.servers.ServerCapability
@@ -77,17 +78,23 @@ internal abstract class MediaBrowserProvider(
         val normalized = normalizeServerAddress(address, apiPath) ?: throw ServerException(ServerFailure.NOT_FOUND)
         val (baseUrl, info) = publicInfo(normalized)
         if (!isSupported(info)) throw ServerException(ServerFailure.UNSUPPORTED)
+        val device = client.newName()
         val response = client.execute(
             method = HttpMethod.Post,
             baseUrl = baseUrl + apiPath,
             path = "/Users/AuthenticateByName",
             token = null,
             body = client.json.encodeToString(AuthRequest.serializer(), AuthRequest(username, password)),
+            device = device,
         )
-        val result = client.json.decodeFromString(AuthResult.serializer(), response.body)
+        return signedIn(client.json.decodeFromString(AuthResult.serializer(), response.body), baseUrl, info, username, device)
+    }
+
+    private fun signedIn(result: AuthResult, baseUrl: String, info: PublicInfo, username: String, device: String): ServerSignIn {
         val user = result.user ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val token = result.accessToken?.takeIf { it.isNotBlank() } ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val serverId = result.serverId ?: info.id ?: throw ServerException(ServerFailure.FAILED)
+        client.keepName(baseUrl, device)
         return ServerSignIn(
             address = baseUrl,
             serverName = info.serverName?.takeIf { it.isNotBlank() } ?: Url(baseUrl).host,
@@ -97,6 +104,40 @@ internal abstract class MediaBrowserProvider(
             token = token,
         )
     }
+
+    override suspend fun signInCode(address: String): ServerSignInTicket? {
+        val normalized = normalizeServerAddress(address, apiPath) ?: throw ServerException(ServerFailure.NOT_FOUND)
+        val (baseUrl, info) = publicInfo(normalized)
+        if (!isSupported(info)) throw ServerException(ServerFailure.UNSUPPORTED)
+        val device = client.newName()
+        val answer = try {
+            client.execute(HttpMethod.Post, baseUrl + apiPath, "/QuickConnect/Initiate", token = null, device = device)
+        } catch (error: ServerException) {
+            // Switched off by whoever runs the server.
+            if (error.failure in setOf(ServerFailure.AUTH_REQUIRED, ServerFailure.FORBIDDEN, ServerFailure.NOT_FOUND, ServerFailure.FAILED)) return null
+            throw error
+        }
+        val ticket = client.json.decodeFromString(QuickConnectState.serializer(), answer.body)
+        return ServerSignInTicket(ticket.code ?: return null, ticket.secret ?: return null, baseUrl, device)
+    }
+
+    override suspend fun signInWithCode(ticket: ServerSignInTicket): ServerSignIn? {
+        val state = client.execute(HttpMethod.Get, ticket.address + apiPath, "/QuickConnect/Connect", token = null, query = mapOf("secret" to ticket.secret), device = ticket.device)
+        if (!client.json.decodeFromString(QuickConnectState.serializer(), state.body).authenticated) return null
+        val answer = client.execute(
+            HttpMethod.Post,
+            ticket.address + apiPath,
+            "/Users/AuthenticateWithQuickConnect",
+            token = null,
+            body = client.json.encodeToString(QuickConnectRequest.serializer(), QuickConnectRequest(ticket.secret)),
+            device = ticket.device,
+        )
+        val (baseUrl, info) = publicInfo(ticket.address)
+        return signedIn(client.json.decodeFromString(AuthResult.serializer(), answer.body), baseUrl, info, "", ticket.device)
+    }
+
+    override suspend fun approveCode(session: ServerSession, code: String): Boolean =
+        client.execute(HttpMethod.Post, session.apiRoot, "/QuickConnect/Authorize", session.token, query = mapOf("code" to code)).body.trim() == "true"
 
     private suspend fun publicInfo(baseUrl: String): Pair<String, PublicInfo> {
         val path = "/System/Info/Public"
@@ -452,7 +493,7 @@ internal abstract class MediaBrowserProvider(
             body = client.json.encodeToString(PlaybackInfoRequest.serializer(), body),
         )
         val info = client.json.decodeFromString(PlaybackInfoResult.serializer(), response.body)
-        return playbackSession(session, request, info, client.deviceId)
+        return playbackSession(session, request, info, client.deviceId(session.apiRoot))
     }
 
     internal fun playbackSession(
@@ -554,7 +595,7 @@ internal abstract class MediaBrowserProvider(
             baseUrl = session.apiRoot,
             path = if (done) "/Videos/ActiveEncodings" else "/Sessions/Playing/Ping",
             token = session.token,
-            query = mapOf("playSessionId" to playback.playSessionId, "deviceId" to client.deviceId.takeIf { done }),
+            query = mapOf("playSessionId" to playback.playSessionId, "deviceId" to client.deviceId(session.apiRoot).takeIf { done }),
         )
     }
 
@@ -617,7 +658,7 @@ internal abstract class MediaBrowserProvider(
 
     /** Address and sign-in of one file; the sign-in stays out of the address. */
     internal fun quizFile(session: ServerSession, path: String, query: Map<String, String?>): Pair<String, Pair<String, String>> =
-        buildUrl(session.apiRoot, path, query) to (authorizationHeader to client.authorizationValue(session.token))
+        buildUrl(session.apiRoot, path, query) to (authorizationHeader to client.authorizationValue(session.token, client.deviceId(session.apiRoot)))
 
     private fun mapper(session: ServerSession) = MediaBrowserMapper(session.apiRoot, session.connection.id)
 

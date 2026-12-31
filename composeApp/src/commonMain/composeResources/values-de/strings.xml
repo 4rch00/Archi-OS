@@ -2770,7 +2770,7 @@
     <string name="servers_status_disabled">Deaktiviert</string>
     <string name="servers_status_auth">Erneut anmelden</string>
     <string name="servers_status_unreachable">Server nicht verfügbar</string>
-    <string name="servers_error_auth">Benutzername oder Passwort ist falsch.</string>
+    <string name="servers_error_auth">Der Server lehnt die Anmeldung ab. Entweder stimmen Name oder Passwort nicht, oder es sind schon zu viele Geräte angemeldet oder der Benutzer ist gesperrt.</string>
     <string name="servers_error_address">Gib eine gültige Serveradresse ein.</string>
     <string name="servers_error_unreachable">Der Server ist nicht erreichbar.</string>
     <string name="servers_error_unsupported">%1$s %2$s oder neuer ist erforderlich.</string>

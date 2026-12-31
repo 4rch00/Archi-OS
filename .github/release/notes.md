@@ -1,3 +1,13 @@
+## 0.6.3 Beta (4R0S06.3)
+
+**Jellyfin**
+- A device keeps the name it signed in with. Strict servers no longer refuse it, and it takes only one place
+- New: sign in with a code. The TV shows six digits, a phone or PC that is already signed in lets it in, no password needed. The server has to allow Quick Connect
+- When a server refuses a sign-in, the app names all the reasons it can have, and points out a space around the password
+
+**Phone keyboard**
+- TV: the field on the phone empties when another field is chosen on the TV, so a name never slips into the password
+
 ## 0.6.2 Beta (4R0S06.2)
 
 Archi OS is a beta again: the first stable version will be 4R0S 1.0.0.

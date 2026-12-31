@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2138).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2146).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -1083,15 +1083,19 @@ private fun german5() = mapOf(
         "Search in" to "Suchen in",
         "All catalogs" to "Alle Kataloge",
         "{0}s" to "{0}er",
-        "Own franchise" to "Eigene Reihe",
-        "Release order" to "Reihenfolge der Erscheinung",
-        "Nothing found under this name." to "Unter diesem Namen wurde nichts gefunden.",
-        "Type its name, for example Naruto or Saw. Then take out what doesn't belong to it." to "Gib den Namen ein, zum Beispiel Naruto oder Saw. Nimm dann weg, was nicht dazugehört.",
-        "Film" to "Film",
         "Please only request it when you really start this series now, not to store it for later." to "Bitte nur anfragen, wenn du die Serie auch wirklich jetzt anfängst, und nicht auf Vorrat.",
         "Please only request it when there is no other source at all and you really want to watch this film." to "Bitte nur anfragen, wenn gar keine andere Quelle da ist und du den Film wirklich schauen möchtest.",
         "Series you can still request this month: {0}" to "So viele Serien kannst du diesen Monat noch anfragen: {0}",
         "Yes, request it" to "Ja, anfragen",
         "Show more" to "Mehr anzeigen",
         "Show more categories" to "Weitere Kategorien",
+        "There is a space before or after the password." to "Vor oder nach dem Passwort steht ein Leerzeichen.",
+        "Open this server in 4R0S on a phone or PC that is signed in, choose \"Sign in another device\" and type the code. The TV goes on by itself." to "Öffne diesen Server in 4R0S auf einem Handy oder PC, der schon angemeldet ist, und gib den Code unter „Anderes Gerät anmelden“ ein. Der Fernseher macht dann von selbst weiter.",
+        "This server does not allow signing in with a code. Whoever runs it can switch on Quick Connect." to "Dieser Server erlaubt keine Anmeldung mit Code. Der Betreiber kann dafür „Quick Connect“ einschalten.",
+        "With a code" to "Mit Code",
+        "Sign in another device" to "Anderes Gerät anmelden",
+        "Choose \"With a code\" on the TV and type the code it shows. No password needed." to "Wähle am Fernseher „Mit Code“ und gib den angezeigten Code hier ein. Ein Passwort brauchst du nicht.",
+        "Done. The other device signs in now." to "Erledigt. Das andere Gerät meldet sich jetzt an.",
+        "That code was not accepted." to "Dieser Code wurde nicht angenommen.",
+        "Let it in" to "Anmelden",
 )

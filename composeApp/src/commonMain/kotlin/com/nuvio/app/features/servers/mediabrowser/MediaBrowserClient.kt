@@ -1,5 +1,7 @@
 package com.nuvio.app.features.servers.mediabrowser
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.network.readBoundedResponseBody
 import com.nuvio.app.core.sync.SyncClientIdentity
@@ -33,8 +35,21 @@ internal class MediaBrowserClient(
         encodeDefaults = true
     }
 
-    val deviceId: String
+    private val installation: String
         get() = ServerRepository.profileDeviceId(SyncClientIdentity.currentClientId())
+
+    /**
+     * How this device calls itself at a server, always the same for signing in and for everything after it. Jellyfin
+     * ends all earlier sign-ins of a device that signs in, and it notes a shared one under whoever used it last: so a
+     * new sign-in gets a new name, and the others stay signed in.
+     */
+    fun deviceId(baseUrl: String): String = SignInNames.of(hostOf(baseUrl))?.let { "$installation-$it" } ?: installation
+
+    fun keepName(baseUrl: String, device: String) = SignInNames.keep(hostOf(baseUrl), device.removePrefix("$installation-"))
+
+    fun newName(): String = "$installation-" + kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString(36)
+
+    private fun hostOf(baseUrl: String) = baseUrl.substringAfter("://").substringBefore('/').lowercase()
 
     suspend fun <T> get(
         baseUrl: String,
@@ -52,12 +67,14 @@ internal class MediaBrowserClient(
         query: Map<String, String?> = emptyMap(),
         body: String? = null,
         allowRedirect: Boolean = false,
+        /** Only while signing in: the name this device will have from then on. */
+        device: String? = null,
     ): ApiResponse {
         val response = try {
             http.prepareRequest(buildUrl(baseUrl, path, query)) {
                 this.method = method
                 header("Accept", "application/json")
-                header(authorizationHeader, authorizationValue(token))
+                header(authorizationHeader, authorizationValue(token, device ?: deviceId(baseUrl)))
                 if (body != null) {
                     header("Content-Type", "application/json")
                     setBody(body)
@@ -81,13 +98,11 @@ internal class MediaBrowserClient(
         return response
     }
 
-    fun authorizationValue(token: String?): String = buildString {
+    fun authorizationValue(token: String?, device: String): String = buildString {
         append("MediaBrowser Client=\"Nuvio\", Device=\"")
         append(getPlatform().name.headerValue())
         append("\", DeviceId=\"")
-        // Every sign-in names a device of its own. Jellyfin ends all sign-ins of the device that signs in, and it notes a
-        // shared one under whoever used it last: signing in on one device used to throw all the others out.
-        append((if (token == null) "$deviceId-${kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString(36)}" else deviceId).headerValue())
+        append(device.headerValue())
         append("\", Version=\"")
         append(AppVersionConfig.VERSION_NAME.headerValue())
         append('"')
@@ -153,3 +168,18 @@ internal fun normalizeServerAddress(input: String, apiPath: String = ""): String
 }
 
 private fun String.headerValue(): String = filter { it != '"' && it != '\r' && it != '\n' }
+
+/** The names this device got when it signed in, one for each server. */
+internal object SignInNames {
+    private val known = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    fun of(host: String): String? = (known.value[host] ?: read(host).orEmpty().also { name -> known.update { it + (host to name) } }).ifEmpty { null }
+
+    fun keep(host: String, name: String) {
+        known.update { it + (host to name) }
+        write(host, name)
+    }
+
+    private fun read(host: String): String? = com.nuvio.app.features.seerr.SeerrStorage.loadShared("server_name_" + host.map { if (it.isLetterOrDigit()) it else '_' }.joinToString(""))
+    private fun write(host: String, name: String) { com.nuvio.app.features.seerr.SeerrStorage.saveShared("server_name_" + host.map { if (it.isLetterOrDigit()) it else '_' }.joinToString(""), name) }
+}

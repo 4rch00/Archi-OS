@@ -12,6 +12,7 @@ internal class JellyfinProvider(
 ) : MediaBrowserProvider(authorizationHeader = "Authorization", apiPath = "", http = http) {
     override val id: String = "jellyfin"
     override val displayName: String = "Jellyfin"
+    override val signsInByCode: Boolean = true
     override val minimumVersion: String = "10.9"
 
     // Jellyfin reads queryString["ApiKey"] unconditionally; lowercase api_key only when
