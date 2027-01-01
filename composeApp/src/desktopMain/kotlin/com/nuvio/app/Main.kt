@@ -101,6 +101,7 @@ private fun keepLastError() {
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     if (System.getProperty("nuvio.desktop.smokePlayerUrl") == null && System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL") == null && !OneWindow.claim(args)) return
+    com.nuvio.app.features.games.GameRemote.open = com.nuvio.app.features.remote.PhoneRemote::offer
     com.nuvio.app.features.games.QuizSongs.source = com.nuvio.app.features.servers.ServerQuiz()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
     // type registration conflict (Skiko partially loads GDK without full GTK init).

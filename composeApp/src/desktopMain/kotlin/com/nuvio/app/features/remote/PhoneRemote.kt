@@ -35,6 +35,12 @@ internal object PhoneRemote {
         if (runCatching { store.getBoolean("on", false) }.getOrDefault(false)) open()
     }
 
+    /** Asked for from the phone of whoever leads a game: on without anybody going to the settings. */
+    fun offer(): String? {
+        open()
+        return synchronized(this) { server }?.address
+    }
+
     fun setOn(on: Boolean) {
         runCatching {
             store.putBoolean("on", on)
@@ -49,7 +55,7 @@ internal object PhoneRemote {
         if (server != null) return
         val code = runCatching { store.get("code", null) }.getOrNull() ?: (GameHttp.newCode() + GameHttp.newCode() + GameHttp.newCode()).also { runCatching { store.put("code", it) } }
         val words = mapOf(
-            "type" to tr("Type here"), "hint" to tr("Text appears on the PC as you write."), "field" to tr("The TV is waiting for text."), "back" to tr("Back"),
+            "game" to tr("Back to the game"), "type" to tr("Type here"), "hint" to tr("Text appears on the PC as you write."), "field" to tr("The TV is waiting for text."), "back" to tr("Back"),
             "home" to tr("Full screen"), "menu" to "", "touch" to tr("Move here with one finger, tap to click, scroll with two"), "on" to tr("Connected"), "off" to tr("Not connected"),
         )
         val made = runCatching { Server(code, words).start() }.getOrNull() ?: return

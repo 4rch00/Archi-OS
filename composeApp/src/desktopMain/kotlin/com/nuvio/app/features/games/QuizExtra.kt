@@ -66,7 +66,7 @@ internal object HotTasks {
     /** One sum in ten is enough; the rest is about knowing and seeing. */
     fun next(random: Random): HotTask = when (if (random.nextInt(10) == 0) random.nextInt(4) else 4 + random.nextInt(6)) {
         8, 9 -> {
-            val table = tables.random(random)
+            val table = QuizWheel.any(tables, random, QuizWheel::of)
             val (thing, right) = table.pairs.random(random)
             // Something that belongs to the same thing would be right as well.
             val also = table.pairs.filter { it.first == thing }.map { it.second }.toSet()
@@ -130,7 +130,8 @@ internal enum class QuizJoker(val icon: String, val title: String, val text: Str
 /** A joker that was played on this question. [hidden]: answers that are gone for this player. */
 internal data class PlayedJoker(val joker: QuizJoker, val target: String? = null, val hidden: Set<Int> = emptySet())
 
-internal enum class BuzzStage { OPEN, ANSWER, SHOW }
+/** READ: the question stands there, but nobody may press yet. */
+internal enum class BuzzStage { READ, OPEN, ANSWER, SHOW }
 
 /** The real buzzer: whoever presses first answers alone. Wrong costs points, and the others may press again. */
 internal data class Buzz(
@@ -148,6 +149,11 @@ internal data class Buzz(
     val gained: Int = 0,
     /** Counts every change, so a tap that comes too late does nothing. */
     val turn: Int = 0,
+    /** Since when it may be pressed, and who has to wait a moment longer. */
+    val openedAt: Long = 0L,
+    val waits: Map<String, Long> = emptyMap(),
+    /** Pressed before they were allowed to. */
+    val early: Set<String> = emptySet(),
 ) {
     val right: Int get() = answers.indexOf(question.right)
 }

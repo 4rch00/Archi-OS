@@ -13,6 +13,7 @@ internal class QuizServer(
     private val now: () -> Long = System::currentTimeMillis,
 ) : GameHttp(code) {
     override val page: String get() = QuizPage.html
+    override fun leads(id: String) = game.view.leader == id
     override val logo get() = GameLogo.QUIZ
     override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
 
@@ -119,7 +120,7 @@ internal class QuizServer(
             put("teamName", if (v.settings.teams && me != null) QuizTeams.title(me.team) else "")
             put("players", v.players.size)
             // How long the fuse still burns stays a secret.
-            put("left", if (v.phase == QuizPhase.BOMB || v.phase == QuizPhase.EXPLAIN || v.relaxed) 0L else v.left(now()))
+            put("left", if (v.phase == QuizPhase.BOMB || v.phase == QuizPhase.EXPLAIN && v.explain?.brief != true || v.relaxed) 0L else v.left(now()))
             put("paused", v.paused)
             put("goesOn", v.countdown(now()) ?: 0)
             put("pausedBy", v.players.firstOrNull { it.id == v.pausedBy }?.name.orEmpty())
@@ -145,6 +146,8 @@ internal class QuizServer(
                 put("steps", QuizGame.BUZZ_QUESTIONS)
                 put("mine", mine)
                 put("locked", id in b.locked)
+                put("early", id in b.early)
+                put("wait", if (b.stage == BuzzStage.OPEN) (b.openedAt + (b.waits[id] ?: 0) - now()).coerceAtLeast(0) else 0L)
                 put("holder", v.players.firstOrNull { it.id == b.holder }?.let { it.avatar + " " + it.name }.orEmpty())
                 put("hit", b.gained)
                 if (!v.paused) put("question", b.question.text)
@@ -155,6 +158,7 @@ internal class QuizServer(
             v.explain?.let { e ->
                 put("title", e.title)
                 put("pause", e.pause)
+                put("brief", e.brief)
                 put("rules", JsonArray(e.lines.map(::JsonPrimitive)))
                 put("okay", id in e.ready)
                 put("unclear", JsonArray(v.unclear.map { JsonPrimitive(it.name) }))
@@ -257,7 +261,8 @@ internal class QuizServer(
             if (v.phase == QuizPhase.REVEAL) {
                 put("next", game.upNext)
                 v.estimate?.let { put("solution", it.written(it.number)) }
-                put("remark", v.remarks[id].orEmpty())
+                // With a big screen he says it there, in front of everybody.
+                put("remark", if (handheld) v.remarks[id].orEmpty() else "")
             }
             if (v.phase == QuizPhase.REVEAL) put("right", if (betting) v.duel?.winner?.let { if (it == v.duel.a) 0 else 1 } ?: -1 else v.rightChoice ?: -1)
             if (me != null && v.leader == id) {
@@ -301,7 +306,7 @@ internal class QuizServer(
                 // Whether it was right shows only together with everyone else's.
                 put("gained", if (v.phase == QuizPhase.QUESTION) 0 else me.lastPoints + me.lost)
                 put("lost", me.lost)
-                put("title", QuizFaces.title(me.avatar))
+                put("faceTitle", QuizFaces.title(me.avatar))
                 v.estimate?.let { e -> me.guess?.let { put("guess", e.written(it)) } }
                 put("score", if (v.phase == QuizPhase.QUESTION) me.score - me.lastPoints else me.score)
                 put("rank", v.ranking.indexOfFirst { it.id == id } + 1)

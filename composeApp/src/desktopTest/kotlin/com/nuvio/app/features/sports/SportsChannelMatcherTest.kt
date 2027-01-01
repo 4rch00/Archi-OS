@@ -238,4 +238,32 @@ class SportsChannelMatcherTest {
         )
         assertEquals(listOf("Sky Sport 2"), matchSportsChannels(event, channels, programs, now).map { it.name })
     }
+
+    @Test
+    fun onlyTheSameGameTakesOverWhenAChannelHangs() {
+        val game = SportsEvent(
+            id = "cfb-1", leagueName = "NCAA Football", sport = "American Football", title = "Michigan vs Texas", homeTeam = "Michigan", awayTeam = "Texas",
+            timestamp = Instant.now().toString(), state = "in",
+        )
+        val hanging = channel("US: Michigan vs Texas HD", "US | Events", 1)
+        val channels = listOf(
+            hanging, channel("US: Michigan vs Texas Basketball", "US | Events", 2), channel("US: NCAAM Michigan vs Texas", "US | Events", 3),
+            channel("UK: Michigan v Texas", "UK | Events", 4), channel("US: Michigan vs Texas FHD", "US | Events", 5), channel("US: NCAA Football 7", "US | Events", 6),
+            channel("DE: Sky Sport Bundesliga 1", "USA | Football", 7),
+        )
+        val finds = findSportsChannels(game, channels, limit = 400)
+        assertEquals(listOf("US: Michigan vs Texas FHD", "UK: Michigan v Texas"), standInsFor(hanging, finds).map { it.name })
+        assertTrue(finds.none { "Basketball" in it.channel.name || "NCAAM" in it.channel.name || "Bundesliga" in it.channel.name })
+    }
+
+    @Test
+    fun aSportIsToldFromAnother() {
+        assertTrue(isOtherSport("American Football", "Sky Sport Bundesliga 2"))
+        assertTrue(isOtherSport("American Football", "College Basketball"))
+        assertFalse(isOtherSport("American Football", "College Football 3"))
+        assertFalse(isOtherSport("Soccer", "Sky Sport Bundesliga 2"))
+        assertFalse(isOtherSport("Soccer", "Sky Sport News"))
+        assertEquals(SportsLanguage.GERMAN, SportsLanguage.of(channel("Sky Sport Bundesliga 3", "USA Sports")))
+        assertEquals(SportsLanguage.ENGLISH, SportsLanguage.of(channel("ESPN 2", "USA Sports")))
+    }
 }

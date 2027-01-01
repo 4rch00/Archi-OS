@@ -34,6 +34,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 .q{color:#f5f5f7;font-size:22px;font-weight:700;line-height:1.3;text-wrap:balance;margin:0;overflow-wrap:anywhere}.score{display:flex;flex-direction:column;gap:5px}.score div{display:flex;gap:8px;background:#ffffff0d;border-radius:11px;padding:8px 13px;font-weight:600;text-align:left}.score div span{flex:1;overflow-wrap:anywhere}.score .me{background:#ffc857;color:#241a05}.score small{color:#5fd79a;font-size:14px}.score .me small{color:#1d6b3f}
 .logo{display:block;width:min(100%,320px);aspect-ratio:12/7;margin:0 auto}
 .stop{position:fixed;left:8px;bottom:max(6px,env(safe-area-inset-bottom));z-index:5;background:none;color:#8a8a92;font-size:13px;font-weight:600;padding:10px 12px;opacity:.75}body:has(.stop) main{padding-bottom:52px}
+#rc{position:fixed;right:8px;bottom:max(6px,env(safe-area-inset-bottom));z-index:5;background:#ffffff14;color:#d9d9de;font-size:13px;font-weight:600;padding:10px 14px;border-radius:99px}#rc[hidden]{display:none}body:has(#rc:not([hidden])) main{padding-bottom:56px}
 .link{background:none;color:#ffc857;font-size:16px}
 .g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:300px;max-height:460px}
 .g button{font-size:19px;min-height:132px;border-radius:22px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
@@ -42,9 +43,9 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 @keyframes pop{from{transform:scale(.6);opacity:0}}.dim{animation:none!important}.pick{animation:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 $style</style></head><body>
-<header><span id="who">$title</span><b id="pts"></b><button id="hold" aria-label="Pause">⏸</button></header><div id="bar"><i></i></div><main id="m"></main>
+<header><span id="who">$title</span><b id="pts"></b><button id="hold" aria-label="Pause">⏸</button></header><div id="bar"><i></i></div><main id="m"></main><button id="rc" hidden onclick="remote()">🎮 Fernbedienung</button>
 <script>${PhoneSigns}
-const GAME='$title',ICON='$icon';
+const GAME='$title',ICON='$icon',REMOTE=${GameRemote.open != null};
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
 let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false,left=false,pend=null,faces=[],handy=false,seen='',cur=null,curAt=0;
 // This phone's own lasting id, name and animal: it takes its place again by itself, also another day.
@@ -112,7 +113,9 @@ const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');
 const quit=()=>{const b=btn('Ich höre auf',()=>{if(b.sure){left=true;return act('leave')}b.sure=1;b.textContent='Wirklich aufhören?';setTimeout(()=>{b.sure=0;b.textContent='Ich höre auf'},3000)},'link');return b};
 // The pause has one place, up in the corner, so nobody hits it by mistake while tapping fast.
 const hold=()=>'';
-const corner=s=>{const b=document.getElementById('hold');b.onclick=()=>act('pause');b.style.visibility=s&&s.known&&!s.paused&&s.phase!=='LOBBY'&&s.phase!=='END'?'visible':'hidden'};
+const corner=s=>{const b=document.getElementById('hold');b.onclick=()=>act('pause');b.style.visibility=s&&s.known&&!s.paused&&s.phase!=='LOBBY'&&s.phase!=='END'?'visible':'hidden';const r=document.getElementById('rc');r.hidden=!(REMOTE&&s&&s.known&&s.leader&&!handy)};
+// To the remote control of the app and, from there, back into the game.
+const remote=async()=>{const b=document.getElementById('rc');b.textContent='…';for(let n=0;n<12;n++){try{const r=await post('remote',{id});if(r.at){location.href=r.at+'#g='+encodeURIComponent(location.href.split('#')[0]);break}}catch(e){}await new Promise(f=>setTimeout(f,400))}setTimeout(()=>{b.textContent='🎮 Fernbedienung'},1500)};
 const duo=(...b)=>{const r=el('div',null,'duo');r.append(...b);return r};
 // Everyone's points, on the phones when there is no big screen.
 const score=t=>{const b=el('div',null,'score');t.forEach(([n,p,add,me],i)=>{const r=el('div',null,me?'me':'');r.append(el('b',i+1+'.'),el('span',n));if(+add>0)r.append(el('small','+'+add));r.append(el('b',p));b.append(r)});return b};

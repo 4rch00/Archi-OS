@@ -10,6 +10,7 @@ internal class PartyServer(
     /** The last move of every phone. */
     private val sent = java.util.concurrent.ConcurrentHashMap<String, String>()
     override val page: String by lazy { PartyPage.of(game.kind) }
+    override fun leads(id: String) = game.view.leader == id
     override val logo get() = game.kind.logo
     override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
 

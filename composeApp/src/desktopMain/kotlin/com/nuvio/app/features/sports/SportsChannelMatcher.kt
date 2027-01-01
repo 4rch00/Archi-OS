@@ -17,7 +17,61 @@ internal fun matchSportsChannels(
     programs: Map<String, List<EpgProgram>> = emptyMap(),
     now: Long = System.currentTimeMillis(),
     limit: Int = 4,
-): List<LiveChannel> {
+): List<LiveChannel> = findSportsChannels(event, channels, programs, now, limit).map { it.channel }
+
+/** [sure]: it names both teams, or was chosen for this game by hand, so it may take over when another one hangs. */
+internal class SportsFind(val channel: LiveChannel, val sure: Boolean)
+
+/**
+ * What may take over from [hanging] without asking: the same station from elsewhere, or a channel that
+ * certainly shows this game. Anything else is left to whoever is watching.
+ */
+internal fun standInsFor(hanging: LiveChannel, finds: List<SportsFind>): List<LiveChannel> {
+    val station = stationName(hanging.name)
+    val language = SportsLanguage.of(hanging)
+    val others = finds.filter { it.channel.key != hanging.key }
+    val same = others.filter { stationName(it.channel.name) == station && SportsLanguage.of(it.channel) == language }
+    val sure = others.filter { it.sure && it !in same }.sortedBy { if (SportsLanguage.of(it.channel) == language) 0 else 1 }
+    return (same + sure).map { it.channel }
+}
+
+private val StationExtras = setOf("hd", "fhd", "uhd", "sd", "4k", "8k", "hevc", "h265", "h264", "raw", "backup", "vip", "low", "50fps", "60fps", "1080p", "720p", "2160p")
+
+/** "DE: Sky Sport 1 FHD" and "Sky Sport 1 HD" are one station. */
+private fun stationName(name: String): String = normalise(name.replace(Regex("""^\W*[A-Za-z]{2,5}\s*[|:\])▎┃•]"""), "")).split(' ').filter { it !in StationExtras }.joinToString(" ")
+
+/** Words that belong to one sport alone; "football" is American only beside an American game. */
+private val sportWords: Map<String, List<String>> = mapOf(
+    "soccer" to listOf("soccer", "fussball", "futbol", "bundesliga", "premier league", "laliga", "la liga", "serie a", "ligue 1", "champions league", "europa league", "conference league", "dfb", "mls", "epl"),
+    "basketball" to listOf("basketball", "nba", "wnba", "euroleague", "bbl", "ncaab", "ncaam", "ncaaw", "cbb", "hoops"),
+    "american football" to listOf("nfl", "american football", "college football", "ncaaf", "cfb", "redzone", "super bowl"),
+    "baseball" to listOf("baseball", "mlb", "softball"),
+    "ice hockey" to listOf("nhl", "ice hockey", "hockey", "eishockey", "penny del", "khl"),
+    "tennis" to listOf("tennis", "atp", "wta"),
+    "golf" to listOf("golf", "pga"),
+    "cricket" to listOf("cricket", "ipl"),
+    "motorsport" to listOf("formula 1", "f1", "motogp", "nascar", "indycar"),
+    "fighting" to listOf("ufc", "boxing", "mma", "boxen"),
+    "wrestling" to listOf("wwe", "aew", "tna", "wrestling"),
+    "rugby" to listOf("rugby"), "volleyball" to listOf("volleyball"), "handball" to listOf("handball"), "lacrosse" to listOf("lacrosse"), "darts" to listOf("darts"), "snooker" to listOf("snooker"),
+)
+
+/** The text names a sport, and it is another one than [sport]. */
+internal fun isOtherSport(sport: String?, text: String): Boolean {
+    val own = sport?.let(::normalise).orEmpty()
+    if (own !in sportWords) return false
+    val plain = normalise(text)
+    fun names(which: String) = sportWords.getValue(which).any { " $plain ".contains(" $it ") }
+    return !names(own) && !(own == "american football" && " $plain ".contains(" football ") && !names("soccer")) && sportWords.keys.any { it != own && names(it) }
+}
+
+internal fun findSportsChannels(
+    event: SportsEvent,
+    channels: List<LiveChannel>,
+    programs: Map<String, List<EpgProgram>> = emptyMap(),
+    now: Long = System.currentTimeMillis(),
+    limit: Int = 4,
+): List<SportsFind> {
     if (channels.isEmpty()) return emptyList()
     val blocked = channels.filter { SportsSettings.isBlocked(event.id, it.key) }.mapTo(HashSet()) { it.key }
     val pickedKey = SportsSettings.pickedChannel(event.id)
@@ -27,7 +81,7 @@ internal fun matchSportsChannels(
     val picked = pickedKey?.let { key -> channels.firstOrNull { it.key == key } }
     SportsConference.channels(event, channels, programs)?.let { found ->
         val open = found.filter { it.key !in blocked && it.key != picked?.key }.sortedBy { it.number }
-        return (listOfNotNull(picked) + open).take(limit)
+        return (listOfNotNull(picked) + open).take(limit).map { SportsFind(it, sure = true) }
     }
     val teamTerms = listOfNotNull(event.homeTeam, event.awayTeam)
         .flatMap { teamTerms(it) }
@@ -43,8 +97,11 @@ internal fun matchSportsChannels(
 
     val automatic = channels.asSequence().filterNot { it.key in blocked || it.key == picked?.key }.mapNotNull { channel ->
         val nameOnly = normalise(channel.name)
+        // Michigan plays basketball as well: a channel for another sport is never the right one.
+        if (isOtherSport(event.sport, channel.name)) return@mapNotNull null
         // The EPG only describes what is on now: only trust it for a live game.
         val onNow = if (event.isLive) programs[channel.key].orEmpty().filter { it.isLive(now) } else emptyList()
+        if (onNow.isNotEmpty() && onNow.all { isOtherSport(event.sport, it.title) }) return@mapNotNull null
         val title = if (onNow.isEmpty()) "" else normalise(onNow.joinToString(" ") { it.title })
         val listing = if (onNow.isEmpty()) "" else normalise(onNow.joinToString(" ") { "${it.title} ${it.description.orEmpty()}" })
         // "Man City vs Everton" is a channel for one certain game: another one than Everton's today.
@@ -68,7 +125,8 @@ internal fun matchSportsChannels(
         leagueTerms.forEach { term ->
             // The league itself says more than a network that also shows other things.
             val league = if (term in leagueKey) 2 else 1
-            if (sports && normalise("${channel.name} ${channel.group}").hasTerm(term)) score += league
+            // A group "Football" holds every kind of it, so the bare name of a sport only counts in the channel's own name.
+            if (sports && (if (term in bareSports) nameOnly else normalise("${channel.name} ${channel.group}")).hasTerm(term)) score += league
             if (title.hasTerm(term)) score += league + 1
         }
         if (score == 0) return@mapNotNull null
@@ -83,14 +141,16 @@ internal fun matchSportsChannels(
             val tokens = normalise("${channel.name} ${channel.group}").split(' ').toSet()
             if (regionTags.any { it in tokens }) score += 6 else if (otherTags.any { it in tokens }) score -= 3
         }
-        channel to score
+        SportsFind(channel, sure = bothInName || bothInListing) to score
     }
-        .sortedWith(compareByDescending<Pair<LiveChannel, Int>> { it.second }.thenBy { it.first.number })
+        .sortedWith(compareByDescending<Pair<SportsFind, Int>> { it.second }.thenBy { it.first.channel.number })
         .map { it.first }
         .take(limit)
         .toList()
-    return listOfNotNull(picked).plus(automatic).take(limit)
+    return listOfNotNull(picked?.let { SportsFind(it, sure = true) }).plus(automatic).take(limit)
 }
+
+private val bareSports = setOf("basketball", "football", "baseball", "hockey", "fight", "wrestling", "cricket", "tennis", "golf", "formula")
 
 /** Whole words only for short terms: "epl" is not in "replay". Longer ones may go on ("sky sport" in "sky sports"). */
 internal fun String.hasTerm(term: String): Boolean =

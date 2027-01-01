@@ -40,13 +40,17 @@ button{font:inherit;color:#f5f5f7;background:#1b1b1f;border:1px solid #ffffff12;
 #p0{flex:1;display:flex;flex-direction:column;gap:14px}#p1{display:flex;flex-direction:column;gap:12px;overflow-y:auto}.card{text-align:left;display:flex;flex-direction:column;gap:6px;padding:20px}.card b{font-size:19px}.card small{color:#a6a6ae;font-size:14px;font-weight:500;line-height:1.4}
 .say{margin:0;background:#1b1b1f;border-radius:16px;padding:14px 16px}.say.bad{background:#4a1a1e}#notes h3{margin:8px 4px 4px;font-size:15px;color:#a6a6ae}#notes p{margin:6px 0;background:#141417;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:500}#notes .no{background:#3a1c1e}
 details{background:#141417;border-radius:18px;padding:16px}summary{font-weight:700}details p{color:#c9c9cf;font-size:15px;font-weight:500;line-height:1.45}
+.game{background:#ffc857;color:#241a05;border:0}
 </style></head><body><header><span>4RCHI0S</span><small id="st">…</small></header>
+<button id="game" class="game" hidden>${t("game")}</button>
 $tabs<div id="p0"><div id="box"><input id="tx" placeholder="${t("type")}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button id="eye">👁</button><button data-k="enter">⏎</button></div><p class="tip" id="tip">${t("hint")}</p>
 ${if (pointer) touch else keys}
 <div class="row"><button data-k="back">↩ ${t("back")}</button>${if (pointer) """<button data-k="full">⛶ ${t("home")}</button>""" else """<button data-k="hold">⋯ ${t("menu")}</button>"""}</div>
 <div class="row"><button data-k="rewind">⏪</button><button data-k="play">⏯</button><button data-k="forward">⏩</button></div>
 <div class="row"><button data-k="quieter">🔉</button><button data-k="louder">🔊</button></div></div>
 <script>
+// Came over from a game: back to it, but only to this same device.
+try{const g=new URL(new URLSearchParams(location.hash.slice(1)).get('g')||'x:');if(g.protocol==='http:'&&g.hostname===location.hostname){const b=document.getElementById('game');b.hidden=false;b.onclick=()=>{location.href=g.origin+g.pathname}}}catch(e){}
 const W={on:"${t("on")}",off:"${t("off")}",field:"${t("field")}",hint:"${t("hint")}"},base=location.pathname.replace(/\/+${'$'}/,''),q=id=>document.getElementById(id),tx=q('tx'),st=q('st'),tip=q('tip');
 const post=(w,d)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),3000);return fetch(base+'/'+w,{method:'POST',body:new URLSearchParams(d),signal:c.signal}).finally(()=>clearTimeout(t))};
 // One after the other, so nothing overtakes; moves of the pointer are added up while one is on its way.

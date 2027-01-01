@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.nuvio.app.features.games.QuizActor
 import com.nuvio.app.features.games.QuizFilm
+import com.nuvio.app.features.games.QuizHits
 import com.nuvio.app.features.games.QuizSong
 import com.nuvio.app.features.games.QuizSongSource
 import com.nuvio.app.features.games.SongClip
@@ -45,31 +46,21 @@ internal class ServerQuiz() : QuizSongSource {
         }
     }
 
-    /** Well-known names first: in a huge collection a song by chance is one nobody has ever heard, and asking for one takes the server far too long. */
+    /** Only what nearly everybody knows is looked for: in a huge collection a song by chance is one nobody has ever heard, and asking for one takes the server far too long. */
     override suspend fun songs(): List<QuizSong> {
         val found = java.util.Collections.synchronizedList(ArrayList<Pair<String, QuizItem>>())
-        for (some in Known.shuffled().take(36).chunked(6)) {
-            coroutineScope {
-                some.map { artist -> async { withTimeoutOrNull(9_000) { items("Audio", 14, null, mapOf("artists" to artist)) }?.let(found::addAll) } }.awaitAll()
-            }
-            if (found.size >= 220) break
-        }
-        // A small collection: simply all of it.
-        if (found.size < 60) withTimeoutOrNull(15_000) { items("Audio", 250, null) }?.let(found::addAll)
-        return found.toList().distinctBy { it.second.id }.map { (server, song) ->
+        fun songs() = synchronized(found) { found.toList() }.distinctBy { it.second.id }.map { (server, song) ->
             QuizSong(server, song.id, song.name, song.artists.firstOrNull() ?: song.albumArtist.orEmpty(), song.album.orEmpty(), song.year, ((song.ticks ?: 0L) / 10_000_000L).toInt())
         }
-    }
-
-    private companion object {
-        val Known = (
-            "Queen|ABBA|Michael Jackson|Madonna|The Beatles|Elton John|AC/DC|Metallica|Nirvana|Guns N' Roses|Bon Jovi|Eminem|50 Cent|2Pac|Snoop Dogg|Dr. Dre|Drake|Kanye West|JAY-Z|Rihanna|" +
-                "Beyoncé|Lady Gaga|Britney Spears|Christina Aguilera|Shakira|Katy Perry|Taylor Swift|Adele|Ed Sheeran|Bruno Mars|Coldplay|Linkin Park|Red Hot Chili Peppers|Green Day|The Weeknd|Billie Eilish|" +
-                "Dua Lipa|Justin Timberlake|Justin Bieber|David Guetta|Avicii|Calvin Harris|Daft Punk|Depeche Mode|Falco|Rammstein|Die Ärzte|Die Toten Hosen|Peter Fox|Seeed|Sido|Bushido|Cro|Wanda|" +
-                "Bilderbuch|Seiler und Speer|EAV|Rainhard Fendrich|Wolfgang Ambros|STS|Nena|Herbert Grönemeyer|Udo Jürgens|Helene Fischer|Andreas Gabalier|Scooter|Backstreet Boys|Spice Girls|" +
-                "Black Eyed Peas|OutKast|Gorillaz|Robbie Williams|Whitney Houston|Mariah Carey|Prince|David Bowie|The Rolling Stones|Pink Floyd|Bob Marley & The Wailers|U2|The Police|Toto|a-ha|" +
-                "Eurythmics|Bee Gees|Boney M.|Modern Talking|Snap!|Culture Beat|Eiffel 65|Usher|Alicia Keys|P!nk|Avril Lavigne|Kesha|Pitbull|Maroon 5|OneRepublic|Imagine Dragons|Miley Cyrus|Post Malone"
-            ).split('|')
+        for (some in QuizHits.artists.shuffled().chunked(6)) {
+            coroutineScope {
+                some.map { artist -> async { withTimeoutOrNull(9_000) { items("Audio", 150, null, mapOf("artists" to artist)) }?.let(found::addAll) } }.awaitAll()
+            }
+            if (QuizHits.known(songs()).size >= 120) break
+        }
+        // A small collection, or one without proper names: simply a good part of it.
+        if (QuizHits.known(songs()).size < 30) withTimeoutOrNull(20_000) { items("Audio", 1_500, null) }?.let(found::addAll)
+        return songs()
     }
 
     override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People,Overview").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
@@ -96,11 +87,11 @@ internal class ServerQuiz() : QuizSongSource {
         }
         tries.firstNotNullOfOrNull { (path, query) ->
             val (address, signIn) = provider.quizFile(session, path, query)
-            read(address, signIn, clip)
+            read(address, signIn, clip, whole = !clip.picture && "static" in query && query["static"] == "true")
         }
     }
 
-    private fun read(address: String, signIn: Pair<String, String>, clip: SongClip): ByteArray? = runCatching {
+    private fun read(address: String, signIn: Pair<String, String>, clip: SongClip, whole: Boolean): ByteArray? = runCatching {
         val http = URL(address).openConnection() as HttpURLConnection
         try {
             http.connectTimeout = 6_000
@@ -108,19 +99,28 @@ internal class ServerQuiz() : QuizSongSource {
             http.setRequestProperty(signIn.first, signIn.second)
             if (http.responseCode != 200) return null
             // Only the piece that is played; closing ends the work of the server too.
-            val most = if (clip.picture) 4_000_000 else ((clip.seconds * clip.speed + 3) * 16_000).toInt()
+            var most = if (clip.picture) 4_000_000 else ((clip.seconds * clip.speed + 3) * 16_000).toInt()
+            val needed = most
+            // The file as it is: larger for the same time, and often with a cover in front of the music.
+            if (whole) most = ((clip.seconds * clip.speed + 3) * 40_000).toInt()
             val out = java.io.ByteArrayOutputStream()
             val part = ByteArray(16_384)
+            var cover = -1
             http.inputStream.use { input ->
                 while (out.size() < most) {
                     val n = input.read(part)
                     if (n < 0) break
                     out.write(part, 0, n)
+                    if (whole && cover < 0 && out.size() >= 10) {
+                        cover = out.toByteArray().let { if (it[0] == 'I'.code.toByte() && it[1] == 'D'.code.toByte()) 10 + (it[6].toInt() shl 21) + (it[7].toInt() shl 14) + (it[8].toInt() shl 7) + it[9].toInt() else 0 }.coerceIn(0, 10_000_000)
+                        most += cover
+                    }
                 }
             }
-            out.toByteArray().takeIf {
+            out.toByteArray().let { if (cover in 1..<it.size) it.copyOfRange(cover, it.size) else it }.takeIf {
                 if (clip.picture) it.size > 2_000
-                else it.size > minOf(most / 2, 40_000) && (it[0] == 'I'.code.toByte() && it[1] == 'D'.code.toByte() || it[0] == 0xFF.toByte() && it[1].toInt() and 0xE0 == 0xE0)
+                // A piece that broke off on the way would stop in the middle of the question.
+                else it.size > needed * 7 / 10 && (it[0] == 'I'.code.toByte() && it[1] == 'D'.code.toByte() || it[0] == 0xFF.toByte() && it[1].toInt() and 0xE0 == 0xE0)
             }
         } finally {
             http.disconnect()
@@ -132,37 +132,42 @@ internal class ServerQuiz() : QuizSongSource {
     override fun play(sound: ByteArray, clip: SongClip) {
         val mine = ++turn
         thread(isDaemon = true, name = "quiz-song") {
-            runCatching {
-                val stream = Bitstream(sound.inputStream())
-                val decoder = Decoder()
-                var line: SourceDataLine? = null
-                var left = 0L
-                try {
-                    while (turn == mine) {
-                        val header = stream.readFrame() ?: break
-                        val frame = decoder.decodeFrame(header, stream) as SampleBuffer
-                        val out = line ?: open(frame, clip.speed).also {
-                            line = it
-                            left = (clip.seconds * it.format.sampleRate).toLong() * frame.channelCount
-                        }
-                        val n = minOf(frame.bufferLength.toLong(), left).toInt()
-                        val bytes = ByteArray(n * 2)
-                        for (i in 0 until n) {
-                            val v = (frame.buffer[i] * 0.8f).toInt()
-                            bytes[2 * i] = v.toByte()
-                            bytes[2 * i + 1] = (v shr 8).toByte()
-                        }
-                        out.write(bytes, 0, bytes.size)
-                        left -= n
-                        stream.closeFrame()
-                        if (left <= 0) break
-                    }
-                    if (turn == mine) line?.drain()
-                } finally {
-                    line?.run { stop(); flush(); close() }
-                    stream.close()
+            // A short taste ends, everything else goes round until the next question.
+            runCatching { while (once(sound, clip, mine) && turn == mine && clip.seconds >= 10) Unit }
+        }
+    }
+
+    /** false: there was nothing in it to hear. */
+    private fun once(sound: ByteArray, clip: SongClip, mine: Int): Boolean {
+        val stream = Bitstream(sound.inputStream())
+        val decoder = Decoder()
+        var line: SourceDataLine? = null
+        var left = 0L
+        try {
+            while (turn == mine) {
+                val header = stream.readFrame() ?: break
+                val frame = decoder.decodeFrame(header, stream) as SampleBuffer
+                val out = line ?: open(frame, clip.speed).also {
+                    line = it
+                    left = (clip.seconds * it.format.sampleRate).toLong() * frame.channelCount
                 }
+                val n = minOf(frame.bufferLength.toLong(), left).toInt()
+                val bytes = ByteArray(n * 2)
+                for (i in 0 until n) {
+                    val v = (frame.buffer[i] * 0.8f).toInt()
+                    bytes[2 * i] = v.toByte()
+                    bytes[2 * i + 1] = (v shr 8).toByte()
+                }
+                out.write(bytes, 0, bytes.size)
+                left -= n
+                stream.closeFrame()
+                if (left <= 0) break
             }
+            if (turn == mine) line?.drain()
+            return line != null
+        } finally {
+            line?.run { stop(); flush(); close() }
+            stream.close()
         }
     }
 

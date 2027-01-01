@@ -2956,6 +2956,18 @@ const noteChromeActivity = (force = false) => {
   send("keepChromeVisible", 0);
 };
 
+// A pointer that left the picture over the bar, or a button that was clicked last, kept the bar there for ever.
+let chromeRestTimer = 0;
+const restChromeInteraction = () => {
+  window.clearTimeout(chromeRestTimer);
+  chromeRestTimer = window.setTimeout(() => {
+    if (!isChromePointerInside && !isChromeFocusInside || isChromePointerDown || activeModal) return;
+    isChromePointerInside = false;
+    isChromeFocusInside = false;
+    syncChromeAutoHideTimer(isOpeningOverlayActive());
+  }, 2500);
+};
+
 const updateChromePointerInside = inside => {
   if (isChromePointerInside === inside) return;
   isChromePointerInside = inside;
@@ -3380,6 +3392,7 @@ document.addEventListener("pointerdown", event => {
 
 document.addEventListener("pointermove", event => {
   noteCursorActivity();
+  restChromeInteraction();
   const inside = isChromeInteractionTarget(event.target);
   updateChromePointerInside(inside);
   if (inside) {
@@ -3395,6 +3408,7 @@ document.addEventListener("pointerleave", () => {
 }, true);
 document.addEventListener("focusin", event => {
   isChromeFocusInside = isChromeInteractionTarget(event.target);
+  restChromeInteraction();
   const actionButton = event.target.closest && event.target.closest(".action-pill .action");
   if (actionButton) {
     setFocusedActionButton(actionButton, { focus: false });
@@ -4355,6 +4369,11 @@ root.addEventListener("wheel", event => {
     return;
   }
   event.preventDefault();
+  if (state.scrollsPage && !state.isFullscreen) {
+    // The picture is part of a page: scrolling over it scrolls that page.
+    if (event.deltaY !== 0) send("pageScroll", event.deltaMode === 1 ? event.deltaY * 32 : event.deltaY);
+    return;
+  }
   const delta = Math.sign(event.deltaY) * -1;
   if (delta !== 0) {
     sendKeyboardVolume(delta);

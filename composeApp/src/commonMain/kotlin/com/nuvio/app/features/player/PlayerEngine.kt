@@ -134,6 +134,8 @@ data class PlayerControlsState(
     val hideControls: Boolean = false,
     /** Hides the top-right "close player" X (used where that X has nothing to close, such as music video). */
     val hideBackButton: Boolean = false,
+    /** The picture sits inside a page: the wheel moves the page, not the volume. Only on the computer. */
+    val scrollsPage: Boolean = false,
     /**
      * Desktop: what the native player controls treat as fullscreen (their icon and Escape
      * handling). Section players keep video fullscreen separate from OS window fullscreen, so

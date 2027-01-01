@@ -3,7 +3,7 @@ package com.nuvio.app.features.games
 import kotlin.random.Random
 
 /** How the show's host talks. */
-internal enum class QuizTone(val label: String) { NICE("Brav"), CHEEKY("Frech"), MERCILESS("Gnadenlos"), BRUTAL("Vernichtend") }
+internal enum class QuizTone(val label: String) { NICE("Brav"), CHEEKY("Frech"), MERCILESS("Gnadenlos"), BRUTAL("Vernichtend"), SAVAGE("Asozial") }
 
 /** What the host reacts to. PERSONAL goes to one phone only. */
 internal enum class QuizMoment { JOIN, START, LAST_QUESTION, ALL_RIGHT, ALL_WRONG, ONLY_ONE_RIGHT, WRONG, SLOW, STREAK, PRAISE, PERSONAL, NEW_LEADER, LAST_PLACE, PAUSE, BACK, WINNER, LOSER }
@@ -25,7 +25,7 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
         lines.filter { mark(it) !in lately }.ifEmpty { lines.sortedBy { lately.lastIndexOf(mark(it)) }.take((lines.size / 2).coerceAtLeast(1)) }
 
     /** His own lines, and those of the one a bit milder: twice as many before anything comes again. */
-    private fun voices(tone: QuizTone): List<QuizTone> = listOfNotNull(tone, QuizTone.entries.getOrNull(tone.ordinal - 1)?.takeIf { it != QuizTone.NICE })
+    private fun voices(tone: QuizTone): List<QuizTone> = if (tone == QuizTone.SAVAGE) listOf(tone) else listOfNotNull(tone, QuizTone.entries.getOrNull(tone.ordinal - 1)?.takeIf { it != QuizTone.NICE })
 
     private fun chosen(lines: List<String>): String = rested(lines).random(random).also {
         lately += mark(it)
@@ -38,12 +38,27 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
     }
 
     /**
-     * What single phones get to read: when everyone was wrong, each one something of their own;
-     * otherwise now and then a dubious compliment for a right answer.
+     * What he says to single people, one after the other on the big screen: the two hardest tones to
+     * everybody who was wrong, the others only when nobody knew it. Whoever had to listen least comes first.
+     * [phones]: there is no big screen, so everybody reads it alone; then there is a compliment now and then too.
      */
-    fun remarks(view: QuizView, tone: QuizTone): Map<String, String> {
+    fun remarks(view: QuizView, tone: QuizTone, phones: Boolean = true): Map<String, String> {
+        val all = about(view, tone)
+        if (phones) return all
+        if (view.nobodyKnew || tone >= QuizTone.BRUTAL) {
+            val wrong = all.keys.filter { id -> view.players.any { it.id == id && it.choice != view.rightChoice } }.shuffled(random).sortedBy { heard[it] ?: 0 }.take(MOST)
+            wrong.forEach { heard.merge(it, 1, Int::plus) }
+            return wrong.associateWith(all::getValue)
+        }
+        return emptyMap()
+    }
+
+    /** How often everybody was spoken to. */
+    private val heard = HashMap<String, Int>()
+
+    private fun about(view: QuizView, tone: QuizTone): Map<String, String> {
         val people = view.players.filter { !it.out }
-        if (tone == QuizTone.BRUTAL && view.task == null && view.estimate == null && !view.voting) {
+        if (tone >= QuizTone.BRUTAL && view.task == null && view.estimate == null && !view.voting) {
             val lost = people.filter { p -> !p.bot && (if (view.duel == null) p.choice != view.rightChoice && p.choice != QuizGame.PASS else view.duel.winner != null && p.id in view.duel && p.id != view.duel.winner) }
             if (lost.isNotEmpty()) return lost.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
         }
@@ -56,13 +71,14 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
         val people = view.players.filter { !it.out && !it.bot }
         val name = people.randomOrNull(random)?.name
         val other = people.filter { it.name != name }.randomOrNull(random)?.name
-        return chosen(QuizLines.chat(tone).filter { (name != null || "{a}" !in it) && (other != null || "{b}" !in it) }).replace("{a}", name.orEmpty()).replace("{b}", other.orEmpty())
+        return chosen((if (tone == QuizTone.SAVAGE) QuizSavage.chat else QuizLines.chat(tone)).filter { (name != null || "{a}" !in it) && (other != null || "{b}" !in it) }).replace("{a}", name.orEmpty()).replace("{b}", other.orEmpty())
     }
 
     /** For the parts of the show that are no quiz. */
     fun extra(moment: QuizExtraMoment, tone: QuizTone, name: String = ""): String {
         val lines = ExtraLines.getValue(moment)
-        return chosen(voices(tone).flatMap { lines[it].orEmpty() }.ifEmpty { lines.getValue(QuizTone.MERCILESS) }).replace("{a}", name)
+        val own = if (tone == QuizTone.SAVAGE) QuizSavage.extra[moment].orEmpty() else emptyList()
+        return chosen(own.ifEmpty { voices(tone).flatMap { lines[it].orEmpty() }.ifEmpty { lines.getValue(QuizTone.MERCILESS) } }).replace("{a}", name)
     }
 
     /** What is worth saying about a question that was just answered; the rarest thing wins. */
@@ -75,9 +91,9 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
         view.duel?.let { d ->
             val winner = people.firstOrNull { it.id == d.winner } ?: return null
             val loser = people.firstOrNull { it.id in d && it.id != d.winner } ?: return null
-            return pick(DuelLines[tone] ?: DuelLines.getValue(QuizTone.MERCILESS), loser.name).replace("{b}", winner.name)
+            return pick(DuelLines[tone] ?: DuelLines.getValue(if (tone == QuizTone.SAVAGE) QuizTone.BRUTAL else QuizTone.MERCILESS), loser.name).replace("{b}", winner.name)
         }
-        view.trap?.let { trap -> people.filter { it.choice == trap }.randomOrNull(random)?.let { return pick(TrapLines[tone] ?: TrapLines.getValue(QuizTone.MERCILESS), it.name) } }
+        view.trap?.let { trap -> people.filter { it.choice == trap }.randomOrNull(random)?.let { return pick(TrapLines[tone] ?: TrapLines.getValue(if (tone == QuizTone.SAVAGE) QuizTone.BRUTAL else QuizTone.MERCILESS), it.name) } }
         if (view.task != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { extra(QuizExtraMoment.PERFECT, tone, it.name) }
             ?: people.filter { !it.bot }.minByOrNull { it.lastPoints }?.let { extra(QuizExtraMoment.CLUELESS, tone, it.name) }
         if (view.estimate != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { pick(GuessLines[tone] ?: GuessLines.getValue(QuizTone.MERCILESS), it.name) }
@@ -114,6 +130,9 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
     }
 
     companion object {
+        /** So many people he takes on after one question; more would hold up the game. */
+        private const val MOST = 4
+
         private val ExtraLines: Map<QuizExtraMoment, Map<QuizTone, List<String>>> = mapOf(
             QuizExtraMoment.BOOM to mapOf(
                 QuizTone.NICE to listOf("Peng! {a}, das hätte jeden treffen können.", "Schade, {a}! Einmal tief durchatmen, dann geht es weiter.", "Bumm! Zum Glück war es nur Konfetti, {a}. Und ein paar Punkte.", "{a}, du warst ganz nah dran, sie loszuwerden!", "Oh je, {a}. Beim nächsten Mal wirfst du schneller!", "Bumm! Kopf hoch, {a}, das holst du wieder auf.", "Oje, {a}, die Bombe war schneller."),
@@ -211,7 +230,9 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
 
         /** The hardest one also knows everything the merciless one says. */
         val Lines: Map<QuizTone, Map<QuizMoment, List<String>>> by lazy {
-            Own + (QuizTone.BRUTAL to QuizMoment.entries.associateWith { Own.getValue(QuizTone.BRUTAL)[it].orEmpty() + Own.getValue(QuizTone.MERCILESS)[it].orEmpty() })
+            Own + (QuizTone.BRUTAL to QuizMoment.entries.associateWith { Own.getValue(QuizTone.BRUTAL)[it].orEmpty() + Own.getValue(QuizTone.MERCILESS)[it].orEmpty() }) +
+                // His own words only, and those of the one below where he has none.
+                (QuizTone.SAVAGE to QuizMoment.entries.associateWith { QuizSavage.lines[it] ?: (Own.getValue(QuizTone.BRUTAL)[it].orEmpty() + Own.getValue(QuizTone.MERCILESS)[it].orEmpty()) })
         }
 
         private val Own: Map<QuizTone, Map<QuizMoment, List<String>>> = mapOf(

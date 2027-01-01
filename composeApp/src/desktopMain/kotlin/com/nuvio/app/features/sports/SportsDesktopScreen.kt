@@ -143,18 +143,22 @@ internal fun SportsDesktopScreen(
     var inlineChannel by remember { mutableStateOf<LiveChannel?>(null) }
     // When a channel breaks off, the next one offered for the same game takes over.
     var offeredChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    var watchedGame by remember { mutableStateOf<SportsEvent?>(null) }
     var broken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var switchNotice by remember { mutableStateOf<String?>(null) }
     fun onBroken(channel: LiveChannel) {
         if (inlineChannel?.key != channel.key || offeredChannels.none { it.key == channel.key }) return
         IptvStreamCheck.noteBreak(channel.key)
         broken = broken + channel.key
-        // The same language first, then the order of the list.
-        val language = SportsLanguage.of(channel)
-        val next = offeredChannels.filter { it.key !in broken && IptvStreamCheck.known(it.key)?.level != IptvStreamCheck.Level.DEAD }
-            .let { open -> open.firstOrNull { SportsLanguage.of(it) == language } ?: open.firstOrNull() }
-        switchNotice = if (next == null) tr("{0} keeps hanging, and there is no other working channel.", channel.name) else tr("{0} kept hanging. Now on {1}.", channel.name, next.name)
-        if (next != null) inlineChannel = next
+        val game = watchedGame
+        scope.launch {
+            val finds = if (game == null) emptyList() else withContext(Dispatchers.Default) { findSportsChannels(game, gameChannels, iptvPrograms, limit = 400) }
+            if (inlineChannel?.key != channel.key) return@launch
+            // Only what certainly shows this very game takes over by itself.
+            val next = standInsFor(channel, finds).firstOrNull { it.key !in broken && IptvStreamCheck.known(it.key)?.level != IptvStreamCheck.Level.DEAD }
+            switchNotice = if (next == null) tr("{0} keeps hanging. No other channel surely shows this game, so pick one from the list.", channel.name) else tr("{0} kept hanging. Now on {1}.", channel.name, next.name)
+            if (next != null) inlineChannel = next
+        }
     }
     // Multiview: four tiles, one per slot; an empty slot is a tile still waiting for a channel.
     var multiview by remember { mutableStateOf<List<PlaybackTarget?>?>(null) }
@@ -432,7 +436,7 @@ internal fun SportsDesktopScreen(
                             switchNotice = null
                             inlineChannel = it
                         },
-                        onOffered = { offeredChannels = it },
+                        onOffered = { offeredChannels = it; watchedGame = eventData?.event },
                         inlineChannel = inlineChannel,
                         hideVideo = showSettings,
                         reminder = eventData?.event?.let { current -> reminders.firstOrNull { it.eventId == current.id } },
@@ -754,6 +758,13 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
     /** Tried once more before giving the channel up. */
     var attempt by remember(channel.key) { mutableStateOf(0) }
     var failed by remember(channel.key) { mutableStateOf(0) }
+
+    /** Another channel takes over, or, when none surely shows the same, this one is opened again. */
+    suspend fun giveWay() {
+        latestBroken()
+        delay(4_000)
+        if (attempt < 8) attempt += 1
+    }
     val platformDensity = LocalNuvioPlatformDensity.current
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val host = remember { NativePlayerHost() }
@@ -773,7 +784,10 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
                 }
             },
             onEvent = { type, value ->
-                if (type == "stop") {
+                if (type == "pageScroll") {
+                    SportsPageScroll.steps.tryEmit(value.toFloat())
+                    true
+                } else if (type == "stop") {
                     if (DesktopPlayerFullscreen.active) DesktopPlayerFullscreen.exit()
                     latestClose()
                     true
@@ -794,7 +808,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
                 isArchive = channel.sourceId == SportsHighlights.SOURCE_ID,
                 controlsFullscreen = playerFullscreen,
                 closable = true,
-            ).copy(pipLabel = ""),
+            ).copy(pipLabel = "", scrollsPage = true),
         )
     }
 
@@ -810,7 +824,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
     LaunchedEffect(channel.key, failed) {
         if (failed == 0) return@LaunchedEffect
         delay(2_000)
-        if (attempt == 0) attempt = 1 else latestBroken()
+        if (attempt == 0) attempt = 1 else giveWay()
     }
     LaunchedEffect(controller, channel.key, streamUrl, attempt) {
         if (streamUrl.isBlank()) return@LaunchedEffect
@@ -859,7 +873,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
                     gaveUp = 0
                     val hung = hangs.note(state == NativePlayerController.StreamState.STANDING, System.currentTimeMillis())
                     if (hung && SportsSettings.nextWhenHanging()) {
-                        latestBroken()
+                        giveWay()
                         return@LaunchedEffect
                     }
                 }
@@ -868,7 +882,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
                     return@LaunchedEffect
                 }
                 else -> if (!picture && ++waited >= 18) {
-                    latestBroken()
+                    giveWay()
                     return@LaunchedEffect
                 }
             }
@@ -1445,6 +1459,11 @@ private fun FixSportsChannelDialog(
     )
 }
 
+/** The picture is a window of its own and swallows the wheel: what is scrolled over it moves the page through here. */
+private object SportsPageScroll {
+    val steps = kotlinx.coroutines.flow.MutableSharedFlow<Float>(extraBufferCapacity = 64, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+}
+
 @Composable
 internal fun EventPane(
     data: EventPageData?,
@@ -1516,6 +1535,10 @@ internal fun EventPane(
     val offered = checkedOrder?.takeIf { order -> order.size == matched?.size && matched?.all { it in order } == true } ?: matched
     LaunchedEffect(offered) { onOffered(offered.orEmpty()) }
 
+    val page = rememberScrollState()
+    val density = LocalDensity.current.density
+    LaunchedEffect(page) { SportsPageScroll.steps.collect { page.dispatchRawDelta(it * density) } }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 1050.dp
         if (wide) {
@@ -1524,7 +1547,7 @@ internal fun EventPane(
             val listWidth = (maxWidth * 0.31f).coerceIn(360.dp, 520.dp)
             val pageHeight = (maxHeight - 76.dp).coerceAtLeast(460.dp)
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                Modifier.fillMaxSize().verticalScroll(page)
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1562,7 +1585,7 @@ internal fun EventPane(
             }
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                Modifier.fillMaxSize().verticalScroll(page)
                     .padding(horizontal = 24.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

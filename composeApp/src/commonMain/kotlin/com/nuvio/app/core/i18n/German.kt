@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2146).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2148).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -359,7 +359,6 @@ private fun german2() = mapOf(
         "Hide group" to "Gruppe ausblenden",
         "Show group" to "Gruppe zeigen",
         "Save name" to "Namen speichern",
-        "{0} keeps hanging, and there is no other working channel." to "{0} hängt immer wieder, und es gibt keinen anderen funktionierenden Sender.",
         "{0} kept hanging. Now on {1}." to "{0} hing immer wieder. Jetzt läuft es auf {1}.",
         "Game reminder" to "Spielerinnerung",
         "{0} is starting soon." to "{0} fängt bald an.",
@@ -516,10 +515,10 @@ private fun german2() = mapOf(
         "Scanning your music folders…" to "Musikordner werden durchsucht …",
         "Search local tracks" to "Lokale Lieder suchen",
         "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
+        "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
 )
 
 private fun german3() = mapOf(
-        "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
         "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
         "No results for “{0}”." to "Nichts gefunden zu „{0}“.",
@@ -769,10 +768,10 @@ private fun german3() = mapOf(
         "This window updates automatically when you approve the sign-in." to "Sobald du die Anmeldung bestätigst, geht es hier von selbst weiter.",
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
         "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
+        "Search failed." to "Die Suche hat nicht geklappt.",
 )
 
 private fun german4() = mapOf(
-        "Search failed." to "Die Suche hat nicht geklappt.",
         "Search YouTube" to "YouTube durchsuchen",
         "Type: {0}" to "Art: {0}",
         "Date: {0}" to "Datum: {0}",
@@ -1022,10 +1021,10 @@ private fun german4() = mapOf(
         "Neon" to "Neon",
         "Blood moon" to "Blutmond",
         "Magic circle" to "Magischer Kreis",
+        "Hourglass" to "Sanduhr",
 )
 
 private fun german5() = mapOf(
-        "Hourglass" to "Sanduhr",
         "Alucard" to "Alucard",
         "Vampire teeth" to "Vampirzähne",
         "Movie" to "Film",
@@ -1098,4 +1097,6 @@ private fun german5() = mapOf(
         "Done. The other device signs in now." to "Erledigt. Das andere Gerät meldet sich jetzt an.",
         "That code was not accepted." to "Dieser Code wurde nicht angenommen.",
         "Let it in" to "Anmelden",
+        "Back to the game" to "Zurück zum Spiel",
+        "{0} keeps hanging. No other channel surely shows this game, so pick one from the list." to "{0} hängt immer wieder. Kein anderer Sender zeigt sicher dieses Spiel, also such dir einen aus der Liste aus.",
 )

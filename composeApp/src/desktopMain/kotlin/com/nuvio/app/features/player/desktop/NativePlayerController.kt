@@ -1695,6 +1695,7 @@ private fun PlayerControlsState.toControlsJson(
         appendJsonField("hideControls", hideControls)
         append(',')
         appendJsonField("hideBackButton", hideBackButton)
+        appendJsonField("scrollsPage", scrollsPage)
         append(',')
         appendJsonField("isLiveStream", isLiveStream)
         append(',')
