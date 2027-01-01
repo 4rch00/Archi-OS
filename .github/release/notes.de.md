@@ -1,3 +1,10 @@
+## 0.6.8
+
+- Am PC oder Handy abgemeldet? Die App sagt es jetzt und fragt nach der Anmeldung. Alles auf dem Gerät bleibt. Bisher lief sie einfach weiter, ohne deine Geräte abzugleichen
+- Unter Einstellungen → Konto gibt es dafür den Knopf „Anmelden“
+- „Mein Setup für alle übernehmen“ und „Nur dieses Gerät bestimmt“ sagen klar, wenn die Anmeldung fehlt
+- Auf den Postern steht die Bewertung jetzt rechts, der Streaming-Dienst bleibt links
+
 ## 0.6.7
 
 **Alle deine Geräte**

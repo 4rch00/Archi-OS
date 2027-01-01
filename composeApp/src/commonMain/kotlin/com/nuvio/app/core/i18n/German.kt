@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2454).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2458).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -44,7 +44,7 @@ private fun german1() = mapOf(
         "Looking through your channels…" to "Deine Sender werden durchsucht …",
         "Fix channel" to "Sender korrigieren",
         "Signs on posters" to "Zeichen auf den Postern",
-        "Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Bewertung und Streaming-Dienst oben links. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Links der Streaming-Dienst, rechts die Bewertung. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
         "Show less" to "Weniger zeigen",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
@@ -81,6 +81,9 @@ private fun german1() = mapOf(
         "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
         "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
         "The server sends a web page instead of a list. Is the login still valid, and is it the address of the list itself?" to "Der Server schickt eine Webseite statt einer Liste. Gilt der Zugang noch, und ist es wirklich die Adresse der Liste selbst?",
+        "Nothing is kept in step with your other devices at the moment. Everything on this device stays when you sign in with the same account." to "Im Moment wird nichts mit deinen anderen Geräten abgeglichen. Alles auf diesem Gerät bleibt, wenn du dich mit demselben Konto anmeldest.",
+        "This device is not signed in. Sign in under Settings, Account, then it works." to "Dieses Gerät ist nicht angemeldet. Melde dich unter Einstellungen → Konto an, dann geht es.",
+        "{0} of {1} profiles could not be reached. Is this device online? Please try again in a moment." to "{0} von {1} Profilen waren nicht erreichbar. Ist das Gerät online? Bitte probier es gleich noch einmal.",
         "Channel number" to "Sendernummer",
         "Stop recording" to "Aufnahme beenden",
         "Cancel recording" to "Aufnahme abbrechen",
@@ -260,12 +263,12 @@ private fun german1() = mapOf(
         "Show channel names" to "Sendernamen zeigen",
         "Show channel numbers" to "Sendernummern zeigen",
         "Show channel logos" to "Senderlogos zeigen",
-        "Quality badges" to "Qualität anzeigen",
-        "Outline the playing channel" to "Laufenden Sender umranden",
-        "Compact rows" to "Schmale Zeilen",
 )
 
 private fun german2() = mapOf(
+        "Quality badges" to "Qualität anzeigen",
+        "Outline the playing channel" to "Laufenden Sender umranden",
+        "Compact rows" to "Schmale Zeilen",
         "Show Favorites" to "Favoriten zeigen",
         "Show group counts" to "Anzahl je Gruppe zeigen",
         "Show Recently watched" to "„Zuletzt gesehen“ zeigen",
@@ -513,12 +516,12 @@ private fun german2() = mapOf(
         "Switch profile" to "Profil wechseln",
         "MUSIC PROFILE" to "MUSIKPROFIL",
         "No YouTube profiles yet" to "Noch keine YouTube-Profile",
-        "Refresh profiles" to "Profile neu laden",
-        "Use Archi OS's current profile" to "Aktuelles Profil von Archi OS verwenden",
-        "Choose a song from your library" to "Such dir ein Lied aus deiner Bibliothek aus",
 )
 
 private fun german3() = mapOf(
+        "Refresh profiles" to "Profile neu laden",
+        "Use Archi OS's current profile" to "Aktuelles Profil von Archi OS verwenden",
+        "Choose a song from your library" to "Such dir ein Lied aus deiner Bibliothek aus",
         "Choose a song from your library to start listening." to "Such dir ein Lied aus deiner Bibliothek aus und los geht’s.",
         "Play {0}" to "{0} abspielen",
         "Good morning" to "Guten Morgen",
@@ -766,12 +769,12 @@ private fun german3() = mapOf(
         "Subscriptions" to "Abos",
         "History" to "Verlauf",
         "Notifications" to "Benachrichtigungen",
-        "Could not switch YouTube profile." to "Das YouTube-Profil lässt sich nicht wechseln.",
-        "Sign-in failed." to "Anmeldung hat nicht geklappt.",
-        "Could not load comments." to "Kommentare lassen sich nicht laden.",
 )
 
 private fun german4() = mapOf(
+        "Could not switch YouTube profile." to "Das YouTube-Profil lässt sich nicht wechseln.",
+        "Sign-in failed." to "Anmeldung hat nicht geklappt.",
+        "Could not load comments." to "Kommentare lassen sich nicht laden.",
         "Playback could not be prepared." to "Das Video lässt sich nicht starten.",
         "Could not load video details." to "Infos zum Video lassen sich nicht laden.",
         "Could not update like." to "„Mag ich“ ließ sich nicht speichern.",
@@ -1019,12 +1022,12 @@ private fun german4() = mapOf(
         "It goes for everybody who gets it from you. Who may keep it? They have an add-on list of their own from then on." to "Es verschwindet bei allen, die es von dir haben. Wer darf es behalten? Diese Profile haben ab dann eine eigene Add-on-Liste.",
         "Delete for everybody" to "Bei allen löschen",
         "Mark several" to "Mehrere auswählen",
-        "To the top" to "Nach oben",
-        "To the end" to "Ans Ende",
-        "Hide" to "Ausblenden",
 )
 
 private fun german5() = mapOf(
+        "To the top" to "Nach oben",
+        "To the end" to "Ans Ende",
+        "Hide" to "Ausblenden",
         "Hidden rows only leave the home page. Removed ones are gone from the search and the categories too." to "Ausgeblendete Reihen fehlen nur auf der Startseite. Entfernte sind auch aus der Suche und den Kategorien weg.",
         "Removed catalogs" to "Entfernte Kataloge",
         "Removed ({0})" to "Entfernt ({0})",
@@ -1131,7 +1134,6 @@ private fun german5() = mapOf(
         "What is set here replaces what these profiles have. Sign-ins, favorites and what they watched stay theirs." to "Was hier eingestellt ist, ersetzt das der gewählten Profile. Anmeldungen, Favoriten und Gesehenes bleiben bei jedem selbst.",
         "Take it over" to "Übernehmen",
         "Done. {0} profiles have it the next time they are opened." to "Fertig. {0} Profile haben es, sobald sie das nächste Mal geöffnet werden.",
-        "{0} of {1} profiles could not be reached. Is this device signed in to the account and online?" to "{0} von {1} Profilen waren nicht erreichbar. Ist das Gerät im Konto angemeldet und online?",
         "On" to "An",
         "Up" to "Nach oben",
         "Down" to "Nach unten",

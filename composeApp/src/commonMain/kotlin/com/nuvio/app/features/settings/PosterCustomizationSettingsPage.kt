@@ -796,7 +796,7 @@ private fun PosterCardStyleControls(
             onCheckedChange = PosterServices::change,
         )
         Text(
-            tr("Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out."),
+            tr("The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -1,3 +1,10 @@
+## 0.6.8 Beta (4R0S06.8)
+
+- Signed out on Windows or the phone? The app now says so and asks you to sign in again. Everything on the device stays. Before, it carried on as if nothing had happened, without keeping your devices in step
+- Settings, Account has a "Sign in" button for that
+- "Use my setup for everybody" and "Only this device decides" say plainly when a sign-in is missing
+- On posters the rating stands on the right now, the streaming service stays on the left
+
 ## 0.6.7 Beta (4R0S06.7)
 
 **All your devices**

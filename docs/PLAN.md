@@ -248,7 +248,30 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
 - 0.6.7: „Entdecken“: ein Knopf (Einstellungen, oben) mit kurzen Rundgängen auf den echten Seiten (2 bis 4 Schritte), Häkchen für Gesehenes, Neues nach einem Update oben, nie von selbst.
 - 0.6.7: Neuerungen nach einem Update in der Gerätesprache (notes.de.md neben notes.md, in releases.json).
 
-## Neujahr, 15:01 (0.6.8, ZUERST)
+## Neujahr, 15:01 (0.6.9, ZUERST; 0.6.8 ist nur die Anmelde-Korrektur)
 
 - Leiste mit Streaming-Diensten unter dem großen Bild der Startseite, ÜBER den Franchises (PC, TV, Handy): ganze Leiste ein/aus, jeder Dienst einzeln, Reihenfolge; Antippen öffnet Filme und Serien des Dienstes in der eigenen Region (TMDB discover, with_watch_providers, watch_region). Zeichen der Dienste kommen zur Laufzeit von TMDB, nichts davon liegt in der App. Hinweis JustWatch. Schwache Geräte ohne Glas. Ohne TMDB-Schlüssel bleibt sie weg, mit kurzem Hinweis in den Einstellungen.
 - Aus 0.6.7 übrig: Bibliothek und Quellen-Seite auch am PC und Handy, 4K/HDR und Top 10 auf Postern, ein Design für alles (Formen, Farben, 4RCHI0S-Schriftzüge), Darstellung mit fertigen Designs.
+- 15:04: Seite „Zugänge und Schlüssel“: alles an einer Stelle eintragen, prüfen (grüner Haken), ersetzen: TMDB, MDBList, Debrid, Trakt, Jellyfin/Emby/Plex, Seerr, IPTV. Gilt für alle Geräte und Profile des Kontos. Für ein zweites Konto: einmaliger Code, den die andere Person auf ihrem Gerät bestätigt; verschlüsselt übergeben, nie ungefragt. Je Eintrag wählbar, was mitgeht.
+- Debrid-Schlüssel auf der Seite „Zugänge und Schlüssel“ je Profil möglich (jede Person ihr eigener Zugang); beim Übergeben an ein zweites Konto ist Debrid standardmäßig NICHT angehakt, mit Hinweis, dass ein Zugang für eine Person gilt. Kein Umgehen der Anbieter-Prüfung.
+- 15:13: NuvioTV Smart 2.0.0 (Samsung/LG/VIDAA/Vega, anderer Unterbau) durchgehen. Bei uns prüfen und fehlendes übernehmen:
+  1. Live TV: Sender steht trotz fertigem Bild -> selbst neu starten; kleine Lücken springen nicht zurück; zwei Server hinter einem Sender -> bei einem bleiben
+  2. Trailer läuft beim Öffnen der Detailseite weiter
+  3. Hintergrund, Farben und Logo wechseln gemeinsam; Farbberechnung außerhalb der Oberfläche
+  4. Gedrückt halten hoch/runter scrollt durch (auch Entdecken), Bilder der bewegten Reihe laden; Fokus-Karte bleibt sichtbar bei Richtungswechsel
+  5. Zurück nach Wiedergabefehler behält Folge, Sprache, Tonspur; Überspringen-Zeiten nach Fehler neu holen
+  6. Altersfreigabe, Status, Macher auf der Detailseite
+  7. Untertitel an Ton angleichen bei jedem Video; externe Untertitel ohne UTF-8
+  8. Seitenleiste: kein Glas / dunkles / helles Glas
+  9. Besetzung max. 100; Quellenliste ändert Chips ohne Neuaufbau; MDBList-Werte zuerst aus dem Speicher
+  Später, eigene Frage: Ausgabe für Samsung/LG.
+- 15:14 WUNSCH: Archi OS auch für Smart-TVs (Samsung, LG, VIDAA, Fire TV Vega) als vierte App. Grundlage NuvioTV Smart (Lizenz prüfen, nennen). Nach 0.6.8. Erst Kern: Anmelden, Startseite, Suche, Abspielen, Live TV, 4R0S-Aussehen; dann Sport, Spiele.
+- 15:21 WUNSCH Aufnehmen und externe Medien (Freundin nimmt gern Sendungen auf, hat Blu-ray-Recorder mit Festplatte):
+  a) Aufnahme-Knopf und Timer in Live TV/EPG; Aufnahme über Jellyfin (Live-TV/DVR des Servers) oder am PC in einen Ordner; Stick nur als Fernbedienung
+  b) USB-Festplatte am TV/Stick: eigener Bereich „Meine Medien“, Filme/Serien erkennen
+  c) Geräte im Heimnetz (DLNA-Server, z. B. Recorder, NAS): Aufnahmen durchsuchen und abspielen
+  d) Aufnahme auf USB am Android TV, nur bei genug Platz und starkem Gerät
+  STAND: Aufnehmen gibt es auf TV und Handy schon komplett (livetv/record: Timer, Serien, USB, Netzwerkordner SMB, Werbung). NICHT neu bauen. Fehlt: PC; Bereich „Meine Medien“ für USB; DLNA-Geräte (Recorder) durchsuchen; Anleitung dazu.
+  Recorder der Freundin: Panasonic DMR-BCT820 und DMR-BCT721 (Kabel, zwei Tuner, DLNA-Server). Ziel c) also DLNA-Server durchsuchen (ContentDirectory) und MPEG-TS/AVCHD abspielen.
+- 15:51 FEHLER 0.6.7 (PC): „Mein Setup für alle übernehmen“ -> „1 von 1 Profilen nicht erreichbar“. Vermutlich nach dem Update nicht angemeldet, aber die App sieht normal aus. 0.6.8: deutlich zeigen „nicht angemeldet, anmelden“, mit Knopf; den echten Grund nennen statt raten (abgemeldet / offline / Server lehnt ab); „Nur dieses Gerät bestimmt“ und Übernehmen ohne Anmeldung sperren.
+- 16:05 GANZ WICHTIG, 0.6.9 ZUERST: Seite „Verwaltung“ (PC und Handy): beide KONTEN (nicht Profile) von einem Gerät verwalten, auch ohne am Gerät des anderen Kontos zu sein. Zweite Anmeldung neben der eigenen (eigener SessionManager je Konto, verschlüsselt, kein Passwort gespeichert). Je Konto: Quellen, Reihenfolge, Plugins, Jellyfin, Seerr, Schlüssel, Live-TV-Listen, Startseite; übertragen mit Auswahl (Debrid aus); Geräte und letzter Kontakt; darf auch bei „Nur dieses Gerät bestimmt“ schreiben. Verlauf anderer nicht anzeigen; im Konto sichtbar, wer mitverwaltet. Zusammen mit „Zugänge und Schlüssel“ bauen.
