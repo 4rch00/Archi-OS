@@ -53,6 +53,9 @@ internal enum class QuizMap(val file: String, val title: String, private val let
     }
 
     companion object {
+        /** Without its maps a game simply has no map in it. */
+        val ready: Boolean by lazy { entries.all { it.bytes != null } }
+
         const val FINE = 10_000
         const val MOST = FINE * FINE - 1
 
