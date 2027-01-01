@@ -52,7 +52,7 @@ import kotlinx.coroutines.delay
 
 /** The same as on the phones: blue, gold, green, red, and black for the special one. */
 private val TileColors = listOf(Color(0xFF2F6FD6), Color(0xFFC98A12), Color(0xFF219A63), Color(0xFFCF3F4C), Color(0xFF2C2A2C))
-private val Inks = listOf(Color(0xFF1D1D22), Color(0xFFD23B46), Color(0xFF2563C9), Color(0xFF1F8A55), Color(0xFFC98A12))
+private val Inks = listOf(Color(0xFF1D1D22), Color(0xFFD23B46), Color(0xFF2563C9), Color(0xFF1F8A55), Color(0xFFE58A12), Color(0xFF7A3FC9), Color(0xFF7A4A22), Light)
 
 /** One of the small games. It outlives its screen, like the quiz. */
 internal class PartyRoom(val kind: PartyKind, private val memory: QuizMemory, val players: PlayerBook, val handheld: Boolean = false) {
@@ -98,12 +98,19 @@ internal fun PartyHost(room: PartyRoom, onClose: () -> Unit) {
             game.tick()
         }
     }
-    LaunchedEffect(view.phase) { if (room.sound) when (view.phase) { PartyPhase.PLAY -> playSound(QuizSound.READY); PartyPhase.END -> playSound(QuizSound.FANFARE); PartyPhase.LOBBY -> Unit } }
+    LaunchedEffect(view.phase) { if (room.sound) when (view.phase) { PartyPhase.PLAY -> playSound(QuizSound.READY); PartyPhase.END -> { playSound(QuizSound.FANFARE); playSound(QuizSound.APPLAUSE) }; PartyPhase.LOBBY -> Unit } }
     val title = view.stage.firstNotNullOfOrNull { (it as? Block.Title)?.text }
     LaunchedEffect(title) { if (title != null && view.phase == PartyPhase.PLAY && room.sound) playSound(QuizSound.LOCK) }
+    // Somebody has won points: the studio claps.
+    val sum = view.points.values.sum()
+    var before by remember { mutableStateOf(sum) }
+    LaunchedEffect(sum) {
+        if (sum > before && view.phase == PartyPhase.PLAY && room.sound) playSound(QuizSound.RIGHT)
+        before = sum
+    }
     val count = view.seats.count { !it.bot }
     LaunchedEffect(count) { if (count > 0 && view.phase == PartyPhase.LOBBY && room.sound) playSound(QuizSound.JOIN) }
-    QuizMusicLoop(if (!room.sound || view.paused) null else if (view.phase != PartyPhase.PLAY) QuizMusic.LOBBY else if (room.kind.key == "night") QuizMusic.CASTLE else QuizMusic.THINK)
+    QuizMusicLoop(if (!room.sound || view.paused) null else if (view.phase != PartyPhase.PLAY) QuizMusic.LOBBY else when (room.kind.key) { "night" -> QuizMusic.CASTLE; "sketch" -> QuizMusic.COMIC; "town" -> QuizMusic.THINK; "word" -> QuizMusic.CALM; "stack" -> QuizMusic.BUZZER; else -> QuizMusic.SNEAK })
     LaunchedEffect(view.said) { view.said?.let { if (room.voice) speak(it) } }
 
     QuizBack { if (view.phase == PartyPhase.LOBBY) onClose() else game.lobby() }
@@ -197,7 +204,7 @@ internal fun PartyStage(view: PartyView, onPause: () -> Unit, onFinish: () -> Un
     val tall = LocalTallStage.current
     Column(Modifier.fillMaxSize().padding(horizontal = if (tall) 28.dp else 56.dp, vertical = if (tall) 24.dp else 34.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         PartyClock(view)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (tall) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             view.seats.filter { it.id in view.points }.forEach { seat ->
                 Row(
                     Modifier.alpha(if (seat.out) 0.35f else 1f).background(Panel, CircleShape).padding(start = 6.dp, end = 18.dp, top = 5.dp, bottom = 5.dp),
@@ -217,7 +224,12 @@ internal fun PartyStage(view: PartyView, onPause: () -> Unit, onFinish: () -> Un
         // On a phone he gets the whole width, the buttons go below him.
         if (tall) view.said?.let { AlucardSays(it, 84) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) { if (!tall) view.said?.let { AlucardSays(it, 104) } }
+            if (!tall) {
+                Box(Modifier.width(430.dp)) { view.said?.let { AlucardSays(it, 104) } }
+                // Who is at the table, each behind a desk; whoever is golden on the stage is lit here as well.
+                val lit = view.stage.filterIsInstance<Block.People>().flatMap { it.rows }.filter { it.on }.map { it.name }.toSet()
+                Desks(QuizView(), Modifier.weight(1f).height(190.dp), view.seats.filter { it.id in view.points }.map { QuizPlayer(it.id, it.name, 0, view.points[it.id] ?: 0, avatar = it.avatar, away = it.out || it.away) }) { p -> DeskLight(if (p.name in lit) Gold else Soft) }
+            } else Box(Modifier.weight(1f))
             Pill("Pause", start = true, onClick = onPause)
             Pill("Beenden", onClick = onFinish)
         }
@@ -272,6 +284,18 @@ private fun PartyBlock(block: Block, tall: Boolean) {
             weight = if (block.tone == Tone.GOLD || block.tone == Tone.RED) FontWeight.Bold else FontWeight.Normal,
         )
         is Block.Big -> ShowText(block.text, if (block.text.length > 6) (if (tall) 52 else 80) else (if (tall) 90 else 130), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+        is Block.Roll -> {
+            var shown by remember(block.key) { mutableStateOf("?") }
+            LaunchedEffect(block.key) {
+                // Slower and slower, like a wheel.
+                for (n in 0 until 22) {
+                    shown = PartyTown.LETTERS.random().toString()
+                    delay(45L + n * 6)
+                }
+                shown = block.text
+            }
+            ShowText(shown, if (tall) 130 else 200, if (shown == block.text) Modifier.popIn("roll${block.key}") else Modifier, color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+        }
         is Block.Tiles -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (block.title.isNotEmpty()) ShowText(block.title, 20, color = Soft)
             FlowRow(horizontalArrangement = spread, verticalArrangement = Arrangement.spacedBy(12.dp)) { block.tiles.forEach { PartyTile(it, tall) } }

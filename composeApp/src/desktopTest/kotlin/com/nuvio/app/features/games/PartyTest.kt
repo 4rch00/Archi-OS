@@ -79,7 +79,7 @@ class PartyTest {
         val game = demo.game
         game.start()
         val artist = demo.ids.single { id -> game.hand(id).any { it is Block.Choices } }
-        val word = game.hand(artist).filterIsInstance<Block.Choices>().single().options.first().value
+        val word = game.hand(artist).filterIsInstance<Block.Choices>().first { it.act == "word" }.options.first().value
         game.act(artist, "word", word)
         val asked = demo.ids.filter { id -> game.hand(id).any { it is Block.Ask } }
         assertEquals(1, asked.size)
@@ -87,6 +87,29 @@ class PartyTest {
         assertEquals(0, game.view.points.values.sum())
         game.act(asked[0], "guess", word)
         assertEquals(setOf(artist, asked[0]), game.view.points.filter { it.value > 0 }.keys)
+    }
+
+    @Test
+    fun stoppingEverybodyOnlyPaysWhenAllOfItIsRight() {
+        for (right in listOf(true, false)) {
+            val demo = PartyDemo(PartyTown.kind, 9, 3)
+            val game = demo.game
+            listOf("online" to 0, "special" to 0, "crown" to 0, "stop" to 0, "fields" to 3).forEach { (key, value) -> game.option(key, value) }
+            game.start()
+            fun wait(ms: Int) = repeat(ms / 200) { demo.time += 200; demo.ids.forEach(game::seen); game.tick() }
+            wait(4_000)
+            val letter = game.view.stage.filterIsInstance<Block.Big>().single().text
+            game.act(demo.ids[1], "words", "${letter}aba\n\n")
+            assertTrue(game.act(demo.ids[0], "words", listOf("${letter}xa", "${letter}yb", "${letter}zc").joinToString("\n")))
+            assertTrue(game.view.stage.none { it is Block.Big }, "nobody writes any more")
+            var steps = 0
+            while (game.view.stage.none { it is Block.Line && "gestoppt" in it.text } && steps++ < 600) {
+                // The others find the words of the first one good or not.
+                demo.ids.drop(1).forEach { id -> if (game.hand(id).any { it is Block.Choices && it.act == "vote" }) game.act(id, "vote", if (right) "1" else "0") }
+                wait(200)
+            }
+            assertTrue(game.view.stage.any { it is Block.Line && ("+${PartyTown.BRAVE}" in it.text) == right && "gestoppt" in it.text }, "$right ${game.view.stage}")
+        }
     }
 
     @Test

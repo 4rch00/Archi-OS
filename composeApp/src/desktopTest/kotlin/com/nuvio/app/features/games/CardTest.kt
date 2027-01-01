@@ -39,7 +39,7 @@ class CardTest {
             val game = game(seed)
             val random = Random(seed)
             val ids = game.seat(2 + seed % 5)
-            game.change(game.view.settings.copy(wins = 1, stack = seed % 2 == 0, talk = seed % 3 == 0))
+            game.change(game.view.settings.copy(wins = 1, stack = seed % 2 == 0, talk = seed % 3 == 0, swap = seed % 4 == 1, pull = seed % 5 == 2))
             game.start()
             var moves = 0
             while (game.view.phase == CardPhase.PLAY && moves < 6_000) {
@@ -69,6 +69,55 @@ class CardTest {
             assertNotNull(game.view.winner)
             assertTrue(game.view.loser != game.view.winner)
         }
+    }
+
+    @Test
+    fun theSameCardMayBeThrownInByAnybody() {
+        var thrown = 0
+        for (seed in 1..80) {
+            val game = game(seed)
+            val ids = game.seat(5)
+            game.change(game.view.settings.copy(wins = 1, jump = true))
+            game.start()
+            var moves = 0
+            while (game.view.phase == CardPhase.PLAY && moves++ < 400) {
+                val turn = assertNotNull(game.view.turn)
+                val quick = ids.firstNotNullOfOrNull { id -> if (id == turn) null else game.hand(id).firstOrNull { game.fits(id, it) }?.let { id to it } }
+                if (quick != null) {
+                    val (id, card) = quick
+                    val top = game.view.top!!
+                    assertTrue(card.color == top.color && card.kind == top.kind && card.number == top.number)
+                    val before = game.hand(id).size
+                    assertTrue(game.play(id, card.id))
+                    assertEquals(before - 1, game.hand(id).size)
+                    thrown++
+                    continue
+                }
+                val card = game.hand(turn).firstOrNull { game.fits(turn, it) }
+                if (card != null) game.play(turn, card.id, CardColor.RED) else if (game.hasDrawn(turn)) game.pass(turn) else game.draw(turn)
+            }
+        }
+        assertTrue(thrown > 20, "only $thrown")
+    }
+
+    @Test
+    fun aSevenSwapsAllCardsWithWhoeverIsChosen() {
+        for (seed in 1..400) {
+            val game = game(seed)
+            val ids = game.seat(3)
+            game.change(game.view.settings.copy(swap = true))
+            game.start()
+            val turn = game.view.turn!!
+            val seven = game.hand(turn).firstOrNull { game.swaps(it) && game.fits(turn, it) } ?: continue
+            val other = ids.last { it != turn }
+            val theirs = game.hand(other).map { it.id }.toSet()
+            val mine = game.hand(turn).map { it.id }.toSet() - seven.id
+            assertTrue(game.play(turn, seven.id, target = other))
+            assertEquals(theirs, game.hand(turn).map { it.id }.toSet())
+            assertEquals(mine, game.hand(other).map { it.id }.toSet())
+            return
+        }
+        error("no seven in four hundred games")
     }
 
     @Test

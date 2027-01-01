@@ -17,7 +17,7 @@ html,body{height:100%}html{background:#08080b}body::before{content:"";position:f
 padding:max(14px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;font-weight:600;font-size:16px;min-height:52px}header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pts{font-size:20px;font-weight:800;color:var(--light,#ffc857);background:var(--glass);border:1px solid var(--line);border-radius:99px;padding:9px 18px;font-variant-numeric:tabular-nums}#pts:empty{visibility:hidden}
-#hold{justify-self:end;width:52px;height:52px;padding:0;border-radius:50%;background:var(--glass);border:1px solid var(--line);font-size:19px;visibility:hidden}
+#hold{justify-self:end;width:52px;height:52px;padding:0;border-radius:50%;background:var(--glass);border:1px solid var(--line);font-size:19px;visibility:hidden}#hold i{display:inline-block;width:5px;height:17px;margin:0 3px;border-radius:2px;background:#fff;vertical-align:middle}
 #bar{flex:none;height:8px;border-radius:9px;background:#ffffff14;overflow:hidden;margin:16px 0 6px;visibility:hidden}#bar i{display:block;height:100%;width:100%;background:var(--light,#ffc857);border-radius:9px;transform-origin:left;will-change:transform}#bar.hot i{background:#ff5d5d}
 #net{position:fixed;left:50%;top:max(74px,calc(env(safe-area-inset-top) + 64px));transform:translateX(-50%);z-index:60;background:#ffb020;color:#1d1400;font-weight:700;font-size:15px;border-radius:99px;padding:10px 20px;box-shadow:0 8px 30px #000a}#net[hidden]{display:none}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;text-align:center;padding:10px 0 16px}
@@ -43,7 +43,7 @@ h3{font-size:18px;font-weight:700;margin:14px 0 0;text-align:center}main.top{jus
 @keyframes pop{from{transform:scale(.6);opacity:0}}.dim{animation:none!important}.pick{animation:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 $style</style></head><body>
-<header><span id="who">$title</span><b id="pts"></b><button id="hold" aria-label="Pause">⏸</button></header><div id="bar"><i></i></div><main id="m"></main><button id="rc" hidden onclick="remote()">🎮 Fernbedienung</button><div id="net" hidden>Verbinde neu …</div>
+<header><span id="who">$title</span><b id="pts"></b><button id="hold" aria-label="Pause"><i></i><i></i></button></header><div id="bar"><i></i></div><main id="m"></main><button id="rc" hidden onclick="remote()">🎮 Fernbedienung</button><div id="net" hidden>Verbinde neu …</div>
 <script>${PhoneSigns}
 const GAME='$title',ICON='$icon',REMOTE=${GameRemote.open != null};
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
