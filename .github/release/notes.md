@@ -1,3 +1,42 @@
+## 0.6.4 Beta (4R0S06.4)
+
+**Quiz: how an evening runs**
+- No game starts all of a sudden: every new one is announced with its name, its rule and a countdown
+- A game lasts for several questions in a row instead of one, and the screen says which round it is
+- All themes take turns. Geography no longer fills half of the evening
+- Sorting, matching and "what does not belong" are harder, and there are many more of them
+- The code for coming back is always on the screen: small in the corner, big in the break
+
+**Quiz: buzzer**
+- Read first, then press: whoever presses before it turns green is locked for this question and loses points
+- Whoever had the word more often than the others waits a moment, so everybody gets a turn
+
+**Quiz: rounds from your own library**
+- Every piece is on the device before it is asked. One that does not arrive is replaced without anybody noticing
+- Only titles nearly everybody knows, under their proper names, never file names
+- A piece starts together with the clock and no longer stops halfway
+
+**Quiz: the host**
+- He talks to those who were wrong in front of everybody, one after the other, instead of writing to their phones
+- New level above "Devastating", for friends who want it really rude
+
+**Phone as remote control**
+- PC and TV: whoever leads a game gets from the game to the remote control and back with one tap
+
+**Sport**
+- PC: when a channel hangs, only the same channel from elsewhere or one that surely shows this game takes over. Otherwise you choose
+- PC: a game of another sport between the same two teams is never offered
+- All apps: German channels are found among the German ones, whatever group a playlist puts them into
+- PC: the page scrolls with the touchpad over the picture too, and the player's bar goes away by itself
+
+**Sources and Home**
+- Order and names of the sources are the same on all devices, also with two add-ons of the same name
+- TV: Home starts with the first six catalogs, "More categories" brings four more. Weak sticks start with four
+- TV: weak sticks free the memory of the posters when a film starts
+- PC and phone: Home no longer works through every catalog again on each change, which could make it freeze
+- PC and phone: search shows its results in lines below each other
+- PC and phone: an add-on that is moved stays in sight
+
 ## 0.6.3 Beta (4R0S06.3)
 
 **Jellyfin**

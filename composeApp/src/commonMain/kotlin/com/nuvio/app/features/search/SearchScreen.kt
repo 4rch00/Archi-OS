@@ -60,7 +60,6 @@ import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.isChannelType
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
-import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.HomeSkeletonRow
@@ -444,9 +443,11 @@ fun SearchScreen(
                             key = { section -> section.lazyKey },
                         ) { keyedSection ->
                             val section = keyedSection.value
-                            HomeCatalogRowSection(
+                            SearchLines(
                                 section = section,
-                                modifier = Modifier.padding(bottom = 12.dp),
+                                columns = discoverColumns,
+                                padding = homeSectionPadding,
+                                modifier = Modifier.padding(bottom = 18.dp),
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 onPosterClick = onPosterClick,

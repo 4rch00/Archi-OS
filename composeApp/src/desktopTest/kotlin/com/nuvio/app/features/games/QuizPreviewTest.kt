@@ -32,9 +32,12 @@ class QuizPreviewTest {
       "pause" to base.copy(phase = QuizPhase.QUESTION, pausedAt = now, players = people.map { it.copy(away = it.id == "1") }))
     for ((name, v) in views) {
       val scene = ImageComposeScene(1920, 1080, Density(1f)) { QuizStage(view = v, rounds = 20, address = "http://192.168.0.12:8787/abcde", sound = false, onSound = {}, music = false, onMusic = {}, onPause = {}, onSettings = {}, onStart = {}, onNext = {}, onLobby = {}, onTeam = {}, onRemove = {}, onClose = {}, said = if (name == "reveal") "Ben! " + QuizSavage.lines.getValue(QuizMoment.PERSONAL)[24] else null) }
-      var t = 0L; var img = scene.render(0)
-      for (k in 0 until 200) { t += 20_000_000; img = scene.render(t); if (k == 40) save(img, "quiz-$name-curtain"); Thread.sleep(if (k % 10 == 0) 30 else 0) }
-      save(img, "quiz-$name")
+            // Every picture is eight megabytes outside of Java's memory, so each one is given back at once.
+            for (k in 0..90) scene.render(k * 45_000_000L).use { img ->
+                if (k == 18) save(img, "quiz-$name-curtain")
+                if (k == 90) save(img, "quiz-$name")
+                if (k % 10 == 0) Thread.sleep(30)
+            }
                   scene.close()
         }
     }
