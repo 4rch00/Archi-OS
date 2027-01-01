@@ -674,7 +674,7 @@ internal class QuizGame(
             if (wanted.surprises) {
                 // These two change the least about the game: one of them is enough.
                 add(if (random.nextBoolean()) QuizSpecial.DOUBLE else QuizSpecial.FAST)
-                addAll(listOf(QuizSpecial.RISK, QuizSpecial.FOG, QuizSpecial.ESTIMATE, QuizSpecial.SPRINT, QuizSpecial.HIGHER, QuizSpecial.BOXES, QuizSpecial.MAP))
+                addAll(listOfNotNull(QuizSpecial.RISK, QuizSpecial.FOG, QuizSpecial.ESTIMATE, QuizSpecial.SPRINT, QuizSpecial.HIGHER, QuizSpecial.BOXES, QuizSpecial.MAP.takeIf { QuizMap.ready }))
                 addAll(listOf(QuizSpecial.TRAP, QuizSpecial.RIDDLE, QuizSpecial.ALLIN))
                 if (people > 1) addAll(listOf(QuizSpecial.STEAL, QuizSpecial.FIRST, QuizSpecial.POT, QuizSpecial.CUP))
                 if (people > 2) addAll(listOf(QuizSpecial.STAGE, QuizSpecial.MINORITY, QuizSpecial.COMEBACK, QuizSpecial.LAST, QuizSpecial.POLL, QuizSpecial.BOUNTY))
