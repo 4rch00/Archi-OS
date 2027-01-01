@@ -59,8 +59,8 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
     private fun about(view: QuizView, tone: QuizTone): Map<String, String> {
         val people = view.players.filter { !it.out }
         if (tone >= QuizTone.BRUTAL && view.task == null && view.estimate == null && !view.voting) {
-            val lost = people.filter { p -> !p.bot && (if (view.duel == null) p.choice != view.rightChoice && p.choice != QuizGame.PASS else view.duel.winner != null && p.id in view.duel && p.id != view.duel.winner) }
-            if (lost.isNotEmpty()) return lost.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
+            val lost = people.filter { p -> !p.bot && p.choice != view.rightChoice && p.choice != QuizGame.PASS }
+            if (lost.isNotEmpty()) return lost.associate { it.id to ((if (random.nextInt(5) < 2) QuizRecord.remark(view, tone, random, it.id) else null) ?: line(QuizMoment.PERSONAL, tone, it.name)) }
         }
         if (view.nobodyKnew) return people.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
         return people.filter { it.choice == view.rightChoice && random.nextInt(3) == 0 }.associate { it.id to line(QuizMoment.PRAISE, tone, it.name) }
@@ -88,15 +88,12 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
         fun pick(lines: List<String>, name: String) = chosen(lines).replace("{a}", name)
         if (view.special == QuizSpecial.STAGE || view.special == QuizSpecial.MINORITY) return null
         if (view.special == QuizSpecial.POLL) return view.choices.getOrNull(view.rightChoice ?: -1)?.let { extra(QuizExtraMoment.POLL, tone, it.substringAfter(' ')) }
-        view.duel?.let { d ->
-            val winner = people.firstOrNull { it.id == d.winner } ?: return null
-            val loser = people.firstOrNull { it.id in d && it.id != d.winner } ?: return null
-            return pick(DuelLines[tone] ?: DuelLines.getValue(if (tone == QuizTone.SAVAGE) QuizTone.BRUTAL else QuizTone.MERCILESS), loser.name).replace("{b}", winner.name)
-        }
         view.trap?.let { trap -> people.filter { it.choice == trap }.randomOrNull(random)?.let { return pick(TrapLines[tone] ?: TrapLines.getValue(if (tone == QuizTone.SAVAGE) QuizTone.BRUTAL else QuizTone.MERCILESS), it.name) } }
         if (view.task != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { extra(QuizExtraMoment.PERFECT, tone, it.name) }
             ?: people.filter { !it.bot }.minByOrNull { it.lastPoints }?.let { extra(QuizExtraMoment.CLUELESS, tone, it.name) }
         if (view.estimate != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { pick(GuessLines[tone] ?: GuessLines.getValue(QuizTone.MERCILESS), it.name) }
+        // He looks back at the whole evening as often as at this one answer.
+        if (random.nextInt(100) < 55) QuizRecord.remark(view, tone, random)?.takeIf { mark(it) !in lately }?.let { return it.also { line -> lately += mark(line) } }
         val right = view.rightChoice?.let { view.choices.getOrNull(it) }.orEmpty()
         val hit = people.filter { it.choice == view.rightChoice }
         val missed = people.filter { it.choice != null && it.choice != QuizGame.PASS && it.choice != view.rightChoice }
@@ -209,12 +206,6 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
                 QuizTone.CHEEKY to listOf("Niemand hatte alles richtig. {a} hatte nicht einmal alles falsch gemeint.", "{a}, das war weniger Sortieren und mehr Ausleeren."),
                 QuizTone.MERCILESS to listOf("Ohne Zeitdruck, und trotzdem so etwas. {a}, sag einfach, dass du müde bist.", "{a}, du hattest alle Zeit der Welt. Sie hat nicht gereicht.", "{a} hat Ordnung gemacht. So sieht es jetzt auch aus."),
             ),
-        )
-        private val DuelLines = mapOf(
-            QuizTone.NICE to listOf("{b} gewinnt das Duell. Gut gekämpft, {a}!", "Knappe Sache! {b} war einen Hauch schneller."),
-            QuizTone.CHEEKY to listOf("{b} gewinnt. {a}, du warst auch da, das zählt.", "Duell vorbei. {a} sucht noch die Waffe."),
-            QuizTone.MERCILESS to listOf("{b} hat nicht gewonnen. {a} hat verloren.", "Das war kein Duell, {a}. Das war Müllabfuhr.", "{a} gegen {b}. Eine Schnecke gegen die Autobahn."),
-            QuizTone.BRUTAL to listOf("{a}, du hast ein Duell verloren, bei dem die Antworten dranstanden.", "{b} hat {a} zerlegt. Die Einzelteile liegen beim Fundbüro, abholen will sie keiner.", "{a}, gegen dich gewinnt auch eine Drehtür.", "Ruft wen an für {a}. Nicht die Rettung. Den Tierarzt."),
         )
         private val TrapLines = mapOf(
             QuizTone.NICE to listOf("Oje, {a}, das war die Falle!", "Die Falle war gut versteckt, {a}."),

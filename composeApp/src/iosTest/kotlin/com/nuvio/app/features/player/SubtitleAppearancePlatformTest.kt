@@ -27,7 +27,7 @@ class SubtitleAppearancePlatformTest {
     @OptIn(ExperimentalResourceApi::class)
     @Test
     fun importedFontSurvivesReloadAndDuplicateImport() = runTest {
-        val bytes = Res.readBytes("font/jetbrains_sans_regular.ttf")
+        val bytes = Res.readBytes("font/outfit_regular.ttf")
         val original = SubtitleFontStorage.read("fonts.json")
         val existingIds = SubtitleFonts.installed().map { it.id }
         val font = SubtitleFonts.import("Custom.ttf", bytes)

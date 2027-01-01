@@ -17,12 +17,15 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.inter_variable
+import nuvio.composeapp.generated.resources.outfit_black
+import nuvio.composeapp.generated.resources.outfit_bold
+import nuvio.composeapp.generated.resources.outfit_medium
+import nuvio.composeapp.generated.resources.outfit_regular
+import nuvio.composeapp.generated.resources.outfit_semibold
 import org.jetbrains.compose.resources.Font
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.WHITE }
@@ -63,33 +66,15 @@ private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false
     onError = Color(0xFFFCE5EC),
 )
 
+/** Outfit, for every page alike. */
 private val NuvioSans: FontFamily
     @Composable
     get() = FontFamily(
-        Font(
-            Res.font.inter_variable,
-            FontWeight.Normal,
-            FontStyle.Normal,
-            variationSettings = FontVariation.Settings(FontVariation.weight(400)),
-        ),
-        Font(
-            Res.font.inter_variable,
-            FontWeight.Medium,
-            FontStyle.Normal,
-            variationSettings = FontVariation.Settings(FontVariation.weight(500)),
-        ),
-        Font(
-            Res.font.inter_variable,
-            FontWeight.SemiBold,
-            FontStyle.Normal,
-            variationSettings = FontVariation.Settings(FontVariation.weight(600)),
-        ),
-        Font(
-            Res.font.inter_variable,
-            FontWeight.Bold,
-            FontStyle.Normal,
-            variationSettings = FontVariation.Settings(FontVariation.weight(700)),
-        ),
+        Font(Res.font.outfit_regular, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.outfit_medium, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.outfit_semibold, FontWeight.SemiBold, FontStyle.Normal),
+        Font(Res.font.outfit_bold, FontWeight.Bold, FontStyle.Normal),
+        Font(Res.font.outfit_black, FontWeight.Black, FontStyle.Normal),
     )
 
 private val NuvioTypography: Typography

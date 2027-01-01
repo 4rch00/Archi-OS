@@ -4,14 +4,14 @@ package com.nuvio.app.features.games
 internal object CardPage {
     const val TITLE = "Die Arch-i-Karte"
     private const val STYLE = """
-.hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:9px;align-content:start}
+.hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:14px;align-content:start}
 .card{position:relative;aspect-ratio:5/7;border-radius:14px;border:3px solid #f7f4ec;color:#fff;font-weight:900;font-size:36px;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 4px 10px #0006;transition:opacity .2s,transform .1s}
 .card:active{transform:scale(.95)}.card i{position:absolute;left:7px;top:4px;font-style:normal;font-size:15px}.card b{position:absolute;right:7px;bottom:4px;font-size:15px}.card small{font-size:13px;line-height:1.15;padding:0 3px}
 .k0{background:#c98a12}.k1{background:#2f6fd6}.k2{background:#219a63}.k3{background:#cf3f4c}.kw{background:linear-gradient(135deg,#1c1c20,#3a3a44)}.no{opacity:.3}
-.table{display:flex;align-items:center;justify-content:center;gap:16px}.table .card{width:92px;font-size:42px;flex:none}.table div.side{text-align:left}
-.who{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.who span{background:#2a251b;border-radius:99px;padding:6px 11px;font-size:14px;font-weight:600}.who span.on{background:#ffc857;color:#241a05}
-.now{font-size:21px;font-weight:800;margin:0}.now.my{color:#ffc857}.act{display:flex;gap:9px}.act button{flex:1;padding:15px 8px;font-size:17px}.plain{background:#2a251b}.call{background:linear-gradient(#ff7a7a,#cf3f4c);animation:pop .4s both}
-.wish{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wish button{font-size:22px;padding:34px 0}"""
+.table{display:flex;align-items:center;justify-content:center;gap:16px}.table .card{width:92px;font-size:42px;flex:none}.table div.side{text-align:center;display:flex;flex-direction:column;gap:6px}
+.who{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.who span{background:var(--glass);border-radius:99px;padding:8px 14px;font-size:15px;font-weight:600}.who span.on{background:#ffc857;color:#241a05}
+.now{font-size:21px;font-weight:800;margin:0}.now.my{color:#ffc857}.act{display:flex;gap:18px;margin:4px 0 10px}.act:empty{display:none}.act button{flex:1;padding:19px 10px;font-size:18px}.plain{background:#ffffff1a;border:1px solid var(--line)}.call{background:linear-gradient(#ff7a7a,#cf3f4c);animation:pop .4s both}
+.wish{display:grid;grid-template-columns:1fr 1fr;gap:18px}.wish button{font-size:22px;padding:42px 0;border-radius:26px}"""
 
     val html: String = PhonePage.of(
         title = TITLE, icon = "🃏", style = STYLE,
@@ -40,7 +40,7 @@ function table(s){
  if(s.turn&&!s.drawn)acts.append(btn(s.pending?s.pending+' ziehen':'Karte ziehen',()=>move('draw'),'plain'));if(s.drawn)acts.append(btn('Behalten',()=>move('keep'),'plain'));
  if(s.call)acts.append(btn('Archi!',()=>move('call'),'call'));if(s.catch.length)acts.append(btn('Erwischt: '+s.catch[0]+'!',()=>move('catch'),'call'));
  const hand=el('div',null,'hand');s.hand.forEach(([n,k,c,z,ok])=>{const b=paint(k,c,z,'button');if(!ok)b.classList.add('no');b.disabled=!ok;b.onclick=()=>(k==='WISH'||k==='ARCHI')&&s.hand.length>1?choose(n):move('play',{card:n});hand.append(b)});
- show(who_,over,acts,s.watching?el('p','Du schaust zu und bist in der nächsten Runde dabei.','tip'):hand,duo(hold(),s.leader?stop():quit()));m.className='top';scrollTo(0,y)}
+ show(who_,over,acts,s.watching?el('p','Du schaust zu und bist in der nächsten Runde dabei.','tip'):hand,duo(hold(),''));m.className='top';scrollTo(0,y)}
 function draw(s){
  if(s.faces)faces=s.faces;if(s.known&&!name)name=s.name;if(s.known&&s.phase!=='LOBBY'&&s.phase!=='END')editing=false;if(editing)return;
  if(!s.known){

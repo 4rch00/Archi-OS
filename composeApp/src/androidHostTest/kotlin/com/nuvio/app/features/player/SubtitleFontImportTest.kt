@@ -21,7 +21,7 @@ class SubtitleFontImportTest {
     @Test
     fun importedFontSurvivesReloadAndDuplicateImport() = runTest {
         PlayerSettingsStorage.initialize(RuntimeEnvironment.getApplication())
-        val bytes = Res.readBytes("font/jetbrains_sans_regular.ttf")
+        val bytes = Res.readBytes("font/outfit_regular.ttf")
         val font = SubtitleFonts.import("Custom.ttf", bytes)
         try {
             assertEquals(font, SubtitleFonts.installed().single { it.id == font.id })
