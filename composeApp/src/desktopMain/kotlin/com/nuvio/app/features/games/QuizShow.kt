@@ -229,7 +229,8 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         grace = 400,
         explains = true,
         talking = ::hostTalks,
-        ready = QuizSongs::has,
+        // Nobody hears anything when there are only phones.
+        ready = { !handheld && QuizSongs.has(it) },
         onChange = {
             if (it.settings.botSkill != view.settings.botSkill) memory.put("botSkill", "${it.settings.botSkill}")
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")

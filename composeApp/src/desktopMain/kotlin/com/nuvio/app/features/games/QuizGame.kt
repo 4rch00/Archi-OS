@@ -268,7 +268,7 @@ internal data class QuizView(
     val revealMs: Long get() = (if (task != null) QuizGame.REVEAL_LONG_MS else QuizGame.REVEAL_MS).coerceAtLeast(if (remarks.isEmpty()) 0 else 3_500 + remarks.values.sumOf(::spoken))
 
     /** How long one of his lines stands on the big screen. */
-    fun spoken(line: String): Long = 2_200L + line.length * 45L
+    fun spoken(line: String): Long = 2_200L + line.length * 55L
 
     /** Jokers are for ordinary questions with four answers. */
     val takesJokers: Boolean get() = task == null && estimate == null && duel == null && choices.size == 4 && (special == null || special == QuizSpecial.DOUBLE || special == QuizSpecial.FAST)
