@@ -289,6 +289,7 @@ internal fun LayoutPosterCardSection(
     )
 
     com.nuvio.tv.ui.components.PosterSignsRow()
+    com.nuvio.tv.ui.components.StreamingServicesRows()
     // The same six sizes as the poster Width below. A tile is the size of a landscape poster at
     // that preset, so with Landscape Poster Mode on a tile and a poster at the same preset match.
     // Until one is chosen the tiles follow the poster Width.

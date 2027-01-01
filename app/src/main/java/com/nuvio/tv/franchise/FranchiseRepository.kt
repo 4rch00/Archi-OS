@@ -340,7 +340,7 @@ class FranchiseRepository @Inject constructor(
      */
     fun logo(pack: String): String? =
         if (pack in ownLogos) "file:///android_asset/franchises/logos/$pack.webp"
-        else titleLogos[pack]?.let { "https://images.metahub.space/logo/medium/$it/img" }
+        else (titleLogos[pack] ?: state.value?.pack(pack)?.let { own -> own.nodes.firstOrNull { FranchiseFacts.plain(it.title) == FranchiseFacts.plain(own.name) }?.imdb })?.let { "https://images.metahub.space/logo/medium/$it/img" }
 
     private val images = ConcurrentHashMap<String, TmdbImages>()
 

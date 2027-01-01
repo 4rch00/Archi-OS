@@ -126,6 +126,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.tv.data.repository.SourceGuard.patient = com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier
         com.nuvio.tv.core.tmdb.TmdbKey.init(this)
         com.nuvio.tv.ui.components.startPosterSigns(this)
+        com.nuvio.tv.ui.components.HomeStreamingChoice.start(this)
         com.nuvio.tv.data.local.BadStreamLinks.init(this)
         com.nuvio.tv.data.mediaserver.ServerMemory.init(this)
         com.nuvio.tv.core.streams.SourceOrder.init(this) { startupEntryPoint().profileManager().activeProfileId.value }

@@ -619,6 +619,9 @@ private fun PlaybackNavHost(
                     },
                     manageFranchises = {
                         navController.navigate(Screen.FranchiseManage.route) { launchSingleTop = true }
+                    },
+                    openService = { id ->
+                        navController.navigate(Screen.FolderDetail.createRoute(com.nuvio.tv.ui.components.StreamingServices.COLLECTION, "$id")) { launchSingleTop = true }
                     }
                 )
             ) {

@@ -235,7 +235,7 @@ class FolderDetailViewModel @Inject constructor(
     private fun loadFolder() {
         viewModelScope.launch {
             val collections = collectionsDataStore.collections.first()
-            val collection = collections.find { it.id == collectionId }
+            val collection = if (collectionId == com.nuvio.tv.ui.components.StreamingServices.COLLECTION) com.nuvio.tv.ui.components.streamingCollection() else collections.find { it.id == collectionId }
             val folder = collection?.folders?.find { it.id == folderId }
 
             if (folder == null || folder.sources.isEmpty()) {

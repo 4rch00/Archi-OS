@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2854).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2866).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -437,7 +437,6 @@ private fun german2() = mapOf(
         "Receive from PC and phone" to "Vom PC und Handy empfangen",
         "Send films and channels here from Archi OS or with a right click in Windows. Only in your home network and while this app is open." to "Filme und Sender hierher schicken, aus Archi OS oder mit Rechtsklick in Windows. Nur im eigenen WLAN und solange die App offen ist.",
         "Signs on posters" to "Zeichen auf den Postern",
-        "The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Links der Streaming-Dienst, rechts die Bewertung. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
         "Search for games in" to "Spiele suchen in",
@@ -451,6 +450,13 @@ private fun german2() = mapOf(
         "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
         "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
         "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
+        "Streaming services" to "Streaming-Dienste",
+        "Needs your own TMDB key: Settings, Services, TMDB." to "Braucht deinen TMDB-Schlüssel: Einstellungen → Dienste → TMDB.",
+        "Choose the services" to "Dienste auswählen",
+        "TV series" to "Serien",
+        "Films and series of {0}" to "Filme und Serien von {0}",
+        "Up to {0}. They stand in the order you choose them in." to "Bis zu {0}. Sie stehen in der Reihenfolge, in der du sie auswählst.",
+        "A bar on the start page. Choose a service to see its films and series. Who has what comes from JustWatch by way of TMDB." to "Eine Leiste auf der Startseite. Wähl einen Dienst und du siehst seine Filme und Serien. Wer was hat, kommt von JustWatch über TMDB.",
         "Rename channel" to "Sender umbenennen",
         "Leave empty to use the playlist name" to "Leer lassen für den Namen aus der Senderliste",
         "Channel number" to "Sendernummer",
@@ -510,15 +516,15 @@ private fun german2() = mapOf(
         "No tracks available" to "Keine Spuren vorhanden",
         "Text colour" to "Textfarbe",
         "Background" to "Hintergrund",
+)
+
+private fun german3() = mapOf(
         "Subtitle sync" to "Untertitel-Versatz",
         "Subtitles {0} ms later" to "Untertitel {0} ms später",
         "Subtitles {0} ms earlier" to "Untertitel {0} ms früher",
         "In sync" to "Passt genau",
         "1 hour" to "1 Stunde",
         "Until the show ends" to "Bis die Sendung endet",
-)
-
-private fun german3() = mapOf(
         "Until a set time" to "Bis zu einer Uhrzeit",
         "Stop at" to "Ende um",
         "Start recording" to "Aufnahme starten",
@@ -763,15 +769,15 @@ private fun german3() = mapOf(
         "Airing Today: Leave Out News and Talk Shows" to "Heute im TV: ohne Nachrichten und Talkshows",
         "Airing Today: Include Japanese Anime" to "Heute im TV: mit japanischen Animes",
         "Your Shows" to "Deine Serien",
+)
+
+private fun german4() = mapOf(
         "Look Up All Shows Again" to "Alle Serien neu nachschlagen",
         "Looking up…" to "Wird nachgeschlagen …",
         " · {0} hidden" to " · {0} ausgeblendet",
         "When it starts" to "Wenn es anfängt",
         "{0} minutes before" to "{0} Minuten vorher",
         "Scores and schedules, and which of your channels show each game" to "Ergebnisse, Spielpläne und welcher deiner Sender das Spiel zeigt",
-)
-
-private fun german4() = mapOf(
         "Sports Is Turned Off" to "Sport ist ausgeschaltet",
         "The Sports page, game reminders and scores on the info bar are off. It's switched on and off in Settings → Menu & Features." to "Sportseite, Erinnerungen und Ergebnisse in der Infoleiste sind aus. Ein- und ausschalten geht unter Einstellungen › Menü und Bereiche.",
         "Turn On" to "Einschalten",
@@ -1016,15 +1022,15 @@ private fun german4() = mapOf(
         "Type hidden words, change the tab order, pick any region." to "Wörter ausblenden, Reiter ordnen, Region wählen.",
         "Share your add-ons" to "Add-ons weitergeben",
         "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
+)
+
+private fun german5() = mapOf(
         "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
         "Who has this add-on switched on?" to "Bei wem ist dieses Add-on eingeschaltet?",
         "Who gets it" to "Wer es bekommt",
         "With their own add-ons: {0}" to "Mit eigenen Add-ons: {0}",
         "That needs the internet. Please try again." to "Dafür braucht es das Internet. Bitte noch einmal versuchen.",
         "Me" to "Ich",
-)
-
-private fun german5() = mapOf(
         "Hide this row" to "Diese Reihe ausblenden",
         "Channels hidden from the home page" to "Sender auf der Startseite ausgeblendet",
         "Channels on the home page" to "Sender auf der Startseite",
@@ -1269,15 +1275,15 @@ private fun german5() = mapOf(
         "Videos with these words in the title or channel name, and these channels, stay off the OneTube page" to "Videos mit diesen Wörtern und diese Kanäle erscheinen nicht in OneTube",
         "Press OK to type one" to "Mit OK eintippen",
         "Type a word or phrase, then press Done" to "Wort eingeben, dann „Fertig“",
+)
+
+private fun german6() = mapOf(
         "Press OK to stop hiding this word" to "OK zeigt Videos mit diesem Wort wieder",
         "Hidden channel. Press OK to show it again" to "Ausgeblendeter Kanal. OK zeigt ihn wieder",
         "Nothing hidden yet. Hide a channel from the OneTube panel in the player." to "Noch nichts ausgeblendet. Einen Kanal blendest du direkt im Player aus.",
         "Choose which tabs show along the top of the OneTube page" to "Wähle, welche Bereiche oben in OneTube stehen",
         "Off: the page always opens on the first tab" to "Aus: OneTube beginnt immer im ersten Bereich",
         "Change the order" to "Reihenfolge ändern",
-)
-
-private fun german6() = mapOf(
         "Pick a tab, then move it up or down" to "Bereich wählen, dann nach oben oder unten schieben",
         "At least one tab has to stay on" to "Mindestens ein Bereich muss an bleiben",
         "Needs a signed-in account" to "Nur mit angemeldetem Konto",

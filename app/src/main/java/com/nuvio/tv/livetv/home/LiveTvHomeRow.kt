@@ -78,7 +78,9 @@ data class LiveTvHomeActions(
     /** Open a franchise's road map. */
     val openFranchise: (String) -> Unit = {},
     /** Choose which franchises show on Home. */
-    val manageFranchises: () -> Unit = {}
+    val manageFranchises: () -> Unit = {},
+    /** The films and series of one streaming service. */
+    val openService: (Int) -> Unit = {}
 )
 
 val LocalLiveTvHomeActions = compositionLocalOf { LiveTvHomeActions() }

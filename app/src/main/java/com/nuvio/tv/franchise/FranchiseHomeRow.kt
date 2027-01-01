@@ -114,7 +114,9 @@ internal fun FranchiseHomeRow(
     // Arriving for the first time lands on the first poster, not on whichever is nearest below.
     val entry = list?.let { l -> FranchiseHomeFocus.tile?.takeIf { t -> t == FranchiseHomeFocus.MANAGE || l.any { it.pack.id == t } } ?: l.firstOrNull()?.pack?.id ?: FranchiseHomeFocus.MANAGE }
     val fallback = if (entry == null) FocusRequester.Default else requesters.getOrPut(entry) { FocusRequester() }
-    Column(modifier = modifier.focusRestorer(fallback).focusGroup().fillMaxWidth()) {
+    Column(modifier) {
+    com.nuvio.tv.ui.components.StreamingBar(style.startPadding, onRowFocused, actions.openService)
+    Column(modifier = Modifier.focusRestorer(fallback).focusGroup().fillMaxWidth()) {
         RowTitle(title, style)
         if (list == null) {
             Row(Modifier.padding(start = style.startPadding, top = 4.u, bottom = 4.u), Arrangement.spacedBy(style.cardSpacing)) {
@@ -183,6 +185,7 @@ internal fun FranchiseHomeRow(
             delay(120)
             FranchiseHomeFocus.hero.value = hero
         }
+    }
     }
 }
 

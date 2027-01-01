@@ -230,3 +230,6 @@
 
 # The phone page reads and writes these as JSON by their names.
 -keepclassmembers class com.nuvio.tv.core.phone.** { <fields>; }
+
+# The library that speaks for the hosts looks its classes and fields up by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

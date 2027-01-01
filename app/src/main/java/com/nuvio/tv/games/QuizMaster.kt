@@ -66,8 +66,9 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
         return people.filter { it.choice == view.rightChoice && random.nextInt(3) == 0 }.associate { it.id to line(QuizMoment.PRAISE, tone, it.name) }
     }
 
-    /** Just so, about somebody or nobody. */
+    /** Just so, about somebody or nobody; every third time a joke. */
     fun chat(view: QuizView, tone: QuizTone): String {
+        if (random.nextInt(3) == 0) return chosen(QuizJokes.all) + QuizJokes.after.random(random)
         val people = view.players.filter { !it.out && !it.bot }
         val name = people.randomOrNull(random)?.name
         val other = people.filter { it.name != name }.randomOrNull(random)?.name

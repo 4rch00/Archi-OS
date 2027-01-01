@@ -17,3 +17,18 @@ private val percent = Regex("(?:%[0-9a-fA-F]{2})+")
 
 private fun plain(text: String): String =
     percent.replace(text) { match -> match.value.split('%').drop(1).map { it.toInt(16).toByte() }.toByteArray().decodeToString() }
+
+/**
+ * Asks with a login that stays when the server sends us from http to https at the same place. The library drops it
+ * there, and the provider then answers with its web page.
+ */
+internal fun okhttp3.Call.Factory.ask(request: okhttp3.Request): okhttp3.Response {
+    val first = newCall(request).execute()
+    val login = request.header("Authorization") ?: return first
+    val from = request.url
+    val to = first.request.url
+    val secured = !from.isHttps && to.isHttps && from.host == to.host && from.port == 80 && to.port == 443
+    if (!secured || first.request.header("Authorization") != null) return first
+    first.close()
+    return newCall(request.newBuilder().url(to).header("Authorization", login).build()).execute()
+}

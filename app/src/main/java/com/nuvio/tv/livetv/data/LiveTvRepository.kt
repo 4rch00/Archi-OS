@@ -6121,7 +6121,7 @@ class LiveTvRepository @Inject constructor(
                 if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
             }
             .build()
-        (if (reportAs != null) guideHttp else http).newCall(request).execute().use { response ->
+        (if (reportAs != null) guideHttp else http).ask(request).use { response ->
             if (response.code == 304 && target.exists()) {
                 DownloadContent.touch(target) // checked again after the usual interval
                 reportAs?.let { LIVE_REPORT.add("Guide \"$it\": server said not changed since last time; kept the copy we have") }
@@ -7213,7 +7213,7 @@ class LiveTvRepository @Inject constructor(
     private fun getText(url: String, userAgent: String): String {
         val request = Request.Builder().url(splitLogin(url).first).header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             .apply { splitLogin(url).second?.let { header("Authorization", it) } }.build()
-        http.newCall(request).execute().use { response ->
+        http.ask(request).use { response ->
             if (!response.isSuccessful) error(httpError(response.code))
             return response.body?.string() ?: error("Empty response")
         }

@@ -83,6 +83,8 @@ private fun ask(kind: String, id: String, key: String): String? {
     return load("$kind/$number/watch/providers?api_key=$key")
 }
 
+internal fun tmdbText(path: String): String? = load(path)
+
 private fun load(path: String): String? = runCatching {
     (URL("https://api.themoviedb.org/3/$path").openConnection() as HttpURLConnection).run {
         connectTimeout = 6_000

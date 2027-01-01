@@ -294,21 +294,26 @@ private fun glowOf(logo: GameLogo) = Color(
 
 @Composable
 internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
-    // They come as soon as the own library has answered, and only then.
+    // Their places are always there: playable, being read, or with the reason why not.
     val memory = rememberQuizMemory()
     LaunchedEffect(Unit) { QuizSongs.load(memory) }
     val modes = QuizSongs.modes
     val missing = QuizSongs.missing
-    val choices = remember(onQuiz, onCards, onParty, modes, missing) {
+    val missingFilms = QuizSongs.missingFilms
+    val choices = remember(onQuiz, onCards, onParty, modes, missing, missingFilms) {
         listOfNotNull(
             GameChoice(GameLogo.QUIZ, "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.QUIZ)) { QuizSongs.wanted = null; onQuiz() },
-            if (QuizSongs.TITLE !in modes) missing?.let { GameChoice(GameLogo.MUSIC, "Noch nicht spielbar: $it Antippen versucht es noch einmal.", glowOf(GameLogo.MUSIC)) { QuizSongs.again(memory) } } else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur drei Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
-            if (QuizSongs.FILMS !in modes) null else GameChoice(GameLogo.MOVIES, "Filme und Serien aus eurer eigenen Sammlung: Bilder, die sich langsam aufdecken, Schauspieler, Rollen und Jahre.", glowOf(GameLogo.MOVIES)) { QuizSongs.wanted = QuizSongs.FILMS; onQuiz() },
+            if (QuizSongs.TITLE !in modes) notYet(GameLogo.MUSIC, missing, memory) else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur drei Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
+            if (QuizSongs.FILMS !in modes) notYet(GameLogo.MOVIES, missingFilms, memory) else GameChoice(GameLogo.MOVIES, "Filme und Serien aus eurer eigenen Sammlung: Bilder, die sich langsam aufdecken, Schauspieler, Rollen und Jahre.", glowOf(GameLogo.MOVIES)) { QuizSongs.wanted = QuizSongs.FILMS; onQuiz() },
             GameChoice(GameLogo.CARDS, "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.CARDS), onCards),
         ) + PartyKinds.all.map { kind -> GameChoice(kind.logo, kind.text, glowOf(kind.logo)) { onParty(kind) } }
     }
     if (LocalTallStage.current) TallHome(choices, handheld, onHandheld) else WideHome(choices, handheld, onHandheld)
 }
+
+private fun notYet(logo: GameLogo, why: String?, memory: QuizMemory) = GameChoice(
+    logo, if (why == null) "Wird gerade von eurem Server geladen. Gleich geht es los." else "Noch nicht spielbar: $why Antippen versucht es noch einmal.", glowOf(logo),
+) { if (why != null) QuizSongs.again(memory) }
 
 /** Where in the row somebody was; coming back from a game leads there again. */
 private val HomePlace = mutableIntStateOf(0)
@@ -1302,6 +1307,7 @@ private fun LobbySettings(
     when (topic) {
         0 -> {
             Everybody(view, self, onTeam, onRemove)
+            if (s.tone != null) Block("Wer führt durch die Show?") { Choices(VoicePeople.mapIndexed { i, name -> i to name }, voicePerson()) { chooseVoicePerson(it) } }
             val alucard = view.players.any { it.bot }
             Switch("🧛 Alucard spielt mit", "Allein ist er immer dabei.", alucard) { onSettings(s.copy(bot = !alucard)) }
             Block("Teams") { Choices(listOf(0 to "Jeder für sich", 2 to "2 Teams", 3 to "3 Teams", 4 to "4 Teams"), if (s.teams) s.teamCount else 0) { onSettings(s.copy(teams = it > 0, teamCount = it.coerceAtLeast(2))) } }
@@ -1344,9 +1350,9 @@ private fun LobbySettings(
         }
         else -> {
             Block("Wie redet er?") { Choices(QuizTone.entries.map<QuizTone, Pair<QuizTone?, String>> { it to it.label } + (null to "Gar nicht"), s.tone) { onSettings(s.copy(tone = it)) } }
-            if (s.tone != null) Switch("Stimme", voiceState() ?: "Er liest seine Sprüche vor. Sonst stehen sie nur da.", voice, onVoice)
-            if (s.tone != null && voice && VoicePeople.isNotEmpty()) Block("Wer spricht") { Choices(VoicePeople.mapIndexed { i, name -> i to name }, voicePerson()) { chooseVoicePerson(it) } }
-            if (s.tone != null && voice && VoiceStyles.isNotEmpty()) Block("Die Art") { Choices(VoiceStyles.mapIndexed { i, name -> i to name }, voiceStyle()) { chooseVoiceStyle(it) } }
+            if (s.tone != null) Switch("Stimme", voiceState() ?: "Die Sprüche werden vorgelesen. Sonst stehen sie nur da.", voice, onVoice)
+            if (s.tone != null && VoicePeople.isNotEmpty()) Block("Showmaster") { Choices(VoicePeople.mapIndexed { i, name -> i to name }, voicePerson()) { chooseVoicePerson(it) } }
+            if (s.tone != null && voice && VoiceStyles.isNotEmpty()) Block("Welche Stimme?") { Choices(VoiceStyles.mapIndexed { i, name -> i to name }, voiceStyle()) { chooseVoiceStyle(it) } }
             Switch("Musik", "Läuft leise im Hintergrund.", music, onMusic)
             Switch("Töne", "Uhr, Gong und Fanfare.", sound, onSound)
         }

@@ -3,15 +3,19 @@ package com.nuvio.tv.games
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 
 /** One song of the household's own collection. */
 internal data class QuizSong(val source: String, val id: String, val title: String, val artist: String, val album: String, val year: Int?, val seconds: Int)
 
 /** One film or series of the own collection that has a picture. */
+@kotlinx.serialization.Serializable
 internal data class QuizFilm(val source: String, val id: String, val title: String, val year: Int?, val series: Boolean, val cast: List<QuizActor> = emptyList(), val directors: List<String> = emptyList(), val plot: String = "", val imdb: String = "", /** The name the server gave it, where the German one is another. */ val english: String = "", val places: List<String> = emptyList())
 
 /** [picture]: under which id the server has a photo. */
+@kotlinx.serialization.Serializable
 internal data class QuizActor(val name: String, val role: String, val picture: String?)
 
 /**
@@ -93,11 +97,15 @@ internal object QuizSongs {
     fun again(memory: QuizMemory?) {
         at = 0
         missing = null
+        missingFilms = null
         scope.launch { load(memory) }
     }
 
     /** Why the music round is missing; null while it is there or still being looked for. */
     var missing by mutableStateOf<String?>(null)
+        private set
+    /** The same for the films. */
+    var missingFilms by mutableStateOf<String?>(null)
         private set
     private var at = 0L
 
@@ -119,7 +127,7 @@ internal object QuizSongs {
                     kotlinx.coroutines.delay(wait)
                     kotlinx.coroutines.coroutineScope {
                         launch { findSongs(from, memory) }
-                        launch { findFilms(from) }
+                        launch { findFilms(from, memory) }
                     }
                     if (modes.size == 2) break
                 }
@@ -128,18 +136,43 @@ internal object QuizSongs {
         job.join()
     }
 
-    private suspend fun findFilms(from: QuizSongSource) {
-        if (films.isEmpty()) films = runCatching { from.films() }.getOrNull()?.let { found -> askFilms(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QuizTitles.german(found) }, kotlin.random.Random.Default, java.time.Year.now().value) }.orEmpty().delivered()
+    /** The films of the last time are there at once; the server is asked for others at most twice a day. */
+    private suspend fun findFilms(from: QuizSongSource, memory: QuizMemory?) {
+        if (films.isNotEmpty()) return
+        val store = memory?.folder?.resolve("quiz-filme.json")
+        val before = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Json.decodeFromString(Films, store!!.readText()) }.getOrDefault(emptyList()) }
+        suspend fun round(some: List<QuizFilm>) = askFilms(some, kotlin.random.Random.Default, java.time.Year.now().value).delivered()
+        if (before.size >= ENOUGH) films = round(before)
+        if (films.isNotEmpty() && fresh(memory, "filmsAt")) return
+        val found = runCatching { from.films() }.getOrNull().orEmpty().let { some -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QuizTitles.german(some) } }
+        val all = (found + before).distinctBy { it.source + it.id }.take(400)
+        if (found.size >= ENOUGH && store != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { store.parentFile?.mkdirs(); store.writeText(Json.encodeToString(Films, all)) }.onSuccess { memory.put("filmsAt", "${System.currentTimeMillis()}") }
+        }
+        if (films.isEmpty()) films = round(all)
+        missingFilms = when {
+            films.isNotEmpty() -> null
+            all.size < ENOUGH -> from.trouble ?: "Auf deinem Server sind zu wenige Filme mit Bild."
+            else -> "Dein Server liefert die Bilder gerade zu langsam. Die App versucht es weiter."
+        }
     }
+    private val Json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val Films = kotlinx.serialization.builtins.ListSerializer(QuizFilm.serializer())
+
+    private fun fresh(memory: QuizMemory?, key: String) = System.currentTimeMillis() - (memory?.get(key)?.toLongOrNull() ?: 0) in 0..12 * 3_600_000L
 
     private suspend fun findSongs(from: QuizSongSource, memory: QuizMemory?) {
         if (songs.isNotEmpty()) return
         val random = kotlin.random.Random.Default
         val before = memory?.get("hits").orEmpty().lines().mapNotNull(::unpack)
         if (before.size >= ENOUGH_SONGS) songs = ask(before, random).delivered()
+        if (songs.isNotEmpty() && fresh(memory, "hitsAt")) { missing = null; return }
         val all = runCatching { from.songs() }.getOrNull().orEmpty()
         val found = QuizHits.known(all).let { hits -> if (hits.size >= ENOUGH_SONGS) hits else (hits + favourites(all)).distinctBy { it.source + it.id } }
-        if (found.size >= ENOUGH_SONGS) memory?.put("hits", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
+        if (found.size >= ENOUGH_SONGS && memory != null) {
+            memory.put("hits", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
+            memory.put("hitsAt", "${System.currentTimeMillis()}")
+        }
         // Nothing is exchanged while it may already be played.
         if (songs.isEmpty()) songs = ask((found + before).distinctBy { it.source + it.id }, random).delivered()
         missing = when {
@@ -158,10 +191,13 @@ internal object QuizSongs {
 
     private fun unpack(line: String): QuizSong? = line.split('\t').takeIf { it.size == 7 }?.let { p -> p[6].toIntOrNull()?.let { QuizSong(p[0], p[1], p[2], p[3], p[4], p[5].toIntOrNull(), it) } }
 
-    /** Three out of eight really have to arrive, or there is no such round at all. */
+    /** Two out of nine really have to arrive, or there is no such round at all. Three at a time: one slow answer holds up nobody. */
     private suspend fun List<QuizQuestion>.delivered(): List<QuizQuestion> {
         var arrived = 0
-        for (clip in mapNotNull { it.clip }.take(8)) if (bytes(clip) != null && ++arrived == 3) return this
+        for (some in mapNotNull { it.clip }.take(9).chunked(3)) {
+            arrived += kotlinx.coroutines.coroutineScope { some.map { clip -> async { bytes(clip) != null } }.awaitAll() }.count { it }
+            if (arrived >= 2) return this
+        }
         return emptyList()
     }
 
