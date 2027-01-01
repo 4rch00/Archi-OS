@@ -340,6 +340,7 @@ fun GridContentCard(
                     )
                 }
 
+                PosterSigns(item)
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier

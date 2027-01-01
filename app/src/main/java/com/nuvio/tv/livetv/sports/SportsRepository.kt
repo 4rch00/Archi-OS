@@ -3307,6 +3307,7 @@ class SportsRepository @Inject constructor(
         // Nothing hidden or locked: the channel list itself, not another copy of it.
         return all.filterOrSame { ch ->
             !user.hidesPlaylistOf(ch) &&
+            (ch.key in picked || ch.sourceId !in sp.sourcesOff) &&
             (ch.key in picked || (ch.key !in user.hiddenChannels && ch.groupId !in user.hiddenGroups)) &&
                 !ParentalControls.isLocked(ch.groupId, ch.group, live, user.lockedGroups) &&
                 !(ParentalControls.enabled(live) && live.lockAdultContent && ParentalControls.isAdult(ch.name))

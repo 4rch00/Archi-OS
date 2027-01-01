@@ -153,7 +153,9 @@ private val localOnlyPlayerProfileSettingsKeys = setOf(
     "nuvio_performance_mode_enabled",
     // The stream Filters (codec, resolution, HDR, debrid-first) are per device: a 1080p-only filter on a
     // 4K TV must not follow the profile to the TV that plays 4K.
-    "stream_list_filters"
+    "stream_list_filters",
+    // Loading ahead costs memory: a small stick leaves it, the big TV does not.
+    "preload_next_episode_sources"
 )
 
 // 4K trailers depend on the device's RAM, so a choice made on one device must not reach another.
@@ -414,7 +416,7 @@ class ProfileSettingsSyncService @Inject constructor(
             putSyncOriginClientId(syncClientIdentity)
         }
         withJwtRefreshRetry {
-            postgrest.rpc("sync_push_profile_settings_blob", params)
+            if (!com.nuvio.tv.livetv.sync.SetupLeader.blocksSettings()) postgrest.rpc("sync_push_profile_settings_blob", params)
         }
     }
 

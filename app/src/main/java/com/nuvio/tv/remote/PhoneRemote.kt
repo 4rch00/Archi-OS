@@ -234,7 +234,8 @@ object PhoneRemote {
 
     /** What stands in the open text field becomes [text]. */
     private fun write(text: String) {
-        TvKeyboard.field?.let { return it.replace(text) }
+        // An iPhone puts a space beside what is pasted; no password, address or login begins or ends with one.
+        TvKeyboard.field?.let { return it.replace(if (it.secret || it.address) text.trim() else text) }
         val activity = front.get() ?: return
         if (!keyboard(activity).isAcceptingText) return
         val view = window(activity)

@@ -40,7 +40,7 @@ class WhatsNewViewModel @Inject constructor(
                 gitHubReleaseApi.getArchiReleaseByTag(tag).takeIf { it.isSuccessful }?.body()
             }
         }.onFailure { Log.w(TAG, "couldn't load release notes", it) }.getOrNull() ?: return
-        val body = release.body.orEmpty().trim()
+        val body = ownNotes(release.body.orEmpty())
         if (body.isBlank()) {
             updatePreferences.setWhatsNewSeenVersion(current)
             return

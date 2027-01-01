@@ -459,7 +459,7 @@ fun SearchScreen(
     /** What Up from a section's first row goes to: the section above it, or the search field. */
     fun sectionUp(kind: String): FocusRequester? {
         val i = presentSections.indexOf(kind)
-        if (i <= 0) return if (showsFilter) filterFocusRequester else lastInputFocusRequester
+        if (i <= 0) return lastInputFocusRequester
         // Below the addon rows: plain Up reaches their last row.
         return sectionEntry(presentSections[i - 1])
     }
@@ -764,11 +764,27 @@ fun SearchScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
         ) {
+            if (showsFilter) {
+                item(key = "search_filter") {
+                    SearchFilterBar(
+                        area = searchArea,
+                        onAreaChange = { searchArea = it },
+                        wish = searchWish,
+                        onTextChange = handleQueryChanged,
+                        sources = searchSources,
+                        source = searchSource,
+                        onSourceChange = { searchSource = it },
+                        entryFocusRequester = filterFocusRequester,
+                        onMoveDown = { runCatching { lastInputFocusRequester.requestFocus() }.isSuccess }
+                    )
+                }
+            }
+
             item(key = "search_input") {
                 SearchInputField(
                     modifier = Modifier.onFocusChanged { inputRowHasFocus = it.hasFocus },
                     query = uiState.query,
-                    canMoveToResults = showsFilter || canMoveToResults || hasForkResults,
+                    canMoveToResults = canMoveToResults || hasForkResults,
                     voiceFocusRequester = if (isVoiceSearchAvailable) voiceFocusRequester else null,
                     searchFocusRequester = searchFocusRequester,
                     onSearchFieldFocusChanged = { focused ->
@@ -784,9 +800,7 @@ fun SearchScreen(
                     isVoiceListening = isVoiceListening,
                     voiceRmsLevel = voiceRmsLevel,
                     onVoiceSearch = launchVoiceSearch,
-                    onMoveToResults = {
-                        if (!showsFilter || runCatching { filterFocusRequester.requestFocus() }.isFailure) moveToResults()
-                    },
+                    onMoveToResults = moveToResults,
                     onOpenDiscover = {
                         // Arm the restore so coming back lands on this button rather than the
                         // default entry focus.
@@ -799,27 +813,6 @@ fun SearchScreen(
                     clearHistoryFocusRequester = if (showRecentSearches) recentClearHistoryFocusRequester else null,
                     isScreenActive = isScreenActive
                 )
-            }
-
-            if (showsFilter) {
-                item(key = "search_filter") {
-                    SearchFilterBar(
-                        area = searchArea,
-                        onAreaChange = { searchArea = it },
-                        wish = searchWish,
-                        onTextChange = handleQueryChanged,
-                        sources = searchSources,
-                        source = searchSource,
-                        onSourceChange = { searchSource = it },
-                        entryFocusRequester = filterFocusRequester,
-                        upFocusRequester = lastInputFocusRequester,
-                        onMoveDown = {
-                            val hasResults = canMoveToResults || hasForkResults
-                            if (hasResults) moveToResults()
-                            hasResults
-                        }
-                    )
-                }
             }
 
             if (isDiscoverMode) {

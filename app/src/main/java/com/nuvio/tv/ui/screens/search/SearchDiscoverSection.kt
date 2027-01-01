@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.search
 
+import com.nuvio.tv.core.i18n.tr
+import androidx.compose.material.icons.filled.Check
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 
@@ -110,6 +112,8 @@ internal fun DiscoverSection(
 ) {
     val selectedCatalog = uiState.discoverCatalogs.firstOrNull { it.key == uiState.selectedDiscoverCatalogKey }
     val filteredCatalogs = uiState.discoverCatalogs.filter { it.type == uiState.selectedDiscoverType }
+    // With several catalogs the add-on of a title is not known; its page finds the right one.
+    val baseUrl = selectedCatalog?.addonBaseUrl?.takeIf { uiState.alsoDiscoverKeys.isEmpty() }.orEmpty()
     val genres = selectedCatalog?.genres.orEmpty()
     var expandedPicker by remember { mutableStateOf<String?>(null) }
     val filterFocusRequester = remember { FocusRequester() }
@@ -126,7 +130,8 @@ internal fun DiscoverSection(
         uiState.discoverCatalogs.map { it.type }.distinct()
     }
     val selectedTypeLabel = localizedTypeLabel(uiState.selectedDiscoverType)
-    val selectedCatalogLabel = selectedCatalog?.catalogName ?: stringResource(R.string.discover_select_catalog)
+    val selectedCatalogLabel = selectedCatalog?.let { if (uiState.alsoDiscoverKeys.isEmpty()) it.catalogName else tr("{0} catalogs", uiState.alsoDiscoverKeys.size + 1) }
+        ?: stringResource(R.string.discover_select_catalog)
     val selectedGenreLabel = uiState.selectedDiscoverGenre?.let { localizedGenreLabel(it) } ?: stringResource(R.string.discover_genre_default)
 
     Column(
@@ -177,9 +182,10 @@ internal fun DiscoverSection(
                     expandedPicker = if (shouldExpand) "catalog" else null
                 },
                 onSelect = { option ->
+                    // Stays open: several can be shown together.
                     onSelectCatalog(option.value)
-                    expandedPicker = null
                 },
+                chosen = uiState.alsoDiscoverKeys,
                 blockFocus = blockFilterFocus
             )
 
@@ -204,7 +210,7 @@ internal fun DiscoverSection(
             )
         }
 
-        selectedCatalog?.let { catalog ->
+        selectedCatalog?.takeIf { uiState.alsoDiscoverKeys.isEmpty() }?.let { catalog ->
             val metadataSegments = buildList {
                 add(catalog.addonName)
                 if (uiState.catalogTypeSuffixEnabled) {
@@ -255,13 +261,13 @@ internal fun DiscoverSection(
                         onNavigateToDetail(
                             item.id,
                             item.apiType,
-                            selectedCatalog?.addonBaseUrl ?: ""
+                            baseUrl
                         )
                     },
                     onItemLongPress = { item ->
-                        onItemLongPress(item, selectedCatalog?.addonBaseUrl ?: "")
+                        onItemLongPress(item, baseUrl)
                     },
-                    filterKey = "${uiState.selectedDiscoverType}|${uiState.selectedDiscoverCatalogKey}|${uiState.selectedDiscoverGenre}"
+                    filterKey = "${uiState.selectedDiscoverType}|${uiState.selectedDiscoverCatalogKey}|${uiState.alsoDiscoverKeys}|${uiState.selectedDiscoverGenre}"
                 )
                 }
             }
@@ -294,7 +300,9 @@ private fun DiscoverDropdownPicker(
     options: List<DiscoverOption>,
     onExpandedChange: (Boolean) -> Unit,
     onSelect: (DiscoverOption) -> Unit,
-    blockFocus: Boolean = false
+    blockFocus: Boolean = false,
+    /** With several to choose from: the others that are chosen too. Each chosen one gets a tick. */
+    chosen: List<String>? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
@@ -308,7 +316,7 @@ private fun DiscoverDropdownPicker(
 
     // Popup content attaches focus targets a few frames after expand. A fixed 50ms
     // delay was flaky on TV and left focus on the first item for non-top selections.
-    LaunchedEffect(expanded, selectedValue) {
+    LaunchedEffect(expanded, if (chosen == null) selectedValue else null) {
         if (!expanded || selectedValue == null) return@LaunchedEffect
         var focused = selectedItemFocusRequester.requestFocusAfterFrames(frames = 3)
         var attempt = 0
@@ -463,7 +471,10 @@ private fun DiscoverDropdownPicker(
                     colors = MenuDefaults.itemColors(
                         textColor = itemTextColor,
                         disabledTextColor = NuvioTheme.colors.TextDisabled
-                    )
+                    ),
+                    trailingIcon = if (chosen != null && (isSelected || option.value in chosen)) {
+                        { Icon(Icons.Default.Check, contentDescription = null, tint = itemTextColor, modifier = Modifier.size(18.dp)) }
+                    } else null
                 )
             }
         }

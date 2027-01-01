@@ -1817,6 +1817,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             val screen = states.firstOrNull { it.key == "LiveTv" }?.value
                 ?: states.firstOrNull { it.key == "Screen" }?.value
             com.nuvio.tv.livetv.model.LiveSmoothness.frame(screen, frameData.isJank)
+            com.nuvio.tv.core.device.Smoothness.frame(frameData.isJank)
             if (frameData.isJank && BuildConfig.IS_DEBUG_BUILD) {
                 Log.w(
                     "JankStats",
@@ -2004,6 +2005,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         startupSyncService.startPeriodicSurfacePulls()
         if (!com.nuvio.tv.core.diagnostics.SafeStart.active) androidTvChannelSyncService.onForegroundChanged(true)
         com.nuvio.tv.remote.PhoneRemote.resume(this)
+        com.nuvio.tv.cast.CastReceiver.resume(this)
         // Live TV fork: make sure the launcher rows exist once the app has loaded its channels.
         // On a low-RAM TV, let startup sync and the first screen settle before drawing 36 cards.
         val launcherRowsDelay = com.nuvio.tv.livetv.home.LauncherRowsProfile.current.startupDelayMs
@@ -2023,6 +2025,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         }
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         com.nuvio.tv.remote.PhoneRemote.pause(this)
+        com.nuvio.tv.cast.CastReceiver.pause(this)
         com.nuvio.tv.livetv.startup.startupWork.finish(startupWorkToken)
         super.onStop()
         com.nuvio.tv.core.diagnostics.SafeStart.fine()
@@ -2459,6 +2462,7 @@ private fun ModernSidebarScaffold(
                     )
                     GlobalStatsOverlay()
                     com.nuvio.tv.livetv.ui.LiveWindowHost(navController)
+                    com.nuvio.tv.cast.CastReceiverHost(navController)
                     com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
                     com.nuvio.tv.ui.screens.settings.PhoneHub()
                     com.nuvio.tv.ui.screens.settings.FitToDevice()

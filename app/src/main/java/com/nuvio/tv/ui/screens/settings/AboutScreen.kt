@@ -155,6 +155,7 @@ fun AboutSettingsContent(
 
                             PhoneRemoteRow()
                             OwnKeyboardRow()
+                            com.nuvio.tv.cast.CastReceiverRow()
 
                             SettingsActionRow(
                                 title = stringResource(R.string.about_privacy_policy),

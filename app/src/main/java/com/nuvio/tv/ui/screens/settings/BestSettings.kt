@@ -212,6 +212,20 @@ class BestSettingsStore @Inject constructor(
         saved.edit().putBoolean(fittedKey, true).apply()
     }
 
+    /** It stutters although the device looked strong enough: once per version the heavy things go off. What somebody chose as a whole set stays. */
+    internal suspend fun easeOff() {
+        val key = "eased_p${profiles.activeProfileId.value}"
+        if (mode() != null || saved.getInt(key, 0) == com.nuvio.tv.BuildConfig.VERSION_CODE) return
+        saved.edit().putInt(key, com.nuvio.tv.BuildConfig.VERSION_CODE).apply()
+        val before = raw.first()
+        val changes = automatic(before.mapValues { (setting, value) -> isOn(setting, value) }, SettingsSet.MINIMAL).filterKeys { it in heavy }
+        if (changes.isEmpty()) return
+        val note = JSONObject()
+        changes.keys.forEach { note.put(it.name, before.getValue(it)) }
+        saved.edit().putString(undoKey, note.toString()).apply()
+        changes.forEach { (setting, on) -> write(setting, valueFor(setting, on)) }
+    }
+
     private val fittedKey get() = "fitted_p${profiles.activeProfileId.value}"
 
     suspend fun undo() {

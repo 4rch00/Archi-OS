@@ -229,7 +229,7 @@ internal fun MultiviewChannelPicker(
                 add(TreeItem.Group(id, title, count, nowOpen))
                 if (nowOpen) loaded.forEach { add(TreeItem.Channel(it)) }
             }
-            addGroup(ALL_GROUP, "All channels", optionsSource.size)
+            addGroup(ALL_GROUP, com.nuvio.tv.core.i18n.tr("All channels"), optionsSource.size)
             groups.filter { it.sourceId == null }.forEach { addGroup(it.id, it.title, it.count) }
             val byList = LinkedHashMap<String, MutableList<MultiviewGroup>>()
             groups.filter { it.sourceId != null }.forEach { byList.getOrPut(it.sourceId!!) { ArrayList() }.add(it) }

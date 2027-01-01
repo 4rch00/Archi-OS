@@ -67,6 +67,12 @@ class TmdbService @Inject constructor(
 
         try {
             Log.d(TAG, "Looking up TMDB ID for IMDB: $imdbId (type: $mediaType)")
+            if (TMDB_API_KEY.isBlank()) {
+                val number = WikidataNumbers.tmdb(imdbId, normalizedType != "movie")
+                if (number != null) cacheMutex.withLock { imdbToTmdbCache[cacheKey] = number }
+                requestDeferred.complete(number)
+                return@withContext number
+            }
             
             val response = tmdbApi.findByExternalId(
                 externalId = imdbId,

@@ -32,4 +32,24 @@ class SmallLineupTest {
         val list = (1..5_000).map { channel("a", it, "XX") }
         assertSame(list, SmallLineup.of(list, LiveUserState(), locale = Locale.GERMANY))
     }
+
+    @Test
+    fun `many ordinary lists together do not fill a small TV`() {
+        val gate = SmallLineup.Gate(LiveUserState(favorites = listOf("addon30|7")), emptySet(), Locale.GERMANY)
+        var size = 0
+        val kept = HashSet<String>()
+        fun read(source: String, count: Int, addon: Boolean, group: String = "XX") = (1..count).forEach {
+            val c = channel(source, it, group)
+            if (gate.lets(c.key, c.name, c.group, c.groupId, addon, size)) { size++; kept += c.key }
+        }
+        (1..33).forEach { read("addon$it", 5_000, addon = true) }
+        assertTrue("addon30|7" in kept)
+        assertEquals(SmallLineup.ADDONS + 1, size)
+        // Your own list comes after them and still has its full room.
+        read("mine", 12_000, addon = false)
+        assertEquals(12_000, kept.count { it.startsWith("mine|") })
+        // And what speaks your language gets in where the rest has to stay out.
+        read("late", 100, addon = true, group = "DE | Sport")
+        assertEquals(100, kept.count { it.startsWith("late|") })
+    }
 }

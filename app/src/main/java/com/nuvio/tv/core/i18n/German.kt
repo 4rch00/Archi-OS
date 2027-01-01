@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2754).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2854).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -434,6 +434,23 @@ private fun german2() = mapOf(
         "checked just now" to "gerade geprüft",
         "checked {0}m ago" to "vor {0} Min. geprüft",
         "checked {0}h ago" to "vor {0} Std. geprüft",
+        "Receive from PC and phone" to "Vom PC und Handy empfangen",
+        "Send films and channels here from Archi OS or with a right click in Windows. Only in your home network and while this app is open." to "Filme und Sender hierher schicken, aus Archi OS oder mit Rechtsklick in Windows. Nur im eigenen WLAN und solange die App offen ist.",
+        "Signs on posters" to "Zeichen auf den Postern",
+        "Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Bewertung und Streaming-Dienst oben links. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "Show all" to "Alle zeigen",
+        "{0} catalogs" to "{0} Kataloge",
+        "Search for games in" to "Spiele suchen in",
+        "Which of your Live TV logins and lists Sports looks through. Channels you picked yourself always count." to "Welche deiner Zugänge und Listen der Sport durchsucht. Selbst gewählte Sender zählen immer.",
+        "{0} left out" to "{0} ausgelassen",
+        "Recently watched" to "Zuletzt gesehen",
+        "Recently watched is empty again" to "Zuletzt gesehen ist wieder leer",
+        "Unassigned" to "Ohne Programm",
+        "{0} channels" to "{0} Sender",
+        "Only this device decides" to "Nur dieses Gerät bestimmt",
+        "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
+        "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
+        "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
         "Rename channel" to "Sender umbenennen",
         "Leave empty to use the playlist name" to "Leer lassen für den Namen aus der Senderliste",
         "Channel number" to "Sendernummer",
@@ -499,6 +516,9 @@ private fun german2() = mapOf(
         "In sync" to "Passt genau",
         "1 hour" to "1 Stunde",
         "Until the show ends" to "Bis die Sendung endet",
+)
+
+private fun german3() = mapOf(
         "Until a set time" to "Bis zu einer Uhrzeit",
         "Stop at" to "Ende um",
         "Start recording" to "Aufnahme starten",
@@ -516,9 +536,6 @@ private fun german2() = mapOf(
         "Bar darkness" to "Dunkelheit der Leiste",
         "How dark the play bar is" to "Wie dunkel die Wiedergabeleiste ist",
         "Quick channels" to "Schnellwahl",
-)
-
-private fun german3() = mapOf(
         "What it shows and in what order" to "Was sie zeigt und in welcher Reihenfolge",
         "1 list" to "1 Liste",
         "‹  Add a playlist group" to "‹  Gruppe hinzufügen",
@@ -583,7 +600,6 @@ private fun german3() = mapOf(
         "Hide all channels?" to "Alle Sender ausblenden?",
         "Show all channels?" to "Alle Sender zeigen?",
         "Hide all" to "Alle ausblenden",
-        "Show all" to "Alle zeigen",
         "Rename group" to "Gruppe umbenennen",
         "CATCH-UP" to "NACHHOLEN",
         "Can be moved" to "Verschiebbar",
@@ -753,6 +769,9 @@ private fun german3() = mapOf(
         "When it starts" to "Wenn es anfängt",
         "{0} minutes before" to "{0} Minuten vorher",
         "Scores and schedules, and which of your channels show each game" to "Ergebnisse, Spielpläne und welcher deiner Sender das Spiel zeigt",
+)
+
+private fun german4() = mapOf(
         "Sports Is Turned Off" to "Sport ist ausgeschaltet",
         "The Sports page, game reminders and scores on the info bar are off. It's switched on and off in Settings → Menu & Features." to "Sportseite, Erinnerungen und Ergebnisse in der Infoleiste sind aus. Ein- und ausschalten geht unter Einstellungen › Menü und Bereiche.",
         "Turn On" to "Einschalten",
@@ -769,9 +788,6 @@ private fun german3() = mapOf(
         " (this TV)" to " (dieser Fernseher)",
         "Hide Scores" to "Ergebnisse verbergen",
         "Score Delay" to "Ergebnis-Verzögerung",
-)
-
-private fun german4() = mapOf(
         "IPTV runs behind the live game. Scores, game clocks, results and scoring alerts wait this long so they don't show before you see it" to "Live TV läuft dem Spiel hinterher. Ergebnisse, Spielzeit und Tormeldungen warten so lange, damit sie nichts verraten",
         "Score on the Info Bar" to "Ergebnis in der Infoleiste",
         "Game Card on the Info Panel" to "Spielkarte im Infofeld",
@@ -1006,6 +1022,9 @@ private fun german4() = mapOf(
         "With their own add-ons: {0}" to "Mit eigenen Add-ons: {0}",
         "That needs the internet. Please try again." to "Dafür braucht es das Internet. Bitte noch einmal versuchen.",
         "Me" to "Ich",
+)
+
+private fun german5() = mapOf(
         "Hide this row" to "Diese Reihe ausblenden",
         "Channels hidden from the home page" to "Sender auf der Startseite ausgeblendet",
         "Channels on the home page" to "Sender auf der Startseite",
@@ -1022,9 +1041,6 @@ private fun german4() = mapOf(
         "Press OK to bring one back." to "Mit OK holst du einen Katalog zurück.",
         "Fold up" to "Einklappen",
         "Unfold" to "Ausklappen",
-)
-
-private fun german5() = mapOf(
         "Your TMDB key" to "Dein TMDB-Schlüssel",
         "Free at themoviedb.org, Settings, API. It counts for every profile on this device." to "Kostenlos auf themoviedb.org unter Einstellungen, API. Er gilt für alle Profile auf diesem Gerät.",
         "API key, 32 characters" to "API-Schlüssel, 32 Zeichen",
@@ -1259,6 +1275,9 @@ private fun german5() = mapOf(
         "Choose which tabs show along the top of the OneTube page" to "Wähle, welche Bereiche oben in OneTube stehen",
         "Off: the page always opens on the first tab" to "Aus: OneTube beginnt immer im ersten Bereich",
         "Change the order" to "Reihenfolge ändern",
+)
+
+private fun german6() = mapOf(
         "Pick a tab, then move it up or down" to "Bereich wählen, dann nach oben oder unten schieben",
         "At least one tab has to stay on" to "Mindestens ein Bereich muss an bleiben",
         "Needs a signed-in account" to "Nur mit angemeldetem Konto",
@@ -1275,9 +1294,6 @@ private fun german5() = mapOf(
         "Ready in a moment" to "Gleich fertig",
         "No longer there" to "Nicht mehr da",
         "Use my setup for everybody" to "Mein Setup für alle übernehmen",
-)
-
-private fun german6() = mapOf(
         "Catalogs and settings of the main profile, for every other profile at once." to "Kataloge und Einstellungen vom Hauptprofil, auf einmal für alle anderen Profile.",
         "Catalogs: which ones, in which order" to "Kataloge: welche und in welcher Reihenfolge",
         "Settings: player, looks, posters, sources" to "Einstellungen: Player, Aussehen, Poster, Quellen",
@@ -1299,7 +1315,6 @@ private fun german6() = mapOf(
         "Accept" to "Übernehmen",
         "Nobody keeps a list of this one. These only have a similar name: choose what belongs to it." to "Dazu führt niemand eine Liste. Diese hier heißen nur ähnlich: Wähle, was dazugehört.",
         "These belong to it, in the order of the story. OK takes one out, the arrows move it." to "Das gehört dazu, in der Reihenfolge der Geschichte. OK nimmt etwas heraus, die Pfeile verschieben es.",
-        "{0} catalogs" to "{0} Kataloge",
         "{0} of {1} catalogs shown" to "{0} von {1} Katalogen zu sehen",
         "Up and down moves it, OK puts it down, Back cancels." to "Hoch und runter verschiebt, OK legt ab, Zurück bricht ab.",
         "One line for every add-on. OK opens it, on the right you switch and move it." to "Eine Zeile je Add-on. OK klappt es auf, rechts schaltest und verschiebst du es.",
@@ -1329,10 +1344,45 @@ private fun german6() = mapOf(
         "Minimal" to "Minimal",
         "Balanced" to "Ausbalanciert",
         "Maximum" to "Maximum",
+        "Get to know the app" to "Entdecken",
+        "Short explanations, and straight to the right place." to "Kurz erklärt, und gleich an die richtige Stelle.",
+        "Take me there" to "Zeig es mir",
+        "New here" to "Neu",
+        "Step {0} of {1}" to "Schritt {0} von {1}",
+        "Understood" to "Alles klar",
+        "Set up your home page" to "Startseite einrichten",
+        "Every add-on brings its own rows for the home page. In the list there is one line for each add-on." to "Jedes Add-on bringt eigene Reihen für die Startseite mit. In der Liste steht für jedes Add-on eine Zeile.",
+        "Open a line to switch single rows, or switch the whole add-on with one press." to "Klapp eine Zeile auf und schalte einzelne Reihen, oder das ganze Add-on mit einem Druck.",
+        "Move to the top what you like most. It looks the same on all your devices." to "Schieb nach oben, was du am liebsten magst. Auf allen deinen Geräten sieht es gleich aus.",
+        "Add Live TV" to "Live TV hinzufügen",
+        "You need the access from your provider: an address of a playlist, or server, name and password." to "Du brauchst den Zugang von deinem Anbieter: die Adresse einer Playlist, oder Server, Name und Passwort.",
+        "Enter it under Live TV. On a TV the phone can type for you: scan the code." to "Gib ihn bei Live TV ein. Am Fernseher kann das Handy für dich tippen: einfach den Code scannen.",
+        "Every access gets a place of its own in the channel list. Hold a channel to make it a favorite." to "Jeder Zugang bekommt in der Senderliste einen eigenen Platz. Halte einen Sender gedrückt, dann wird er Favorit.",
+        "Films in the right order" to "Filme in der richtigen Reihenfolge",
+        "Marvel, Star Wars and many more stand in one row, in the order of the story or of their release." to "Marvel, Star Wars und viele mehr stehen in einer Reihe, nach der Geschichte oder nach Erscheinen.",
+        "What you have seen has a tick, so you always know what comes next." to "Was du gesehen hast, bekommt ein Häkchen. So weißt du immer, was als Nächstes kommt.",
+        "Something is missing? Type its name, and the app puts a row of your own together." to "Fehlt etwas? Gib den Namen ein, dann stellt die App dir eine eigene Reihe zusammen.",
+        "Ask for a film" to "Einen Film anfragen",
+        "Is your server connected with Seerr, you can ask for films and series that are missing." to "Ist dein Server mit Seerr verbunden, kannst du fehlende Filme und Serien anfragen.",
+        "Open a title and press \"Request\". The sign on it says how far it is." to "Öffne einen Titel und drück auf „Anfragen“. Das Zeichen daran sagt dir, wie weit es ist.",
+        "As soon as it has arrived, it says \"Available now\"." to "Sobald er da ist, steht dort „Jetzt verfügbar“.",
+        "Play together" to "Zusammen spielen",
+        "Open Games and choose one. A code appears on the screen." to "Öffne Games und such dir ein Spiel aus. Auf dem Bildschirm erscheint ein Code.",
+        "Everybody scans it with the phone, and that is all: no app, no account. Only the Wi-Fi has to be the same." to "Alle scannen ihn mit dem Handy, mehr braucht es nicht: keine App, kein Konto. Nur das WLAN muss dasselbe sein.",
+        "In the quiz you choose voices, themes and how mean the host may be." to "Im Quiz wählst du Stimme, Themen und wie gemein der Showmaster sein darf.",
+        "One setup for everybody" to "Ein Setup für alle",
+        "Set up the main profile the way you like it." to "Richte das Hauptprofil so ein, wie es dir gefällt.",
+        "Then press \"Use my setup for everybody\" and choose who gets it." to "Drück dann auf „Mein Setup für alle übernehmen“ und wähl aus, wer es bekommt.",
+        "Sign-ins, favorites and what somebody watched stay with everyone." to "Anmeldungen, Favoriten und Gesehenes bleiben bei jedem selbst.",
+        "Your own look" to "Dein eigener Stil",
+        "Choose a color and the size of the posters." to "Such dir eine Farbe und die Größe der Poster aus.",
+        "Every profile has its own look, and it comes along to your other devices." to "Jedes Profil hat seinen eigenen Stil, und er kommt auf deine anderen Geräte mit.",
+        "The phone as remote control" to "Handy als Fernbedienung",
+        "Open \"Phone as remote\" and scan the code once." to "Öffne „Handy als Fernbedienung“ und scann einmal den Code.",
+        "Arrows, volume and playback are on the phone then, and you can write there too." to "Dann hast du Pfeile, Lautstärke und Wiedergabe am Handy und kannst dort auch schreiben.",
         "{0} minutes" to "{0} Minuten",
         "{0} hours" to "{0} Stunden",
         "{0} min left" to "noch {0} Min.",
-        "{0} channels" to "{0} Sender",
         "{0} games" to "{0} Spiele",
         "{0} more channels match" to "{0} weitere Sender passen",
         "OK Shows a Game's Channels" to "OK zeigt die Sender zum Spiel",

@@ -59,7 +59,7 @@ class UpdateRepository @Inject constructor(
             AppUpdate(
                 tag = tag,
                 title = dto.name?.takeIf { it.isNotBlank() } ?: tag,
-                notes = dto.body.orEmpty(),
+                notes = ownNotes(dto.body.orEmpty()),
                 releaseUrl = dto.htmlUrl,
                 assetName = asset.name,
                 assetUrl = asset.browserDownloadUrl,

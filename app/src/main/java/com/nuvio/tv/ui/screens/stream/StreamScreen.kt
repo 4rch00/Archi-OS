@@ -1645,7 +1645,10 @@ private fun StreamCard(
     val density = LocalDensity.current
     val unknownStreamLabel = stringResource(R.string.stream_unknown)
     val streamName = remember(stream, unknownStreamLabel) { stream.getDisplayNameOrNull() ?: unknownStreamLabel }
-    val streamDescription = remember(stream) { stream.getDisplayDescription() }
+    // Add-ons write a small table of lines; side by side it stays two quiet ones.
+    val streamDescription = remember(stream) {
+        stream.getDisplayDescription()?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString("  ·  ")
+    }
     val hasBadges = stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null) || reserveBadgeSpace
     val cardShape = RoundedCornerShape(NuvioTheme.radii.md)
     val hasGradientFocusRing = NuvioTheme.palette.focusRingGradient.size > 1
@@ -1706,7 +1709,7 @@ private fun StreamCard(
             } else Modifier),
         colors = CardDefaults.colors(
             containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            focusedContainerColor = NuvioTheme.colors.FocusBackground
         ),
         shape = CardDefaults.shape(shape = cardShape),
         border = if (hasGradientFocusRing) {
@@ -1725,7 +1728,7 @@ private fun StreamCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(NuvioTheme.spacing.lg),
+                .padding(horizontal = NuvioTheme.spacing.lg, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
         ) {
@@ -1759,7 +1762,9 @@ private fun StreamCard(
                         style = MaterialTheme.typography.titleMedium.copy(
                             textDirection = streamName.contentTextDirection()
                         ),
-                        color = NuvioTheme.colors.TextPrimary
+                        color = NuvioTheme.colors.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (label != null) {
                         Text(
@@ -1773,13 +1778,13 @@ private fun StreamCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Color(0xFFE53935))
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .background(NuvioTheme.colors.TextPrimary)
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.stream_list_sort_best),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
+                                color = NuvioTheme.colors.Background,
                                 maxLines = 1
                             )
                         }
@@ -1787,14 +1792,14 @@ private fun StreamCard(
                     if (lastUsed) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFF2C230))
-                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(NuvioTheme.colors.FocusBackground)
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.stream_last_used),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Color.Black,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                color = NuvioTheme.colors.TextPrimary,
                                 maxLines = 1
                             )
                         }
@@ -1809,7 +1814,9 @@ private fun StreamCard(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 textDirection = description.contentTextDirection()
                             ),
-                            color = NuvioTheme.extendedColors.textSecondary
+                            color = NuvioTheme.extendedColors.textSecondary,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

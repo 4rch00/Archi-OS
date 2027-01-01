@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.library
 
+import androidx.compose.foundation.lazy.LazyRow
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -432,8 +433,8 @@ fun LibraryScreen(
                 trailing = if (viewMode == LibraryViewMode.Cloud) {
                     {
                         Button(
-                            onClick = viewModel::refreshCloudLibrary,
-                            enabled = !uiState.cloudLibrary.isRefreshing,
+                            // Never switched off while it has the focus: the remote would jump to the menu.
+                            onClick = { if (!uiState.cloudLibrary.isRefreshing) viewModel.refreshCloudLibrary() },
                             colors = ButtonDefaults.colors(
                                 containerColor = NuvioTheme.colors.BackgroundCard,
                                 contentColor = NuvioTheme.colors.TextPrimary
@@ -447,6 +448,16 @@ fun LibraryScreen(
                                 }
                             )
                         }
+                    }
+                } else if (viewMode == LibraryViewMode.Saved && uiState.canManageLists) {
+                    {
+                        LibraryActionsRow(
+                            pending = uiState.pendingOperation,
+                            isSyncing = uiState.isSyncing,
+                            showManageLists = uiState.listManagement != null,
+                            onManageLists = viewModel::onOpenManageLists,
+                            onRefresh = viewModel::onRefresh
+                        )
                     }
                 } else {
                     null
@@ -500,18 +511,6 @@ fun LibraryScreen(
                         expandedPicker = null
                     }
                 )
-            }
-
-            if (uiState.canManageLists) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    LibraryActionsRow(
-                        pending = uiState.pendingOperation,
-                        isSyncing = uiState.isSyncing,
-                        showManageLists = uiState.listManagement != null,
-                        onManageLists = viewModel::onOpenManageLists,
-                        onRefresh = viewModel::onRefresh
-                    )
-                }
             }
 
             if (uiState.visibleItems.isEmpty()) {
@@ -886,8 +885,8 @@ private fun LibraryViewModeRow(
                             this.selected = selected
                         },
                     colors = ButtonDefaults.colors(
-                        containerColor = if (selected) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard,
-                        contentColor = NuvioTheme.colors.TextPrimary
+                        containerColor = if (selected) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.BackgroundCard,
+                        contentColor = if (selected) NuvioTheme.colors.Background else NuvioTheme.colors.TextPrimary
                     )
                 ) {
                     Text(
@@ -1311,8 +1310,6 @@ private fun LibrarySelectorsRow(
     onSelectYear: (String?) -> Unit,
     onSelectWatchedFilter: (LibraryWatchedFilter) -> Unit
 ) {
-    val selectedListLabel = listTabs.firstOrNull { it.key == selectedListKey }?.localizedTitle()
-        ?: stringResource(R.string.action_select)
     val selectedTypeLabel = selectedTypeTab?.let {
         if (it.key == LibraryTypeTab.ALL_KEY) stringResource(R.string.library_type_all) else localizedTypeLabel(it.key)
     } ?: stringResource(R.string.library_type_all)
@@ -1325,26 +1322,25 @@ private fun LibrarySelectorsRow(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // The lists stand side by side, so one look tells which one is open.
+        if (listTabs.isNotEmpty()) LazyRow(
+            modifier = Modifier.fillMaxWidth().focusRestorer(primaryFocusRequester),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+        ) {
+            items(listTabs, key = { it.key }) { tab ->
+                val chosen = tab.key == selectedListKey || selectedListKey == null && tab == listTabs.first()
+                com.nuvio.tv.ui.screens.search.FilterWord(
+                    text = tab.localizedTitle(),
+                    chosen = chosen,
+                    onClick = { onSelectList(tab.key) },
+                    modifier = (if (chosen) Modifier.focusRequester(primaryFocusRequester) else Modifier).focusProperties { up = upFocusRequester }
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {
-            if (listTabs.isNotEmpty()) {
-                LibraryDropdownPicker(
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(primaryFocusRequester),
-                    upFocusRequester = upFocusRequester,
-                    title = stringResource(R.string.library_filter_list),
-                    value = selectedListLabel,
-                    selectedValue = selectedListKey,
-                    expanded = expandedPicker == "list",
-                    options = listTabs.map { LibraryOption(it.localizedTitle(), it.key) },
-                    onExpandedChange = { onExpandedChange("list", it) },
-                    onSelect = { onSelectList(it.value) }
-                )
-            }
-
             LibraryDropdownPicker(
                 modifier = if (listTabs.isNotEmpty()) {
                     Modifier.weight(1f)
@@ -1353,7 +1349,7 @@ private fun LibrarySelectorsRow(
                         .weight(1f)
                         .focusRequester(primaryFocusRequester)
                 },
-                upFocusRequester = upFocusRequester,
+                upFocusRequester = if (listTabs.isNotEmpty()) primaryFocusRequester else upFocusRequester,
                 title = stringResource(R.string.library_filter_type),
                 value = selectedTypeLabel,
                 selectedValue = selectedTypeTab?.key,
@@ -1375,7 +1371,7 @@ private fun LibrarySelectorsRow(
             if (sortOptions.isNotEmpty()) {
                 LibraryDropdownPicker(
                     modifier = Modifier.weight(1f),
-                    upFocusRequester = upFocusRequester,
+                    upFocusRequester = if (listTabs.isNotEmpty()) primaryFocusRequester else upFocusRequester,
                     title = stringResource(R.string.library_filter_sort),
                     value = selectedSortLabel,
                     selectedValue = selectedSortOption.key,
@@ -1652,13 +1648,11 @@ private fun LibraryActionsRow(
     onRefresh: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
         if (showManageLists) {
             Button(
-                onClick = onManageLists,
-                enabled = !pending && !isSyncing,
+                onClick = { if (!pending && !isSyncing) onManageLists() },
                 colors = ButtonDefaults.colors(
                     containerColor = NuvioTheme.colors.BackgroundCard,
                     contentColor = NuvioTheme.colors.TextPrimary
@@ -1668,8 +1662,8 @@ private fun LibraryActionsRow(
             }
         }
         Button(
-            onClick = onRefresh,
-            enabled = !pending && !isSyncing,
+            // Never switched off while it has the focus: the remote would jump to the menu.
+            onClick = { if (!pending && !isSyncing) onRefresh() },
             colors = ButtonDefaults.colors(
                 containerColor = NuvioTheme.colors.BackgroundCard,
                 contentColor = NuvioTheme.colors.TextPrimary

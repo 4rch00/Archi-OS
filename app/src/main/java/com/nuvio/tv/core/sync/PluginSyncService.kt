@@ -86,7 +86,7 @@ class PluginSyncService @Inject constructor(
             }
             Log.d(TAG, "pushToRemote: calling RPC sync_push_plugins with profile_id=$profileId")
             withJwtRefreshRetry {
-                postgrest.rpc("sync_push_plugins", params)
+                if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_plugins", params)
             }
 
             Log.d(TAG, "Pushed ${localRepos.size} plugin repos to remote for profile $profileId")

@@ -48,6 +48,7 @@ internal object SharedAccounts {
     private fun seerr(context: Context) = ProtectedProfilePreferences(context.applicationContext, "seerr", "com.nuvio.tv.seerr.v1")
 
     fun export(context: Context, out: JSONObject) {
+        SetupLeader.raw()?.let { out.put(SetupLeader.KEY, JSONObject().put("t", "str").put("v", it)) }
         lookStore(context).getString("all", null)?.let { out.put(LOOK, JSONObject().put("t", "str").put("v", it)) }
         com.nuvio.tv.core.streams.SourceOrder.shared()?.let { out.put(ORDER, JSONObject().put("t", "str").put("v", it)) }
         SharedPlugins.raw(context)?.let { out.put(PLUGINS, JSONObject().put("t", "str").put("v", it)) }
@@ -56,6 +57,7 @@ internal object SharedAccounts {
     }
 
     fun import(context: Context, data: JSONObject) {
+        data.optJSONObject(SetupLeader.KEY)?.optString("v")?.let(SetupLeader::take)
         data.optJSONObject(LOOK)?.optString("v")?.let { if (it != lookStore(context).getString("all", null)) { lookStore(context).edit().putString("all", it).apply(); looks.value = readLooks(it) } }
         data.optJSONObject(ORDER)?.optString("v")?.let(com.nuvio.tv.core.streams.SourceOrder::take)
         data.optJSONObject(PLUGINS)?.optString("v")?.let { SharedPlugins.take(context, it) }
@@ -68,6 +70,7 @@ internal object SharedAccounts {
 
     /** Another account's sign-ins are never carried over. */
     fun clear(context: Context) {
+        SetupLeader.forget()
         runCatching { seerr(context).clear() }
         SharedPlugins.clear(context)
         com.nuvio.tv.core.streams.SourceOrder.forget()
@@ -77,7 +80,7 @@ internal object SharedAccounts {
     }
 
     /** Missing on one side is never a removal: the side that has it hands it on. */
-    fun combine(out: JSONObject, local: JSONObject, remote: JSONObject) = KEYS.forEach { key ->
+    fun combine(out: JSONObject, local: JSONObject, remote: JSONObject) = (KEYS + SetupLeader.KEY).forEach { key ->
         if (!local.has(key) && remote.has(key)) out.put(key, remote.get(key))
         else if (local.has(key) && !remote.has(key)) out.put(key, local.get(key))
     }

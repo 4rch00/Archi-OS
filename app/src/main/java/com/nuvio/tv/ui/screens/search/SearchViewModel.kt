@@ -1,5 +1,10 @@
 package com.nuvio.tv.ui.screens.search
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import android.content.Context
 import androidx.lifecycle.ViewModel
@@ -947,9 +952,10 @@ class SearchViewModel @Inject constructor(
                 }
         }
 
+        val savedKeys = discoverSelectionDataStore.getSelectedCatalogKey().orEmpty().lines().filter { key -> discoverCatalogs.any { it.key == key } }
         val selectedCatalog = resolveDiscoverCatalog(
             catalogs = discoverCatalogs,
-            preferredKey = discoverSelectionDataStore.getSelectedCatalogKey(),
+            preferredKey = savedKeys.firstOrNull(),
             currentKey = _uiState.value.selectedDiscoverCatalogKey
         )
         val selectedType = selectedCatalog?.type ?: "movie"
@@ -961,6 +967,7 @@ class SearchViewModel @Inject constructor(
                 discoverCatalogs = discoverCatalogs,
                 selectedDiscoverType = selectedType,
                 selectedDiscoverCatalogKey = selectedCatalog?.key,
+                alsoDiscoverKeys = savedKeys.filter { key -> key != selectedCatalog?.key && discoverCatalogs.any { it.key == key && it.type == selectedType } },
                 selectedDiscoverGenre = selectedGenre,
                 discoverInitialized = true,
                 discoverLoading = false,
@@ -970,7 +977,7 @@ class SearchViewModel @Inject constructor(
                 discoverPage = 1
             )
         }
-        selectedCatalog?.let { catalog ->
+        if (savedKeys.isEmpty()) selectedCatalog?.let { catalog ->
             viewModelScope.launch {
                 discoverSelectionDataStore.setSelectedCatalogKey(catalog.key)
             }
@@ -990,6 +997,7 @@ class SearchViewModel @Inject constructor(
             it.copy(
                 selectedDiscoverType = type,
                 selectedDiscoverCatalogKey = selectedCatalog?.key,
+                alsoDiscoverKeys = emptyList(),
                 selectedDiscoverGenre = selectedGenre,
                 discoverResults = emptyList(),
                 pendingDiscoverResults = emptyList(),
@@ -1005,13 +1013,19 @@ class SearchViewModel @Inject constructor(
         fetchDiscoverContent(reset = true)
     }
 
+    /** Adds the catalog to the ones shown, or takes it away again. */
     private fun selectDiscoverCatalog(catalogKey: String) {
-        val catalog = _uiState.value.discoverCatalogs.firstOrNull { it.key == catalogKey } ?: return
+        val state = _uiState.value
+        val before = listOfNotNull(state.selectedDiscoverCatalogKey) + state.alsoDiscoverKeys
+        val keys = toggledCatalog(before, catalogKey)
+        if (keys == before) return
+        val catalog = state.discoverCatalogs.firstOrNull { it.key == keys.first() } ?: return
         _uiState.update {
             it.copy(
                 selectedDiscoverCatalogKey = catalog.key,
+                alsoDiscoverKeys = keys.drop(1),
                 selectedDiscoverType = catalog.type,
-                selectedDiscoverGenre = null,
+                selectedDiscoverGenre = it.selectedDiscoverGenre?.takeIf { genre -> genre in catalog.genres },
                 discoverResults = emptyList(),
                 pendingDiscoverResults = emptyList(),
                 discoverPage = 1,
@@ -1019,9 +1033,37 @@ class SearchViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            discoverSelectionDataStore.setSelectedCatalogKey(catalog.key)
+            discoverSelectionDataStore.setSelectedCatalogKey(keys.joinToString("\n"))
         }
         fetchDiscoverContent(reset = true)
+    }
+
+    private fun askDiscover(catalog: DiscoverCatalog, page: Int, genre: String?) = catalogRepository.getCatalog(
+        addonBaseUrl = catalog.addonBaseUrl,
+        addonId = catalog.addonId,
+        addonName = catalog.addonName,
+        catalogId = catalog.catalogId,
+        catalogName = catalog.catalogName,
+        type = catalog.type,
+        skip = if (page <= 1) 0 else (page - 1) * catalog.skipStep,
+        skipStep = catalog.skipStep,
+        extraArgs = if (genre.isNullOrBlank()) emptyMap() else mapOf("genre" to genre),
+        supportsSkip = catalog.supportsSkip,
+        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+    )
+
+    /** All chosen catalogs at once, mixed. One that does not answer is left out. */
+    private fun askDiscover(catalogs: List<DiscoverCatalog>, page: Int, genre: String?): Flow<NetworkResult<CatalogRow>> {
+        if (catalogs.size == 1) return askDiscover(catalogs.first(), page, genre)
+        return flow {
+            val answers = coroutineScope {
+                catalogs.map { one -> async { runCatching { askDiscover(one, page, genre).first { it !is NetworkResult.Loading } }.getOrNull() } }.awaitAll()
+            }
+            val rows = answers.filterIsInstance<NetworkResult.Success<CatalogRow>>().map { it.data }
+            val first = rows.firstOrNull()
+            if (first == null) answers.firstNotNullOfOrNull { it }?.let { emit(it) } ?: emit(NetworkResult.Error(""))
+            else emit(NetworkResult.Success(first.copy(items = mixed(rows.map { it.items }) { "${it.apiType}:${it.id}" }, hasMore = rows.any { it.hasMore })))
+        }
     }
 
     private fun selectDiscoverGenre(genre: String?) {
@@ -1090,25 +1132,13 @@ class SearchViewModel @Inject constructor(
             }
 
             val currentPage = if (reset) 1 else state.discoverPage + 1
-            val skip = if (currentPage <= 1) 0 else (currentPage - 1) * selectedCatalog.skipStep
             val visibleCountBeforeRequest = state.discoverResults.size
-            val extraArgs = buildMap<String, String> {
-                state.selectedDiscoverGenre?.takeIf { it.isNotBlank() }?.let { put("genre", it) }
-            }
+            val genre = state.selectedDiscoverGenre
+            // A genre only asks the catalogs that have it.
+            val chosen = listOf(selectedCatalog) + state.alsoDiscoverKeys.mapNotNull { key -> state.discoverCatalogs.firstOrNull { it.key == key } }
+                .filter { genre == null || genre in it.genres }
 
-            catalogRepository.getCatalog(
-                addonBaseUrl = selectedCatalog.addonBaseUrl,
-                addonId = selectedCatalog.addonId,
-                addonName = selectedCatalog.addonName,
-                catalogId = selectedCatalog.catalogId,
-                catalogName = selectedCatalog.catalogName,
-                type = selectedCatalog.type,
-                skip = skip,
-                skipStep = selectedCatalog.skipStep,
-                extraArgs = extraArgs,
-                supportsSkip = selectedCatalog.supportsSkip,
-                posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
-            ).collect { result ->
+            askDiscover(chosen, currentPage, genre).collect { result ->
                 if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return@collect
                 when (result) {
                     is NetworkResult.Success -> {

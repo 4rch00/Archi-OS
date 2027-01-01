@@ -48,6 +48,7 @@ h3{font-size:18px;font-weight:550;margin:14px 0 0;text-align:center}main.top{jus
 $style</style></head><body>
 <header><span id="who">$title</span><b id="pts"></b><button id="ear" hidden aria-label="Musik auch hier" onclick="listen()">🔈</button><button id="hold" aria-label="Pause"><i></i><i></i></button></header><div id="bar"><i></i></div><main id="m"></main><footer id="foot"></footer><button id="rc" hidden onclick="remote()">🎮 Fernbedienung</button><div id="net" hidden>Verbinde neu …</div>
 <script>${PhoneSigns}
+${PhoneIcons}
 const GAME='$title',ICON='$icon',REMOTE=${GameRemote.open != null};
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
 let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false,left=false,pend=null,faces=[],handy=false,seen='',cur=null,curAt=0;

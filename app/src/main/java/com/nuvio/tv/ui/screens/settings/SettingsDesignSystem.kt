@@ -475,7 +475,8 @@ internal fun SettingsToggleRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = SettingsRowHeight)
-            .focusProperties { canFocus = enabled }
+            // Busy for a moment: the remote stays where it is instead of jumping somewhere else.
+            .focusProperties { canFocus = enabled || isFocused }
             .semantics {
                 if (!enabled) disabled()
                 role = Role.Switch
@@ -568,7 +569,8 @@ internal fun SettingsActionRow(
         onClick = { if (enabled) onClick() },
         modifier = modifier
             .fillMaxWidth()
-            .focusProperties { canFocus = enabled }
+            // Busy for a moment: the remote stays where it is instead of jumping somewhere else.
+            .focusProperties { canFocus = enabled || isFocused }
             .semantics {
                 if (!enabled) disabled()
                 role = Role.Button
@@ -930,10 +932,12 @@ internal fun SettingsDialogActionButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    // Busy for a moment: the remote stays where it is instead of jumping somewhere else.
+    var isFocused by remember { mutableStateOf(false) }
     Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
+        onClick = { if (enabled) onClick() },
+        enabled = enabled || isFocused,
+        modifier = modifier.onFocusChanged { isFocused = it.isFocused },
         colors = ButtonDefaults.colors(
             containerColor = if (primary) NuvioTheme.colors.FocusBackground else NuvioTheme.colors.BackgroundCard,
             contentColor = NuvioTheme.colors.TextPrimary

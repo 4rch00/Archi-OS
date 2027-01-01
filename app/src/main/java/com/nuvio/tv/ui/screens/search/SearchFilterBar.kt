@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,7 +69,6 @@ internal fun SearchFilterBar(
     source: String?,
     onSourceChange: (String?) -> Unit,
     entryFocusRequester: FocusRequester,
-    upFocusRequester: FocusRequester,
     onMoveDown: () -> Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -86,20 +84,19 @@ internal fun SearchFilterBar(
             },
         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
     ) {
-        val up = Modifier.focusProperties { up = upFocusRequester }
         SearchArea.entries.forEach { one ->
             FilterWord(
                 text = searchAreaTitle(one),
                 chosen = area == one,
                 onClick = { onAreaChange(one) },
-                modifier = (if (area == one) Modifier.focusRequester(entryFocusRequester) else Modifier).then(up)
+                modifier = if (area == one) Modifier.focusRequester(entryFocusRequester) else Modifier
             )
         }
         // Channels have neither a year nor a genre.
         if (area != SearchArea.Channels) {
-            FilterWord(wish.years?.let(::yearsLabel) ?: stringResource(R.string.search_year), wish.years != null, { open = "year" }, up)
-            FilterWord(wish.genre?.title ?: tr("Genre"), wish.genre != null, { open = "genre" }, up)
-            if (sources.size > 1) FilterWord(source ?: tr("All catalogs"), source != null, { open = "source" }, up)
+            FilterWord(wish.years?.let(::yearsLabel) ?: stringResource(R.string.search_year), wish.years != null, { open = "year" })
+            FilterWord(wish.genre?.title ?: tr("Genre"), wish.genre != null, { open = "genre" })
+            if (sources.size > 1) FilterWord(source ?: tr("All catalogs"), source != null, { open = "source" })
         }
     }
     when (open) {

@@ -2880,7 +2880,7 @@ private fun LiveTvGuideScreenBody(
                         add(label.getValue("clear_recent") to {
                             groupMenu = null
                             viewModel.clearRecent()
-                            com.nuvio.tv.livetv.record.LiveTvNotice.show("Recently watched cleared")
+                            com.nuvio.tv.livetv.record.LiveTvNotice.show(tr("Recently watched is empty again"))
                         })
                         add(label.getValue("hide_this_group") to {
                             groupMenu = null
@@ -4121,7 +4121,7 @@ private fun GroupColumn(
                     item(key = "header:$src") {
                         PlaylistHeader(
                             name = playlistNames[src] ?: "Playlist",
-                            groupCount = inSource.size,
+                            count = inSource.sumOf { it.count },
                             collapsed = isCollapsed,
                             // Folded, but its group is the one showing: keep a way back to it.
                             containsSelected = inSource.any { it.id == selectedId },
@@ -4169,7 +4169,8 @@ private fun groupListIndex(groups: List<ChannelGroup>, id: String, headings: Boo
 @Composable
 private fun PlaylistHeader(
     name: String,
-    groupCount: Int,
+    /** Its channels. */
+    count: Int,
     collapsed: Boolean,
     containsSelected: Boolean,
     onFocused: () -> Unit = {},
@@ -4186,7 +4187,7 @@ private fun PlaylistHeader(
             .padding(top = 6.dp)
             .height(32.dp)
             .clip(shape)
-            .background(colors.background)
+            .background(if (focused) colors.background else guideSurface())
             .border(2.dp, colors.border, shape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
@@ -4201,15 +4202,15 @@ private fun PlaylistHeader(
     ) {
         LiveText(if (collapsed) "▸" else "▾", color = colors.text, size = gsp(13f), modifier = Modifier.width(16.dp))
         LiveText(
-            name.uppercase(),
+            name,
             color = colors.text,
-            size = gsp(12f),
+            size = gsp(13f),
             weight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
             marquee = focused
         )
         LiveText(
-            if (collapsed && containsSelected) "•" else "$groupCount",
+            (if (collapsed && containsSelected) "•  " else "") + "$count",
             color = if (focused) colors.text else NuvioTheme.colors.TextTertiary,
             size = gsp(11f)
         )
@@ -4701,7 +4702,7 @@ private fun EpgSidePanel(
         val buttons = listOf<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>>(
             Triple(Icons.Default.Search, "Search") { searchOpen = true },
             // Toggles the guide's channel list and this list between everything and unassigned only.
-            Triple(Icons.Default.FilterAlt, if (unassignedOnly) tr("All channels") else "Unassigned") { onToggleUnassigned() },
+            Triple(Icons.Default.FilterAlt, if (unassignedOnly) tr("All channels") else tr("Unassigned")) { onToggleUnassigned() },
             Triple(Icons.Default.Refresh, "Full scan") { onFullScan() },
             Triple(Icons.Default.LinkOff, if (current?.isNone == true) "Automatic" else "Unassign") { onUnassign() }
         )

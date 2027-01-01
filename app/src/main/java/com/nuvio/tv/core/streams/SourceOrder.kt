@@ -18,11 +18,13 @@ data class SourceChoice(
 ) {
     fun nameOf(own: String): String = (names[own] ?: names.entries.firstOrNull { it.key.trim().equals(own.trim(), ignoreCase = true) }?.value)?.takeIf(String::isNotBlank) ?: own
 
-    /** Ready debrid links stay on top. What was added after the choice comes after everything chosen. */
+    /** Ready debrid links stay on top, then what is pinned. What was added after the choice comes after everything chosen. */
     fun <T> sorted(items: List<T>, name: (T) -> String, onTop: (T) -> Boolean = { false }): List<T> {
-        if (order.isEmpty()) return items
+        if (order.isEmpty() && always.isEmpty()) return items
         val place = order.withIndex().associate { it.value.trim().lowercase() to it.index }
-        return items.sortedBy { if (onTop(it)) -1 else place[name(it).trim().lowercase()] ?: Int.MAX_VALUE }
+        val pinned = always.mapTo(HashSet()) { it.trim().lowercase() }
+        fun key(item: T) = name(item).trim().lowercase()
+        return items.sortedWith(compareBy({ if (onTop(it)) 0 else if (key(it) in pinned) 1 else 2 }, { place[key(it)] ?: Int.MAX_VALUE }))
     }
 
     /** The whole ranking for lists that only know the add-ons' own [order]. */

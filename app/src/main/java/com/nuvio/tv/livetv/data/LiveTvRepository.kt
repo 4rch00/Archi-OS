@@ -4629,6 +4629,7 @@ class LiveTvRepository @Inject constructor(
         var counter = 1
         var read = 0
         var statusRead = 0
+        val small = if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier) SmallLineup.Gate(prefs.userState.first(), prefs.channelKeysInUse()) else null
         val toRead = playlists.count { !it.isSeries && (reuseSegments[it.id] != segments[it.id] || oldBySource[it.id] == null) }
         for (pl in playlists) {
             if (activeProfileId() != profileId) return@withContext
@@ -4638,6 +4639,7 @@ class LiveTvRepository @Inject constructor(
             // ids (prefixed when there's more than one playlist) follow.
             fun keep(channels: List<LiveChannel>) {
                 for (c in channels) {
+                    if (small?.lets(ChannelPlacement.baseKeyOf(c.key), c.name, c.group, c.groupId, pl.isAddon, out.size) == false) continue
                     val number = if (c.autoNumber) counter else c.number
                     counter = maxOf(counter, number) + 1
                     usedKeys += c.key
@@ -4718,6 +4720,7 @@ class LiveTvRepository @Inject constructor(
                             val groupTitle = textPool.share(rawGroup)
                             val groupId = if (multi) textPool.share("${pl.id}::$groupTitle") else groupTitle
                             val baseKey = if (portalRef != null) "${pl.id}|stalker|${portalRef.providerId.encodeURLParameter()}" else "${pl.id}|${e.tvgId ?: ""}|${e.name}"
+                            if (small?.lets(ChannelPlacement.baseKeyOf(baseKey), e.name, groupTitle, groupId, pl.isAddon, out.size) == false) return@read
                             var key = baseKey
                             var n = 2
                             while (!usedKeys.add(key)) { key = "$baseKey#${n++}" }
@@ -4783,6 +4786,7 @@ class LiveTvRepository @Inject constructor(
             prefs.updatePlaylists { list -> list.map { if (it.id == pl.id) it.copy(channelCount = parsedEntries - strays) else it } }
         }
         links.finish()
+        small?.leftOut?.takeIf { it > 0 }?.let { LIVE_REPORT.add("Little memory: $it channels left out while reading (yours and your language stay)") }
         loadGroupOrder()
         if (activeProfileId() != profileId) return@withContext
         builtSegments = segments
@@ -6283,24 +6287,24 @@ class LiveTvRepository @Inject constructor(
         val url = pl.resolvedUrl()
         if (pl.userAgent.isNotBlank()) return download(url, file, pl.userAgent, progressLabel = label, full = full)
         val first = pl.fallbackUserAgent.ifBlank { DEFAULT_UA }
-        val second = if (first == DEFAULT_UA) PLAYER_UA else DEFAULT_UA
-        fun nameOf(ua: String) = if (ua == DEFAULT_UA) "the app's default user agent" else "a media-player user agent (VLC)"
-        val firstProblem = try {
-            return download(url, file, first, progressLabel = label, full = full, checkPlaylist = true)
-        } catch (e: NotAPlaylistException) {
-            e.what
+        fun nameOf(ua: String) = when (ua) { DEFAULT_UA -> "the app's default user agent"; KODI_UA -> "Kodi's user agent"; else -> "a media-player user agent (VLC)" }
+        var firstProblem: String? = null
+        for (agent in listOf(first) + (listOf(DEFAULT_UA, PLAYER_UA, KODI_UA) - first)) {
+            val changed = try {
+                download(url, file, agent, progressLabel = label, full = full || firstProblem != null, checkPlaylist = true)
+            } catch (e: NotAPlaylistException) {
+                if (firstProblem == null) firstProblem = e.what
+                LIVE_REPORT.add("Playlist \"${pl.name}\": ${nameOf(agent)} got ${e.what}, not channels")
+                continue
+            }
+            val remember = if (agent == DEFAULT_UA) "" else agent
+            if (remember == pl.fallbackUserAgent) return changed
+            prefs.updatePlaylists { list -> list.map { if (it.id == pl.id) it.copy(fallbackUserAgent = remember) else it } }
+            LIVE_REPORT.add("Playlist \"${pl.name}\": loaded with ${nameOf(agent)}; using it for this playlist from now on")
+            // Its channels' user agent changed too, so they're rebuilt even if the list is the same.
+            return true
         }
-        LIVE_REPORT.add("Playlist \"${pl.name}\": ${nameOf(first)} got $firstProblem, not channels; trying ${nameOf(second)}")
-        val changed = try {
-            download(url, file, second, progressLabel = label, full = true, checkPlaylist = true)
-        } catch (e: NotAPlaylistException) {
-            error("The link sent $firstProblem instead of a channel list. If the provider asks for a specific user agent, enter it in this playlist's settings.")
-        }
-        val remember = if (second == DEFAULT_UA) "" else second
-        prefs.updatePlaylists { list -> list.map { if (it.id == pl.id) it.copy(fallbackUserAgent = remember) else it } }
-        LIVE_REPORT.add("Playlist \"${pl.name}\": loaded with ${nameOf(second)}; using it for this playlist from now on")
-        // Its channels' user agent changed too, so they're rebuilt even if the list is the same.
-        return changed || remember != pl.fallbackUserAgent
+        error("The link sent $firstProblem instead of a channel list. If the provider asks for a specific user agent, enter it in this playlist's settings.")
     }
 
     /**
@@ -7376,6 +7380,8 @@ private const val MAX_DIRECT_BASE_KEYS = 1_024
         const val DEFAULT_UA = "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
         /** Tried for M3U links that don't send channels to [DEFAULT_UA] (see downloadM3u). */
         const val PLAYER_UA = "VLC/3.0.20 LibVLC/3.0.20"
+        /** Some servers know only Kodi: at the same address everybody else finds the provider's web page. */
+        const val KODI_UA = "Kodi/21.2 (Linux; Android 12) App_Bitness/64 Version/21.2-Git:20250112-1f8d6f5e4c"
         /** Answers a guide server gives a user agent it doesn't like (see downloadGuide). */
         private val GUIDE_AGENT_RETRY_CODES = setOf(401, 403, 404, 406, 451, 884)
 

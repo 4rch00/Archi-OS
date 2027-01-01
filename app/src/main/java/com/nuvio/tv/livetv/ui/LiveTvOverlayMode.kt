@@ -1006,13 +1006,13 @@ private fun GroupsPanel(
                     ) {
                         LiveText(if (isCollapsed) "▸" else "▾", color = colors.text, size = osp(13f), modifier = Modifier.width(18.dp))
                         LiveText(
-                            (playlistNames[src] ?: "Playlist").uppercase(),
-                            color = colors.text, size = osp(12f), weight = FontWeight.Bold,
+                            playlistNames[src] ?: "Playlist",
+                            color = colors.text, size = osp(14f), weight = FontWeight.Bold,
                             modifier = Modifier.weight(1f), marquee = focused
                         )
                         LiveText(
                             // Folded, but its group is the one showing: a dot says so.
-                            if (isCollapsed && inSource.any { groups.indexOf(it) == index }) "•" else "${inSource.size}",
+                            (if (isCollapsed && inSource.any { groups.indexOf(it) == index }) "•  " else "") + "${inSource.sumOf { it.count }}",
                             color = if (focused) colors.text else NuvioTheme.colors.TextSecondary,
                             size = osp(11f)
                         )

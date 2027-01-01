@@ -51,13 +51,32 @@ class ForEverybodyViewModel @Inject constructor(
     }
 }
 
+/** One switch: what is set here counts everywhere, and nobody else writes over it. */
+@Composable
+internal fun LeaderCard() {
+    val leader = com.nuvio.tv.livetv.sync.SetupLeader.decides
+    val mine = com.nuvio.tv.livetv.sync.SetupLeader.isMe
+    SettingsGroupCard {
+        SettingsToggleRow(
+            title = tr("Only this device decides"),
+            subtitle = when {
+                mine -> tr("On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it.")
+                leader != null -> tr("\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead.", leader.name)
+                else -> tr("Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere.")
+            },
+            checked = mine,
+            onToggle = { com.nuvio.tv.livetv.sync.SetupLeader.choose(!mine) }
+        )
+    }
+}
+
 /** The main profile's setup for everybody else, in one go. Sign-ins and what people watch are never touched. */
 @Composable
 internal fun ForEverybodyCard(modifier: Modifier = Modifier, viewModel: ForEverybodyViewModel = hiltViewModel()) {
     val all by viewModel.all.collectAsStateWithLifecycle()
     val active by viewModel.active.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
-    if (active != 1 || all.size < 2) return
+    if (active != 1 || all.size < 2 || com.nuvio.tv.livetv.sync.SetupLeader.blocks()) return
     SettingsGroupCard {
         SettingsActionRow(
             title = tr("Use my setup for everybody"), subtitle = tr("Catalogs and settings of the main profile, for every other profile at once."),

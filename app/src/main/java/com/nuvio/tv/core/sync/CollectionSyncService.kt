@@ -68,7 +68,7 @@ class CollectionSyncService @Inject constructor(
             }
 
             withJwtRefreshRetry {
-                postgrest.rpc("sync_push_collections", params)
+                if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_collections", params)
             }
 
             Log.d(TAG, "Pushed collections to remote for profile $profileId")

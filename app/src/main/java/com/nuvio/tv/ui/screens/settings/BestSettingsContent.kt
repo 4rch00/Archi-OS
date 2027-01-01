@@ -54,6 +54,11 @@ class BestSettingsViewModel @Inject constructor(
         SettingsSet.forThisDevice(lowMemory = MemoryBudget.isLowRamTier || manager?.isLowRamDevice == true, memoryMb = memory.totalMem / (1024 * 1024))
     }
 
+    internal suspend fun easeOff() {
+        store.easeOff()
+        canUndo = store.canUndo()
+    }
+
     internal suspend fun fitEveryProfile(): Unit = store.profile.collect {
         store.fitOnce(forThisDevice)
         canUndo = store.canUndo()
@@ -85,12 +90,15 @@ class BestSettingsViewModel @Inject constructor(
 @Composable
 internal fun FitToDevice(viewModel: BestSettingsViewModel = hiltViewModel()) {
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.fitEveryProfile() }
+    val tired by com.nuvio.tv.core.device.Smoothness.tired.collectAsStateWithLifecycle()
+    if (tired) androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.easeOff() }
 }
 
 /** The best settings for this device with one press, and ready-made sets. */
 @Composable
 internal fun BestSettingsContent(
     initialFocusRequester: FocusRequester? = null,
+    onPage: (SettingsCategory) -> Unit = {},
     viewModel: BestSettingsViewModel = hiltViewModel()
 ) {
     val current by viewModel.current.collectAsStateWithLifecycle()
@@ -126,6 +134,8 @@ internal fun BestSettingsContent(
                 )
             }
         }
+        DiscoverCard(onPage)
+        LeaderCard()
         ForEverybodyCard()
         // Everything one of the sets can touch, how it stands now and what it does.
         current?.let { now ->

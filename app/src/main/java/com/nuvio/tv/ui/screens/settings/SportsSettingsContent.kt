@@ -331,16 +331,23 @@ private fun SportsSettingsContentActive(
                         onClick = { dialog = "channelRegion" }
                     )
                     SettingsActionRow(
+                        title = tr("Search for games in"),
+                        subtitle = tr("Which of your Live TV logins and lists Sports looks through. Channels you picked yourself always count."),
+                        value = if (s.sourcesOff.isEmpty()) tr("All") else tr("{0} left out", s.sourcesOff.size),
+                        leadingIcon = Icons.Default.LiveTv,
+                        onClick = { dialog = "sources" }
+                    )
+                    SettingsActionRow(
                         title = tr("Preferred Channel Groups"),
                         subtitle = tr("Channels in these groups go to the top of every game's list (your UK sports channels, say). Without any, channels from your region come first"),
-                        value = if (s.preferredGroups.isEmpty()) "None" else s.preferredGroups.size.toString(),
+                        value = if (s.preferredGroups.isEmpty()) tr("None") else s.preferredGroups.size.toString(),
                         leadingIcon = Icons.Default.Star,
                         onClick = { dialog = "groups" }
                     )
                     SettingsActionRow(
                         title = tr("Your Channel Links"),
                         subtitle = tr("Channels you picked with Fix Channel for a network, a team, a league or one game. See them, or remove one"),
-                        value = if (links == 0) "None" else links.toString(),
+                        value = if (links == 0) tr("None") else links.toString(),
                         leadingIcon = Icons.Default.LiveTv,
                         onClick = { dialog = "links" }
                     )
@@ -417,6 +424,12 @@ private fun SportsSettingsContentActive(
             options = REMIND_TIMES.map { SettingsPickerOption(it, remindLabel(it)) },
             selectedValue = s.remindMinutes,
             onOptionSelected = { v -> update { it.copy(remindMinutes = v) }; close() },
+            onDismiss = close
+        )
+        "sources" -> SourcesDialog(
+            viewModel = viewModel,
+            off = s.sourcesOff,
+            onToggle = { id -> update { cur -> cur.copy(sourcesOff = if (id in cur.sourcesOff) cur.sourcesOff - id else cur.sourcesOff + id) } },
             onDismiss = close
         )
         "groups" -> GroupsDialog(
@@ -511,6 +524,33 @@ private fun GroupsDialog(viewModel: SportsViewModel, chosen: Set<String>, onTogg
                     LiveText(if (on) "✓" else " ", color = focusedTextColor(focused), size = 16.sp, weight = FontWeight.Bold)
                     LiveText(g, color = focusedTextColor(focused), size = 15.sp, modifier = Modifier.weight(1f))
                     LiveText("$n", color = if (focused) focusedTextColor(true) else NuvioTheme.colors.TextSecondary, size = 12.sp)
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+}
+
+/** Your logins and lists, each with a tick: does Sports look for games in it? */
+@Composable
+private fun SourcesDialog(viewModel: SportsViewModel, off: Set<String>, onToggle: (String) -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    val sources = remember {
+        viewModel.repo.channelsForPicker().groupingBy { it.sourceId to it.sourceName }.eachCount().entries.sortedByDescending { it.value }.map { Triple(it.key.first, it.key.second, it.value) }
+    }
+    LiveDialog(onDismiss = onDismiss, width = 620.dp) {
+        LiveText(tr("Search for games in"), size = 20.sp, weight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        if (sources.isEmpty()) LiveText(tr("No channel groups yet. Add a playlist in Live TV first."), color = NuvioTheme.colors.TextSecondary, size = 13.sp)
+        LazyColumn(Modifier.heightIn(max = 420.dp)) {
+            items(sources, key = { it.first }) { (id, name, count) ->
+                LiveFocusRow(
+                    modifier = (if (id == sources.first().first) Modifier.focusRequester(first) else Modifier).fillMaxWidth(),
+                    onClick = { onToggle(id) }
+                ) { focused ->
+                    LiveText(if (id in off) " " else "✓", color = focusedTextColor(focused), size = 16.sp, weight = FontWeight.Bold)
+                    LiveText(name, color = focusedTextColor(focused), size = 15.sp, modifier = Modifier.weight(1f))
+                    LiveText("$count", color = if (focused) focusedTextColor(true) else NuvioTheme.colors.TextSecondary, size = 12.sp)
                 }
             }
         }

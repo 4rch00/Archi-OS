@@ -144,7 +144,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
                 put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
                 putSyncOriginClientId(syncClientIdentity)
             }
-            withJwtRefreshRetry { postgrest.rpc("sync_push_home_catalog_settings", params) }
+            withJwtRefreshRetry { if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_home_catalog_settings", params) }
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -245,7 +245,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
             putSyncOriginClientId(syncClientIdentity)
         }
-        withJwtRefreshRetry { postgrest.rpc("sync_push_home_catalog_settings", params) }
+        withJwtRefreshRetry { if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_home_catalog_settings", params) }
         // So the next change of the start page does not take it out again.
         val scope = HomeCatalogSyncScope(account.userId, 1)
         if (cachedSharedSettings?.scope == scope) cachedSharedSettings = CachedSharedSettings(scope = scope, settingsJson = all)
@@ -280,7 +280,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
         }
 
         withJwtRefreshRetry {
-            postgrest.rpc("sync_push_home_catalog_settings", params)
+            if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_home_catalog_settings", params)
         }
         cachedSharedSettings = CachedSharedSettings(scope = syncScope, settingsJson = jsonElement)
     }

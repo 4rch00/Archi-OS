@@ -2443,8 +2443,7 @@ class LiveTvPreferences @Inject constructor(
     }
 
     /** Playlists folded away in the guide's group list; kept between visits. */
-    suspend fun collapsedPlaylists(): Set<String> =
-        store.data.first()[my(Keys.collapsedPlaylists)] ?: emptySet()
+    suspend fun collapsedPlaylists(): Set<String>? = store.data.first()[my(Keys.collapsedPlaylists)]
 
     suspend fun setCollapsedPlaylists(ids: Set<String>) {
         store.edit { it[my(Keys.collapsedPlaylists)] = ids }

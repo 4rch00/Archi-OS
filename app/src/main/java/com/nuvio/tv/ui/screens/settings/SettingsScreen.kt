@@ -123,9 +123,10 @@ private const val SETTINGS_RAIL_FOCUS_RETRY_WINDOW_MS = 200L
  * first time the rail takes focus the mark reads as set and the restoration is skipped.
  */
 private const val NO_RAIL_FALLBACK = -1L
-private const val SETTINGS_TAB_FOCUS_SELECT_DELAY_MS = 140L
-private const val SETTINGS_DETAIL_ANIM_IN_DURATION_MS = 200
-private const val SETTINGS_DETAIL_ANIM_OUT_DURATION_MS = 180
+/** On a small device a page is only built once the remote rests: building each one on the way past made the list stick. */
+private val SETTINGS_TAB_FOCUS_SELECT_DELAY_MS = if (MemoryBudget.isLowRamTier) 380L else 140L
+private val SETTINGS_DETAIL_ANIM_IN_DURATION_MS = if (MemoryBudget.isLowRamTier) 0 else 200
+private val SETTINGS_DETAIL_ANIM_OUT_DURATION_MS = if (MemoryBudget.isLowRamTier) 0 else 180
 
 // The focus window has two parts: SETTINGS_DETAIL_FOCUS_DELAY_MS before the first request, then
 // this long retrying once per frame, so a category has both added together before focus falls
@@ -133,7 +134,7 @@ private const val SETTINGS_DETAIL_ANIM_OUT_DURATION_MS = 180
 // drift apart, and is timed rather than counted in frames since a frame count assumes a
 // refresh rate. The worst case wait before the fallback is SETTINGS_DETAIL_FOCUS_DELAY_MS plus
 // this window, not this window alone.
-private const val SETTINGS_DETAIL_FOCUS_RETRY_WINDOW_MS = SETTINGS_DETAIL_ANIM_IN_DURATION_MS
+private const val SETTINGS_DETAIL_FOCUS_RETRY_WINDOW_MS = 200
 
 private sealed interface ExperienceModeLoadState {
     data object Loading : ExperienceModeLoadState
@@ -528,7 +529,7 @@ fun SettingsScreen(
                 val now = android.os.SystemClock.uptimeMillis()
                 val msSinceLast = now - lastRailFocusChangeMs
                 lastRailFocusChangeMs = now
-                if (msSinceLast > SETTINGS_TAB_FOCUS_SELECT_DELAY_MS) {
+                if (!MemoryBudget.isLowRamTier && msSinceLast > SETTINGS_TAB_FOCUS_SELECT_DELAY_MS) {
                     selectFocusedTab(category)
                 } else {
                     delay(SETTINGS_TAB_FOCUS_SELECT_DELAY_MS)
@@ -722,7 +723,20 @@ fun SettingsScreen(
                             onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                             onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
                             onNavigateToWatchParty = onNavigateToWatchParty,
-                            onNavigateToSportsTeams = onNavigateToSportsTeams
+                            onNavigateToSportsTeams = onNavigateToSportsTeams,
+                            onPage = { category ->
+                                if (visibleSections.any { it.category == category }) {
+                                    if (category == SettingsCategory.INTEGRATION) {
+                                        integrationSection = IntegrationSettingsSection.Hub
+                                        integrationHubReturnSection = IntegrationSettingsSection.Hub
+                                    }
+                                    pendingPlaybackSection = null
+                                    allowDetailAutofocus = true
+                                    selectedCategory = category
+                                    pendingContentFocusCategory = category
+                                    pendingContentFocusRequestId += 1L
+                                }
+                            }
                         )
                     }
                 }
@@ -767,7 +781,8 @@ private fun SettingsDetailPane(
     onNavigateToSupportersContributors: () -> Unit,
     onNavigateToLicensesAttributions: () -> Unit,
     onNavigateToWatchParty: () -> Unit,
-    onNavigateToSportsTeams: () -> Unit = {}
+    onNavigateToSportsTeams: () -> Unit = {},
+    onPage: (SettingsCategory) -> Unit = {}
 ) {
     when (selectedCategory) {
         SettingsCategory.EXPERIENCE -> EssentialAdvancedSettingsContent(
@@ -779,6 +794,7 @@ private fun SettingsDetailPane(
             }
         )
         SettingsCategory.RECOMMENDED -> BestSettingsContent(
+            onPage = onPage,
             initialFocusRequester = if (allowDetailAutofocus) {
                 contentFocusRequesters[SettingsCategory.RECOMMENDED]
             } else {

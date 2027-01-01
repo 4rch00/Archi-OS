@@ -573,6 +573,7 @@ class LiveTvDriveSync @Inject constructor(
         if (syncProfileId != null) return mergeParts(base, local, remote, localWinsWithoutBase, removedHere, report, syncProfileId)
         val out = mergeParts(base?.let(SharedSources::of), SharedSources.of(local), SharedSources.of(remote), localWinsWithoutBase, removedHere, report, null)
         SharedAccounts.combine(out, local, remote)
+        SetupLeader.settle(out, SharedSources.of(local), SharedSources.of(remote), known = base != null)
         return out
     }
 

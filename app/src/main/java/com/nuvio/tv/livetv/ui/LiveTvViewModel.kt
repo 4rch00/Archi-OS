@@ -504,7 +504,13 @@ class LiveTvViewModel @Inject constructor(
             if (!session.collapsedLoaded) {
                 session.collapsedLoaded = true
                 val saved = prefs.collapsedPlaylists()
-                if (saved.isNotEmpty()) session.collapsedPlaylists.value = session.collapsedPlaylists.value + saved
+                if (saved != null) session.collapsedPlaylists.value = session.collapsedPlaylists.value + saved else {
+                    // Nobody has folded anything yet: every playlist is one tidy line, only the one in use is open.
+                    val now = uiState.first { it.groups.isNotEmpty() }
+                    val open = now.groups.firstOrNull { it.id == now.selectedGroupId }?.section
+                    val sources = now.groups.mapNotNull { it.section }.toSet()
+                    if (sources.size > 1) session.collapsedPlaylists.value = sources - setOfNotNull(open)
+                }
             }
         }
         viewModelScope.launch {
@@ -605,12 +611,13 @@ class LiveTvViewModel @Inject constructor(
         addonSearchJob?.cancel()
         addonSearchChannels.value = emptyList()
         val query = q.trim()
-        if (query.length < 2) {
+        // Asking every add-on at every letter filled a small TV until it closed. There the lists that are in Live TV are searched.
+        if (query.length < 2 || com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier) {
             addonSearchJob = null
             return
         }
         addonSearchJob = viewModelScope.launch {
-            delay(250)
+            delay(700)
             try {
                 var addons = runCatching { addonRepository.getInstalledAddons().first() }
                     .getOrNull().orEmpty()
@@ -1941,7 +1948,8 @@ class LiveTvViewModel @Inject constructor(
 
     fun togglePlaylistCollapsed(id: String) {
         val cur = session.collapsedPlaylists.value
-        val next = if (id in cur) cur - id else cur + id
+        // Opening one closes the others, so two accesses never run into each other.
+        val next = if (id in cur) uiState.value.groups.mapNotNull { it.section }.toSet() + cur - id else cur + id
         session.collapsedPlaylists.value = next
         viewModelScope.launch { prefs.setCollapsedPlaylists(next) }
     }
@@ -2566,10 +2574,10 @@ internal fun buildUi(
     }
 
     val groups = mutableListOf<ChannelGroup>()
-    groups += ChannelGroup(ChannelGroup.SEARCH, "Search", 0, special = true)
+    groups += ChannelGroup(ChannelGroup.SEARCH, com.nuvio.tv.core.i18n.tr("Search"), 0, special = true)
     if (s.showFavoritesGroup) groups += ChannelGroup(ChannelGroup.FAVORITES, user.favoritesTitle, countRows(favorites), special = true)
-    if (s.showRecentGroup) groups += ChannelGroup(ChannelGroup.RECENT, "Recently watched", countRows(recent), special = true)
-    if (s.showAllChannelsGroup) groups += ChannelGroup(ChannelGroup.ALL, "All channels", countRows(visible), special = true)
+    if (s.showRecentGroup) groups += ChannelGroup(ChannelGroup.RECENT, com.nuvio.tv.core.i18n.tr("Recently watched"), countRows(recent), special = true)
+    if (s.showAllChannelsGroup) groups += ChannelGroup(ChannelGroup.ALL, com.nuvio.tv.core.i18n.tr("All channels"), countRows(visible), special = true)
 
     // Your own groups first, then the playlist's groups, then the saved order on top.
     val regular = mutableListOf<ChannelGroup>()

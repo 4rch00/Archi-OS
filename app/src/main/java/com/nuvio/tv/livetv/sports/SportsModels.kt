@@ -236,6 +236,8 @@ data class SportsSettings(
     val leagueChannels: Map<String, String> = emptyMap(),
     /** Channel groups (lowercase names) whose channels go to the top of every game's list. */
     val preferredGroups: Set<String> = emptySet(),
+    /** Lists (by source id) that Sports leaves alone. */
+    val sourcesOff: Set<String> = emptySet(),
     /** "Channels from" on the game page ("" = all; see [ChannelRegions]). */
     val channelRegion: String = "",
     /** League Networks: a network's id (see [LeagueNetworks]) -> the channel you picked for it. */
@@ -280,6 +282,7 @@ data class SportsSettings(
         .put("teamChannels", JSONObject(teamChannels as Map<*, *>))
         .put("leagueChannels", JSONObject(leagueChannels as Map<*, *>))
         .put("preferredGroups", JSONArray(preferredGroups.toList()))
+        .put("sourcesOff", JSONArray(sourcesOff.toList()))
         .put("channelRegion", channelRegion)
         .put("leagueNetworkChannels", JSONObject(leagueNetworkChannels as Map<*, *>))
         .put("showHighlights", showHighlights)
@@ -323,6 +326,7 @@ data class SportsSettings(
                     teamChannels = o.optJSONObject("teamChannels").stringMap(),
                     leagueChannels = o.optJSONObject("leagueChannels").stringMap(),
                     preferredGroups = o.optJSONArray("preferredGroups").strings().toSet(),
+                    sourcesOff = o.optJSONArray("sourcesOff").strings().toSet(),
                     channelRegion = o.optString("channelRegion", ""),
                     leagueNetworkChannels = o.optJSONObject("leagueNetworkChannels").stringMap(),
                     showHighlights = o.optBoolean("showHighlights", d.showHighlights),

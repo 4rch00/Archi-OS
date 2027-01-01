@@ -259,7 +259,7 @@ internal fun SeerrSettingsRow(viewModel: SeerrViewModel = hiltViewModel()) {
         title = stringResource(R.string.seerr_title),
         subtitle = account?.let { stringResource(R.string.seerr_connected, it.user) } ?: stringResource(R.string.seerr_hint),
         onClick = { open = true },
-        leadingIcon = Icons.Default.AddCircleOutline
+        leadingDrawableRes = R.drawable.seerr_logo
     )
     var listed by remember { mutableStateOf(false) }
     if (account != null) SettingsActionRow(

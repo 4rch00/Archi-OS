@@ -25,12 +25,15 @@ internal object SourceGuard {
 
     private class Record(val strikes: Int, val at: Long)
 
+    /** Small devices need longer for the same answer; cutting them short would only mean never hearing it. */
+    @Volatile var patient = false
+
     private val records = MutableStateFlow<Map<String, Record>>(emptyMap())
 
     /** How long [source] may take now. */
     fun limit(source: String, usual: Long, wary: Long): Long {
         val record = records.value[source] ?: return usual
-        return if (record.strikes >= STRIKES && System.nanoTime() / 1_000_000L - record.at < WARY_FOR_MS) wary else usual
+        return if (record.strikes >= STRIKES && System.nanoTime() / 1_000_000L - record.at < WARY_FOR_MS) (if (patient) maxOf(wary, usual * 3 / 4) else wary) else usual
     }
 
     fun answered(source: String) = records.update { it - source }

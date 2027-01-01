@@ -84,7 +84,7 @@ class AddonSyncService @Inject constructor(
             }
             Log.d(TAG, "pushToRemote: calling RPC sync_push_addons with profile_id=$profileId")
             withJwtRefreshRetry {
-                postgrest.rpc("sync_push_addons", params)
+                if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_addons", params)
             }
 
             Log.d(TAG, "Pushed ${localUrls.size} addons to remote for profile $profileId")
@@ -194,7 +194,7 @@ class AddonSyncService @Inject constructor(
             put("p_profile_id", profileId)
             putSyncOriginClientId(syncClientIdentity)
         }
-        withJwtRefreshRetry { postgrest.rpc("sync_push_addons", params) }
+        withJwtRefreshRetry { if (!com.nuvio.tv.livetv.sync.SetupLeader.blocks()) postgrest.rpc("sync_push_addons", params) }
     }
 
     /** The profile keeps everything it has from the main one, as a list of its own from now on. */
