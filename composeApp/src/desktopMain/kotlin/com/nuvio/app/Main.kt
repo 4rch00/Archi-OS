@@ -356,10 +356,13 @@ fun main(args: Array<String>) {
                         activeSection = section
                     }
                     leavingTo?.let { (section) ->
-                        com.nuvio.app.features.iptv.LiveLeaveDialog(onStay = { leavingTo = null }) { keep ->
-                            leavingTo = null
-                            if (keep) com.nuvio.app.features.iptv.LiveLeave.keep()
-                            activeSection = section
+                        // Asked outside of the pages, so it has to bring their colours along.
+                        NuvioTheme {
+                            com.nuvio.app.features.iptv.LiveLeaveDialog(onStay = { leavingTo = null }) { keep ->
+                                leavingTo = null
+                                if (keep) com.nuvio.app.features.iptv.LiveLeave.keep()
+                                activeSection = section
+                            }
                         }
                     }
                     var showMenuEditor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }

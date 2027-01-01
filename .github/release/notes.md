@@ -1,3 +1,22 @@
+## 0.6.9 Beta (4R0S06.9)
+
+**Start page**
+- A bar with the streaming services of your country under the big picture. Choose one and see its films and series. Switch the bar off, pick the services and their order in the settings. Needs your TMDB key
+- Franchises on Windows and the phone look and work like on TV: a card in the franchise's own colour with its emblem, and a road map where every title you watch unlocks the next. Progress, chapters, characters you have met, and the order to watch in. Franchises you put together yourself get exactly the same
+- The big picture at the top now mixes all catalogs there is room for, not only the first two. Which ones is up to you in the settings of the home page
+
+**Live TV**
+- Lists on servers that send you from http to https keep their login. Before, the provider's web page came instead of the list
+- Windows no longer asks a server for a web page first
+- The arrow beside a source reads only that source, however old the others are
+- "Keep the channel running?" on Windows is dark like everything else
+
+**Quiz**
+- Two new hosts: Graf Ego von Eigenlob and Victoria von Obenherab. Choose one of them, or both taking turns, when people come in
+- New, natural voices, ten to choose from. Windows fetches them by itself, TVs and phones when you choose a host; a device that is too slow for them keeps its own voice
+- Jokes in between, good ones and bad ones
+- Rounds from your own library always have their place: playable, being read, or with the reason why not. What was found once is there at once the next time
+
 ## 0.6.8 Beta (4R0S06.8)
 
 - Signed out on Windows or the phone? The app now says so and asks you to sign in again. Everything on the device stays. Before, it carried on as if nothing had happened, without keeping your devices in step

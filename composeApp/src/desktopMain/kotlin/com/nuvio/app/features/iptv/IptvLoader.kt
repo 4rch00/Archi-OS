@@ -789,6 +789,10 @@ internal object IptvLoader {
             .getOrDefault(base)
     }
 
+    /** From http to https at the same server: the same one, only safer. */
+    internal fun sameServerSecured(from: URI, to: URI): Boolean =
+        from.scheme.equals("http", true) && to.scheme.equals("https", true) && from.host.equals(to.host, true) && from.port in setOf(-1, 80) && to.port in setOf(-1, 443)
+
     private fun open(rawUrl: String, agent: String = OWN_AGENT, onLength: (Long) -> Unit = {}): InputStream {
         val (address, login) = splitLogin(rawUrl.trim())
         val uri = URI.create(address)
@@ -801,19 +805,26 @@ internal object IptvLoader {
 
         var current = uri
         val visited = LinkedHashSet<String>()
+        val cookies = LinkedHashMap<String, String>()
         for (hop in 0..MAX_REDIRECTS) {
-            if (!visited.add(current.toString())) error("Redirect loop")
+            if (!visited.add(current.toString() + cookies)) error("Redirect loop")
             val connection = current.toURL().openConnection() as HttpURLConnection
             connection.instanceFollowRedirects = false
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
-            connection.setRequestProperty("Accept-Encoding", "gzip")
+            // Java asks for a web page first if nothing is said, and some servers then send exactly that.
+            connection.setRequestProperty("Accept", "*/*")
+            if (agent != KODI_AGENT) connection.setRequestProperty("Accept-Encoding", "gzip")
             connection.setRequestProperty("User-Agent", agent)
+            if (cookies.isNotEmpty() && current.host.equals(uri.host, ignoreCase = true)) connection.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
             // The login goes to the server it was written for and to nobody it sends us on to.
-            if (login != null && current.scheme == uri.scheme && current.authority == uri.authority) connection.setRequestProperty("Authorization", login)
+            if (login != null && (current.authority == uri.authority && current.scheme == uri.scheme || sameServerSecured(uri, current))) connection.setRequestProperty("Authorization", login)
             val status = connection.responseCode
             if (status in 300..399) {
                 val location = connection.getHeaderField("Location")
+                connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }.values.flatten().forEach { line ->
+                    line.substringBefore(';').split('=', limit = 2).takeIf { it.size == 2 }?.let { cookies[it[0].trim()] = it[1].trim() }
+                }
                 connection.disconnect()
                 if (location.isNullOrBlank()) error("HTTP $status without a Location header")
                 current = runCatching { current.resolve(location.trim()) }

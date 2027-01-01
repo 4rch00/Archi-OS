@@ -275,3 +275,9 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
   Recorder der Freundin: Panasonic DMR-BCT820 und DMR-BCT721 (Kabel, zwei Tuner, DLNA-Server). Ziel c) also DLNA-Server durchsuchen (ContentDirectory) und MPEG-TS/AVCHD abspielen.
 - 15:51 FEHLER 0.6.7 (PC): „Mein Setup für alle übernehmen“ -> „1 von 1 Profilen nicht erreichbar“. Vermutlich nach dem Update nicht angemeldet, aber die App sieht normal aus. 0.6.8: deutlich zeigen „nicht angemeldet, anmelden“, mit Knopf; den echten Grund nennen statt raten (abgemeldet / offline / Server lehnt ab); „Nur dieses Gerät bestimmt“ und Übernehmen ohne Anmeldung sperren.
 - 16:05 GANZ WICHTIG, 0.6.9 ZUERST: Seite „Verwaltung“ (PC und Handy): beide KONTEN (nicht Profile) von einem Gerät verwalten, auch ohne am Gerät des anderen Kontos zu sein. Zweite Anmeldung neben der eigenen (eigener SessionManager je Konto, verschlüsselt, kein Passwort gespeichert). Je Konto: Quellen, Reihenfolge, Plugins, Jellyfin, Seerr, Schlüssel, Live-TV-Listen, Startseite; übertragen mit Auswahl (Debrid aus); Geräte und letzter Kontakt; darf auch bei „Nur dieses Gerät bestimmt“ schreiben. Verlauf anderer nicht anzeigen; im Konto sichtbar, wer mitverwaltet. Zusammen mit „Zugänge und Schlüssel“ bauen.
+
+### Ton und Bild (1. Jänner)
+- Live TV und Streams: erkennen, wenn Ton und Bild auseinanderlaufen, und neu angleichen
+- Verzögerung von Soundbar/Bluetooth einmal messen, je Ausgabegerät merken
+- Untertitel nach dem gesprochenen Ton ausrichten auch auf PC und Handy (am TV da, ab Werk aus)
+- 26 neue Änderungen des Originals (zoga2o3-ops) ansehen und Brauchbares übernehmen

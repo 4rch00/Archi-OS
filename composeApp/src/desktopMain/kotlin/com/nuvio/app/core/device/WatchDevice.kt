@@ -21,6 +21,7 @@ internal fun watchDevice() {
         saved = runCatching { SeerrStorage.loadShared(KEY) }.getOrNull(), save = { SeerrStorage.saveShared(KEY, it) },
     )
     com.nuvio.app.core.sync.SetupLeader.start(System.getenv("COMPUTERNAME") ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("PC"), "desktop")
+    com.nuvio.app.features.home.components.HomeStreamingChoice.start(java.util.Locale.getDefault().country)
     PosterServices.start(java.util.Locale.getDefault().country, runCatching { SeerrStorage.loadShared(SIGNS) }.getOrNull(), System.currentTimeMillis() / 86_400_000) { SeerrStorage.saveShared(SIGNS, it) }
     kotlin.concurrent.thread(isDaemon = true, name = "device-watch") {
         val waiting = AtomicLong(0)

@@ -115,6 +115,8 @@ internal fun LazyListScope.homescreenSettingsContent(
                     onCheckedChange = com.nuvio.app.features.home.HomeLiveTvFavoritesSource::setShown,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                StreamingServicesRows(isTablet)
+                SettingsGroupDivider(isTablet = isTablet)
                 val franchises by com.nuvio.app.features.franchise.FranchiseRepository.choices.collectAsStateWithLifecycle()
                 SettingsSwitchRow(
                     title = tr("Franchises in the right order"),

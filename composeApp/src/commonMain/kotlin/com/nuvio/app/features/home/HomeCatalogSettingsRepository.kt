@@ -94,12 +94,15 @@ private data class StoredHomeCatalogSettingsPayload(
     val items: List<StoredHomeCatalogPreference> = emptyList(),
     /** Catalogs taken out of the app altogether: key to name. */
     val removed: Map<String, String> = emptyMap(),
+    /** The places of the big picture have been given to all catalogs there is room for. */
+    val heroFilled: Boolean = false,
 )
 
 object HomeCatalogSettingsRepository {
     const val HERO_SOURCE_SELECTION_LIMIT = 6
-    /** Chosen by itself while nobody has chosen; more only by hand. */
-    private const val HERO_SOURCES_AT_FIRST = 2
+
+    /** Once: where only two catalogs had been chosen by themselves, the free places go to the next ones. */
+    private var filling = true
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -184,6 +187,7 @@ object HomeCatalogSettingsRepository {
 
     fun onProfileChanged() {
         hasLoaded = false
+        filling = true
         preferences = emptyMap()
         heroEnabled = true
         showCatalogType = true
@@ -201,6 +205,7 @@ object HomeCatalogSettingsRepository {
 
     fun clearLocalState() {
         hasLoaded = false
+        filling = true
         definitions = emptyList()
         collectionDefinitions = emptyList()
         lastCatalogSync = null
@@ -306,6 +311,7 @@ object HomeCatalogSettingsRepository {
     }
 
     fun setHeroSourceEnabled(key: String, enabled: Boolean) {
+        filling = false
         updatePreference(key, pushRemote = false) { preference ->
             if (!enabled) {
                 preference.copy(heroSourceEnabled = false)
@@ -416,6 +422,7 @@ object HomeCatalogSettingsRepository {
         if (parsedPayload != null) {
             lastPersistedPayload = payload
             heroEnabled = parsedPayload.heroEnabled
+            filling = !parsedPayload.heroFilled
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             preferences = parsedPayload.items.associateBy { it.key }
@@ -464,8 +471,9 @@ object HomeCatalogSettingsRepository {
             val heroSourceEnabled = if (entry.isCollection) {
                 false
             } else {
-                (stored?.heroSourceEnabled ?: (entry.key !in channelKeys)) &&
-                    enabledHeroSourceCount < (if (stored != null) HERO_SOURCE_SELECTION_LIMIT else HERO_SOURCES_AT_FIRST)
+                val wanted = stored?.heroSourceEnabled ?: (entry.key !in channelKeys)
+                (wanted || (filling && entry.key !in channelKeys && stored?.enabled != false && others(current, entry.key, knownKeys) < HERO_SOURCE_SELECTION_LIMIT - enabledHeroSourceCount)) &&
+                    enabledHeroSourceCount < HERO_SOURCE_SELECTION_LIMIT
             }
             if (heroSourceEnabled) {
                 enabledHeroSourceCount += 1
@@ -480,6 +488,12 @@ object HomeCatalogSettingsRepository {
             )
         }
         preferences = normalized.toMap()
+    }
+
+    /** Catalogs further down that are chosen already and keep their place. */
+    private fun others(current: Map<String, StoredHomeCatalogPreference>, after: String, known: Set<String>): Int {
+        val order = current[after]?.order ?: return 0
+        return current.values.count { it.heroSourceEnabled && it.order > order && it.key in known }
     }
 
     private fun publish() {
@@ -546,6 +560,7 @@ object HomeCatalogSettingsRepository {
                 showCatalogType = showCatalogType,
                 hideUnreleasedContent = hideUnreleasedContent,
                 removed = removed,
+                heroFilled = true,
                 items = preferences.values.sortedBy { it.order },
             ),
         )

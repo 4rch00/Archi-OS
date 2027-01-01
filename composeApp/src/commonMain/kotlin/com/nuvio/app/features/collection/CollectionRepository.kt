@@ -80,7 +80,7 @@ object CollectionRepository {
     }
 
     fun getCollection(id: String): Collection? =
-        _collections.value.find { it.id == id }
+        if (id == com.nuvio.app.features.home.StreamingServices.COLLECTION) com.nuvio.app.features.home.components.streamingCollection() else _collections.value.find { it.id == id }
 
     fun addCollection(collection: Collection) {
         ensureLoaded()

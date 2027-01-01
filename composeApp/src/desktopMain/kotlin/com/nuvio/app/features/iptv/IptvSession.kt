@@ -71,6 +71,8 @@ internal object IptvSession {
         val windowKey: String?,
         /** Sources whose list is right but whose guide is not: the guides changed, or they were not read yet. */
         val guideAgain: Set<String> = emptySet(),
+        /** Somebody asked for other sources only: these stay as they are, however old or empty they are. */
+        val stays: Boolean = false,
     )
 
     /** The same list added twice is read once, so only the entry that is read counts. */
@@ -82,7 +84,7 @@ internal object IptvSession {
         val old = carried ?: return IptvReuse()
         if (old.windowKey != window.key) return IptvReuse()
         val maxAge = settingsMaxAgeMs()
-        if (System.currentTimeMillis() - old.loadedAt > maxAge) return IptvReuse()
+        if (!old.stays && System.currentTimeMillis() - old.loadedAt > maxAge) return IptvReuse()
         val same = IptvLoader.distinctSources(sources)
             .filter { old.from[it.id] == sourceKey(it) && (it.id !in old.guideAgain || it.kind == "addon" || IptvLoader.knowsGuides(it)) }
         val names = same.associate { it.id to it.name }
@@ -92,7 +94,7 @@ internal object IptvSession {
         val movies = old.guide.movies.filter { it.sourceId in names }
             .map { if (it.sourceName == names[it.sourceId]) it else it.copy(sourceName = names.getValue(it.sourceId)) }
             .groupBy { it.sourceId }
-        return IptvReuse(channels, old.guide.programs, movies, old.guide.guideChannelNames, old.guideAgain)
+        return IptvReuse(if (old.stays) names.keys.associateWith { emptyList<LiveChannel>() } + channels else channels, old.guide.programs, movies, old.guide.guideChannelNames, old.guideAgain)
     }
 
     /** The load in progress, so a change of sources can stop it. */
@@ -183,7 +185,7 @@ internal object IptvSession {
         askedFor = true
         loadJob = scope.launch {
             val others = sources.filter { it.id !in ids }
-            carried = Carried(guide, keysOf(others), lastLoadedAt, window.key, guideAgain = emptySet())
+            carried = Carried(guide, keysOf(others), lastLoadedAt, window.key, stays = true)
             loadNetwork(sources, window)
         }
     }

@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2458).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2494).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -19,7 +19,6 @@ private fun german1() = mapOf(
         "Shows" to "Serien",
         "Movies" to "Filme",
         "Sports" to "Sport",
-        "Next: {0}" to "Als Nächstes: {0}",
         "{0} days ago" to "vor {0} Tagen",
         "In {0} days" to "In {0} Tagen",
         "Next: {0} {1}" to "Danach: {0} {1}",
@@ -44,7 +43,6 @@ private fun german1() = mapOf(
         "Looking through your channels…" to "Deine Sender werden durchsucht …",
         "Fix channel" to "Sender korrigieren",
         "Signs on posters" to "Zeichen auf den Postern",
-        "The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Links der Streaming-Dienst, rechts die Bewertung. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
         "Show less" to "Weniger zeigen",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
@@ -84,6 +82,27 @@ private fun german1() = mapOf(
         "Nothing is kept in step with your other devices at the moment. Everything on this device stays when you sign in with the same account." to "Im Moment wird nichts mit deinen anderen Geräten abgeglichen. Alles auf diesem Gerät bleibt, wenn du dich mit demselben Konto anmeldest.",
         "This device is not signed in. Sign in under Settings, Account, then it works." to "Dieses Gerät ist nicht angemeldet. Melde dich unter Einstellungen → Konto an, dann geht es.",
         "{0} of {1} profiles could not be reached. Is this device online? Please try again in a moment." to "{0} von {1} Profilen waren nicht erreichbar. Ist das Gerät online? Bitte probier es gleich noch einmal.",
+        "The story" to "Die Geschichte",
+        "You have seen it all" to "Du hast alles gesehen",
+        "Up next" to "Als Nächstes",
+        "Continue watching" to "Weiterschauen",
+        "of {0} characters met" to "von {0} Figuren getroffen",
+        "Chapter {0}" to "Kapitel {0}",
+        "1 title" to "1 Titel",
+        "{0} titles" to "{0} Titel",
+        "{0} watched" to "{0} gesehen",
+        "Introducing" to "Neu dabei",
+        "Crossover" to "Crossover",
+        "Out now" to "Jetzt verfügbar",
+        "The road ends here" to "Hier endet der Weg",
+        "Streaming {0}" to "Zum Streamen ab {0}",
+        "In cinemas {0}" to "Im Kino ab {0}",
+        "Streaming services" to "Streaming-Dienste",
+        "A bar under the big picture. Tap a service to see its films and series. Who has what comes from JustWatch by way of TMDB." to "Eine Leiste unter dem großen Bild. Tipp auf einen Dienst und du siehst seine Filme und Serien. Wer was hat, kommt von JustWatch über TMDB.",
+        "Needs your own TMDB key: Settings, Services, TMDB." to "Braucht deinen TMDB-Schlüssel: Einstellungen → Dienste → TMDB.",
+        "Choose the services" to "Dienste auswählen",
+        "Up to {0}. The arrows change the order." to "Bis zu {0}. Die Pfeile ändern die Reihenfolge.",
+        "TV series" to "Serien",
         "Channel number" to "Sendernummer",
         "Stop recording" to "Aufnahme beenden",
         "Cancel recording" to "Aufnahme abbrechen",
@@ -244,6 +263,9 @@ private fun german1() = mapOf(
         "No other recordings on the share yet." to "Noch keine weiteren Aufnahmen im Netzwerkordner.",
         "Combine" to "Zusammenfügen",
         "Export MP4" to "Als MP4 speichern",
+)
+
+private fun german2() = mapOf(
         "Delete this recording?" to "Diese Aufnahme löschen?",
         "Combine recording" to "Aufnahme zusammenfügen",
         "Export recording" to "Aufnahme exportieren",
@@ -263,9 +285,6 @@ private fun german1() = mapOf(
         "Show channel names" to "Sendernamen zeigen",
         "Show channel numbers" to "Sendernummern zeigen",
         "Show channel logos" to "Senderlogos zeigen",
-)
-
-private fun german2() = mapOf(
         "Quality badges" to "Qualität anzeigen",
         "Outline the playing channel" to "Laufenden Sender umranden",
         "Compact rows" to "Schmale Zeilen",
@@ -497,6 +516,9 @@ private fun german2() = mapOf(
         "Could not load this release." to "Die Veröffentlichung lässt sich nicht laden.",
         "Could not load playlist." to "Die Playlist lässt sich nicht laden.",
         "Could not load the album." to "Das Album lässt sich nicht laden.",
+)
+
+private fun german3() = mapOf(
         "Could not load the playlist." to "Die Playlist lässt sich nicht laden.",
         "Made from {0} liked songs" to "Aus {0} Lieblingsliedern gemacht",
         "{0} songs · Playlist mix" to "{0} Lieder · Playlist-Mix",
@@ -516,9 +538,6 @@ private fun german2() = mapOf(
         "Switch profile" to "Profil wechseln",
         "MUSIC PROFILE" to "MUSIKPROFIL",
         "No YouTube profiles yet" to "Noch keine YouTube-Profile",
-)
-
-private fun german3() = mapOf(
         "Refresh profiles" to "Profile neu laden",
         "Use Archi OS's current profile" to "Aktuelles Profil von Archi OS verwenden",
         "Choose a song from your library" to "Such dir ein Lied aus deiner Bibliothek aus",
@@ -750,6 +769,9 @@ private fun german3() = mapOf(
         "No tracks found." to "Keine Lieder gefunden.",
         "{0} matched · {1} to review · {2} missing" to "{0} passen · {1} zu prüfen · {2} fehlen",
         "Review {0}" to "{0} prüfen",
+)
+
+private fun german4() = mapOf(
         "Use best guesses" to "Beste Treffer nehmen",
         "Import {0} matched" to "{0} Treffer übernehmen",
         "Resumed from a previous transfer." to "Fortgesetzt, wo du aufgehört hast.",
@@ -769,9 +791,6 @@ private fun german3() = mapOf(
         "Subscriptions" to "Abos",
         "History" to "Verlauf",
         "Notifications" to "Benachrichtigungen",
-)
-
-private fun german4() = mapOf(
         "Could not switch YouTube profile." to "Das YouTube-Profil lässt sich nicht wechseln.",
         "Sign-in failed." to "Anmeldung hat nicht geklappt.",
         "Could not load comments." to "Kommentare lassen sich nicht laden.",
@@ -864,7 +883,6 @@ private fun german4() = mapOf(
         "Load more comments" to "Mehr Kommentare laden",
         "Autoplay next" to "Nächstes von selbst starten",
         "On · suggestions from the engine" to "An · mit Vorschlägen von YouTube",
-        "Up next" to "Als Nächstes",
         "Suggestions will appear here." to "Hier erscheinen Vorschläge.",
         "Size" to "Größe",
         "Type" to "Art",
@@ -1004,6 +1022,9 @@ private fun german4() = mapOf(
         "Under 4 min" to "Unter 4 Min.",
         "4-20 min" to "4 bis 20 Min.",
         "Over 20 min" to "Über 20 Min.",
+)
+
+private fun german5() = mapOf(
         "Share your add-ons" to "Add-ons weitergeben",
         "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
         "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
@@ -1022,9 +1043,6 @@ private fun german4() = mapOf(
         "It goes for everybody who gets it from you. Who may keep it? They have an add-on list of their own from then on." to "Es verschwindet bei allen, die es von dir haben. Wer darf es behalten? Diese Profile haben ab dann eine eigene Add-on-Liste.",
         "Delete for everybody" to "Bei allen löschen",
         "Mark several" to "Mehrere auswählen",
-)
-
-private fun german5() = mapOf(
         "To the top" to "Nach oben",
         "To the end" to "Ans Ende",
         "Hide" to "Ausblenden",

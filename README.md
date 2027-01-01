@@ -33,9 +33,9 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 
 ## Download
 
-<a href="../../releases/download/0.6.8/Archi-OS-Windows-4R0S06.8-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
-<a href="../../releases/download/0.6.8/Archi-OS-TV-4R0S06.8-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
-<a href="../../releases/download/0.6.8/Archi-OS-Mobile-4R0S06.8-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
+<a href="../../releases/download/0.6.9/Archi-OS-Windows-4R0S06.9-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
+<a href="../../releases/download/0.6.9/Archi-OS-TV-4R0S06.9-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
+<a href="../../releases/download/0.6.9/Archi-OS-Mobile-4R0S06.9-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
 All three apps find new versions themselves.<br>
 Archi OS installs next to Nuvio One, so you can keep both.
@@ -184,13 +184,16 @@ Archi OS exists thanks to the work of others.
 [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, the apps this fork is based on<br>
 [Nuvio](https://github.com/NuvioMedia) by NuvioMedia, the foundation of all of them<br>
 [NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of Live TV and Sports in Nuvio One<br>
-[Piper](https://github.com/rhasspy/piper) and [Thorsten](https://www.thorsten-voice.de), the voice of the quiz host on Windows<br>
+[Supertonic 3](https://github.com/supertone-inc/supertonic) by Supertone, the voices of the quiz hosts (OpenRAIL-M), spoken by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0)<br>
+[game-icons.net](https://game-icons.net), the emblems of the franchises by Lorc and Delapouite (CC BY 3.0)<br>
+[TMDB](https://www.themoviedb.org) and [JustWatch](https://www.justwatch.com), who knows what runs where; this product uses the TMDB API but is not endorsed or certified by TMDB<br>
 [Seerr](https://github.com/seerr-team/seerr), whose logo marks the requests (MIT License)<br>
 [Major Mono](https://github.com/googlefonts/majormono), the letters of the logo (SIL Open Font License)
 
 <br>
 
 <sub>[GNU General Public License v3.0](./LICENSE), like the original projects. Modified since December 2026; the commit history lists every change.<br>
+The names 4R0S and Archi OS, the logo and the characters are not covered by it: see [Names, logo and characters](./NOTICE.md).<br>
 Built with a little help from Claude.</sub>
 
 </div>

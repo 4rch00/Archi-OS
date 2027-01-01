@@ -1373,13 +1373,14 @@ class QuizTest {
     }
 
     @Test
-    fun everyCharacterOfTheHostSoundsDifferent() {
-        val line = "Das war leider nicht ganz richtig, liebe Leute, und jetzt geht es weiter."
-        val said = HostStyle.entries.associateWith { how -> (0 until 40).map { how.says(line, kotlin.random.Random(it)) }.toSet() }
-        (HostStyle.entries - HostStyle.SHOW - HostStyle.WHISPER).forEach { assertTrue(said.getValue(it).size > 4, it.title) }
-        assertEquals("", HostStyle.DRUNK.says(""))
-        // Chance: never the same one twice in a row.
-        (0 until 50).map { HostStyle.at(0) }.zipWithNext().forEach { (a, b) -> assertTrue(a != b) }
+    fun theTwoHostsSayTheSameLineInTheirOwnWayAndJokesAreNotRepeated() {
+        val line = "{a}, das war falsch.".replace("{a}", "Anna")
+        val said = Showmaster.entries.associateWith { who -> (0 until 300).map { who.alive(line, sounds = true, dice = kotlin.random.Random(it)) }.toSet() }
+        said.values.forEach { lines -> assertTrue(lines.size > 10); assertTrue(lines.all { line in it }) }
+        assertTrue(Showmaster.entries.all { who -> (0 until 300).none { '<' in who.alive(line, sounds = false, dice = kotlin.random.Random(it)) } })
+        assertEquals(listOf("Was ist grün und klopft an die Tür?", "Ein Klopfsalat. Na gut, das war Niveau."), ShowVoice.sentences("Was ist grün und klopft an die Tür? Ein Klopfsalat. Na gut, das war Niveau."))
+        assertEquals("Anna, 300 Punkte!", ShowVoice.clean("🎉 „Anna“, 300  Punkte!"))
+        assertEquals(QuizJokes.all.size, QuizJokes.all.toSet().size)
     }
 
     @Test

@@ -1,3 +1,22 @@
+## 0.6.9
+
+**Startseite**
+- Eine Leiste mit den Streaming-Diensten deines Landes unter dem großen Bild. Tipp auf einen Dienst und du siehst seine Filme und Serien. Ein und aus, welche Dienste und in welcher Reihenfolge: alles in den Einstellungen. Braucht deinen TMDB-Schlüssel
+- Filmreihen sehen am PC und Handy aus wie am Fernseher und gehen auch so: eine Karte in der Farbe der Reihe mit ihrem Zeichen, und eine Straße, auf der jeder gesehene Titel den nächsten freischaltet. Mit Fortschritt, Kapiteln, Figuren und den Reihenfolgen. Eigene Reihen bekommen genau dasselbe
+- Das große Bild oben mischt jetzt alle Kataloge, für die Platz ist, statt nur der ersten zwei. Welche das sind, steht in den Einstellungen der Startseite
+
+**Live TV**
+- Listen auf Servern, die von http auf https weiterleiten, behalten die Anmeldung. Bisher kam dort die Webseite des Anbieters statt der Liste
+- Der PC fragt einen Server nicht mehr zuerst nach einer Webseite
+- Der Pfeil neben einer Quelle liest nur diese eine, egal wie alt die anderen sind
+- Das Fenster „Sender weiterlaufen lassen?“ am PC ist dunkel wie alles andere
+
+**Quiz**
+- Zwei neue Showmaster: Graf Ego von Eigenlob und Victoria von Obenherab. Einer von beiden oder beide im Wechsel, zu wählen, wenn alle dazukommen
+- Neue, natürliche Stimmen, zehn zur Auswahl. Der PC lädt sie von selbst, Fernseher und Handy, sobald du einen Showmaster wählst. Ist ein Gerät zu langsam dafür, spricht weiter seine eigene Stimme
+- Witze zwischendurch, gute und schlechte
+- Runden aus der eigenen Sammlung haben immer ihren Platz: spielbar, wird geladen oder mit dem Grund, warum nicht. Was einmal gefunden wurde, ist beim nächsten Mal sofort da
+
 ## 0.6.8
 
 - Am PC oder Handy abgemeldet? Die App sagt es jetzt und fragt nach der Anmeldung. Alles auf dem Gerät bleibt. Bisher lief sie einfach weiter, ohne deine Geräte abzugleichen
