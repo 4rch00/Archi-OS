@@ -486,15 +486,17 @@ class AddonRepositoryImpl(
             nameCounts[addon.name] = (nameCounts[addon.name] ?: 0) + 1
         }
 
-        val nameCounters = mutableMapOf<String, Int>()
+        // Counted by their addresses, like the other apps do it: the order and the names of the sources are shared.
+        val numbers = unrenamed.groupBy { it.name }.values.flatMap { same ->
+            same.sortedBy { it.baseUrl.substringBefore("/manifest.json").trimEnd('/').lowercase() }.mapIndexed { i, addon -> addon.baseUrl to i + 1 }
+        }.toMap()
         return withUserNames.map { addon ->
             if (addon.displayName != addon.name) {
                 addon
             } else if ((nameCounts[addon.name] ?: 0) <= 1) {
                 addon
             } else {
-                val occurrence = (nameCounters[addon.name] ?: 0) + 1
-                nameCounters[addon.name] = occurrence
+                val occurrence = numbers[addon.baseUrl] ?: 1
                 if (occurrence == 1) {
                     addon
                 } else {

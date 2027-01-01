@@ -824,7 +824,8 @@ private fun ClassicHomeRoute(
     val focusState by viewModel.focusState.collectAsStateWithLifecycle()
     val scrollToTopTrigger by viewModel.scrollToTopTrigger.collectAsStateWithLifecycle()
     CompositionLocalProvider(
-        LocalShowContinueWatchingEpisodeCount provides uiState.showContinueWatchingEpisodeCount
+        LocalShowContinueWatchingEpisodeCount provides uiState.showContinueWatchingEpisodeCount,
+        LocalMoreHomeRows provides if (uiState.moreRows) viewModel::showMoreRows else null
     ) {
     ClassicHomeContent(
         uiState = uiState,
@@ -889,7 +890,8 @@ private fun GridHomeRoute(
     val gridFocusState by viewModel.gridFocusState.collectAsStateWithLifecycle()
     val scrollToTopTrigger by viewModel.scrollToTopTrigger.collectAsStateWithLifecycle()
     CompositionLocalProvider(
-        LocalShowContinueWatchingEpisodeCount provides uiState.showContinueWatchingEpisodeCount
+        LocalShowContinueWatchingEpisodeCount provides uiState.showContinueWatchingEpisodeCount,
+        LocalMoreHomeRows provides if (uiState.moreRows) viewModel::showMoreRows else null
     ) {
     GridHomeContent(
         onFocusedRowKeyChanged = remember(viewModel) {
@@ -981,7 +983,8 @@ private fun ModernHomeRoute(
         }
     }
     CompositionLocalProvider(
-        LocalShowContinueWatchingEpisodeCount provides uiState.showContinueWatchingEpisodeCount
+        LocalShowContinueWatchingEpisodeCount provides uiState.showContinueWatchingEpisodeCount,
+        LocalMoreHomeRows provides if (uiState.moreRows) viewModel::showMoreRows else null
     ) {
     ModernHomeContent(
         uiState = uiState,

@@ -307,6 +307,7 @@ fun ClassicHomeContent(
             focusState.verticalScrollIndex == 0 &&
             focusState.verticalScrollOffset == 0
     }
+    val onMoreRows = LocalMoreHomeRows.current
     val visibleHomeRows = remember(uiState.homeRows, uiState.catalogRows) {
         if (uiState.homeRows.isNotEmpty()) {
             uiState.homeRows
@@ -464,7 +465,7 @@ fun ClassicHomeContent(
 
     // Home rows are the final items, after the optional hero, Live TV and history rows.
     ObserveHomeCatalogDemand(columnListState, onRequestLazyCatalogLoad, onPrefetchCatalogs) { index ->
-        val offset = columnListState.layoutInfo.totalItemsCount - visibleHomeRows.size
+        val offset = columnListState.layoutInfo.totalItemsCount - visibleHomeRows.size - if (onMoreRows != null) 1 else 0
         val row = (visibleHomeRows.getOrNull(index - offset) as? HomeRow.Catalog)?.row
         if (row != null && row.isLoading && row.items.firstOrNull()?.id?.startsWith("__placeholder_") == true) {
             row.legacyKey()
@@ -1095,6 +1096,7 @@ fun ClassicHomeContent(
                 is HomeRow.PlaceholderCatalog -> { }
             }
         }
+        if (onMoreRows != null) item(key = "more_rows", contentType = "more_rows") { MoreHomeRowsButton(onMoreRows, NuvioTheme.spacing.xxxl) }
     }
     }
     } // CompositionLocalProvider

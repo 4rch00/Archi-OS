@@ -148,6 +148,7 @@ internal fun ModernHomeRowsList(
 ) {
     // Live TV fork: where the Live TV row goes (null = hidden).
     val liveTvRowAbove = com.nuvio.tv.livetv.home.rememberLiveTvHomeRowPosition()
+    val onMoreRows = LocalMoreHomeRows.current
     val focusManager = LocalFocusManager.current
     // Unwrap StableRef wrappers for internal use (not passed to child composables)
     val focusedItemByRowMap = focusedItemByRow.value
@@ -319,7 +320,7 @@ internal fun ModernHomeRowsList(
                         event.key == Key.DirectionDown &&
                         effectiveExpandEnabled &&
                         expandedCatalogFocusKey.value != null &&
-                        activeRowKey.value == lastRowKey
+                        activeRowKey.value == lastRowKey && onMoreRows == null
                     ) return@onPreviewKeyEvent true
                     val blockKey = if (layoutDirection == LayoutDirection.Rtl)
                         Key.DirectionRight else Key.DirectionLeft
@@ -543,6 +544,7 @@ internal fun ModernHomeRowsList(
                 }
                 }
             }
+            if (onMoreRows != null) item(key = "more_rows", contentType = "more_rows") { MoreHomeRowsButton(onMoreRows, 52.dp) }
         }
     }
 }

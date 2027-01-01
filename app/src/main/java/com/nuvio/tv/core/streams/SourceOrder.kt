@@ -16,13 +16,13 @@ data class SourceChoice(
     /** These are asked and shown every time, however far down they stand. */
     val always: Set<String> = emptySet()
 ) {
-    fun nameOf(own: String): String = names[own]?.takeIf(String::isNotBlank) ?: own
+    fun nameOf(own: String): String = (names[own] ?: names.entries.firstOrNull { it.key.trim().equals(own.trim(), ignoreCase = true) }?.value)?.takeIf(String::isNotBlank) ?: own
 
     /** Ready debrid links stay on top. What was added after the choice comes after everything chosen. */
     fun <T> sorted(items: List<T>, name: (T) -> String, onTop: (T) -> Boolean = { false }): List<T> {
         if (order.isEmpty()) return items
-        val place = order.withIndex().associate { it.value to it.index }
-        return items.sortedBy { if (onTop(it)) -1 else place[name(it)] ?: Int.MAX_VALUE }
+        val place = order.withIndex().associate { it.value.trim().lowercase() to it.index }
+        return items.sortedBy { if (onTop(it)) -1 else place[name(it).trim().lowercase()] ?: Int.MAX_VALUE }
     }
 
     /** The whole ranking for lists that only know the add-ons' own [order]. */

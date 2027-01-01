@@ -1097,6 +1097,14 @@ class HomeViewModel @Inject constructor(
         backgroundMetaPrefetchedIds.clear()
     }
 
+    /** So many catalogs the start page shows; on this device only, as a weak stick needs fewer. */
+    @Volatile internal var rowsWanted = firstHomeRows
+
+    fun showMoreRows() {
+        rowsWanted += moreHomeRows
+        scheduleUpdateCatalogRows()
+    }
+
     internal fun scheduleUpdateCatalogRows() {
         viewModelScope.launch { scheduleRowsOnMain() }
     }

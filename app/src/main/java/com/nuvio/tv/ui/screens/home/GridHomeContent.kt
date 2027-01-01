@@ -209,6 +209,7 @@ fun GridHomeContent(
 
     // Offset for section indices: pre-items + continue watching item (if present)
     val gridItems = uiState.gridItems
+    val moreRows = LocalMoreHomeRows.current
     val continueWatchingItems = remember(
         uiState.continueWatchingEnabled,
         uiState.continueWatchingItems,
@@ -990,6 +991,7 @@ fun GridHomeContent(
             }
             }
 
+            if (moreRows != null) item(key = "more_rows", span = { GridItemSpan(maxLineSpan) }, contentType = "more_rows") { MoreHomeRowsButton(moreRows, 0.dp) }
         } // end LazyVerticalGrid
         } // end BoxWithConstraints
 

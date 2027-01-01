@@ -948,8 +948,8 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
 
     heroItemOrder = baseHeroItems.map { it.id }
 
-    val (computedHomeRows, nextGridItems) = withContext(Dispatchers.Default) {
-        val computedHomeRows = buildList {
+    val (computedHomeRows, nextGridItems, moreRows) = withContext(Dispatchers.Default) {
+        val (computedHomeRows, moreRows) = limitHomeRows(buildList {
             val displayRowsByKey = displayRows.associateBy { it.legacyKey() }
             // Build a lookup of placeholder descriptors by key for lazy catalogs
             val placeholdersByKey = synchronized(catalogStateLock) {
@@ -1054,7 +1054,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 }
             }
         }
-    }
+    }, rowsWanted)
 
     val nextGridItems = if (currentLayout == HomeLayout.GRID) {
         val posterCardWidthDp = _uiState.value.posterCardWidthDp
@@ -1132,7 +1132,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
         currentGridItems
     }
 
-        computedHomeRows to nextGridItems
+        Triple(computedHomeRows, nextGridItems, moreRows)
     }
 
     if (staleRows()) return
@@ -1146,6 +1146,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             heroItems = if (state.heroItems == baseHeroItems) state.heroItems else baseHeroItems,
             gridItems = if (state.gridItems == nextGridItems) state.gridItems else nextGridItems,
             homeRows = if (state.homeRows == computedHomeRows) state.homeRows else computedHomeRows,
+            moreRows = moreRows,
             isLoading = false,
             error = if (hasContent) null else state.error
         )
