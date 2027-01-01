@@ -65,7 +65,7 @@ internal fun QualitySelectionOverlay(
                 .background(Color(0xF2111114))
                 .padding(24.dp)
         ) {
-            Text(tr("Video quality"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Video quality"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.tv.ui.theme.HeadingFamily)
             LazyColumn(
                 Modifier.fillMaxSize().padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

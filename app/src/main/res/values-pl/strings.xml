@@ -1458,7 +1458,7 @@
     <string name="genre_war_politics">Wojna i polityka</string>
     <string name="genre_western">Western</string>
 
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="type_unknown">Nieznany</string>
 
     <string name="cd_play">Odtwórz</string>
@@ -1858,8 +1858,8 @@
     <string name="appearance_app_icon_confirmation_title">Zmienić ikonę aplikacji?</string>
     <string name="appearance_app_icon_copper">Copper</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_picker_subtitle">Każdy styl zawiera pasującą ikonę kwadratową i baner TV</string>
     <string name="appearance_app_icon_picker_title">Wybierz ikonę i baner</string>
     <string name="appearance_app_icon_rose_gold">Rose Gold</string>
@@ -3650,7 +3650,7 @@
     <string name="update_later">"Później"</string>
     <string name="update_download_now">"Pobierz teraz"</string>
     <string name="update_new_version_message">"Nowa wersja jest gotowa. Pobierz go teraz lub wybierz opcję Później."</string>
-    <string name="update_installed_title">"Zaktualizowano Archi OS"</string>
+    <string name="update_installed_title">"Zaktualizowano 4R0S"</string>
     <string name="update_installed_message">"To urządzenie ma teraz najnowszą wersję."</string>
     <string name="profile_insights_title">"Twoje oglądanie"</string>
     <string name="profile_insights_subtitle">"Zobacz, co oglądał ten profil."</string>

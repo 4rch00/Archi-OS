@@ -42,6 +42,9 @@ val OpenSansFamily = FontFamily(
     Font(R.font.opensans_variable, FontWeight.Bold)
 )
 
+/** The letters of the logo, for headings, menus and buttons. The file is set a little smaller, because they are wide. */
+val HeadingFamily = FontFamily(Font(R.font.michroma_head, FontWeight.Normal))
+
 fun getFontFamily(appFont: AppFont): FontFamily = when (appFont) {
     AppFont.OUTFIT -> OutfitFamily
     AppFont.INTER -> InterFamily
@@ -69,35 +72,35 @@ data class NuvioTextStyleTokens(
 @OptIn(ExperimentalTvMaterial3Api::class)
 fun buildNuvioTypography(fontFamily: FontFamily): Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = HeadingFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 48.sp,
         lineHeight = 56.sp,
         letterSpacing = (-0.5).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = HeadingFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
         letterSpacing = 0.sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = HeadingFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
         letterSpacing = 0.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = HeadingFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 32.sp,
         letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = HeadingFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 20.sp,
         lineHeight = 28.sp,
@@ -139,7 +142,7 @@ fun buildNuvioTypography(fontFamily: FontFamily): Typography = Typography(
         letterSpacing = 0.15.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = fontFamily,
+        fontFamily = HeadingFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -179,8 +182,8 @@ fun buildNuvioTextStyles(typography: Typography): NuvioTextStyleTokens = NuvioTe
         letterSpacing = 0.8.sp
     ),
     button = typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    tab = typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-    nav = typography.titleMedium,
+    tab = typography.titleSmall.copy(fontFamily = HeadingFamily, fontWeight = FontWeight.SemiBold),
+    nav = typography.titleMedium.copy(fontFamily = HeadingFamily),
     playerControl = typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
 )
 

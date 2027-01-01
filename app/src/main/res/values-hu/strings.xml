@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Megtekintés folytatása</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filmek</string>
@@ -388,12 +388,12 @@
     <string name="appearance_app_icon_confirmation_title">Módosítod az alkalmazásikont?</string>
     <string name="appearance_app_icon_confirmation_message">Az új ikon (%1$s) kiválasztásakor a Nuvio bezárul. A TV-banner frissítéséhez szükség lehet az eszköz újraindítására. A folytatáshoz válaszd az OK gombot.</string>
     <string name="appearance_app_icon_change_failed">Nem sikerült módosítani az ikont és a bannert. Próbáld újra.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Rózsaarany</string>
     <string name="appearance_app_icon_copper">Rézvörös</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Betűtípus és nyelv</string>
     <string name="appearance_font_and_language_subtitle">Válaszd ki az alkalmazásban használt betűtípust és nyelvet</string>
     <string name="cd_selected">Kiválasztva</string>

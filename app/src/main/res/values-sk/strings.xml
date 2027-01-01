@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Pokračovať v sledovaní</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filmy</string>
@@ -3124,12 +3124,12 @@
     <string name="appearance_app_icon_confirmation_title">Zmeniť ikonu aplikácie?</string>
     <string name="appearance_app_icon_confirmation_message">Zmena na %1$s zatvorí aplikáciu Nuvio. TV banner sa môže aktualizovať až po reštarte zariadenia. Pokračujte výberom možnosti OK.</string>
     <string name="appearance_app_icon_change_failed">Ikonu a banner sa nepodarilo zmeniť. Skúste to znova.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Ružové zlato</string>
     <string name="appearance_app_icon_copper">Medená</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="about_update_channel_title">Kanál aktualizácií</string>
     <string name="about_update_channel_subtitle">Vyberte typ aktualizácií aplikácie, ktoré chcete prijímať</string>
     <string name="update_channel_stable">Stabilný</string>

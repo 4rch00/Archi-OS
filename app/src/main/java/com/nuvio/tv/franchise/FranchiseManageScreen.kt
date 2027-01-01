@@ -117,12 +117,13 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
         var row by remember { mutableStateOf(0) }
         var column by remember { mutableStateOf(0) }
         var creating by remember { mutableStateOf(false) }
+        var sorting by remember { mutableStateOf(false) }
         var asked by remember { mutableStateOf<FranchisePack?>(null) }
         var again by remember { mutableStateOf<FranchisePack?>(null) }
         val shown = s.packs.count { it.id !in hidden }
 
         fun move(dx: Int, dy: Int) {
-            val size = if (row < 0) 3 else layout.rows[row].size
+            val size = if (row < 0) 4 else layout.rows[row].size
             if (dx != 0) {
                 column = (column + dx).coerceIn(0, size - 1)
                 return
@@ -130,7 +131,7 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
             val to = row + dy
             if (to < -1 || to > layout.rows.lastIndex) return
             column = when {
-                to < 0 -> 2
+                to < 0 -> 3
                 row < 0 -> layout.rows[to].lastIndex
                 else -> column.coerceAtMost(layout.rows[to].lastIndex)
             }
@@ -139,8 +140,9 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
 
         fun ok() {
             if (row < 0) {
-                if (column == 0) creating = true
-                else if (column == 1) onDone()
+                if (column == 0) sorting = true
+                else if (column == 1) creating = true
+                else if (column == 2) onDone()
                 else if (shown > 0) {
                     repo.setHidden(hidden)
                     onDone()
@@ -157,12 +159,13 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
         }
         val band by remember { derivedStateOf { (scroll.value / 200f).toInt() * 200f } }
         val requester = remember { FocusRequester() }
-        LaunchedEffect(creating, asked) { if (!creating && asked == null) runCatching { requester.requestFocus() } }
+        LaunchedEffect(creating, sorting, asked) { if (!creating && !sorting && asked == null) runCatching { requester.requestFocus() } }
         val on = if (row < 0) null else layout.rows.getOrNull(row)?.getOrNull(column)
         val spoken = when {
             on != null -> s.pack(on)?.name.orEmpty() + ", " + stringResource(if (on in hidden) R.string.franchise_hidden else R.string.franchise_shown)
-            column == 0 -> tr("Own franchise")
-            else -> stringResource(if (column == 1) R.string.franchise_cancel else R.string.franchise_done)
+            column == 0 -> tr("Order")
+            column == 1 -> tr("Own franchise")
+            else -> stringResource(if (column == 2) R.string.franchise_cancel else R.string.franchise_done)
         }
         Box(
             Modifier.fillMaxSize().clipToBounds().roadKeys(::move, ::ok).focusRequester(requester).focusable()
@@ -172,18 +175,18 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
                 Column(Modifier.at(58f, 52f)) {
                     DisplayText(stringResource(R.string.franchise_manage_eyebrow), 18, color = RoadColors.Muted, spacing = .18f)
                     Spacer(Modifier.height(8.u))
-                    DisplayText(stringResource(R.string.franchise_manage_title), 72, line = 1f)
+                    DisplayText(stringResource(R.string.franchise_manage_title), 60, line = 1f)
                     Spacer(Modifier.height(8.u))
-                    BodyText(stringResource(R.string.franchise_manage_hint), 18)
+                    BodyText(stringResource(R.string.franchise_manage_hint) + "  ·  " + pluralStringResource(R.plurals.franchise_count, shown, shown), 18)
                 }
                 Row(
                     Modifier.at(58f, 128f).width(1324.u), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.u, Alignment.End)
                 ) {
-                    BodyText(pluralStringResource(R.plurals.franchise_count, shown, shown), 17)
-                    RoadButton("+ " + tr("Own franchise"), row < 0 && column == 0)
-                    RoadButton(stringResource(R.string.franchise_cancel), row < 0 && column == 1)
-                    RoadButton(stringResource(R.string.franchise_done), row < 0 && column == 2, fill = Color(0xFFE62429), enabled = shown > 0)
+                    RoadButton(tr("Order"), row < 0 && column == 0)
+                    RoadButton("+ " + tr("Own franchise"), row < 0 && column == 1)
+                    RoadButton(stringResource(R.string.franchise_cancel), row < 0 && column == 2)
+                    RoadButton(stringResource(R.string.franchise_done), row < 0 && column == 3, fill = Color(0xFFE62429), enabled = shown > 0)
                 }
                 layout.shelves.forEach { shelf ->
                     Row(Modifier.at(58f, shelf.y), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u)) {
@@ -200,6 +203,7 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
                 }
             }
         }
+        if (sorting) FranchiseOrderDialog(s.packs, s.choices.order, onSort = repo::sort, onDismiss = { sorting = false })
         if (creating) OwnFranchiseDialog(
             finder = viewModel.finder,
             onSave = { repo.addOwn(it); creating = false; row = 0; column = 0 },

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.HomeCatalogSettingsSyncService
 import com.nuvio.tv.core.tmdb.TmdbImages
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
@@ -20,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
@@ -55,17 +58,19 @@ data class FranchiseChoices(
     val opened: Set<String> = emptySet(),
     val routes: Map<String, String> = emptyMap(),
     /** The viewer's own franchises, written like every other pack. */
-    val own: List<String> = emptyList()
+    val own: List<String> = emptyList(),
+    /** The order the viewer gave them; empty: the ones under way first, then by popularity. */
+    val order: List<String> = emptyList()
 ) {
     fun encode(): String = JSONObject().put("hidden", JSONArray(hidden)).put("opened", JSONArray(opened))
-        .put("routes", JSONObject(routes)).put("own", JSONArray(own)).toString()
+        .put("routes", JSONObject(routes)).put("own", JSONArray(own)).put("order", JSONArray(order)).toString()
 
     companion object {
         fun decode(json: String?): FranchiseChoices = runCatching {
             val o = JSONObject(json ?: return FranchiseChoices())
             fun set(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).mapTo(LinkedHashSet()) { a.getString(it) } }.orEmpty()
             fun map(k: String) = o.optJSONObject(k)?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty()
-            FranchiseChoices(set("hidden"), set("opened"), map("routes"), set("own").toList())
+            FranchiseChoices(set("hidden"), set("opened"), map("routes"), set("own").toList(), set("order").toList())
         }.getOrDefault(FranchiseChoices())
     }
 }
@@ -93,7 +98,23 @@ data class FranchiseState(
         val route = route(p)
         val stops = stops(p, route)
         FranchiseCover(p, route, stops, stops.count { it.isWatched }, isNew(p))
-    }.sortedWith(compareByDescending<FranchiseCover> { it.underWay }.thenByDescending { it.isNew })
+    }.sortedWith(compareByDescending<FranchiseCover> { it.underWay }.thenByDescending { it.isNew }).let { l -> FranchiseOrder.sorted(l, choices.order) { it.pack.id } }
+}
+
+/** The order somebody gave the franchises, the same on every device of the account. */
+internal object FranchiseOrder {
+    const val KEY = "archi_franchise_order_"
+
+    /** "-" and not nothing, so the other devices can tell "on its own" from "never chosen". */
+    fun textOf(ids: List<String>): String = ids.joinToString(",").ifEmpty { "-" }
+    fun of(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "-" }
+
+    /** Those that were given a place stand in it; what is not in [order] follows as it came. */
+    fun <T> sorted(list: List<T>, order: List<String>, id: (T) -> String): List<T> {
+        if (order.isEmpty()) return list
+        val place = order.withIndex().associate { it.value to it.index }
+        return list.sortedBy { place[id(it)] ?: Int.MAX_VALUE }
+    }
 }
 
 @Immutable
@@ -112,7 +133,8 @@ class FranchiseRepository @Inject constructor(
     private val profiles: ProfileManager,
     private val stores: ProfileDataStoreFactory,
     private val tmdb: TmdbService,
-    private val tmdbApi: TmdbApi
+    private val tmdbApi: TmdbApi,
+    private val account: HomeCatalogSettingsSyncService
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val dir = File(context.filesDir, "franchises")
@@ -137,6 +159,35 @@ class FranchiseRepository @Inject constructor(
     }
 
     fun setHidden(ids: Set<String>) = choose { it.copy(hidden = ids) }
+
+    private var sending: Job? = null
+
+    /** [ids] as they shall stand on Home; empty: on their own again. */
+    fun sort(ids: List<String>) {
+        choose { it.copy(order = ids) }
+        val key = FranchiseOrder.KEY + profiles.activeProfileId.value
+        sending?.cancel()
+        sending = scope.launch {
+            delay(1_500)
+            runCatching { account.saveShared(key, FranchiseOrder.textOf(ids)) }
+        }
+    }
+
+    /** What was sorted on another device, asked for once per profile. */
+    private suspend fun fetchOrders() {
+        val done = HashSet<Int>()
+        profiles.activeProfileId.collectLatest { profile ->
+            while (profile !in done) {
+                val there = runCatching { account.loadShared(FranchiseOrder.KEY + profile) }.getOrNull()
+                if (there == null) { delay(60_000); continue }
+                done += profile
+                if (there.isNotBlank() && sending?.isActive != true) choiceStore(profile).edit {
+                    it[CHOICES] = FranchiseChoices.decode(it[CHOICES]).copy(order = FranchiseOrder.of(there)).encode()
+                }
+            }
+        }
+    }
+
     fun chooseRoute(pack: String, route: String) = choose { it.copy(routes = it.routes + (pack to route)) }
     fun addOwn(pack: String) = choose { it.copy(own = it.own + pack) }
     fun removeOwn(id: String) = choose { c ->
@@ -221,6 +272,7 @@ class FranchiseRepository @Inject constructor(
             readSaved()
             runCatching { loaded.value = store.load() }.onFailure { Log.e(TAG, "Packs could not be read", it) }
             launch { state.collect { s -> if (s != null) fetchCounts(s) } }
+            launch { fetchOrders() }
             keepCurrent()
         }
     }

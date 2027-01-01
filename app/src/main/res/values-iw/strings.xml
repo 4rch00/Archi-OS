@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">המשך צפייה</string>
     <string name="type_movie">סרט</string>
     <string name="type_movies">סרטים</string>
@@ -393,12 +393,12 @@
     <string name="appearance_app_icon_confirmation_title">לשנות את סמל האפליקציה?</string>
     <string name="appearance_app_icon_confirmation_message">מעבר ל-%1$s יסגור את Nuvio. ייתכן שבאנר הטלוויזיה יזדקק לאתחול מחדש של המכשיר לפני שיתעדכן. יש לבחור באישור כדי להמשיך.</string>
     <string name="appearance_app_icon_change_failed">לא ניתן היה לשנות את הסמל והבאנר. כדאי לנסות שוב.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">רוז גולד</string>
     <string name="appearance_app_icon_copper">נחושת</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">גופן ושפה</string>
     <string name="appearance_font_and_language_subtitle">בחירת הגופן והשפה המשמשים בכל האפליקציה</string>
     <string name="cd_selected">נבחר</string>

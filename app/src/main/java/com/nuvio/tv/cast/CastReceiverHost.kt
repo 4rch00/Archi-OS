@@ -56,7 +56,7 @@ internal fun CastReceiverRow() {
     var on by remember { mutableStateOf(CastReceiver.isOn(activity)) }
     SettingsToggleRow(
         title = tr("Receive from PC and phone"),
-        subtitle = tr("Send films and channels here from Archi OS or with a right click in Windows. Only in your home network and while this app is open."),
+        subtitle = tr("Send films and channels here from 4R0S or with a right click in Windows. Only in your home network and while this app is open."),
         checked = on,
         onToggle = { on = !on; CastReceiver.setOn(activity, on) },
     )

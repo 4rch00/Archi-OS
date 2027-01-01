@@ -63,7 +63,7 @@ internal object UpnpText {
         fun service(type: String, short: String) =
             "<service><serviceType>$type</serviceType><serviceId>urn:upnp-org:serviceId:$short</serviceId><SCPDURL>/$short.xml</SCPDURL><controlURL>/control/$short</controlURL><eventSubURL>/event/$short</eventSubURL></service>"
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\" xmlns:dlna=\"urn:schemas-dlna-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device>" +
-            "<deviceType>$DEVICE</deviceType><friendlyName>${xml(name)}</friendlyName><manufacturer>Archi OS</manufacturer><modelName>Archi OS</modelName><UDN>uuid:$id</UDN><dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC>" +
+            "<deviceType>$DEVICE</deviceType><friendlyName>${xml(name)}</friendlyName><manufacturer>4R0S</manufacturer><modelName>4R0S</modelName><UDN>uuid:$id</UDN><dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC>" +
             "<serviceList>${service(TRANSPORT, "AVTransport")}${service(RENDERING, "RenderingControl")}${service(CONNECTION, "ConnectionManager")}</serviceList></device></root>"
     }
 

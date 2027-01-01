@@ -176,4 +176,4 @@ internal fun AlucardAtTheDoor(hint: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ArchiSignature(modifier: Modifier = Modifier) =
-    Text("4RCHI0S by Archi", modifier = modifier, color = Color.White.copy(alpha = 0.42f), fontSize = 11.sp, letterSpacing = 1.2.sp, maxLines = 1)
+    Text("4R0S by Archi", modifier = modifier, color = Color.White.copy(alpha = 0.42f), fontSize = 11.sp, letterSpacing = 1.2.sp, maxLines = 1)

@@ -45,6 +45,8 @@ class AndroidTvChannelManager @Inject constructor(
         val lastEngagementTime: Long
     )
 
+    @Volatile private var logoFresh = false
+
     fun isSupported(): Boolean = try {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     } catch (_: Exception) {
@@ -65,7 +67,13 @@ class AndroidTvChannelManager @Inject constructor(
                     arrayOf(TvContractCompat.Channels._ID),
                     null, null, null
                 )
-                cursor?.use { if (it.moveToFirst()) return@runCatching stored }
+                cursor?.use {
+                    if (it.moveToFirst()) {
+                        // Once per start: an update may bring a new sign.
+                        if (!logoFresh) { logoFresh = true; writeChannelLogo(stored) }
+                        return@runCatching stored
+                    }
+                }
                 Log.d(TAG, "Stored channel $stored gone; recreating")
                 prefs.clearChannelId()
             }

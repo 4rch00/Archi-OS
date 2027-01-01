@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Tiếp tục xem</string>
     <string name="type_movie">Phim</string>
     <string name="type_movies">Phim</string>
@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">Đổi biểu tượng ứng dụng?</string>
     <string name="appearance_app_icon_confirmation_message">Chuyển sang %1$s sẽ đóng Nuvio. Ảnh biểu ngữ TV có thể cần khởi động lại thiết bị để cập nhật. Chọn OK để tiếp tục.</string>
     <string name="appearance_app_icon_change_failed">Không thể thay đổi biểu tượng và ảnh biểu ngữ. Vui lòng thử lại.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Vàng Hồng</string>
     <string name="appearance_app_icon_copper">Đồng</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Phông chữ và ngôn ngữ</string>
     <string name="appearance_font_and_language_subtitle">Chọn phông chữ và ngôn ngữ cho toàn bộ ứng dụng</string>
     <string name="cd_selected">Đã chọn</string>

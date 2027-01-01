@@ -12,7 +12,11 @@ import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.livetv.data.ForkHttp
 import com.nuvio.tv.livetv.data.LiveTvPreferences
 import com.nuvio.tv.livetv.data.LiveTvRepository
+import com.nuvio.tv.livetv.model.PastedSource
 import com.nuvio.tv.livetv.model.PlaylistSource
+import com.nuvio.tv.livetv.model.answering
+import com.nuvio.tv.livetv.model.knownBy
+import com.nuvio.tv.livetv.model.readPastedSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import okhttp3.Request
@@ -77,9 +81,10 @@ class PhoneSetup @Inject constructor(
 
     suspend fun look(ask: Ask): Found {
         checked.clear()
-        val source = read(ask) ?: return Found("none", "", "", ready = false, problem = text(R.string.phone_setup_not_recognised))
+        val source = read(ask)?.let { if (it is PastedSource.Login) it.answering { place -> open(place, MANIFEST_BYTES) } else it } ?: return Found("none", "", "", ready = false, problem = text(R.string.phone_setup_not_recognised))
         return when (source) {
             is PastedSource.Link -> {
+                if (source.onlyServer) return Found("none", site(source.url), "", ready = false, problem = com.nuvio.tv.core.i18n.tr("That is only the server. Its username and password are still missing. Put them into the two fields."))
                 val start = open(source.url, OPENING_BYTES)
                     ?: return unreachable(source.url)
                 val known = source.knownBy(start)

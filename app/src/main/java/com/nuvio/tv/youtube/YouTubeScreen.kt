@@ -1459,7 +1459,7 @@ private fun SignInPanel(account: YouTubeAccountState, onCancel: () -> Unit) {
                 Image(it, contentDescription = stringResource(R.string.onetube_qr_sign_in), modifier = Modifier.size(260.dp).clip(RoundedCornerShape(12.dp)))
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(stringResource(R.string.onetube_sign_in_title), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.onetube_sign_in_title), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFamily = com.nuvio.tv.ui.theme.HeadingFamily)
                 Text(
                     if (qr != null) stringResource(R.string.onetube_scan_code_hint, account.url)
                     else stringResource(R.string.onetube_phone_code_hint, account.url),
@@ -1511,7 +1511,7 @@ private fun AccountsPanel(
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
         Column(Modifier.width(520.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.onetube_whos_watching), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.onetube_whos_watching), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFamily = com.nuvio.tv.ui.theme.HeadingFamily)
             account.accounts.forEachIndexed { i, a ->
                 AccountRow(
                     title = if (a.selected) "${a.name}   \u2713" else a.name,

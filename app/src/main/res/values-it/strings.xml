@@ -1,5 +1,5 @@
 <resources>
-<string name="app_name">4RCHI0S</string>
+<string name="app_name">4R0S</string>
 <string name="tv_channel_continue_watching">Continua a guardare</string>
 <string name="type_movie">Film</string>
 <string name="type_movies">Film</string>
@@ -349,12 +349,12 @@
 <string name="appearance_app_icon_confirmation_title">Cambiare icona dell\'app?</string>
 <string name="appearance_app_icon_confirmation_message">Passando a %1$s Nuvio verrà chiuso. Il banner TV potrebbe richiedere un riavvio del dispositivo prima di aggiornarsi. Seleziona OK per continuare.</string>
 <string name="appearance_app_icon_change_failed">Impossibile cambiare icona e banner. Riprova.</string>
-<string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+<string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
 <string name="appearance_app_icon_arctic_blue">The 4</string>
 <string name="appearance_app_icon_emerald">Alucard</string>
 <string name="appearance_app_icon_rose_gold">Oro rosa</string>
 <string name="appearance_app_icon_copper">Rame</string>
-<string name="appearance_app_icon_graphite">4RCHI0S</string>
+<string name="appearance_app_icon_graphite">4R0S</string>
 <string name="appearance_font_and_language">Carattere e Lingua</string>
 <string name="appearance_font_and_language_subtitle">Scegli il font e la lingua locale usati nell\'app</string>
 <string name="cd_selected">Selezionato</string>
@@ -3402,7 +3402,7 @@
     <string name="update_later">"Dopo"</string>
     <string name="update_download_now">"Scarica ora"</string>
     <string name="update_new_version_message">"Una nuova versione è pronta. Scaricalo ora o scegli Più tardi."</string>
-    <string name="update_installed_title">"Archi OS aggiornato"</string>
+    <string name="update_installed_title">"4R0S aggiornato"</string>
     <string name="update_installed_message">"Questo dispositivo è ora aggiornato alla versione più recente."</string>
     <string name="profile_insights_title">"La tua visione"</string>
     <string name="profile_insights_subtitle">"Uno sguardo a ciò che ha guardato questo profilo."</string>

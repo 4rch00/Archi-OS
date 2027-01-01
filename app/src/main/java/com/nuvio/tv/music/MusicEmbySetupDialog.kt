@@ -75,7 +75,7 @@ internal fun EmbyMusicSetupDialog(
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(tr("Emby / Jellyfin music"), color = MusicPalette.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Emby / Jellyfin music"), color = MusicPalette.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.tv.ui.theme.HeadingFamily)
             Text(
                 tr("Signs in to your server and lists its folders and audio files. ") +
                     tr("Your password is used once and is not saved; only the access token is kept."),

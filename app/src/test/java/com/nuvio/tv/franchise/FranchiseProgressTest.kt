@@ -56,4 +56,13 @@ class FranchiseProgressTest {
         assertEquals("c", FranchiseProgress.nextUp(list.dropLast(1))?.node?.key)
         assertNull(FranchiseProgress.nextUp(list.take(1)))
     }
+
+    @Test
+    fun ownOrderCountsAndNewOnesFollow() {
+        val all = listOf("a", "b", "c", "d")
+        assertEquals(all, FranchiseOrder.sorted(all, emptyList()) { it })
+        assertEquals(listOf("c", "a", "b", "d"), FranchiseOrder.sorted(all, listOf("c", "gone", "a")) { it })
+        assertEquals(listOf("c", "a"), FranchiseOrder.of(FranchiseOrder.textOf(listOf("c", "a"))))
+        assertEquals(emptyList<String>(), FranchiseOrder.of(FranchiseOrder.textOf(emptyList())))
+    }
 }

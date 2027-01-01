@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Seguir viendo</string>
     <string name="type_movie">Película</string>
     <string name="type_movies">Películas</string>
@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">¿Cambiar el icono de la aplicación?</string>
     <string name="appearance_app_icon_confirmation_message">Cambiar a %1$s cerrará Nuvio. Es posible que el banner de TV requiera reiniciar el dispositivo para actualizarse. Selecciona Aceptar para continuar.</string>
     <string name="appearance_app_icon_change_failed">No se pudieron cambiar el icono y el banner. Inténtalo de nuevo.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Oro Rosa</string>
     <string name="appearance_app_icon_copper">Cobre</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Fuente y idioma</string>
     <string name="appearance_font_and_language_subtitle">Elige la tipografía y región usadas en toda la app</string>
     <string name="cd_selected">Seleccionado</string>

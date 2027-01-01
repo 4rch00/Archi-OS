@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Verder kijken</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Films</string>
@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">App-icoon wijzigen?</string>
     <string name="appearance_app_icon_confirmation_message">Wijzigen naar %1$s sluit Nuvio af. Mogelijk moet je het apparaat opnieuw opstarten voordat de tv-banner wordt bijgewerkt. Kies OK om door te gaan.</string>
     <string name="appearance_app_icon_change_failed">Het icoon en de banner konden niet worden gewijzigd. Probeer het opnieuw.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Roségoud</string>
     <string name="appearance_app_icon_copper">Koper</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Lettertype en taal</string>
     <string name="appearance_font_and_language_subtitle">Kies het lettertype en de taal die in de hele app worden gebruikt</string>
     <string name="cd_selected">Geselecteerd</string>
@@ -3449,7 +3449,7 @@
     <string name="update_later">"Later"</string>
     <string name="update_download_now">"Nu downloaden"</string>
     <string name="update_new_version_message">"Een nieuwe versie is klaar. Download het nu of kies Later."</string>
-    <string name="update_installed_title">"Archi OS bijgewerkt"</string>
+    <string name="update_installed_title">"4R0S bijgewerkt"</string>
     <string name="update_installed_message">"Dit apparaat staat nu op de nieuwste versie."</string>
     <string name="profile_insights_title">"Jouw kijkervaring"</string>
     <string name="profile_insights_subtitle">"Een blik op wat dit profiel heeft bekeken."</string>

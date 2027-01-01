@@ -105,7 +105,7 @@ internal fun PhoneRemoteRow() {
     val on = PhoneRemote.address != null
     SettingsActionRow(
         title = tr("Phone as remote"),
-        subtitle = tr("Scan once and control 4RCHI0S with the phone. Text can be typed there too."),
+        subtitle = tr("Scan once and control 4R0S with the phone. Text can be typed there too."),
         value = tr(if (on) "On" else "Off"),
         onClick = { open = true }
     )
@@ -139,7 +139,7 @@ private fun PhoneRemoteDialog(onDismiss: () -> Unit) {
                 listOf(
                     tr("Arrows, OK, back, volume and playback, all on the phone."),
                     tr("When a text field is open here, just write on the phone."),
-                    tr("It stays connected until you switch it off, also tomorrow. Only while 4RCHI0S is open."),
+                    tr("It stays connected until you switch it off, also tomorrow. Only while 4R0S is open."),
                 ).forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium, color = NuvioTheme.colors.TextSecondary) }
             }
         }

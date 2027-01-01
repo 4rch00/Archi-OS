@@ -31,7 +31,7 @@
     <string name="channel_menu_more">More…</string>
     <string name="channel_menu_streams">Choose stream · %1$d streams</string>
     <string name="channel_menu_archive">Play from archive: %1$s</string>
-    <string name="channel_menu_find">Find &amp; stream “%1$s” in Archi OS</string>
+    <string name="channel_menu_find">Find &amp; stream “%1$s” in 4R0S</string>
     <string name="channel_menu_remind">Remind me</string>
     <string name="channel_menu_unremind">Cancel reminder</string>
     <string name="channel_menu_hide_group">Hide group “%1$s”</string>

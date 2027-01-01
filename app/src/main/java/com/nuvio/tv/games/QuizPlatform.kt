@@ -48,7 +48,7 @@ internal fun ShowText(
     align: TextAlign = TextAlign.Start,
     lines: Int = Int.MAX_VALUE,
 ) {
-    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, fontFamily = if (size >= 24 && weight >= FontWeight.Bold) com.nuvio.tv.ui.theme.HeadingFamily else null, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
 /** Chosen as soon as the remote rests on it. */

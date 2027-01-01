@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Continuar Assistindo</string>
     <string name="type_movie">Filme</string>
     <string name="type_movies">Filmes</string>
@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">Trocar Ícone do App?</string>
     <string name="appearance_app_icon_confirmation_message">Ao mudar para %1$s o Nuvio será fechado. O banner da TV pode precisar que você reinicie o aparelho para atualizar. Selecione OK para continuar.</string>
     <string name="appearance_app_icon_change_failed">Não foi possível trocar o ícone e o banner. Tente novamente.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Rose Gold</string>
     <string name="appearance_app_icon_copper">Cobre</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Fonte e Idioma</string>
     <string name="appearance_font_and_language_subtitle">Escolha o tipo de letra e o idioma usado em todo o app</string>
     <string name="cd_selected">Selecionado</string>
@@ -3796,7 +3796,7 @@
     <string name="update_later">Depois</string>
     <string name="update_download_now">Baixar agora</string>
     <string name="update_new_version_message">Uma nova versão está pronta. Baixe agora ou escolha Depois.</string>
-    <string name="update_installed_title">Archi OS atualizado</string>
+    <string name="update_installed_title">4R0S atualizado</string>
     <string name="update_installed_message">Este dispositivo agora está na versão mais recente.</string>
     <string name="profile_insights_title">Seu histórico</string>
     <string name="profile_insights_subtitle">Um resumo do que este perfil assistiu.</string>

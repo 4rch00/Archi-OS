@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -19,6 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -218,6 +225,57 @@ internal fun OwnFranchiseDialog(finder: FranchiseFinder, onSave: (String) -> Uni
         }
     }
 }
+
+/** Where each franchise stands on Home. OK takes one in hand, up and down move it, OK puts it down. */
+@Composable
+internal fun FranchiseOrderDialog(packs: List<FranchisePack>, order: List<String>, onSort: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    var list by remember { mutableStateOf(FranchiseOrder.sorted(packs, order) { it.id }) }
+    var held by remember { mutableStateOf<String?>(null) }
+    val state = rememberLazyListState()
+    val first = remember { FocusRequester() }
+    val changed = list.map { it.id } != FranchiseOrder.sorted(packs, order) { it.id }.map { it.id }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    fun move(from: Int, to: Int) { if (from in list.indices && to in list.indices) list = list.toMutableList().apply { add(to, removeAt(from)) } }
+    // The one in hand stays in sight.
+    LaunchedEffect(list, held) {
+        val at = list.indexOfFirst { it.id == held }
+        if (at >= 0 && state.layoutInfo.visibleItemsInfo.drop(1).dropLast(1).none { it.index == at }) state.animateScrollToItem((at - 2).coerceAtLeast(0))
+    }
+    NuvioDialog(
+        onDismiss = { if (held != null) held = null else onDismiss() }, title = tr("Order"),
+        subtitle = if (held == null) tr("OK takes one in hand, then up and down move it.") else tr("Up and down move it, left puts it first. OK puts it down."),
+        width = 620.dp, usePlatformDefaultWidth = false
+    ) {
+        LazyColumn(
+            Modifier.fillMaxWidth().height(300.dp).onPreviewKeyEvent { e ->
+                val at = list.indexOfFirst { it.id == held }
+                if (at < 0 || e.key !in arrows) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) when (e.key) {
+                    Key.DirectionUp -> move(at, at - 1)
+                    Key.DirectionDown -> move(at, at + 1)
+                    Key.DirectionLeft -> move(at, 0)
+                }
+                true
+            },
+            state, verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            itemsIndexed(list, key = { _, p -> p.id }) { at, p ->
+                FilterWord(
+                    text = (if (p.id == held) "↕  " else "") + "${at + 1}.  ${p.name}", chosen = p.id == held,
+                    onClick = { held = if (held == p.id) null else p.id },
+                    modifier = (if (at == 0 && held == null) Modifier.focusRequester(first) else Modifier).fillMaxWidth()
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
+            FilterWord(tr("Save"), chosen = changed, onClick = { if (changed) onSort(list.map { it.id }); onDismiss() })
+            if (order.isNotEmpty()) FilterWord(tr("Sort on its own"), chosen = false, onClick = { onSort(emptyList()); onDismiss() })
+            FilterWord(tr("Cancel"), chosen = false, onClick = onDismiss)
+        }
+    }
+}
+
+private val arrows = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 @Composable
 internal fun OwnFranchiseOptions(pack: FranchisePack, shown: Boolean, onToggle: () -> Unit, onAgain: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {

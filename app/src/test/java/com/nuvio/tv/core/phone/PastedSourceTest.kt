@@ -1,5 +1,8 @@
 package com.nuvio.tv.core.phone
 
+import com.nuvio.tv.livetv.model.PastedSource
+import com.nuvio.tv.livetv.model.knownBy
+import com.nuvio.tv.livetv.model.readPastedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

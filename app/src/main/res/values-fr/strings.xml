@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Continuer à regarder</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Films</string>
@@ -389,12 +389,12 @@
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
     <string name="appearance_app_icon_confirmation_message">Passer à %1$s fermera Nuvio. La bannière TV peut nécessiter un redémarrage de l’appareil pour être mise à jour. Sélectionnez OK pour continuer.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Veuillez réessayer.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Or rose</string>
     <string name="appearance_app_icon_copper">Cuivre</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Police et langue</string>
     <string name="appearance_font_and_language_subtitle">Choisissez la police et la langue utilisées dans toute l’application</string>
     <string name="cd_selected">Sélectionné</string>
@@ -3566,7 +3566,7 @@
     <string name="update_later">"Plus tard"</string>
     <string name="update_download_now">"Téléchargez maintenant"</string>
     <string name="update_new_version_message">"Une nouvelle version est prête. Téléchargez-le maintenant ou choisissez Plus tard."</string>
-    <string name="update_installed_title">"Archi OS mis à jour"</string>
+    <string name="update_installed_title">"4R0S mis à jour"</string>
     <string name="update_installed_message">"Cet appareil est désormais sur la dernière version."</string>
     <string name="profile_insights_title">"Votre visionnage"</string>
     <string name="profile_insights_subtitle">"Un aperçu de ce que ce profil a regardé."</string>

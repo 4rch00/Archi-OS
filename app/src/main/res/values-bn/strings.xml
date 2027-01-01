@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">দেখা চালিয়ে যান</string>
     <string name="type_movie">মুভি</string>
     <string name="type_movies">সিনেমা</string>
@@ -353,12 +353,12 @@
     <string name="appearance_app_icon_confirmation_title">অ্যাপ আইকন পরিবর্তন করবেন?</string>
     <string name="appearance_app_icon_confirmation_message">%1$s-এ পরিবর্তন করলে Nuvio বন্ধ হয়ে যাবে। টিভি ব্যানার আপডেট হওয়ার আগে ডিভাইসটি রিস্টার্ট করার প্রয়োজন হতে পারে। চালিয়ে যেতে OK সিলেক্ট করুন।</string>
     <string name="appearance_app_icon_change_failed">আইকন এবং ব্যানার পরিবর্তন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">রোজ গোল্ড</string>
     <string name="appearance_app_icon_copper">কপার</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">ফন্ট এবং ভাষা</string>
     <string name="appearance_font_and_language_subtitle">অ্যাপজুড়ে ব্যবহার করার জন্য টাইপফেস এবং লোকেল বেছে নিন</string>
     <string name="cd_selected">নির্বাচিত</string>

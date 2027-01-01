@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2866).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2876).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -435,7 +435,7 @@ private fun german2() = mapOf(
         "checked {0}m ago" to "vor {0} Min. geprüft",
         "checked {0}h ago" to "vor {0} Std. geprüft",
         "Receive from PC and phone" to "Vom PC und Handy empfangen",
-        "Send films and channels here from Archi OS or with a right click in Windows. Only in your home network and while this app is open." to "Filme und Sender hierher schicken, aus Archi OS oder mit Rechtsklick in Windows. Nur im eigenen WLAN und solange die App offen ist.",
+        "Send films and channels here from 4R0S or with a right click in Windows. Only in your home network and while this app is open." to "Filme und Sender hierher schicken, aus 4R0S oder mit Rechtsklick in Windows. Nur im eigenen WLAN und solange die App offen ist.",
         "Signs on posters" to "Zeichen auf den Postern",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
@@ -457,6 +457,11 @@ private fun german2() = mapOf(
         "Films and series of {0}" to "Filme und Serien von {0}",
         "Up to {0}. They stand in the order you choose them in." to "Bis zu {0}. Sie stehen in der Reihenfolge, in der du sie auswählst.",
         "A bar on the start page. Choose a service to see its films and series. Who has what comes from JustWatch by way of TMDB." to "Eine Leiste auf der Startseite. Wähl einen Dienst und du siehst seine Filme und Serien. Wer was hat, kommt von JustWatch über TMDB.",
+        "Order" to "Reihenfolge",
+        "Sort on its own" to "Automatisch sortieren",
+        "OK takes one in hand, then up and down move it." to "Mit OK nimmst du eine Reihe, mit hoch und runter verschiebst du sie.",
+        "Up and down move it, left puts it first. OK puts it down." to "Hoch und runter verschiebt sie, links setzt sie ganz nach vorne. Mit OK legst du sie ab.",
+        "That is only the server. Its username and password are still missing. Put them into the two fields." to "Das ist nur der Server. Benutzername und Passwort fehlen noch. Trag sie in die beiden Felder ein.",
         "Rename channel" to "Sender umbenennen",
         "Leave empty to use the playlist name" to "Leer lassen für den Namen aus der Senderliste",
         "Channel number" to "Sendernummer",
@@ -511,14 +516,14 @@ private fun german2() = mapOf(
         "Stream info" to "Infos zum Stream",
         "Stops playback after" to "Stoppt die Wiedergabe nach",
         "Applies to this channel" to "Gilt für diesen Sender",
+)
+
+private fun german3() = mapOf(
         "Hold Record to skip this" to "Aufnahme-Taste halten, um das zu überspringen",
         "◀ ▶ change the time" to "◀ ▶ Zeit ändern",
         "No tracks available" to "Keine Spuren vorhanden",
         "Text colour" to "Textfarbe",
         "Background" to "Hintergrund",
-)
-
-private fun german3() = mapOf(
         "Subtitle sync" to "Untertitel-Versatz",
         "Subtitles {0} ms later" to "Untertitel {0} ms später",
         "Subtitles {0} ms earlier" to "Untertitel {0} ms früher",
@@ -627,7 +632,7 @@ private fun german3() = mapOf(
         "IN USE" to "IN VERWENDUNG",
         "+ New group" to "+ Neue Gruppe",
         "No description available." to "Keine Beschreibung vorhanden.",
-        "Find & stream in Nuvio" to "In Archi OS suchen und ansehen",
+        "Find & stream in Nuvio" to "In 4R0S suchen und ansehen",
         "Play from archive" to "Aus dem Archiv abspielen",
         "Watch channel now" to "Sender jetzt ansehen",
         "Watch from the beginning" to "Von Anfang an ansehen",
@@ -764,14 +769,14 @@ private fun german3() = mapOf(
         "Saved Channels" to "Gemerkte Sender",
         "Channels you told the Calendar to use, for a network or for one show: change or forget them" to "Sender, die du dem Kalender für einen Kanal oder eine Serie genannt hast: ändern oder vergessen",
         "Open" to "Öffnen",
+)
+
+private fun german4() = mapOf(
         "Your Country" to "Dein Land",
         "For Airing Today and movie release dates" to "Für „Heute im TV“ und Filmstarts",
         "Airing Today: Leave Out News and Talk Shows" to "Heute im TV: ohne Nachrichten und Talkshows",
         "Airing Today: Include Japanese Anime" to "Heute im TV: mit japanischen Animes",
         "Your Shows" to "Deine Serien",
-)
-
-private fun german4() = mapOf(
         "Look Up All Shows Again" to "Alle Serien neu nachschlagen",
         "Looking up…" to "Wird nachgeschlagen …",
         " · {0} hidden" to " · {0} ausgeblendet",
@@ -1017,14 +1022,14 @@ private fun german4() = mapOf(
         "A card shows when a marked part starts; OK skips it." to "An markierten Stellen erscheint eine Karte, OK überspringt.",
         "A short message such as Skipped: Sponsor." to "Eine kurze Meldung, zum Beispiel „Werbung übersprungen“.",
         "Skip automatically" to "Von selbst überspringen",
+)
+
+private fun german5() = mapOf(
         "Name colour" to "Farbe der Namen",
         "Switch or add an account, or sign out." to "Konto wechseln, hinzufügen oder abmelden.",
         "Type hidden words, change the tab order, pick any region." to "Wörter ausblenden, Reiter ordnen, Region wählen.",
         "Share your add-ons" to "Add-ons weitergeben",
         "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
-)
-
-private fun german5() = mapOf(
         "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
         "Who has this add-on switched on?" to "Bei wem ist dieses Add-on eingeschaltet?",
         "Who gets it" to "Wer es bekommt",
@@ -1054,11 +1059,11 @@ private fun german5() = mapOf(
         "Finds films on Jellyfin and in Seerr more surely, and fetches pictures and texts." to "Findet Filme auf Jellyfin und in Seerr zuverlässiger und holt Bilder und Texte.",
         "Missing" to "Fehlt",
         "Phone as remote" to "Handy als Fernbedienung",
-        "Scan once and control 4RCHI0S with the phone. Text can be typed there too." to "Einmal scannen und 4RCHI0S mit dem Handy steuern. Auch Text tippst du dort.",
+        "Scan once and control 4R0S with the phone. Text can be typed there too." to "Einmal scannen und 4R0S mit dem Handy steuern. Auch Text tippst du dort.",
         "Scan the code with the phone's camera. Both have to be in the same Wi-Fi." to "Scann den Code mit der Handykamera. Beide müssen im selben WLAN sein.",
         "Arrows, OK, back, volume and playback, all on the phone." to "Pfeile, OK, Zurück, Lautstärke und Wiedergabe, alles am Handy.",
         "When a text field is open here, just write on the phone." to "Ist hier ein Textfeld offen, schreib einfach am Handy.",
-        "It stays connected until you switch it off, also tomorrow. Only while 4RCHI0S is open." to "Es bleibt verbunden, bis du es ausschaltest, auch morgen noch. Aber nur, solange 4RCHI0S offen ist.",
+        "It stays connected until you switch it off, also tomorrow. Only while 4R0S is open." to "Es bleibt verbunden, bis du es ausschaltest, auch morgen noch. Aber nur, solange 4R0S offen ist.",
         "Switch off and disconnect all phones" to "Ausschalten und alle Handys trennen",
         "Type here" to "Hier schreiben",
         "Text appears on the TV as you write." to "Der Text erscheint beim Schreiben am Fernseher.",
@@ -1073,11 +1078,11 @@ private fun german5() = mapOf(
         "Arrange the start page" to "Startseite ordnen",
         "Sort and hide rows and add-ons, put collections together. Taken over on the TV at once." to "Reihen und Add-ons sortieren und ausblenden, Sammlungen zusammenstellen. Wird am Fernseher sofort übernommen.",
         "Help" to "Hilfe",
-        "Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV." to "Es passiert nichts? Handy und Fernseher müssen im selben WLAN sein, nicht im Gäste-WLAN. Am Fernseher muss 4RCHI0S offen bleiben.",
+        "Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4R0S has to stay open on the TV." to "Es passiert nichts? Handy und Fernseher müssen im selben WLAN sein, nicht im Gäste-WLAN. Am Fernseher muss 4R0S offen bleiben.",
         "A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address." to "Eine Quelle wird abgelehnt? Kopier den ganzen Link noch einmal, ohne Leerzeichen. Für Zugänge brauchst du Server, Name und Passwort, für ein Portal die Adresse und die MAC-Adresse.",
         "Changed something by mistake? Every added source can be taken back with one tap." to "Etwas aus Versehen geändert? Jede hinzugefügte Quelle lässt sich mit einem Tippen zurücknehmen.",
         "One moment, the TV is getting it ready …" to "Einen Moment, der Fernseher macht es bereit …",
-        "The TV does not answer. Is 4RCHI0S open there?" to "Der Fernseher antwortet nicht. Ist 4RCHI0S dort offen?",
+        "The TV does not answer. Is 4R0S open there?" to "Der Fernseher antwortet nicht. Ist 4R0S dort offen?",
         "Last done" to "Zuletzt gemacht",
         "Start page and add-ons taken over" to "Startseite und Add-ons übernommen",
         "This add-on follows what you watch" to "Dieses Add-on verfolgt, was du schaust",
@@ -1119,7 +1124,7 @@ private fun german5() = mapOf(
         "Signs in to your server and lists its folders and audio files. Your password is used once and is not saved; only the access token is kept." to "Meldet sich bei deinem Server an und zeigt seine Ordner und Musik. Dein Passwort wird einmal verwendet und nicht gespeichert, nur der Zugangsschlüssel bleibt.",
         "Nothing connected or switched off" to "Nichts angeschlossen oder ausgeschaltet",
         "Your TV's inputs and apps. Hold OK on one to hide it." to "Anschlüsse und Apps deines Fernsehers. OK gedrückt halten blendet einen Eintrag aus.",
-        "This device reports no TV inputs. They show when Archi OS runs on the television itself." to "Dieses Gerät meldet keine TV-Anschlüsse. Sie erscheinen, wenn Archi OS direkt am Fernseher läuft.",
+        "This device reports no TV inputs. They show when 4R0S runs on the television itself." to "Dieses Gerät meldet keine TV-Anschlüsse. Sie erscheinen, wenn 4R0S direkt am Fernseher läuft.",
         "Hidden ({0})" to "Ausgeblendet ({0})",
         "Hold OK to show one again" to "OK gedrückt halten zeigt einen Eintrag wieder",
         "Not today (back on Home tomorrow)" to "Heute nicht (morgen wieder auf der Startseite)",
@@ -1270,14 +1275,14 @@ private fun german5() = mapOf(
         "Thumbnails picked from the video itself" to "Bilder direkt aus dem Video",
         "Short vertical videos" to "Kurze Videos im Hochformat",
         "Videos you've mostly watched, on this device or on your account" to "Videos, die du hier oder mit deinem Konto fast ganz gesehen hast",
+)
+
+private fun german6() = mapOf(
         "Premieres and streams that haven't started, which can't be played yet" to "Premieren und Streams, die noch nicht begonnen haben",
         "Hidden words and channels" to "Ausgeblendete Wörter und Kanäle",
         "Videos with these words in the title or channel name, and these channels, stay off the OneTube page" to "Videos mit diesen Wörtern und diese Kanäle erscheinen nicht in OneTube",
         "Press OK to type one" to "Mit OK eintippen",
         "Type a word or phrase, then press Done" to "Wort eingeben, dann „Fertig“",
-)
-
-private fun german6() = mapOf(
         "Press OK to stop hiding this word" to "OK zeigt Videos mit diesem Wort wieder",
         "Hidden channel. Press OK to show it again" to "Ausgeblendeter Kanal. OK zeigt ihn wieder",
         "Nothing hidden yet. Hide a channel from the OneTube panel in the player." to "Noch nichts ausgeblendet. Einen Kanal blendest du direkt im Player aus.",

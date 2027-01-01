@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="type_movie">Фильм</string>
     <string name="type_series">Сериал</string>
     <string name="type_unknown">Неизвестно</string>
@@ -1848,12 +1848,12 @@
     <string name="appearance_app_icon_confirmation_title">Изменить значок приложения?</string>
     <string name="appearance_app_icon_confirmation_message">Переключение на «%1$s» закроет Nuvio. Для обновления баннера на ТВ может потребоваться перезагрузка устройства. Нажмите «ОК», чтобы продолжить.</string>
     <string name="appearance_app_icon_change_failed">Не удалось изменить значок и баннер. Попробуйте ещё раз.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Розовое золото</string>
     <string name="appearance_app_icon_copper">Медный</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Шрифт и язык</string>
     <string name="appearance_font_and_language_subtitle">Выберите шрифт и локаль для всего приложения</string>
     <string name="about_licenses_attributions">Лицензии и указание авторства</string>

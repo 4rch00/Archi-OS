@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark"><title>4RCHI0S</title>
+<meta name="color-scheme" content="dark"><title>4R0S</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0e0e10;color:#f1f1f3;font:17px/1.45 system-ui,Roboto,sans-serif}
@@ -40,7 +40,7 @@ details p{padding:0 18px;font-size:15.5px}
 .item button.sure{background:#7c2d32}
 [hidden]{display:none!important}
 </style></head><body><main>
-<header><svg viewBox="0 0 120 146" aria-hidden="true"><g transform="translate(60.0 48.0)"><path d="M-26 30L-50 14Q-44 60 -46 92Q-34 84 -23 92Q-12 84 0 92Q12 84 23 92Q34 84 46 92Q44 60 50 14L26 30z" fill="#33333A"/><path d="M-20 34h40l4 48h-48z" fill="#0B0B0C"/><path d="M-26 30L-50 14L-40 48L-16 36zM26 30L50 14L40 48L16 36z" fill="#5A5A64"/><path d="M0 40l-10 -6v12zM0 40l10 -6v12z" fill="#C8323C"/><path d="M-33 -6l-11 -9 5 19zM33 -6l11 -9 -5 19z" fill="#F2F2F2"/><path d="M-4.0,-30.0h8.0a30.0,30.0 0 0 1 30.0,30.0v2.0a30.0,30.0 0 0 1 -30.0,30.0h-8.0a30.0,30.0 0 0 1 -30.0,-30.0v-2.0a30.0,30.0 0 0 1 30.0,-30.0z" fill="#F2F2F2"/><path d="M-34 -2C-36 -38 -14 -42 0 -42S36 -38 34 -2C30 -14 20 -20 11 -20L0 -9L-11 -20C-20 -20 -30 -14 -34 -2z" fill="#45454D"/><path d="M-17.6,4.0a4.6,6.0 0 1,0 9.2,0a4.6,6.0 0 1,0 -9.2,0z" fill="#0B0B0C"/><path d="M8.4,4.0a4.6,6.0 0 1,0 9.2,0a4.6,6.0 0 1,0 -9.2,0z" fill="#0B0B0C"/><path d="M-13.2,1.8a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" fill="#F2F2F2"/><path d="M12.8,1.8a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" fill="#F2F2F2"/><path d="M-9 17q9 6 18 0" fill="none" stroke="#0B0B0C" stroke-width="2.6" stroke-linecap="round"/><path d="M-6 18.6l2.2 6 2.4-5zM6 18.6l-2.2 6-2.4-5z" fill="#FFFFFF" stroke="#0B0B0C" stroke-width=".8"/></g></svg><div><div class="brand">4RCHI0S</div><div class="by">by Archi</div></div><div class="tv" id="tv"></div></header>
+<header><div><div class="brand">4R0S</div><div class="by">by Archi</div></div><div class="tv" id="tv"></div></header>
 
 <section id="start">
 <h1 data-t="title"></h1><p data-t="intro"></p>
@@ -75,7 +75,7 @@ const T = /*TEXTS*/{};
 const $ = id => document.getElementById(id);
 const base = location.pathname.replace(/\/$/, '');
 document.documentElement.lang = T.lang || 'en';
-document.title = '4RCHI0S · ' + T.title;
+document.title = '4R0S · ' + T.title;
 document.querySelectorAll('[data-t]').forEach(e => e.textContent = T[e.dataset.t]);
 $('text').placeholder = T.paste; $('text').setAttribute('aria-label', T.paste); $('tv').textContent = T.tv;
 let last = null;
@@ -105,7 +105,7 @@ $('next').onclick = () => busy($('next'), T.looking, async () => {
   say('problem', '');
   $('name').value = '';
   const found = await call('look', ask());
-  if (!found.kind || found.kind === 'none') { say('problem', found.problem); return; }
+  if (!found.kind || found.kind === 'none') { if (found.title) $('typed').open = true; say('problem', found.problem); return; }
   $('kind').textContent = T[found.kind];
   $('title').textContent = found.title; $('detail').textContent = found.detail;
   $('rename').hidden = !found.canRename; $('name').value = found.canRename ? found.title : '';

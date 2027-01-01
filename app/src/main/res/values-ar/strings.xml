@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">متابعة المشاهدة</string>
     <string name="type_movies">أفلام</string>
     <string name="type_movie">فيلم</string>
@@ -2816,12 +2816,12 @@
     <string name="appearance_app_icon_confirmation_title">تغيير أيقونة التطبيق؟</string>
     <string name="appearance_app_icon_confirmation_message">عند التبديل إلى %1$s سيُغلق Nuvio. وقد يحتاج بانر التلفاز إلى إعادة تشغيل الجهاز قبل تحديثه. اضغط زر موافق للمتابعة.</string>
     <string name="appearance_app_icon_change_failed">تعذّر تغيير الأيقونة والبانر. حاول مرة أخرى.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">ذهبي وردي</string>
     <string name="appearance_app_icon_copper">نحاسي</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="audio_enable_downmix_subtitle">يستخدم مسار دمج القنوات في FFmpeg، ويتطلب تفضيل وحدات فك ترميز التطبيق (FFmpeg). وعند تعطيله، يتبع الصوت المسار السابق لنظام أندرويد أو الجهاز.</string>
     <string name="audio_force_optical_passthrough">فرض تحويل AC-3 (الصوت البصري/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">يحوّل الصيغ متعددة القنوات (TrueHD وDTS وAAC وغيرها) إلى دولبي ديجيتال 5.1 في الوقت الفعلي لاتصالات الصوت البصري (Optical/SPDIF).</string>
@@ -3574,7 +3574,7 @@
     <string name="update_later">"لاحقاً"</string>
     <string name="update_download_now">"قم بالتنزيل الآن"</string>
     <string name="update_new_version_message">"نسخة جديدة جاهزة. قم بتنزيله الآن، أو اختر لاحقًا."</string>
-    <string name="update_installed_title">"تم تحديث Archi OS"</string>
+    <string name="update_installed_title">"تم تحديث 4R0S"</string>
     <string name="update_installed_message">"هذا الجهاز الآن على أحدث إصدار."</string>
     <string name="profile_insights_title">"مشاهدتك"</string>
     <string name="profile_insights_subtitle">"نظرة على ما شاهده هذا الملف الشخصي."</string>

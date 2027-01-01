@@ -61,10 +61,10 @@
     <string name="iptv_status_sync_limit">"Heute zu oft gespeichert. Die Synchronisierung geht morgen weiter."</string>
     <string name="iptv_status_sync_unreachable">"Synchronisierung nicht erreichbar. Wird erneut versucht."</string>
     <string name="iptv_crash_no_details">"Es wurden keine Absturzdetails gespeichert."</string>
-    <string name="iptv_crash_title">"Archi OS wurde beendet"</string>
+    <string name="iptv_crash_title">"4R0S wurde beendet"</string>
     <string name="iptv_crash_help">So sendest du diesen Bericht: Handy ins selbe WLAN wie der Fernseher, Code scannen, auf „Kurzbericht kopieren“ tippen und in deine Nachricht einfügen. Kein WLAN? Mach ein Foto von diesem Bildschirm. Mit hoch und runter blätterst du.</string>
     <string name="iptv_crash_restart">"App neu starten"</string>
     <string name="iptv_crash_close">"Schließen"</string>
-    <string name="iptv_crash_report_page_title">"Archi OS-Absturzbericht"</string>
+    <string name="iptv_crash_report_page_title">"4R0S-Absturzbericht"</string>
     <string name="iptv_status_drive_connected_choose">"Mit Google Drive verbunden. Es wurde nichts gesichert oder wiederhergestellt: Verwende Jetzt sichern oder Wiederherstellen, wenn du bereit bist, und aktiviere die automatische Synchronisierung, wenn du sie möchtest."</string>
 </resources>

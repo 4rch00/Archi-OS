@@ -181,7 +181,7 @@ fun MyTvScreen() {
             Tile(tile, tile.id in hidden, if (tile === inputs.first()) Modifier.focusRequester(first) else Modifier, { open(tile) }, { toggle(tile) })
         }
         if (now.inputs.isEmpty()) item(key = "none", span = wide) {
-            Text(tr("This device reports no TV inputs. They show when Archi OS runs on the television itself."), color = NuvioTheme.colors.TextSecondary, fontSize = 13.sp)
+            Text(tr("This device reports no TV inputs. They show when 4R0S runs on the television itself."), color = NuvioTheme.colors.TextSecondary, fontSize = 13.sp)
         }
         if (apps.isNotEmpty()) item(key = "apps", span = wide) { Heading("Apps") }
         items(apps, key = { it.id }) { tile ->

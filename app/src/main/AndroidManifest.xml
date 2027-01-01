@@ -318,7 +318,7 @@
             android:name=".launcher.LiveTvStart"
             android:exported="true"
             android:icon="@drawable/banner"
-            android:label="4RCHI0S Live TV"
+            android:label="4R0S Live TV"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>

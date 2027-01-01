@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">İzlemeye Devam Et</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filmler</string>
@@ -391,12 +391,12 @@
     <string name="appearance_app_icon_confirmation_title">Uygulama Simgesi Değiştirilsin mi?</string>
     <string name="appearance_app_icon_confirmation_message">%1$s stiline geçmek Nuvio\'yu kapatır. TV afişinin güncellenmesi için cihazın yeniden başlatılması gerekebilir. Devam etmek için Tamam\'ı seçin.</string>
     <string name="appearance_app_icon_change_failed">Simge ve afiş değiştirilemedi. Lütfen tekrar deneyin.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Roze Altın</string>
     <string name="appearance_app_icon_copper">Bakır</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="appearance_font_and_language">Yazı Tipi ve Dil</string>
     <string name="appearance_font_and_language_subtitle">Uygulama dilini ve arayüz yazı tipini özelleştirin</string>
     <string name="cd_selected">Seçili</string>
@@ -3567,7 +3567,7 @@
     <string name="update_later">"Daha sonra"</string>
     <string name="update_download_now">"Şimdi indir"</string>
     <string name="update_new_version_message">"Yeni bir sürüm hazır. Şimdi indirin veya Daha Sonra'yı seçin."</string>
-    <string name="update_installed_title">"Archi OS güncellendi"</string>
+    <string name="update_installed_title">"4R0S güncellendi"</string>
     <string name="update_installed_message">"Bu cihaz artık en son sürümde."</string>
     <string name="profile_insights_title">"Görüntülemeniz"</string>
     <string name="profile_insights_subtitle">"Bu profilin neler izlediğine bir bakış."</string>

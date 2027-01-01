@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">4RCHI0S</string>
+    <string name="app_name">4R0S</string>
     <string name="tv_channel_continue_watching">Lanjutkan Menonton</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Film</string>
@@ -2489,12 +2489,12 @@
     <string name="appearance_app_icon_confirmation_title">Ubah Ikon Aplikasi?</string>
     <string name="appearance_app_icon_confirmation_message">Mengubah ke %1$s akan menutup Nuvio. Banner TV mungkin perlu mulai ulang perangkat sebelum diperbarui. Pilih OK untuk melanjutkan.</string>
     <string name="appearance_app_icon_change_failed">Ikon dan banner tidak dapat diubah. Silakan coba lagi.</string>
-    <string name="appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="appearance_app_icon_arctic_blue">The 4</string>
     <string name="appearance_app_icon_emerald">Alucard</string>
     <string name="appearance_app_icon_rose_gold">Emas Mawar</string>
     <string name="appearance_app_icon_copper">Tembaga</string>
-    <string name="appearance_app_icon_graphite">4RCHI0S</string>
+    <string name="appearance_app_icon_graphite">4R0S</string>
     <string name="about_update_banner_title">Banner pembaruan otomatis</string>
     <string name="about_update_banner_subtitle">Tampilkan banner saat versi baru tersedia</string>
     <string name="about_update_auto_install_title">Pasang pembaruan secara otomatis</string>

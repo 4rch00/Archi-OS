@@ -221,7 +221,8 @@ private fun clockSizes(context: Context) = listOf("small" to context.getString(R
 
 private sealed interface LiveDialog {
     data object AddM3u : LiveDialog
-    data object AddXtream : LiveDialog
+    /** [server]: what was typed as a playlist and turned out to be only a server. */
+    data class AddXtream(val name: String = "", val server: String = "") : LiveDialog
     data object AddStalker : LiveDialog
     data object AddEpg : LiveDialog
     data object AddonChannels : LiveDialog
@@ -751,7 +752,7 @@ internal fun LiveTvSettingsContent(
                         title = context.getString(R.string.iptv_settings_add_xtream_codes_login),
                         subtitle = context.getString(R.string.iptv_settings_sign_in_with_the_server_username_and_password),
                         leadingIcon = Icons.Default.Add,
-                        onClick = { dialog = LiveDialog.AddXtream }
+                        onClick = { dialog = LiveDialog.AddXtream() }
                     )
                     SubHeading(tr("Add-on Channels"))
                     // A count only (not clickable): the lists are seen and changed in the row below.
@@ -2038,17 +2039,22 @@ internal fun LiveTvSettingsContent(
                 FormField(context.getString(R.string.iptv_settings_user_agent_optional), context.getString(R.string.iptv_settings_leave_empty_for_default))
             ),
             onDismiss = close,
-            onSave = { v, _ -> if (v[1].isNotBlank()) addWhateverItIs(viewModel, v[0], v[1], v[2], v[3]); close() }
+            onSave = { v, _ ->
+                val link = com.nuvio.tv.livetv.model.readPastedSource(v[1]) as? com.nuvio.tv.livetv.model.PastedSource.Link
+                if (link?.onlyServer == true) dialog = LiveDialog.AddXtream(v[0], link.url)
+                else { if (v[1].isNotBlank()) addWhateverItIs(viewModel, v[0], v[1], v[2], v[3]); close() }
+            }
         )
-        LiveDialog.AddXtream -> SourceFormDialog(
+        is LiveDialog.AddXtream -> SourceFormDialog(
             title = context.getString(R.string.iptv_settings_add_xtream_codes_login_2),
             fields = listOf(
-                FormField(context.getString(R.string.iptv_settings_name), context.getString(R.string.iptv_settings_my_provider)),
+                FormField(context.getString(R.string.iptv_settings_name), context.getString(R.string.iptv_settings_my_provider), initial = d.name),
                 FormField(
-                    context.getString(R.string.iptv_settings_server), "host:port",
+                    context.getString(R.string.iptv_settings_server), "host:port", initial = d.server,
                     defaultHttp = true, uriInput = true,
                     httpsSwitch = context.getString(R.string.iptv_settings_use_https) to
-                        context.getString(R.string.iptv_settings_use_https_desc)
+                        context.getString(R.string.iptv_settings_use_https_desc),
+                    useHttps = d.server.startsWith("https://", ignoreCase = true)
                 ),
                 FormField(context.getString(R.string.iptv_settings_username), ""),
                 FormField(context.getString(R.string.iptv_settings_password), ""),

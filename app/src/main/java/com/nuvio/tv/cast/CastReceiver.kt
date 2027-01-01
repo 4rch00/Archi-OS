@@ -65,7 +65,7 @@ internal object CastReceiver {
         if (running != null || !isOn(activity)) return
         val context = activity.applicationContext
         val id = store(context).getString("id", null) ?: UUID.randomUUID().toString().also { store(context).edit().putString("id", it).apply() }
-        val name = "Archi OS · " + (runCatching { Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()?.takeIf { it.isNotBlank() } ?: android.os.Build.MODEL)
+        val name = "4R0S · " + (runCatching { Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()?.takeIf { it.isNotBlank() } ?: android.os.Build.MODEL)
         val lock = runCatching {
             (context.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("cast").apply { setReferenceCounted(false); acquire() }
         }.getOrNull()

@@ -99,9 +99,9 @@ object PhoneRemote {
             "back" to tr("Back"), "home" to tr("Home"), "menu" to tr("Options"), "touch" to "",
             "remote" to tr("Remote"), "set" to tr("Set up"), "add" to tr("Paste sources"), "addText" to tr("Add-ons, plugins, Live TV logins, playlists and TV guides: paste anything, even a whole message. It is recognised and checked first."),
             "order" to tr("Arrange the start page"), "orderText" to tr("Sort and hide rows and add-ons, put collections together. Taken over on the TV at once."),
-            "help" to tr("Help"), "help1" to tr("Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4RCHI0S has to stay open on the TV."),
+            "help" to tr("Help"), "help1" to tr("Nothing happens? The phone and the TV have to be in the same Wi-Fi, not in the guest network. 4R0S has to stay open on the TV."),
             "help2" to tr("A source is refused? Copy the whole link again, without spaces. For logins you need server, name and password; for a portal its address and the MAC address."),
-            "help3" to tr("Changed something by mistake? Every added source can be taken back with one tap."), "wait" to tr("One moment, the TV is getting it ready …"), "late" to tr("The TV does not answer. Is 4RCHI0S open there?"), "done" to tr("Last done"),
+            "help3" to tr("Changed something by mistake? Every added source can be taken back with one tap."), "wait" to tr("One moment, the TV is getting it ready …"), "late" to tr("The TV does not answer. Is 4R0S open there?"), "done" to tr("Last done"),
             "on" to tr("Connected"), "off" to tr("Not connected"),
         )
         Thread({
@@ -274,7 +274,7 @@ object PhoneRemote {
         }, LABEL, SystemClock.uptimeMillis() + 1_500)
     }
 
-    private const val LABEL = "4RCHI0S"
+    private const val LABEL = "4R0S"
     private val PAGES = setOf("setup", "home")
 
     /** The window in front: the app itself or a dialog above it. */
