@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2148).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2220).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -415,6 +415,8 @@ private fun german2() = mapOf(
         "■  Stop" to "■  Stoppen",
         "Stop" to "Beenden",
         "Updates" to "Aktualisierung",
+        "Stop casting" to "Übertragung beenden",
+        "Casting to {0}" to "Läuft auf {0}",
         "Captions" to "Untertitel",
         "Modern libmpv renderer with higher quality processing." to "Moderne Bildausgabe in höherer Qualität.",
         "Compatibility renderer for devices that have issues with GPU next." to "Für Geräte, die mit „GPU next“ Probleme haben.",
@@ -514,11 +516,11 @@ private fun german2() = mapOf(
         "Remove folder" to "Ordner entfernen",
         "Scanning your music folders…" to "Musikordner werden durchsucht …",
         "Search local tracks" to "Lokale Lieder suchen",
-        "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
-        "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
 )
 
 private fun german3() = mapOf(
+        "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
+        "No music found yet. Add another folder or rescan." to "Noch keine Musik gefunden. Nimm einen anderen Ordner oder suche neu.",
         "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
         "No results for “{0}”." to "Nichts gefunden zu „{0}“.",
@@ -767,11 +769,11 @@ private fun german3() = mapOf(
         "Copy code" to "Code kopieren",
         "This window updates automatically when you approve the sign-in." to "Sobald du die Anmeldung bestätigst, geht es hier von selbst weiter.",
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
-        "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
-        "Search failed." to "Die Suche hat nicht geklappt.",
 )
 
 private fun german4() = mapOf(
+        "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
+        "Search failed." to "Die Suche hat nicht geklappt.",
         "Search YouTube" to "YouTube durchsuchen",
         "Type: {0}" to "Art: {0}",
         "Date: {0}" to "Datum: {0}",
@@ -1000,6 +1002,7 @@ private fun german4() = mapOf(
         "Text appears on the PC as you write." to "Der Text erscheint beim Schreiben am PC.",
         "Show on a TV" to "Auf dem Fernseher zeigen",
         "Without a cable" to "Ohne Kabel",
+        "Opens the Windows list of TVs nearby (Miracast). Many from Samsung, LG and Sony can do it, but not all. A cable always works." to "Öffnet die Windows-Liste der Fernseher in der Nähe (Miracast). Viele von Samsung, LG und Sony können das, aber nicht alle. Mit Kabel geht es immer.",
         "Search for TVs" to "Fernseher suchen",
         "Switch on" to "Einschalten",
         "To the TV" to "Auf den TV",
@@ -1008,23 +1011,25 @@ private fun german4() = mapOf(
         "Full screen on the TV" to "Vollbild am Fernseher",
         "With an HDMI cable" to "Mit HDMI-Kabel",
         "The safest way: best picture, sound included, no delay. Just plug it in, 4RCHI0S notices by itself." to "Der sicherste Weg: bestes Bild, mit Ton, ohne Verzögerung. Einfach anstecken, 4RCHI0S merkt es von selbst.",
+        "This PC cannot send its picture wirelessly, its Wi-Fi or graphics driver does not allow it. Take the cable or the TV's browser." to "Dieser PC kann sein Bild nicht per Funk senden, sein WLAN- oder Grafiktreiber lässt es nicht zu. Nimm das Kabel oder den Browser des Fernsehers.",
         "With the TV's own browser" to "Mit dem Browser des Fernsehers",
         "Works on almost every smart TV in the same Wi-Fi. Good for the games; the sound stays on the PC." to "Geht auf fast jedem Smart-TV im selben WLAN. Gut für die Spiele, der Ton bleibt am PC.",
         "Show the address" to "Adresse zeigen",
         "Type this address into the TV's browser." to "Gib diese Adresse im Browser des Fernsehers ein.",
         "For films: the TV symbol in the player sends the film itself to Chromecast and most smart TVs, sharper than any mirrored picture." to "Für Filme: Das TV-Symbol im Player schickt den Film selbst an Chromecast und die meisten Smart-TVs, schärfer als jedes gespiegelte Bild.",
+        "The TV is gone" to "Der Fernseher ist weg",
         "The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was." to "Die Verbindung zum Fernseher ist abgerissen. Steck das Kabel wieder an oder such den Fernseher noch einmal, dann geht es dort weiter, wo ihr wart.",
         "Show the clock" to "Uhr einblenden",
         "At the top" to "Oben",
         "At the bottom" to "Unten",
+)
+
+private fun german5() = mapOf(
         "Digital" to "Digital",
         "Neon" to "Neon",
         "Blood moon" to "Blutmond",
         "Magic circle" to "Magischer Kreis",
         "Hourglass" to "Sanduhr",
-)
-
-private fun german5() = mapOf(
         "Alucard" to "Alucard",
         "Vampire teeth" to "Vampirzähne",
         "Movie" to "Film",
@@ -1048,6 +1053,37 @@ private fun german5() = mapOf(
         "One moment…" to "Einen Moment…",
         "All" to "Alle",
         "+ {0} more sources" to "+ {0} weitere Quellen",
+        "1 Season" to "1 Staffel",
+        "{0} Seasons" to "{0} Staffeln",
+        "Continue Watching - OneTube" to "Weiterschauen – OneTube",
+        "WeTrakr account" to "WeTrakr-Konto",
+        "Syncing WeTrakr…" to "WeTrakr wird abgeglichen …",
+        "Last synced {0}" to "Zuletzt abgeglichen: {0}",
+        "WeTrakr connection was declined." to "Die Verbindung mit WeTrakr wurde abgelehnt.",
+        "The authorization code expired. Try again." to "Der Code ist abgelaufen. Versuch es noch einmal.",
+        "WeTrakr connection expired. Reconnect to resume syncing." to "Die Verbindung mit WeTrakr ist abgelaufen. Verbinde neu, um weiter abzugleichen.",
+        "Couldn't sync with WeTrakr. Try again." to "Der Abgleich mit WeTrakr hat nicht geklappt. Versuch es noch einmal.",
+        "Disconnect WeTrakr from this profile." to "WeTrakr von diesem Profil trennen.",
+        "Your WeTrakr movies, shows, and lists." to "Deine Filme, Serien und Listen von WeTrakr.",
+        "Watched history and playback progress from WeTrakr." to "Verlauf und Fortschritt von WeTrakr.",
+        "Use your WeTrakr user ratings." to "Deine Bewertungen von WeTrakr verwenden.",
+        "Cast to" to "Übertragen auf",
+        "Connecting…" to "Verbinde …",
+        "Not on desktop yet: per-provider movie and series switches, posters from add-ons, and Continue Watching on Home." to "Am PC noch nicht da: Filme und Serien je Anbieter schalten, Poster von Add-ons und Weiterschauen auf der Startseite.",
+        "Desktop keeps this simpler than the TV app: there is no PIN prompt, the groups are simply hidden on this computer." to "Am PC gibt es keine PIN. Die Gruppen sind auf diesem Computer einfach ausgeblendet.",
+        "Keep your playlists (with their logins), guides, hidden groups, group order and display settings the same on this computer and your Nuvio TVs, along with Music's Liked Songs and playlists. Channel favorites and channel order sync between computers; TVs keep their own." to "Hält Playlists (mit Zugangsdaten), Programm, ausgeblendete Gruppen, Reihenfolge und Anzeige auf diesem Computer und deinen Fernsehern gleich, dazu deine Lieblingssongs und Musik-Playlists. Favoriten und Senderreihenfolge gleichen sich zwischen Computern ab, Fernseher behalten ihre eigenen.",
+        "Your playlists (including their logins), guides and Live TV settings are saved to your Nuvio account, so your TVs and computers signed in to it have the same setup. You can turn it off any time in Live TV settings → Sync." to "Playlists (mit Zugangsdaten), Programm und Live-TV-Einstellungen werden in deinem Konto gespeichert. So sind alle deine angemeldeten Geräte gleich eingerichtet. Abschalten kannst du das jederzeit in den Live-TV-Einstellungen unter „Abgleich“.",
+        "This computer has its own setup too. Combine keeps the playlists and guides from both. Use TV setup replaces what is on this computer." to "Dieser Computer ist auch schon eingerichtet. „Zusammenfügen“ behält beides. „Die vom Fernseher nehmen“ ersetzt, was hier ist.",
+        "Choose which movie and series groups show, their names and order. The eye hides a group; the arrows move it." to "Wähle, welche Film- und Seriengruppen erscheinen, wie sie heißen und in welcher Reihenfolge. Das Auge blendet aus, die Pfeile verschieben.",
+        "Desktop in-app playback is not available yet." to "Abspielen in der App geht am PC noch nicht.",
+        "Anime 4K upscaling" to "Anime-4K-Schärfung",
+        "Sharpens anime with Anime4K shaders while the video plays." to "Schärft Anime beim Abspielen nach.",
+        "Applies to" to "Gilt für",
+        "Anime only, or every video" to "Nur Anime oder alle Videos",
+        "Upscaler mode" to "Art der Schärfung",
+        "Audio night mode" to "Nachtmodus für den Ton",
+        "Lifts quiet dialogue and evens out loud peaks in every player." to "Macht leise Stimmen lauter und laute Stellen leiser.",
+        "More predictable whites and blacks on SDR-style output." to "Gleichmäßiges Weiß und Schwarz auf normalen Bildschirmen.",
         "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",

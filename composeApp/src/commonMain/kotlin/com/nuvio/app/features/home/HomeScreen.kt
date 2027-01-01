@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -1109,7 +1110,7 @@ fun HomeScreen(
                         useEpisodeThumbnails = false,
                         blurNextUp = false,
                         modifier = Modifier.padding(bottom = 14.dp),
-                        title = "Continue Watching - OneTube",
+                        title = tr("Continue Watching - OneTube"),
                         sectionPadding = homeSectionPadding,
                         layout = continueWatchingLayout,
                         onItemClick = { item ->

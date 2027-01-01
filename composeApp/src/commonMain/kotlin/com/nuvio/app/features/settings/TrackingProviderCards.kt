@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -170,7 +171,7 @@ private fun WeTrakrProviderCard(modifier: Modifier) {
         },
         credentialsConfigured = WeTrakrTracker.hasRequiredCredentials(),
         isLoading = auth.isBusy,
-        connectedLabel = "Connected as ${auth.user?.displayName ?: auth.user?.username ?: "WeTrakr account"}",
+        connectedLabel = "Connected as ${auth.user?.displayName ?: auth.user?.username ?: tr("WeTrakr account")}",
         connectedDescription = "Sync your library, watched history, and playback progress.",
         signInDescription = "Connect your WeTrakr account to sync your library and viewing activity.",
         finishSignInLabel = "Finish sign-in",
@@ -184,16 +185,16 @@ private fun WeTrakrProviderCard(modifier: Modifier) {
         syncLabel = "Sync now",
         isSyncing = syncForAccount?.isLoading == true,
         statusMessage = when {
-            syncForAccount?.isLoading == true -> "Syncing WeTrakr…"
+            syncForAccount?.isLoading == true -> tr("Syncing WeTrakr…")
             syncForAccount?.snapshot?.checkedAtEpochMs != null ->
-                "Last synced ${com.nuvio.app.core.format.formatLocalDateTime(syncForAccount.snapshot.checkedAtEpochMs)}"
+                tr("Last synced {0}", com.nuvio.app.core.format.formatLocalDateTime(syncForAccount.snapshot.checkedAtEpochMs))
             else -> null
         },
         errorMessage = when {
-            auth.error == WeTrakrAuthError.ACCESS_DENIED -> "WeTrakr connection was declined."
-            auth.error == WeTrakrAuthError.CODE_EXPIRED -> "The authorization code expired. Try again."
-            auth.error == WeTrakrAuthError.AUTHORIZATION_REVOKED -> "WeTrakr connection expired. Reconnect to resume syncing."
-            syncForAccount?.error != null -> "Couldn't sync with WeTrakr. Try again."
+            auth.error == WeTrakrAuthError.ACCESS_DENIED -> tr("WeTrakr connection was declined.")
+            auth.error == WeTrakrAuthError.CODE_EXPIRED -> tr("The authorization code expired. Try again.")
+            auth.error == WeTrakrAuthError.AUTHORIZATION_REVOKED -> tr("WeTrakr connection expired. Reconnect to resume syncing.")
+            syncForAccount?.error != null -> tr("Couldn't sync with WeTrakr. Try again.")
             else -> null
         },
         websiteLabel = "Visit WeTrakr",
@@ -799,7 +800,7 @@ private fun TrackingDisconnectDialog(
                 TrackingBrand.SIMKL ->
                     stringResource(Res.string.settings_simkl_disconnect_description)
                 TrackingBrand.MDBLIST -> stringResource(Res.string.settings_mdblist_disconnect_description)
-                TrackingBrand.WETRAKR -> "Disconnect WeTrakr from this profile."
+                TrackingBrand.WETRAKR -> tr("Disconnect WeTrakr from this profile.")
                 TrackingBrand.NUVIO,
                 TrackingBrand.TMDB,
                 -> stringResource(

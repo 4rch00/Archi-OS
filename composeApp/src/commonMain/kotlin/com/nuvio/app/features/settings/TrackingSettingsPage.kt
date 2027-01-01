@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -553,7 +554,7 @@ private fun librarySourceOptions(
         TrackingPickerOption(
             value = LibrarySourceMode.WETRAKR,
             title = "WeTrakr",
-            description = "Your WeTrakr movies, shows, and lists.",
+            description = tr("Your WeTrakr movies, shows, and lists."),
             enabled = wetrakrConnected,
             unavailableReason = trackingUnavailableReason(TrackingBrand.WETRAKR, wetrakrConnected),
         ),
@@ -599,7 +600,7 @@ private fun watchProgressSourceOptions(
         TrackingPickerOption(
             value = WatchProgressSource.WETRAKR,
             title = "WeTrakr",
-            description = "Watched history and playback progress from WeTrakr.",
+            description = tr("Watched history and playback progress from WeTrakr."),
             enabled = wetrakrConnected,
             unavailableReason = trackingUnavailableReason(TrackingBrand.WETRAKR, wetrakrConnected),
         ),
@@ -676,7 +677,7 @@ private fun ratingSourceOptions(
     TrackingPickerOption(
         value = TrackingProviderId.WETRAKR,
         title = ratingSourceLabel(TrackingProviderId.WETRAKR),
-        description = "Use your WeTrakr user ratings.",
+        description = tr("Use your WeTrakr user ratings."),
         enabled = wetrakrConnected,
         unavailableReason = trackingUnavailableReason(TrackingBrand.WETRAKR, wetrakrConnected),
     ),

@@ -816,8 +816,7 @@ private fun OnDemandTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
     SectionTitle(tr("Groups"))
     VodGroupsRow(settings = settings, onChange = onChange)
     SyncNote(
-        "Not on desktop yet: per-provider movie and series switches, posters from add-ons, " +
-            "and Continue Watching on Home.",
+        tr("Not on desktop yet: per-provider movie and series switches, posters from add-ons, and Continue Watching on Home."),
     )
 }
 
@@ -1239,8 +1238,7 @@ private fun ParentalTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
         settings.hideAdultGroups,
     ) { onChange(settings.copy(hideAdultGroups = it)) }
     Text(
-        "Desktop keeps this simpler than the TV app: there is no PIN prompt, the groups are simply " +
-            "hidden on this computer.",
+        tr("Desktop keeps this simpler than the TV app: there is no PIN prompt, the groups are simply hidden on this computer."),
         fontSize = 11.sp,
         color = IptvDim,
         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1456,9 +1454,7 @@ private fun SyncTab() {
     val driveSync = com.nuvio.app.features.iptv.sync.LiveTvDriveSync
 
     Text(
-        "Keep your playlists (with their logins), guides, hidden groups, group order and display " +
-            "settings the same on this computer and your Nuvio TVs, along with Music's Liked Songs " +
-            "and playlists. Channel favorites and channel order sync between computers; TVs keep their own.",
+        tr("Keep your playlists (with their logins), guides, hidden groups, group order and display settings the same on this computer and your Nuvio TVs, along with Music's Liked Songs and playlists. Channel favorites and channel order sync between computers; TVs keep their own."),
         fontSize = 11.5.sp,
         color = IptvDim,
         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1532,7 +1528,7 @@ private fun SyncTab() {
             }
         }
         !drive.connected -> {
-            SyncNote("Back up to your own Google Drive, as a file Nuvio creates (\"Nuvio Live TV backup.json\"); Nuvio can only see the files it made. It's the same backup your TVs use.")
+            SyncNote(tr("Back up to your own Google Drive, as a file Nuvio creates (\"Nuvio Live TV backup.json\"); Nuvio can only see the files it made. It's the same backup your TVs use."))
             Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
                 SyncButton(tr("Connect Google Drive"), primary = true, enabled = !drive.busy) { driveSync.beginSignIn() }
             }
@@ -1655,9 +1651,7 @@ internal fun LiveTvCloudPromptHost() {
                     com.nuvio.app.features.iptv.sync.CloudPrompt.BackUp -> {
                         Text(tr("Save your Live TV setup to your Nuvio account?"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Your playlists (including their logins), guides and Live TV settings are saved to your Nuvio " +
-                                "account, so your TVs and computers signed in to it have the same setup. You can turn it " +
-                                "off any time in Live TV settings → Sync.",
+                            tr("Your playlists (including their logins), guides and Live TV settings are saved to your Nuvio account, so your TVs and computers signed in to it have the same setup. You can turn it off any time in Live TV settings → Sync."),
                             fontSize = 12.5.sp, color = IptvMuted,
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
@@ -1668,8 +1662,7 @@ internal fun LiveTvCloudPromptHost() {
                     com.nuvio.app.features.iptv.sync.CloudPrompt.Choose -> {
                         Text(tr("Your Nuvio account has a Live TV setup"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "This computer has its own setup too. Combine keeps the playlists and guides from both. " +
-                                "Use TV setup replaces what is on this computer.",
+                            tr("This computer has its own setup too. Combine keeps the playlists and guides from both. Use TV setup replaces what is on this computer."),
                             fontSize = 12.5.sp, color = IptvMuted,
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {

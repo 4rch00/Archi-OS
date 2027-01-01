@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -33,5 +34,5 @@ internal fun desktopYearLabel(meta: MetaDetails): String? =
 internal fun desktopSeasonCountLabel(meta: MetaDetails): String? {
     val seasons = meta.videos.mapNotNull { it.season }.filter { it > 0 }.toSet().size
     if (seasons <= 0) return null
-    return if (seasons == 1) "1 Season" else "$seasons Seasons"
+    return if (seasons == 1) tr("1 Season") else tr("{0} Seasons", seasons)
 }

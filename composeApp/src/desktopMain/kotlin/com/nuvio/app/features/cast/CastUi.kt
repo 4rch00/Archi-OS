@@ -1,5 +1,6 @@
 package com.nuvio.app.features.cast
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,7 @@ internal fun CastPickerDialog(onDismiss: () -> Unit, onPick: (CastDevice) -> Uni
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Cast to", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(tr("Cast to"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Muted)
             }
             if (devices.isEmpty()) {
@@ -125,7 +126,7 @@ internal fun CastPickerDialog(onDismiss: () -> Unit, onPick: (CastDevice) -> Uni
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         }
     }
@@ -141,18 +142,18 @@ internal fun CastingPanel(state: CastState, onStop: () -> Unit, modifier: Modifi
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(Icons.Filled.Cast, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-            Text("Casting to ${state.device.name}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Casting to {0}", state.device.name), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(state.title, color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
                 state.error != null -> Text(state.error, color = Color(0xFFFF8A80), fontSize = 13.sp)
                 state.connecting -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Muted)
-                    Text("Connecting…", color = Muted, fontSize = 13.sp)
+                    Text(tr("Connecting…"), color = Muted, fontSize = 13.sp)
                 }
                 else -> CastTransport(state, Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(4.dp))
-            FilledTonalButton(onClick = onStop) { Text("Stop casting") }
+            FilledTonalButton(onClick = onStop) { Text(tr("Stop casting")) }
         }
     }
 }
@@ -208,7 +209,7 @@ internal fun CastMiniBar(modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f)) {
             Text(current.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                current.error ?: "Casting to ${current.device.name}" +
+                current.error ?: tr("Casting to {0}", current.device.name) +
                     if (current.durationMs > 0) " · ${clock(current.positionMs)} / ${clock(current.durationMs)}" else "",
                 color = if (current.error != null) Color(0xFFFF8A80) else Muted,
                 fontSize = 11.sp,
@@ -221,7 +222,7 @@ internal fun CastMiniBar(modifier: Modifier = Modifier) {
                 Icon(if (current.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
             }
         }
-        TextButton(onClick = { CastSession.stop() }) { Text("Stop") }
+        TextButton(onClick = { CastSession.stop() }) { Text(tr("Stop")) }
         Spacer(Modifier.width(2.dp))
     }
 }

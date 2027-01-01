@@ -111,8 +111,7 @@ internal fun IptvVodGroupsDialog(
                 Text(tr("Manage VOD groups"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Choose which movie and series groups show, their names and order. " +
-                        "The eye hides a group; the arrows move it.",
+                    tr("Choose which movie and series groups show, their names and order. The eye hides a group; the arrows move it."),
                     fontSize = 11.5.sp,
                     color = IptvDim,
                 )

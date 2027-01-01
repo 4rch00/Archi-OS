@@ -126,7 +126,7 @@ private fun Ways(window: Window, onShown: () -> Unit) {
             }
         }
         Way(tr("With an HDMI cable"), tr("The safest way: best picture, sound included, no delay. Just plug it in, 4RCHI0S notices by itself."))
-        Way(tr("Without a cable"), tr(if (canSend == false) "This PC cannot send its picture wirelessly, its Wi-Fi or graphics driver does not allow it. Take the cable or the TV's browser." else "Opens the Windows list of TVs nearby (Miracast). Many from Samsung, LG and Sony can do it, but not all. A cable always works.")) {
+        Way(tr("Without a cable"), tr(if (canSend == false) tr("This PC cannot send its picture wirelessly, its Wi-Fi or graphics driver does not allow it. Take the cable or the TV's browser.") else tr("Opens the Windows list of TVs nearby (Miracast). Many from Samsung, LG and Sony can do it, but not all. A cable always works."))) {
             if (canSend != false) Pill(tr("Search for TVs"), links < 2) { TvScreen.search() }
         }
         Way(tr("With the TV's own browser"), tr("Works on almost every smart TV in the same Wi-Fi. Good for the games; the sound stays on the PC.")) {
@@ -191,7 +191,7 @@ internal fun TvScreenWatcher(window: Window, open: Boolean, onOpen: (Boolean) ->
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(if (lost) "The TV is gone" else "To the TV"), color = Plain, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(tr(if (lost) tr("The TV is gone") else tr("To the TV")), color = Plain, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Pill(tr("Done")) { lost = false; onOpen(false) }
             }
             if (lost) Text(tr("The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was."), color = Quiet, fontSize = 15.sp, lineHeight = 21.sp)

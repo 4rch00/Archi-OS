@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,8 +21,8 @@ internal actual fun DesktopAnimeUpscalerRows(isTablet: Boolean) {
     val mode = AnimeUpscalerSettings.mode
 
     SettingsSwitchRow(
-        title = "Anime 4K upscaling",
-        description = "Sharpens anime with Anime4K shaders while the video plays.",
+        title = tr("Anime 4K upscaling"),
+        description = tr("Sharpens anime with Anime4K shaders while the video plays."),
         checked = scope != AnimeUpscalerScope.OFF,
         isTablet = isTablet,
         onCheckedChange = { on ->
@@ -31,9 +32,9 @@ internal actual fun DesktopAnimeUpscalerRows(isTablet: Boolean) {
     if (scope != AnimeUpscalerScope.OFF) {
         SettingsGroupDivider(isTablet = isTablet)
         CycleSettingRow(
-            title = "Applies to",
+            title = tr("Applies to"),
             value = scope.label,
-            description = "Anime only, or every video",
+            description = tr("Anime only, or every video"),
             isTablet = isTablet,
             onClick = {
                 val next = if (scope == AnimeUpscalerScope.ANIME) AnimeUpscalerScope.ALL else AnimeUpscalerScope.ANIME
@@ -42,7 +43,7 @@ internal actual fun DesktopAnimeUpscalerRows(isTablet: Boolean) {
         )
         SettingsGroupDivider(isTablet = isTablet)
         CycleSettingRow(
-            title = "Upscaler mode",
+            title = tr("Upscaler mode"),
             value = mode.label,
             description = mode.description,
             isTablet = isTablet,
