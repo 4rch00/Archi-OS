@@ -48,11 +48,12 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
 
         private fun read(channel: LiveChannel): SportsLanguage {
             val name = channel.name.replace(Quality, "")
-            // These exist in German only, whatever group a playlist puts them into.
-            if (OnlyGerman.containsMatchIn(name)) return GERMAN
             // "DE: Name" is certain. Otherwise the group and the source say where a channel comes from; its bare
             // name comes last, as "Sky Sport" and the like exist in several countries.
-            return front(name) ?: country(channel.group) ?: country(channel.sourceName)
+            val said = front(name) ?: country(channel.group) ?: country(channel.sourceName)
+            // These exist in German only, whatever group a playlist puts them into; only Italy has a Sky of its own.
+            if (said != ITALIAN && OnlyGerman.containsMatchIn(name)) return GERMAN
+            return said
                 ?: marked(name) ?: named(name) ?: worded(name) ?: OTHER
         }
 
