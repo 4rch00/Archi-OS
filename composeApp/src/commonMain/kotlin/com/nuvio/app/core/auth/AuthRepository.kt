@@ -39,6 +39,15 @@ object AuthRepository {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    /**
+     * Signed out and online: true shows the sign-in page, with everything still on the device. False while somebody
+     * is in the middle of something when the sign-in gets lost; the next start or the button under Account asks.
+     */
+    private val _signInWanted = MutableStateFlow(true)
+    val signInWanted: StateFlow<Boolean> = _signInWanted.asStateFlow()
+
+    fun askToSignIn() { _signInWanted.value = true }
+
     private var initialized = false
     private var sessionStatusJob: Job? = null
     private var validatedRemoteUserId: String? = null
@@ -268,6 +277,7 @@ object AuthRepository {
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, true)
         _error.value = notice
+        if (_state.value is AuthState.Authenticated) _signInWanted.value = false
         _state.value = AuthState.Unauthenticated
     }
 

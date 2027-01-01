@@ -442,7 +442,8 @@ internal fun AppGate(
         }
     }
 
-    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles, introHoldElapsed) {
+    val signInWanted by AuthRepository.signInWanted.collectAsStateWithLifecycle()
+    LaunchedEffect(authState, signInWanted, networkStatusUiState.condition, profileState.profiles, introHoldElapsed) {
         if (!introHoldElapsed) return@LaunchedEffect
         val cachedProfiles = profileState.profiles
         val hasCachedProfileAccess =
@@ -452,7 +453,7 @@ internal fun AppGate(
             hasCachedProfileAccess &&
                 (
                     networkStatusUiState.condition != NetworkCondition.Online ||
-                        gateScreen != AppGateScreen.Auth.name
+                        (!signInWanted && gateScreen != AppGateScreen.Auth.name)
                 )
 
         when (authState) {

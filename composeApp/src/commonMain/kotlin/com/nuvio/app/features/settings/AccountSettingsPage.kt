@@ -116,7 +116,13 @@ private fun AccountSettingsBody(
             }
         }
 
-        NuvioPrimaryButton(
+        if (authState is AuthState.Unauthenticated) {
+            Text(
+                com.nuvio.app.core.i18n.tr("Nothing is kept in step with your other devices at the moment. Everything on this device stays when you sign in with the same account."),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NuvioPrimaryButton(text = com.nuvio.app.core.i18n.tr("Sign in"), onClick = AuthRepository::askToSignIn)
+        } else NuvioPrimaryButton(
             text = if (isAnonymousGuest) {
                 stringResource(Res.string.settings_account_sign_in_with_account)
             } else {

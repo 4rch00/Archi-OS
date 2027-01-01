@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(700).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(706).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -30,7 +30,7 @@ private fun german1() = mapOf(
         "Remove" to "Entfernen",
         "Score alerts off for this game" to "Tormeldungen für dieses Spiel aus",
         "Signs on posters" to "Zeichen auf den Postern",
-        "Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Bewertung und Streaming-Dienst oben links. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Links der Streaming-Dienst, rechts die Bewertung. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
         "Show less" to "Weniger zeigen",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
@@ -40,6 +40,9 @@ private fun german1() = mapOf(
         "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
         "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
         "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
+        "Nothing is kept in step with your other devices at the moment. Everything on this device stays when you sign in with the same account." to "Im Moment wird nichts mit deinen anderen Geräten abgeglichen. Alles auf diesem Gerät bleibt, wenn du dich mit demselben Konto anmeldest.",
+        "This device is not signed in. Sign in under Settings, Account, then it works." to "Dieses Gerät ist nicht angemeldet. Melde dich unter Einstellungen → Konto an, dann geht es.",
+        "{0} of {1} profiles could not be reached. Is this device online? Please try again in a moment." to "{0} von {1} Profilen waren nicht erreichbar. Ist das Gerät online? Bitte probier es gleich noch einmal.",
         "New group" to "Neue Gruppe",
         "Edit channel" to "Sender bearbeiten",
         "Add this film to a 24/7 channel" to "Film zu einem 24/7-Sender hinzufügen",
@@ -191,6 +194,7 @@ private fun german1() = mapOf(
         "What's new in {0}" to "Neu in {0}",
         "Got it" to "Alles klar",
         "{0} Settings" to "Einstellungen: {0}",
+        "Sign in" to "Anmelden",
         "Share your add-ons" to "Add-ons weitergeben",
         "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
         "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
@@ -259,19 +263,18 @@ private fun german1() = mapOf(
         "Requested · being looked for" to "Angefragt · wird gesucht",
         "Requested · waiting for approval" to "Angefragt · wartet auf Freigabe",
         "Loading · {0} %" to "Wird geladen · {0} %",
+)
+
+private fun german2() = mapOf(
         "Ready in a moment" to "Gleich fertig",
         "No longer there" to "Nicht mehr da",
         "Use my setup for everybody" to "Mein Setup für alle übernehmen",
         "Catalogs and settings of the main profile, for every other profile at once." to "Kataloge und Einstellungen vom Hauptprofil, auf einmal für alle anderen Profile.",
-)
-
-private fun german2() = mapOf(
         "Catalogs: which ones, in which order" to "Kataloge: welche und in welcher Reihenfolge",
         "Settings: player, looks, posters, sources" to "Einstellungen: Player, Aussehen, Poster, Quellen",
         "What is set here replaces what these profiles have. Sign-ins, favorites and what they watched stay theirs." to "Was hier eingestellt ist, ersetzt das der gewählten Profile. Anmeldungen, Favoriten und Gesehenes bleiben bei jedem selbst.",
         "Take it over" to "Übernehmen",
         "Done. {0} profiles have it the next time they are opened." to "Fertig. {0} Profile haben es, sobald sie das nächste Mal geöffnet werden.",
-        "{0} of {1} profiles could not be reached. Is this device signed in to the account and online?" to "{0} von {1} Profilen waren nicht erreichbar. Ist das Gerät im Konto angemeldet und online?",
         "On" to "An",
         "Up" to "Nach oben",
         "Down" to "Nach unten",

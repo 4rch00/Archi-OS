@@ -43,6 +43,8 @@ internal fun hasOthersToSetUp(): Boolean {
 internal fun ForEverybodyDialog(onDismiss: () -> Unit) {
     val state by ProfileRepository.state.collectAsStateWithLifecycle()
     val others = state.profiles.filter { it.profileIndex != state.activeProfile?.profileIndex }
+    val auth by com.nuvio.app.core.auth.AuthRepository.state.collectAsStateWithLifecycle()
+    val signedIn = (auth as? com.nuvio.app.core.auth.AuthState.Authenticated)?.isAnonymous == false
     var left by remember { mutableStateOf(emptySet<Int>()) }
     var rows by remember { mutableStateOf(true) }
     var settings by remember { mutableStateOf(true) }
@@ -55,6 +57,7 @@ internal fun ForEverybodyDialog(onDismiss: () -> Unit) {
         title = { Text(tr("Use my setup for everybody")) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (!signedIn) { Text(tr("This device is not signed in. Sign in under Settings, Account, then it works."), style = MaterialTheme.typography.bodyMedium); return@Column }
                 result?.let { Text(it, style = MaterialTheme.typography.bodyMedium); return@Column }
                 Text(tr("What is set here replaces what these profiles have. Sign-ins, favorites and what they watched stay theirs."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 Tick(tr("Catalogs: which ones, in which order"), rows) { rows = it }
@@ -65,7 +68,7 @@ internal fun ForEverybodyDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             if (result != null) TextButton(onClick = onDismiss) { Text(tr("Done")) }
-            else TextButton(enabled = !busy && chosen.isNotEmpty() && (rows || settings), onClick = {
+            else TextButton(enabled = signedIn && !busy && chosen.isNotEmpty() && (rows || settings), onClick = {
                 busy = true
                 scope.launch {
                     var failed = 0
@@ -76,7 +79,7 @@ internal fun ForEverybodyDialog(onDismiss: () -> Unit) {
                     }
                     busy = false
                     result = if (failed == 0) tr("Done. {0} profiles have it the next time they are opened.", chosen.size)
-                    else tr("{0} of {1} profiles could not be reached. Is this device signed in to the account and online?", failed, chosen.size)
+                    else tr("{0} of {1} profiles could not be reached. Is this device online? Please try again in a moment.", failed, chosen.size)
                 }
             }) { Text(tr(if (busy) tr("One moment…") else tr("Take it over"))) }
         },

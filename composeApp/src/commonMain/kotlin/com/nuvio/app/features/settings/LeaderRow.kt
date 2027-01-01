@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +25,10 @@ import com.nuvio.app.features.home.HomeCatalogSettingsSyncService
 internal fun LeaderRow() {
     val leader = SetupLeader.decides
     val mine = SetupLeader.isMe
+    val auth by com.nuvio.app.core.auth.AuthRepository.state.collectAsStateWithLifecycle()
+    val signedIn = (auth as? com.nuvio.app.core.auth.AuthState.Authenticated)?.isAnonymous == false
     fun change() {
+        if (!signedIn) return
         SetupLeader.choose(!mine)
         if (!mine) {
             // What stands here now is what everybody gets, also where it was not sent before.
@@ -36,6 +41,7 @@ internal fun LeaderRow() {
             Text(tr("Only this device decides"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 when {
+                    !signedIn -> tr("This device is not signed in. Sign in under Settings, Account, then it works.")
                     mine -> tr("On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it.")
                     leader != null -> tr("\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead.", leader.name)
                     else -> tr("Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere.")
@@ -43,6 +49,6 @@ internal fun LeaderRow() {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = mine, onCheckedChange = { change() })
+        Switch(checked = mine, enabled = signedIn, onCheckedChange = { change() })
     }
 }

@@ -33,9 +33,9 @@ import kotlin.time.Clock
 private val Gold = Color(0xFFFFCB45)
 private val Plate = Color(0xB3101014)
 
-/** The streaming service and the rating, at the top left: the watched mark has the right, a logo the bottom. */
+/** The streaming service at the top left, the rating at the top right, beside the watched mark where there is one. */
 @Composable
-internal fun BoxScope.PosterSigns(item: MetaPreview) {
+internal fun BoxScope.PosterSigns(item: MetaPreview, watched: Boolean = false) {
     if (!PosterServices.on || DevicePower.level == DevicePower.Level.WEAK) return
     val kind = when (item.type) { "movie" -> "movie"; "series", "tv", "anime" -> "tv"; else -> null }
     val key = "$kind:${item.id}"
@@ -50,14 +50,12 @@ internal fun BoxScope.PosterSigns(item: MetaPreview) {
     val rating = item.imdbRating?.toDoubleOrNull()?.takeIf { it > 0 && (item.rawPosterUrl == null || item.rawPosterUrl == item.poster) }
     val service = PosterServices.sign(key)?.ifEmpty { null }
     if (rating == null && service == null) return
-    Row(Modifier.align(Alignment.TopStart).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (service != null) AsyncImage("https://image.tmdb.org/t/p/w92$service", contentDescription = null, modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
-        if (rating != null) Row(
-            Modifier.clip(RoundedCornerShape(6.dp)).background(Plate).padding(horizontal = 5.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Star, null, tint = Gold, modifier = Modifier.size(12.dp))
-            Text(((rating * 10).toInt() / 10.0).toString(), color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
+    if (service != null) AsyncImage("https://image.tmdb.org/t/p/w92$service", contentDescription = null, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).size(22.dp).clip(RoundedCornerShape(6.dp)))
+    if (rating != null) Row(
+        Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = if (watched) 36.dp else 7.dp).clip(RoundedCornerShape(6.dp)).background(Plate).padding(horizontal = 5.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Star, null, tint = Gold, modifier = Modifier.size(12.dp))
+        Text(((rating * 10).toInt() / 10.0).toString(), color = Color.White, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
