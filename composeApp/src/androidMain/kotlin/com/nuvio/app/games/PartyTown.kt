@@ -5,7 +5,7 @@ internal class TownTopic(val name: String, val fits: String = "", /** First or l
 
 /** "Stadt, Land, Alucard": one letter, several categories, everyone writes at once. */
 internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Returning {
-    private enum class Step { WRITE, DEFEND, CHECK, SCORE }
+    private enum class Step { SPIN, WRITE, DEFEND, CHECK, SCORE, CROWN, TOTAL }
 
     enum class Kind(val title: String, val text: String) {
         NORMAL("", ""),
@@ -50,6 +50,17 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     /** What every answer brought. */
     private val worth = HashMap<Pair<String, Int>, Int>()
     private val voted = HashSet<String>()
+    /** How many fields everybody has filled, while they write. */
+    private val typed = HashMap<String, Int>()
+    /** Who had everything first and called it. */
+    private var stopper: String? = null
+    private var bonus = 0
+    /** Which category is being opened. */
+    private var page = 0
+    /** The best answer of the round, chosen by everybody: who wrote it, and where. */
+    private var candidates: List<Pair<String, Int>> = emptyList()
+    private val crowns = HashMap<String, Int>()
+    private var crowned: List<Pair<String, Int>> = emptyList()
 
     override fun begin() {
         t.players.forEach { left[it] = if (t.option("jokers") == 1) Joker.entries.toMutableSet() else mutableSetOf() }
@@ -77,7 +88,7 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
 
     private fun round() {
         round++
-        step = Step.WRITE
+        step = Step.SPIN
         kind = kinds[round - 1]
         if (letters.size < 2) letters += LETTERS.toList().shuffled(t.random)
         chars = if (kind == Kind.BACK) ENDINGS.random(t.random).toString() else letters.removeAt(0).toString()
@@ -95,6 +106,18 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         judged.clear()
         worth.clear()
         verdict = null
+        typed.clear()
+        stopper = null
+        bonus = 0
+        page = 0
+        candidates = emptyList()
+        crowns.clear()
+        crowned = emptyList()
+        t.clock(SPIN)
+    }
+
+    private fun write() {
+        step = Step.WRITE
         t.clock(t.option("seconds") * if (kind == Kind.BLITZ) 500L else 1000L)
     }
 
@@ -185,6 +208,7 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
 
     private fun score() {
         step = Step.SCORE
+        page = 0
         ready.clear()
         val sums = LinkedHashMap<String, Int>()
         fields.indices.forEach { f ->
@@ -202,11 +226,39 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             if (Joker.DOUBLE in jokers) sums[id] = (sums[id] ?: 0) * 2
         }
         if (kind == Kind.LAST) sums.replaceAll { _, sum -> sum * 2 }
+        // Stopping everybody is brave: it only pays when all of it was right.
+        stopper?.takeIf { it in answers }?.let { id ->
+            bonus = if (fields.indices.all { valid(id, it) }) BRAVE else -BRAVE
+            sums[id] = ((sums[id] ?: 0) + bonus).coerceAtLeast(0)
+        }
         sums.forEach { (id, sum) -> t.points[id] = (t.points[id] ?: 0) + sum }
         gained = sums
         val best = sums.maxByOrNull { it.value }?.takeIf { it.value > 0 }
         if (best != null) t.say(PartyMoment.GOOD, t.name(best.key)) else t.say(PartyMoment.NOBODY)
-        t.clock(15_000L + 5_000L * fields.size)
+        t.clock(PAGE)
+    }
+
+    /** One category after the other, then the best answer of the round, then how it stands. */
+    private fun turnPage() {
+        ready.clear()
+        if (step == Step.SCORE && ++page < fields.size) return t.clock(PAGE)
+        if (step == Step.SCORE && t.option("crown") == 1 && t.active.size > 2) {
+            candidates = fields.indices.flatMap { f -> answers.keys.filter { valid(it, f) && worth[it to f].let { w -> w != null && w >= 10 } }.distinctBy { really(it, f) }.map { it to f } }.shuffled(t.random).take(6)
+            if (candidates.size > 1) {
+                step = Step.CROWN
+                return t.clock(CROWN)
+            }
+        }
+        if (step == Step.CROWN && crowns.isNotEmpty()) {
+            val counts = crowns.values.groupingBy { it }.eachCount()
+            crowned = counts.filter { it.value == counts.values.max() }.keys.map(candidates::get)
+            crowned.forEach { (id, _) ->
+                t.points[id] = (t.points[id] ?: 0) + LOVED
+                gained = gained + (id to (gained[id] ?: 0) + LOVED)
+            }
+        }
+        step = Step.TOTAL
+        t.clock(14_000)
     }
 
     private fun next() {
@@ -219,6 +271,7 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         when {
             step == Step.WRITE && what == "words" -> {
                 val lines = value.split('\n')
+                typed[id] = lines.count { it.isNotBlank() }.coerceAtMost(fields.size)
                 answers[id] = fields.indices.map { tidy(lines.getOrElse(it) { "" }, 28) }
                 ready += id
                 when {
@@ -226,9 +279,17 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
                     // Whoever has everything stops the others soon.
                     !stopped && fields.indices.all { fits(answers.getValue(id)[it], it) } -> {
                         stopped = true
-                        if (t.left() > LAST_CALL) t.clock(LAST_CALL)
+                        stopper = id
+                        val rest = t.option("stop") * 1000L
+                        if (rest == 0L) check() else if (t.left() > rest) t.clock(rest)
                     }
                 }
+            }
+            step == Step.WRITE && what == "typed" -> typed[id] = value.toIntOrNull()?.coerceIn(0, fields.size) ?: return false
+            step == Step.CROWN && what == "crown" -> {
+                val choice = value.toIntOrNull()?.takeIf { it in candidates.indices && candidates[it].first != id } ?: return false
+                crowns[id] = choice
+                if (t.active.all { it in crowns }) turnPage()
             }
             step == Step.WRITE && what == "joker" -> {
                 val joker = Joker.entries.firstOrNull { it.name == value } ?: return false
@@ -254,6 +315,10 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             }
             step == Step.SCORE && what == "ready" -> {
                 ready += id
+                if (everyone()) turnPage()
+            }
+            step == Step.TOTAL && what == "ready" -> {
+                ready += id
                 if (everyone()) next()
             }
             else -> return false
@@ -262,16 +327,20 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     }
 
     override fun timeUp() = when (step) {
+        Step.SPIN -> write()
         Step.WRITE -> check()
+        Step.SCORE, Step.CROWN -> turnPage()
+        Step.TOTAL -> next()
         Step.DEFEND -> if (verdict != null) nextCase() else if (talked) judge() else heard()
         // The internet took too long: people decide.
         Step.CHECK -> if (asking) looked() else trial()
-        Step.SCORE -> next()
     }
 
     override fun gone(id: String) {
         when {
             step == Step.DEFEND -> if (verdict != null) Unit else if (trials.first().first == id) nextCase() else if (talked && allVoted()) judge()
+            step == Step.SPIN -> Unit
+            step == Step.CROWN -> if (t.active.all { it in crowns }) turnPage()
             everyone() && !asking -> timeUp()
         }
     }
@@ -291,6 +360,26 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
         }))
     }
 
+    /** One category, the best answers first. */
+    private fun opened(f: Int): List<Block> = listOf(
+        Block.Line("Kategorie ${f + 1} von ${fields.size}", Tone.SOFT), Block.Title(shown(fields[f])),
+        Block.People(answers.keys.sortedByDescending { worth[it to f] ?: 0 }.map { id ->
+            val text = answers.getValue(id)[f]
+            val points = worth[id to f]
+            val note = if (text.isEmpty()) "–" else if (points == null) "$text  ✕" else "$text  +$points" + (if (points >= 20) "  ⭐ nur du!" else "")
+            Person(t.name(id), note, on = (points ?: 0) >= 20, out = points == null)
+        }),
+    )
+
+    private fun total(): List<Block> = listOfNotNull(
+        Block.Title("Runde $round: das kam dabei heraus"),
+        stopper?.takeIf { it in answers }?.let { Block.Line(if (bonus > 0) "🛑 ${t.name(it)} hat gestoppt, und alles stimmt: +$BRAVE" else "🛑 ${t.name(it)} hat gestoppt, aber nicht alles stimmt: −$BRAVE", if (bonus > 0) Tone.GOLD else Tone.RED) },
+        if (crowned.isEmpty()) null else Block.Line("👑 Lieblingsantwort: " + crowned.joinToString("  und  ") { (id, f) -> "„${answers.getValue(id)[f]}“ von ${t.name(id)}" } + "  +$LOVED", Tone.GOLD),
+        Block.People(answers.keys.sortedByDescending { gained[it] ?: 0 }.mapIndexed { i, id ->
+            Person(t.name(id), "+${gained[id] ?: 0}" + used[id].orEmpty().joinToString("") { " " + it.label.substringBefore(' ') }, on = i == 0 && (gained[id] ?: 0) > 0)
+        }),
+    )
+
     /** Why this word is on trial, in one sentence. */
     private fun charge(who: String, field: Int): String {
         val what = found(who, field)
@@ -309,11 +398,12 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     )
 
     override fun stage(): List<Block> = when (step) {
+        Step.SPIN -> listOfNotNull(head(), special(), Block.Roll(if (kind == Kind.BACK) "…$chars" else letter(), round), Block.Tiles("", fields.map { Tile("", it.name, "", -1) }), Block.Line("Finger an die Tasten!", Tone.GOLD))
         Step.WRITE -> listOfNotNull(
             head(), special(), Block.Big(if (kind == Kind.BACK) "…$chars" else letter()),
             Block.Tiles("", fields.map { Tile("", it.name, "", -1) }),
-            Block.Line(if (stopped) "Schnell! Jemand ist schon fertig." else "Schreibt am Handy.", if (stopped) Tone.RED else Tone.PLAIN),
-            Block.People(t.active.map { Person(t.name(it), if (it in ready) "fertig" else "schreibt …", it in ready) }),
+            Block.Line(if (stopped) "🛑 STOPP! ${t.name(stopper)} ist fertig. Schnell!" else "Schreibt am Handy.", if (stopped) Tone.RED else Tone.PLAIN),
+            Block.People(t.active.map { Person(t.name(it), (typed[it] ?: 0).let { n -> "●".repeat(n) + "○".repeat((fields.size - n).coerceAtLeast(0)) } + if (it in ready) "  ✓" else "", it in ready) }),
         )
         Step.DEFEND -> trials.first().let { (who, field) ->
             trialHead(who, field) + (verdict?.let { listOf(Block.Title(if (it) "✅ Zählt!" else "❌ Zählt nicht!")) } ?: listOf(
@@ -323,9 +413,9 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             ))
         }
         Step.CHECK -> listOf(head(), Block.Line(if (asking) "🧛 Alucard schlägt eure Wörter nach …" else if (trials.isEmpty()) "Alucard ist mit allem einverstanden." else "✓ ist bestätigt. Über ❓ stimmt ihr gleich ab, eines nach dem anderen.", if (asking) Tone.PLAIN else Tone.GOLD)) + sheet(false)
-        Step.SCORE -> listOf(head(), Block.People(answers.keys.sortedByDescending { gained[it] ?: 0 }.map { id ->
-            Person(t.name(id), "+${gained[id] ?: 0}" + used[id].orEmpty().joinToString("") { " " + it.label.substringBefore(' ') })
-        })) + sheet(true)
+        Step.SCORE -> opened(page)
+        Step.CROWN -> listOf(Block.Title("👑 Welche Antwort ist die beste?"), Block.Line("Stimmt am Handy ab. Sie bringt $LOVED Punkte.", Tone.GOLD), Block.Tiles("", candidates.map { (id, f) -> Tile("", answers.getValue(id)[f], fields[f].name, -1) }))
+        Step.TOTAL -> total()
     }
 
     /** The own answers on the phone. */
@@ -336,13 +426,14 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     }))
 
     override fun hand(id: String): List<Block> = when (step) {
+        Step.SPIN -> listOfNotNull(Block.Big(if (kind == Kind.BACK) "…$chars" else letter()), special(), Block.Line("Gleich geht es los!", Tone.GOLD), Block.People(fields.map { Person(it.name, "") }))
         Step.WRITE -> {
             val jokers = left[id].orEmpty()
             val mine = used[id].orEmpty()
             listOfNotNull(
                 Block.Big(if (kind == Kind.BACK) "…$chars" else letter()), special(),
-                if (id in ready) Block.Line("Abgegeben. Du kannst noch etwas ändern.", Tone.GOLD) else if (stopped) Block.Line("Schnell! Jemand ist schon fertig.", Tone.RED) else null,
-                Block.Form("words", fields.map { it.name }, if (id in ready) "Noch einmal abgeben" else "Fertig!", 28, round),
+                if (id in ready) Block.Line("Abgegeben. Du kannst noch etwas ändern.", Tone.GOLD) else if (stopped) Block.Line("🛑 STOPP! Schnell, gib ab, was du hast!", Tone.RED) else null,
+                Block.Form("words", fields.map { it.name }, if (id in ready) "Noch einmal abgeben" else "STOPP! 🛑", 28, round),
                 if (jokers.isEmpty()) null else Block.Line("Deine Joker, jeder geht einmal pro Spiel:"),
                 if (jokers.isEmpty()) null else Block.Choices("joker", jokers.sorted().map { Choice(it.name, it.label) }, jokers.size),
                 if (mine.isEmpty()) null else Block.Line("Eingesetzt: " + mine.joinToString(" ") { it.label }, Tone.GOLD),
@@ -366,13 +457,21 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             Block.Title(if (cases == 0) "Alles bestätigt!" else if (cases == 1) "1 Wort ist strittig" else "$cases Wörter sind strittig"),
             Block.Line(if (cases == 0) "Es gibt nichts abzustimmen." else "Gleich stimmt ihr darüber ab, eines nach dem anderen."),
         ) + mine(id, false) + if (id in ready) Block.Line("Warte auf die anderen …") else Block.Choices("ready", listOf(Choice("1", "Weiter", on = true)))
-        Step.SCORE -> listOf(Block.Title("+${gained[id] ?: 0} Punkte")) +
-            mine(id, true) +
+        Step.SCORE -> opened(page) + if (id in ready) Block.Line("Warte auf die anderen …") else Block.Choices("ready", listOf(Choice("1", if (page + 1 < fields.size) "Nächste Kategorie" else "Weiter", on = true)))
+        Step.CROWN -> listOf(Block.Title("👑 Welche Antwort ist die beste?"), Block.Line("Deine eigene geht natürlich nicht.")) +
+            Block.Choices("crown", candidates.mapIndexed { i, (who, f) -> Choice("$i", "${answers.getValue(who)[f]}  (${fields[f].name})", on = crowns[id] == i, enabled = who != id) })
+        Step.TOTAL -> listOf(Block.Title("+${gained[id] ?: 0} Punkte")) + total().drop(1) + mine(id, true) +
             if (id in ready) Block.Line("Warte auf die anderen …", Tone.PLAIN) else Block.Choices("ready", listOf(Choice("1", "Weiter", on = true)))
     }
 
     companion object {
-        const val LAST_CALL = 15_000L
+        /** The letter rolls. */
+        const val SPIN = 3_600L
+        /** So long a category stays open. */
+        const val PAGE = 8_000L
+        const val CROWN = 20_000L
+        const val LOVED = 15
+        const val BRAVE = 10
         const val LOOK_UP = 12_000L
         const val TALK = 10_000L
         const val VOTE = 15_000L
@@ -435,10 +534,10 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
             "Ein Buchstabe, ein paar Kategorien, und alle schreiben gleichzeitig. Alucard schlägt alles nach, und nur über das Strittige stimmt ihr ab. Ab 2 Leuten.",
             listOf(
                 "Zu jeder Kategorie ein Wort mit dem gezeigten Buchstaben. Alle schreiben gleichzeitig.",
-                "Hat jemand alles ausgefüllt, bleiben den anderen höchstens noch 15 Sekunden.",
+                "Hast du alles ausgefüllt, drück auf STOPP! Dann läuft den anderen die Zeit davon. Stimmt alles, bekommst du 10 Punkte extra, sonst verlierst du 10.",
                 "Danach schlägt Alucard alle Wörter nach. Was passt, zählt sofort.",
                 "Was strittig ist, kommt einzeln auf den Bildschirm, und die anderen stimmen am Handy ab. Ist die Hälfte dagegen, zählt es nicht. Kennt Alucard ein Wort gar nicht, darfst du dich vorher 10 Sekunden lang rechtfertigen.",
-                "Als Einziger etwas gefunden 20 Punkte, eigene Antwort 10, gleiche Antwort 5.",
+                "Als Einziger etwas gefunden 20 Punkte, eigene Antwort 10, gleiche Antwort 5. Danach wählt ihr die Lieblingsantwort der Runde: 15 Punkte.",
                 "Jeder hat drei Joker, jeden einmal pro Spiel: ⭐ deine Punkte der Runde zählen doppelt, ⏳ 20 Sekunden mehr für alle, 🚪 ein leeres oder ungültiges Feld bringt trotzdem 10 Punkte.",
             ),
             listOf(
@@ -448,6 +547,8 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
                 PartyOption("fields", "Wie viele", listOf(3 to "3", 4 to "4", 5 to "5", 6 to "6"), 3),
                 PartyOption("rounds", "Runden", listOf(3 to "3", 5 to "5", 8 to "8", 12 to "12"), 5),
                 PartyOption("seconds", "Zeit zum Schreiben", listOf(45 to "45 s", 60 to "1 Minute", 90 to "1½ Minuten", 150 to "2½ Minuten"), 60),
+                PartyOption("stop", "Nach dem Stopp bleiben", listOf(0 to "0 s: sofort Schluss", 5 to "5 s", 15 to "15 s"), 5),
+                PartyOption("crown", "Lieblingsantwort wählen", listOf(1 to "Ja", 0 to "Nein"), 1),
                 PartyOption("special", "Besondere Runden", listOf(1 to "Ja", 0 to "Nein"), 1),
                 PartyOption("jokers", "Joker", listOf(1 to "Ja", 0 to "Nein"), 1),
                 PartyOption("online", "Bei Wikipedia nachschlagen", listOf(1 to "Ja", 0 to "Nein"), 1),

@@ -17,7 +17,7 @@ internal class CardServer(
         return when {
             post && what == "join" -> joined(book.enter(fields, game.view.seats.filter { !it.away }.map { it.id }.toSet()) { name, key, avatar -> game.join(name, key, avatar) })
             post && what == "pass" -> json(book.passJson(id))
-            post && what == "play" -> done(game.play(id, fields["card"]?.toIntOrNull() ?: -1, fields["wish"]?.toIntOrNull()?.let { CardColor.entries.getOrNull(it) }))
+            post && what == "play" -> done(game.play(id, fields["card"]?.toIntOrNull() ?: -1, fields["wish"]?.toIntOrNull()?.let { CardColor.entries.getOrNull(it) }, fields["target"]?.let { name -> game.view.seats.firstOrNull { it.name == name }?.id }))
             post && what == "draw" -> done(game.draw(id))
             post && what == "keep" -> done(game.pass(id))
             post && what == "call" -> done(game.call(id))
@@ -55,6 +55,9 @@ internal class CardServer(
             "wins" -> value.toIntOrNull()?.takeIf { it in WINS }?.let { game.change(s.copy(wins = it)) }
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "stack" -> game.change(s.copy(stack = value == "1"))
+            "swap" -> game.change(s.copy(swap = value == "1"))
+            "jump" -> game.change(s.copy(jump = value == "1"))
+            "pull" -> game.change(s.copy(pull = value == "1"))
             "bot" -> game.change(s.copy(bot = value == "1"))
             "talk" -> game.change(s.copy(talk = value == "1"))
             "lead" -> person()?.let(game::lead)
@@ -109,12 +112,15 @@ internal class CardServer(
                 all["people"] = v.seats.filter { !it.bot }.map { listOf(it.name, it.avatar, "", if (it.away) "1" else "", if (it.id == id) "1" else "") }
                 all["seconds"] = v.settings.seconds
                 all["stack"] = v.settings.stack
+                all["swap"] = v.settings.swap
+                all["jump"] = v.settings.jump
+                all["pull"] = v.settings.pull
                 all["bot"] = v.settings.bot
                 all["talk"] = v.settings.talk
             }
         }
         if (v.phase == CardPhase.PLAY && !v.paused) {
-            all["hand"] = game.hand(id).map { listOf(it.id) + card(it) + (if (game.fits(id, it)) 1 else 0) }
+            all["hand"] = game.hand(id).map { listOf(it.id) + card(it) + (if (game.fits(id, it)) 1 else 0) + (if (game.swaps(it)) 1 else 0) }
             all["top"] = v.top?.let(::card)
             all["color"] = v.color.ordinal
             all["turn"] = v.turn == id
@@ -124,6 +130,7 @@ internal class CardServer(
             all["call"] = game.shouldCall(id)
             all["called"] = id in v.called
             all["catch"] = game.catchable(id).map(v::name)
+            all["rivals"] = v.seats.filter { it.id != id && it.id in v.counts && !it.out }.map { it.name }
             all["others"] = v.seats.filter { it.id != id && it.id in v.counts }.map { listOf(it.avatar + " " + it.name, v.counts[it.id] ?: 0, if (it.id == v.turn) 1 else 0) }
         }
         if (v.phase == CardPhase.ROUND || v.phase == CardPhase.END) {
