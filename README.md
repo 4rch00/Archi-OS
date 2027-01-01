@@ -33,9 +33,9 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 
 ## Download
 
-<a href="../../releases/download/0.6.4/Archi-OS-Windows-4R0S06.4-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
-<a href="../../releases/download/0.6.4/Archi-OS-TV-4R0S06.4-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
-<a href="../../releases/download/0.6.4/Archi-OS-Mobile-4R0S06.4-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
+<a href="../../releases/download/0.6.5/Archi-OS-Windows-4R0S06.5-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
+<a href="../../releases/download/0.6.5/Archi-OS-TV-4R0S06.5-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
+<a href="../../releases/download/0.6.5/Archi-OS-Mobile-4R0S06.5-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
 All three apps find new versions themselves.<br>
 Archi OS installs next to Nuvio One, so you can keep both.
@@ -71,7 +71,7 @@ Scan the code and play. Nothing to install, iPhones included.
 | **Players** | Up to 16, alone or in two to four teams |
 | **Questions** | Over 2,300 in 36 themes, easy to hard, and new ones from the internet |
 | **Length** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
-| **Rounds** | Buzzer, duels, estimates, sorting, a growing pot, and a different finale every time |
+| **Rounds** | Buzzer, a tournament, cities on a map, estimates, sorting, a growing pot, and a different finale every time |
 | **Own library** | Rounds from the media library you connected yourself. The app brings no media itself. |
 | **Host** | Reads aloud, from kind to merciless. On Windows with a natural German voice. |
 | **Fair** | Everybody has the question at the same moment, and slow Wi-Fi costs no points |

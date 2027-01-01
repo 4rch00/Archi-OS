@@ -11,6 +11,7 @@ internal object PhonePage {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0b0d"><title>$title</title>
 <style>
+.rows{white-space:pre-line}
 @font-face{font-family:Show;src:url(%BASE%/font) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--glass:#ffffff12;--line:#ffffff1f}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{height:100%}html{background:#08080b}body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(110% 60% at 50% -8%,var(--floor,#4a3712) 0,#101014 62%,#08080b 100%);will-change:transform}body{margin:0;user-select:none;-webkit-user-select:none;color:#f7f7fa;font-family:Show,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;

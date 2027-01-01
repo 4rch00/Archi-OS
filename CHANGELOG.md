@@ -3,6 +3,44 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.5 Beta (4R0S06.5)</b></summary>
+
+**Games on the phone**
+- New page for all games: one modern typeface, everything centered, more room between the buttons. "End round" is only in the break now, so nobody hits it by accident
+- No answer chooses itself any more: a tap only counts once the new question is really there
+- After a short drop-out the page comes back by itself and keeps your place. TV and phone keep their Wi-Fi awake while they host a game
+- Every joker says what it does before you use it
+
+**Quiz**
+- The right answer stands out on the screen and on every phone, with a sentence about it worth knowing
+- Everybody sees how fast they were, and the host talks about how you are really doing
+- New: find the city on the map. The nearest pin wins
+- New: a tournament for everybody, with two semi-finals and a final
+- The bomb has a face and something to say
+- Players stand at desks next to the host, with applause, drum rolls and much more varied music
+- At the end: awards and numbers for the whole evening
+
+**City, country, river**
+- The letter rolls. Whoever has everything presses STOP: ten points more if all of it is right, ten less if not
+- One category after the other is shown, and everybody votes for the best answer
+
+**Scribble**
+- Seven colors, an eraser, three pens, other words once per turn, a second letter as a hint. The others can cheer, and good drawings earn extra points
+
+**Card game**
+- Three house rules to switch on: the seven swaps hands, throwing in the same card, drawing until one fits
+
+**Android TV**
+- The side menu no longer grows for a moment when it opens or closes
+- Settings are finer: smaller rows, thin lines, calmer colors
+
+**All apps**
+- One modern typeface everywhere
+- Around 300 texts that were still English are now German
+
+</details>
+
+<details>
 <summary><b>0.6.4 Beta (4R0S06.4)</b></summary>
 
 **Quiz: how an evening runs**
