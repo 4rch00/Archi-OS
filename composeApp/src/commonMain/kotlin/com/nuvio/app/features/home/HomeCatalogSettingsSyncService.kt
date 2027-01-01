@@ -174,7 +174,7 @@ object HomeCatalogSettingsSyncService {
             put("p_settings_json", all)
             putSyncOriginClientId()
         }
-        SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
+        if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
         // So the next change of the start page does not take it out again.
         if (cachedSharedSettings?.token == token) cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = all)
         return true
@@ -207,7 +207,7 @@ object HomeCatalogSettingsSyncService {
                 put("p_settings_json", mergedSharedPayloadJson(mine, HomeCatalogSettingsRepository.exportToSyncPayload()))
                 putSyncOriginClientId()
             }
-            SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
+            if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             true
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
@@ -228,7 +228,7 @@ object HomeCatalogSettingsSyncService {
                 put("p_settings_json", jsonElement)
                 putSyncOriginClientId()
             }
-            SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
+            if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
             if (HomeCatalogSettingsRepository.exportToSyncPayload() == payload) unsavedFor = null
             log.d { "pushToRemote — success" }

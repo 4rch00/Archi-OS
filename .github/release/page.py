@@ -24,8 +24,8 @@ def files(label):
     }
 
 
-def sections():
-    parts = re.split(r"(?m)^## ", (here / "notes.md").read_text(encoding="utf-8"))[1:]
+def sections(name="notes.md"):
+    parts = re.split(r"(?m)^## ", (here / name).read_text(encoding="utf-8"))[1:]
     return [(p.partition("\n")[0].strip(), p.partition("\n")[2].strip()) for p in parts]
 
 
@@ -45,6 +45,11 @@ def page(version, label=""):
         out += ["<details>", "<summary><b>Earlier versions</b></summary>", "<br>", ""]
         out += [f"- [{title}]({REPO}/releases/tag/{title.split()[0]})" for title, _ in older]
         out += [f"- [All versions]({REPO}/blob/my-nuvio/CHANGELOG.md)", "", "</details>", ""]
+    # The same in German, for the apps only: on the web nobody sees it.
+    german = next((text for title, text in sections("notes.de.md") if title.split()[0] == version), "")
+    if not german:
+        raise SystemExit(f"notes.de.md says nothing about {version}")
+    out += ["<!-- de", german, "-->", ""]
     return "\n".join(out)
 
 

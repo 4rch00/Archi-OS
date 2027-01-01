@@ -1,0 +1,54 @@
+## 0.6.7
+
+**Alle deine Geräte**
+- „Nur dieses Gerät bestimmt“: ein Schalter, und Quellen, Reihenfolge, Startseite, Plugins und Live TV kommen nur noch von diesem Gerät. Kein anderes kann sie überschreiben. Favoriten, Verlauf und Anmeldungen bleiben bei jedem
+- Die Anmeldung am PC hat einen eigenen Platz. Eine andere App mit demselben Unterbau kann dich nicht mehr abmelden. Nach diesem Update kann noch einmal eine Anmeldung nötig sein
+- Geht eine Anmeldung doch verloren, bleibt alles am Gerät und nichts muss neu geladen werden
+
+**Quellen und Plugins**
+- Angepinnte Quellen stehen wirklich ganz oben
+- Plugins gehen auch ohne TMDB-Schlüssel: Die Nummer des Titels kommt von Wikidata
+- Kleine TV-Sticks geben langsamen Plugins mehr Zeit
+
+**Live TV**
+- Jeder Zugang ist eine eigene Kategorie mit Senderzahl, Favoriten und Zuletzt stehen darüber
+- Ein neuer Link lädt nur sich selbst, deine Sender bleiben sichtbar
+- Am PC steht neben jeder Quelle, was gerade passiert, oder in klaren Worten, was schiefging
+- Listen, die ein Server nur VLC oder Kodi gibt, laufen jetzt auf jedem Gerät
+- Sport: auswählen, welche Zugänge nach Spielen durchsucht werden
+- Kleinen Sticks geht bei vielen Listen und bei der Suche nicht mehr der Speicher aus: Deine eigenen Sender, Favoriten und deine Sprache kommen zuerst, für den Rest gibt es eine Grenze
+
+**Fernseher als Empfänger**
+- Archi OS am Fernseher oder Stick taucht am PC und Handy beim TV-Symbol auf, und in Windows unter „Wiedergeben auf“. Gleiches WLAN, App offen, nichts einzustellen
+
+**Startseite, Suche und Bibliothek**
+- Poster zeigen Bewertung und Streaming-Dienst, abschaltbar. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel
+- Entdecken mischt mehrere Kataloge
+- Am Fernseher stehen die Listen der Bibliothek nebeneinander und die Auswahl der Suche über dem Feld
+
+**Jedes Gerät in seinem Tempo**
+- PC und Handy erkennen, wie stark sie sind. Ruckelt es, schalten sich Effekte von selbst zurück
+- Die Einstellungen laufen auf kleinen Sticks flüssiger
+- Die Fernbedienung springt beim Aktualisieren nicht mehr ins Menü
+
+**Außerdem**
+- Anfragen tragen das Zeichen von Seerr
+- „Entdecken“ in den Einstellungen: acht kurze Rundgänge
+- Neuerungen nach einem Update stehen in deiner Sprache
+- Quiz: zwölf neue Gesichter und eigene Zeichnungen statt Emojis am Handy
+
+## 0.6.6
+
+**Startseite und Kataloge**
+- Kataloge sind nach Add-on gruppiert: eine Zeile klappt auf, schaltet und verschiebt alle auf einmal oder nur einen
+- Filmreihen in der richtigen Reihenfolge, jetzt auch am PC und am Handy, und mit eigenen Reihen
+- „Mein Setup für alle übernehmen“: Kataloge und Einstellungen des Hauptprofils für alle anderen Profile
+- Trailer in deiner Sprache, wo es einen gibt
+
+**Live TV**
+- Öffnet sofort den letzten Sender im Vollbild
+- Der PC fragt beim Verlassen, ob der Sender in einem kleinen Fenster weiterlaufen soll
+
+**Quiz**
+- Duelle zwischendurch, Nervensägen fürs Handy der anderen, fünf Stimmen und zwölf Arten
+- Deutlichere Auflösung, fairere Punkte, große Siegerehrung

@@ -40,7 +40,7 @@ class IptvLoadProgressTextTest {
                 onProgress = { progress += it },
             )
             val ready = progress.last { it.title == "Ready" }
-            assertEquals("1 channels · 1 titles", ready.detail)
+            assertEquals("1 channels", ready.detail)
             // No mojibake anywhere in what the pill displays.
             (progress.map { it.detail } + progress.map { it.title }).forEach { text ->
                 assertTrue('\u00C2' !in text, "double-encoded text in: $text")
@@ -52,7 +52,7 @@ class IptvLoadProgressTextTest {
         }
     }
 
-    /** The per-source line the pill shows while reading ("Name · 1 of 2"). */
+    /** The per-source line the pill shows while reading ("Name · 1/2"). */
     @Test
     fun theSourceLineUsesASingleMiddleDot() = runBlocking {
         val dir = Files.createTempDirectory("nuvio-iptv-text-")
@@ -65,7 +65,7 @@ class IptvLoadProgressTextTest {
                 onProgress = { details += it.detail },
             )
             val sourceLine = details.first { it.startsWith("My Source") }
-            assertEquals("My Source · 1 of 1", sourceLine)
+            assertEquals("My Source · 1/1", sourceLine)
         } finally {
             Files.list(dir).use { files -> files.forEach(Files::deleteIfExists) }
             Files.deleteIfExists(dir)

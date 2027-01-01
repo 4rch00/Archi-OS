@@ -177,7 +177,8 @@ private fun PosterGridTile(
                         )
                     }
                 }
-                NuvioPosterWatchedOverlay(isWatched = isWatched)
+                PosterSigns(item)
+            NuvioPosterWatchedOverlay(isWatched = isWatched)
             }
             if (!hideLabels) {
                 Text(

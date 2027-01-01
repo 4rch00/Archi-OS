@@ -1400,6 +1400,7 @@ compose.desktop {
                 "java.net.http",
                 "jdk.accessibility",
                 "jdk.httpserver",
+                "jdk.management",
                 "jdk.net",
                 "jdk.security.auth",
                 "jdk.unsupported",

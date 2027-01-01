@@ -395,7 +395,7 @@ object AddonRepository {
                     put("p_addons", json.encodeToJsonElement(addons))
                     putSyncOriginClientId()
                 }
-                SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
+                if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
                 log.d { "pushToServer() — success" }
             } catch (error: CancellationException) {
                 throw error
@@ -491,7 +491,7 @@ object AddonRepository {
     }
 
     private suspend fun pushRows(profileId: Int, items: List<AddonPushItem>) {
-        SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
+        if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
             put("p_profile_id", profileId)
             put("p_addons", json.encodeToJsonElement(items))
             putSyncOriginClientId()

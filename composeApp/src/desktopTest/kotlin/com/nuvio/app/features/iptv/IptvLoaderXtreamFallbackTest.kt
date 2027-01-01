@@ -61,4 +61,31 @@ class IptvLoaderXtreamFallbackTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun `a server that only knows players still gives its list`() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/list") { exchange ->
+            val player = exchange.requestHeaders.getFirst("User-Agent").orEmpty().startsWith("Kodi")
+            val body = (if (player) "#EXTM3U\n#EXTINF:-1,One\nhttp://example.com/1.ts\n" else "<html><body>Hello</body></html>").toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val guide = IptvLoader.load(listOf(IptvSource("web", "Web", "http://127.0.0.1:${server.address.port}/list", kind = "m3u")))
+            kotlin.test.assertTrue(guide.channels.first().headers["User-Agent"].orEmpty().startsWith("Kodi"))
+            kotlin.test.assertEquals(listOf("One"), guide.channels.map { it.name })
+            kotlin.test.assertEquals(emptyList(), guide.errors.filter { it.startsWith("Web") })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `a link with a login in it is recognised`() {
+        val login = IptvLoader.loginIn(IptvSource("a", "A", "http://tv.example:8080/get.php?username=me&password=p%26w&type=m3u_plus", kind = "m3u"))
+        kotlin.test.assertEquals(listOf("xtream", "http://tv.example:8080", "me", "p&w"), login?.let { listOf(it.kind, it.url, it.username, it.password) })
+        kotlin.test.assertEquals(null, IptvLoader.loginIn(IptvSource("a", "A", "http://tv.example/list.m3u", kind = "m3u")))
+    }
 }

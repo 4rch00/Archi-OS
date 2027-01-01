@@ -11,7 +11,7 @@ object StreamAutoPlaySelector {
     ): List<AddonStreamGroup> {
         if (groups.isEmpty()) return groups
         val choice = SourceOrder.current()
-        if (choice.order.isNotEmpty()) return choice.sorted(groups, AddonStreamGroup::addonId, ::isDirectDebrid)
+        if (choice.order.isNotEmpty() || choice.always.isNotEmpty()) return choice.sorted(groups, AddonStreamGroup::addonId, ::isDirectDebrid)
         if (preferredGroupIds.isNotEmpty()) {
             val (preferred, rest) = groups.partition { it.addonId in preferredGroupIds }
             return preferred + orderAddonStreams(rest, installedOrder)

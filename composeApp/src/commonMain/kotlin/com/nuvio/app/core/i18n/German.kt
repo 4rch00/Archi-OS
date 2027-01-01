@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2312).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2454).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -43,6 +43,44 @@ private fun german1() = mapOf(
         "Arrange My Sports" to "Mein Sport sortieren",
         "Looking through your channels…" to "Deine Sender werden durchsucht …",
         "Fix channel" to "Sender korrigieren",
+        "Signs on posters" to "Zeichen auf den Postern",
+        "Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Bewertung und Streaming-Dienst oben links. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "Show less" to "Weniger zeigen",
+        "Show all" to "Alle zeigen",
+        "{0} catalogs" to "{0} Kataloge",
+        "Search for games in" to "Spiele suchen in",
+        "Which of your Live TV logins and lists Sports looks through." to "Welche deiner Zugänge und Listen der Sport durchsucht.",
+        "The server did not answer in time." to "Der Server hat nicht rechtzeitig geantwortet.",
+        "This address does not exist. Is it written correctly, and is the internet on?" to "Diese Adresse gibt es nicht. Ist sie richtig geschrieben und das Internet an?",
+        "The address is not written correctly." to "Die Adresse ist nicht richtig geschrieben.",
+        "The connection broke off." to "Die Verbindung ist abgebrochen.",
+        "The add-on has no channels right now." to "Das Add-on hat gerade keine Sender.",
+        "The server refuses the login. Expired, blocked or mistyped?" to "Der Server lehnt den Zugang ab. Abgelaufen, gesperrt oder vertippt?",
+        "The server no longer knows this list." to "Der Server kennt diese Liste nicht mehr.",
+        "Too many connections at once. Try again in a few minutes." to "Zu viele Verbindungen gleichzeitig. In ein paar Minuten noch einmal versuchen.",
+        "The server has a problem of its own. Try again later." to "Der Server hat selbst ein Problem. Später noch einmal versuchen.",
+        "The server refuses ({0})." to "Der Server lehnt ab ({0}).",
+        "MY SOURCES" to "MEINE QUELLEN",
+        "FROM ADD-ONS" to "AUS ADD-ONS",
+        "No M3U, Xtream Codes or Stalker source yet." to "Noch keine Quelle mit M3U, Xtream Codes oder Stalker.",
+        "None yet. \"Choose add-on channels\" shows what your add-ons offer." to "Noch keine. „Add-on-Sender wählen“ zeigt, was deine Add-ons anbieten.",
+        "{0} of {1} lists on" to "{0} von {1} Listen an",
+        "Waiting its turn" to "Wartet",
+        "Being read, {0} channels so far" to "Wird gelesen, bisher {0} Sender",
+        "Being read, {0} %" to "Wird gelesen, {0} %",
+        "{0} channels, {1} lists do not answer" to "{0} Sender, {1} Listen antworten nicht",
+        "{0} films and series" to "{0} Filme und Serien",
+        "{0} channels" to "{0} Sender",
+        "{0} could not be read" to "{0} konnte nicht gelesen werden",
+        "Reading playlists" to "Listen werden gelesen",
+        "Loading guide" to "Programm wird geladen",
+        "TV guide {0} of {1}" to "TV-Programm {0} von {1}",
+        "channels are there, the rest follows" to "Sender sind da, der Rest folgt",
+        "Only this device decides" to "Nur dieses Gerät bestimmt",
+        "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
+        "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
+        "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
+        "The server sends a web page instead of a list. Is the login still valid, and is it the address of the list itself?" to "Der Server schickt eine Webseite statt einer Liste. Gilt der Zugang noch, und ist es wirklich die Adresse der Liste selbst?",
         "Channel number" to "Sendernummer",
         "Stop recording" to "Aufnahme beenden",
         "Cancel recording" to "Aufnahme abbrechen",
@@ -53,7 +91,6 @@ private fun german1() = mapOf(
         "Settings" to "Einstellungen",
         "No groups yet. Add a playlist first." to "Noch keine Gruppen. Füge zuerst eine Senderliste hinzu.",
         "Hide all" to "Alle ausblenden",
-        "Show all" to "Alle zeigen",
         "Rename group" to "Gruppe umbenennen",
         "Catch-up" to "Nachholen",
         "ON NOW" to "LÄUFT JETZT",
@@ -226,6 +263,9 @@ private fun german1() = mapOf(
         "Quality badges" to "Qualität anzeigen",
         "Outline the playing channel" to "Laufenden Sender umranden",
         "Compact rows" to "Schmale Zeilen",
+)
+
+private fun german2() = mapOf(
         "Show Favorites" to "Favoriten zeigen",
         "Show group counts" to "Anzahl je Gruppe zeigen",
         "Show Recently watched" to "„Zuletzt gesehen“ zeigen",
@@ -263,9 +303,6 @@ private fun german1() = mapOf(
         "Browsing" to "Stöbern",
         "Default sort order" to "Normale Sortierung",
         "How each movie and series page is sorted unless you pick another order" to "So sind Film- und Serienseiten sortiert, wenn du nichts anderes wählst",
-)
-
-private fun german2() = mapOf(
         "Merge duplicates" to "Doppelte zusammenfassen",
         "Manage VOD groups" to "Film- und Seriengruppen verwalten",
         "Show or hide, rename and reorder your movie and series groups" to "Film- und Seriengruppen ein- und ausblenden, umbenennen und sortieren",
@@ -479,6 +516,9 @@ private fun german2() = mapOf(
         "Refresh profiles" to "Profile neu laden",
         "Use Archi OS's current profile" to "Aktuelles Profil von Archi OS verwenden",
         "Choose a song from your library" to "Such dir ein Lied aus deiner Bibliothek aus",
+)
+
+private fun german3() = mapOf(
         "Choose a song from your library to start listening." to "Such dir ein Lied aus deiner Bibliothek aus und los geht’s.",
         "Play {0}" to "{0} abspielen",
         "Good morning" to "Guten Morgen",
@@ -516,9 +556,6 @@ private fun german2() = mapOf(
         "{0} tracks from {1} folders" to "{0} Lieder aus {1} Ordnern",
         "Add folder" to "Ordner hinzufügen",
         "Remove folder" to "Ordner entfernen",
-)
-
-private fun german3() = mapOf(
         "Scanning your music folders…" to "Musikordner werden durchsucht …",
         "Search local tracks" to "Lokale Lieder suchen",
         "Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported." to "Füge einen Ordner mit Musik hinzu. MP3, FLAC, M4A, WAV, OGG und Opus gehen.",
@@ -526,7 +563,6 @@ private fun german3() = mapOf(
         "No local tracks match “{0}”." to "Kein lokales Lied passt zu „{0}“.",
         "Search YouTube Music without an account." to "YouTube Music ohne Konto durchsuchen.",
         "No results for “{0}”." to "Nichts gefunden zu „{0}“.",
-        "Show less" to "Weniger zeigen",
         "Add to queue" to "In die Warteschlange",
         "Playlist order" to "Reihenfolge der Playlist",
         "Title" to "Titel",
@@ -733,6 +769,9 @@ private fun german3() = mapOf(
         "Could not switch YouTube profile." to "Das YouTube-Profil lässt sich nicht wechseln.",
         "Sign-in failed." to "Anmeldung hat nicht geklappt.",
         "Could not load comments." to "Kommentare lassen sich nicht laden.",
+)
+
+private fun german4() = mapOf(
         "Playback could not be prepared." to "Das Video lässt sich nicht starten.",
         "Could not load video details." to "Infos zum Video lassen sich nicht laden.",
         "Could not update like." to "„Mag ich“ ließ sich nicht speichern.",
@@ -769,9 +808,6 @@ private fun german3() = mapOf(
         "Open the activation page on your phone or computer, then enter this code:" to "Öffne die Anmeldeseite am Handy oder Computer und gib diesen Code ein:",
         "Open sign-in page" to "Anmeldeseite öffnen",
         "Copy code" to "Code kopieren",
-)
-
-private fun german4() = mapOf(
         "This window updates automatically when you approve the sign-in." to "Sobald du die Anmeldung bestätigst, geht es hier von selbst weiter.",
         "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels" to "Mit Anmeldung bekommst du Startseite, Abos, Verlauf, Benachrichtigungen, Playlists und Kanäle",
         "Use the TV activation code flow. No Google Cloud project or API key is needed." to "Die Anmeldung geht mit einem Code wie am Fernseher. Mehr brauchst du nicht.",
@@ -986,6 +1022,9 @@ private fun german4() = mapOf(
         "To the top" to "Nach oben",
         "To the end" to "Ans Ende",
         "Hide" to "Ausblenden",
+)
+
+private fun german5() = mapOf(
         "Hidden rows only leave the home page. Removed ones are gone from the search and the categories too." to "Ausgeblendete Reihen fehlen nur auf der Startseite. Entfernte sind auch aus der Suche und den Kategorien weg.",
         "Removed catalogs" to "Entfernte Kataloge",
         "Removed ({0})" to "Entfernt ({0})",
@@ -1022,9 +1061,6 @@ private fun german4() = mapOf(
         "The TV is gone" to "Der Fernseher ist weg",
         "The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was." to "Die Verbindung zum Fernseher ist abgerissen. Steck das Kabel wieder an oder such den Fernseher noch einmal, dann geht es dort weiter, wo ihr wart.",
         "Show the clock" to "Uhr einblenden",
-)
-
-private fun german5() = mapOf(
         "At the top" to "Oben",
         "At the bottom" to "Unten",
         "Digital" to "Digital",
@@ -1112,7 +1148,6 @@ private fun german5() = mapOf(
         "Type its name, for example Naruto or Saw." to "Gib den Namen ein, zum Beispiel Naruto oder Saw.",
         "Nobody keeps a list under this name. Try the full or the English name." to "Unter diesem Namen führt niemand eine Liste. Versuch den ganzen oder den englischen Namen.",
         "These belong to it, in the order of the story. Take out or move what you like." to "Das gehört dazu, in der Reihenfolge der Geschichte. Nimm heraus oder verschieb, was du willst.",
-        "{0} catalogs" to "{0} Kataloge",
         "{0} of {1} catalogs shown" to "{0} von {1} Katalogen zu sehen",
         "{0} hidden. Switch off and on again to see them all." to "{0} ausgeblendet. Einmal aus und wieder an zeigt alle.",
         "Auto optimization" to "Autooptimierung",
@@ -1127,6 +1162,42 @@ private fun german5() = mapOf(
         "Stop the channel" to "Sender beenden",
         "Ask when leaving Live TV" to "Beim Verlassen von Live TV fragen",
         "Whether a running channel goes on in a small window" to "Ob ein laufender Sender im kleinen Fenster weiterläuft",
+        "Get to know the app" to "Entdecken",
+        "Short explanations, and straight to the right place." to "Kurz erklärt, und gleich an die richtige Stelle.",
+        "Take me there" to "Zeig es mir",
+        "New here" to "Neu",
+        "Step {0} of {1}" to "Schritt {0} von {1}",
+        "Understood" to "Alles klar",
+        "Set up your home page" to "Startseite einrichten",
+        "Every add-on brings its own rows for the home page. In the list there is one line for each add-on." to "Jedes Add-on bringt eigene Reihen für die Startseite mit. In der Liste steht für jedes Add-on eine Zeile.",
+        "Open a line to switch single rows, or switch the whole add-on with one press." to "Klapp eine Zeile auf und schalte einzelne Reihen, oder das ganze Add-on mit einem Druck.",
+        "Move to the top what you like most. It looks the same on all your devices." to "Schieb nach oben, was du am liebsten magst. Auf allen deinen Geräten sieht es gleich aus.",
+        "Add Live TV" to "Live TV hinzufügen",
+        "You need the access from your provider: an address of a playlist, or server, name and password." to "Du brauchst den Zugang von deinem Anbieter: die Adresse einer Playlist, oder Server, Name und Passwort.",
+        "Enter it under Live TV. On a TV the phone can type for you: scan the code." to "Gib ihn bei Live TV ein. Am Fernseher kann das Handy für dich tippen: einfach den Code scannen.",
+        "Every access gets a place of its own in the channel list. Hold a channel to make it a favorite." to "Jeder Zugang bekommt in der Senderliste einen eigenen Platz. Halte einen Sender gedrückt, dann wird er Favorit.",
+        "Films in the right order" to "Filme in der richtigen Reihenfolge",
+        "Marvel, Star Wars and many more stand in one row, in the order of the story or of their release." to "Marvel, Star Wars und viele mehr stehen in einer Reihe, nach der Geschichte oder nach Erscheinen.",
+        "What you have seen has a tick, so you always know what comes next." to "Was du gesehen hast, bekommt ein Häkchen. So weißt du immer, was als Nächstes kommt.",
+        "Something is missing? Type its name, and the app puts a row of your own together." to "Fehlt etwas? Gib den Namen ein, dann stellt die App dir eine eigene Reihe zusammen.",
+        "Ask for a film" to "Einen Film anfragen",
+        "Is your server connected with Seerr, you can ask for films and series that are missing." to "Ist dein Server mit Seerr verbunden, kannst du fehlende Filme und Serien anfragen.",
+        "Open a title and press \"Request\". The sign on it says how far it is." to "Öffne einen Titel und drück auf „Anfragen“. Das Zeichen daran sagt dir, wie weit es ist.",
+        "As soon as it has arrived, it says \"Available now\"." to "Sobald er da ist, steht dort „Jetzt verfügbar“.",
+        "Play together" to "Zusammen spielen",
+        "Open Games and choose one. A code appears on the screen." to "Öffne Games und such dir ein Spiel aus. Auf dem Bildschirm erscheint ein Code.",
+        "Everybody scans it with the phone, and that is all: no app, no account. Only the Wi-Fi has to be the same." to "Alle scannen ihn mit dem Handy, mehr braucht es nicht: keine App, kein Konto. Nur das WLAN muss dasselbe sein.",
+        "In the quiz you choose voices, themes and how mean the host may be." to "Im Quiz wählst du Stimme, Themen und wie gemein der Showmaster sein darf.",
+        "One setup for everybody" to "Ein Setup für alle",
+        "Set up the main profile the way you like it." to "Richte das Hauptprofil so ein, wie es dir gefällt.",
+        "Then press \"Use my setup for everybody\" and choose who gets it." to "Drück dann auf „Mein Setup für alle übernehmen“ und wähl aus, wer es bekommt.",
+        "Sign-ins, favorites and what somebody watched stay with everyone." to "Anmeldungen, Favoriten und Gesehenes bleiben bei jedem selbst.",
+        "Your own look" to "Dein eigener Stil",
+        "Choose a color and the size of the posters." to "Such dir eine Farbe und die Größe der Poster aus.",
+        "Every profile has its own look, and it comes along to your other devices." to "Jedes Profil hat seinen eigenen Stil, und er kommt auf deine anderen Geräte mit.",
+        "The phone as remote control" to "Handy als Fernbedienung",
+        "Open \"Phone as remote\" and scan the code once." to "Öffne „Handy als Fernbedienung“ und scann einmal den Code.",
+        "Arrows, volume and playback are on the phone then, and you can write there too." to "Dann hast du Pfeile, Lautstärke und Wiedergabe am Handy und kannst dort auch schreiben.",
         "{0} min left" to "noch {0} Min.",
         "German" to "Deutsch",
         "English" to "Englisch",

@@ -98,6 +98,42 @@ class IptvSessionTest {
     }
 
     @Test
+    fun aNewGuideKeepsTheChannelsAndReadsNoListAgain() = runBlocking {
+        val dir = Files.createTempDirectory("nuvio-iptv-guide-")
+        System.setProperty("nuvio.iptv.storageDir", dir.toString())
+        suspend fun loaded() = withTimeout(20_000) { while (IptvSession.loading || !IptvSession.hasData) delay(30) }
+        fun names() = IptvSession.guide.channels.map { it.name }.toSet()
+        fun write(file: java.nio.file.Path, name: String) =
+            Files.writeString(file, "#EXTM3U\n#EXTINF:-1 group-title=\"G\",$name\nhttp://example.com/1.m3u8\n")
+        try {
+            val file = dir.resolve("one.m3u").also { write(it, "Mine") }
+            val gone = dir.resolve("gone.m3u")
+            val a = IptvSource("own", "Own", file.toUri().toString())
+            IptvSourceStore.save(listOf(a))
+            IptvSession.refresh(listOf(a))
+            loaded()
+            assertEquals(setOf("Mine"), names())
+            assertTrue(IptvSession.states["own"] is IptvSourceState.Read)
+
+            write(file, "Changed")
+            IptvSession.invalidate()
+            assertEquals(setOf("Mine"), names(), "the channels left the screen")
+            // A link that came together with the guide: only that one is read, and its trouble is told.
+            val b = IptvSource("new", "New", gone.toUri().toString())
+            IptvSourceStore.save(listOf(a, b))
+            assertEquals(setOf("Mine"), names(), "the channels left the screen")
+            IptvSession.refresh(listOf(a, b))
+            withTimeout(20_000) { while (IptvSession.loading) delay(30) }
+            assertEquals(setOf("Mine"), names(), "the known list was read again")
+            assertTrue(IptvSession.states["new"] is IptvSourceState.Failed)
+        } finally {
+            IptvSession.invalidate()
+            System.clearProperty("nuvio.iptv.storageDir")
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun removingASourceReadsNothingAgain() = runBlocking {
         val dir = Files.createTempDirectory("nuvio-iptv-removed-")
         System.setProperty("nuvio.iptv.storageDir", dir.toString())

@@ -15,7 +15,7 @@ internal actual val platformProvidesImageLoader: Boolean = false
 internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder {
     return memoryCache {
         MemoryCache.Builder()
-            .maxSizeBytes(ImageMemoryCacheBytes)
+            .maxSizeBytes(if (com.nuvio.app.core.device.DevicePower.fades) ImageMemoryCacheBytes else ImageMemoryCacheBytes / 2)
             .build()
     }.diskCache {
         DiskCache.Builder()

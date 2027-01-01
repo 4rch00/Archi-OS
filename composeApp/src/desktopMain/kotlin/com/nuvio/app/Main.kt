@@ -101,6 +101,7 @@ private fun keepLastError() {
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     if (System.getProperty("nuvio.desktop.smokePlayerUrl") == null && System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL") == null && !OneWindow.claim(args)) return
+    com.nuvio.app.core.auth.OwnSession.use()
     com.nuvio.app.features.games.GameRemote.open = com.nuvio.app.features.remote.PhoneRemote::offer
     com.nuvio.app.features.games.QuizSongs.source = com.nuvio.app.features.servers.ServerQuiz()
     // On Linux, initialize GTK BEFORE AWT/Compose/Skia to prevent GdkDisplayManager
@@ -124,6 +125,7 @@ fun main(args: Array<String>) {
     // on the very first Compose frame (matching Android's SharedPreferences behavior).
     ProfileRepository.loadCachedProfiles()
     AppIconRepository.ensureLoaded()
+    com.nuvio.app.core.device.watchDevice()
     AutoSyncPreferencesDesktop.initialize()
     registerSectionSettings()
     // Beside the window and not before it: none of this is needed for the first picture.

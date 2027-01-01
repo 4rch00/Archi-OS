@@ -254,7 +254,7 @@ object ProfileSettingsSync {
             put("p_settings_json", json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob))
             putSyncOriginClientId()
         }
-        SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        if (!com.nuvio.app.core.sync.SetupLeader.blocksSettings()) SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
 

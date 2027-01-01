@@ -43,6 +43,8 @@ data class DiscoverUiState(
     val selectedType: String? = null,
     val catalogOptions: List<DiscoverCatalogOption> = emptyList(),
     val selectedCatalogKey: String? = null,
+    /** Further catalogs shown together with the selected one. */
+    val alsoKeys: List<String> = emptyList(),
     val selectedGenre: String? = null,
     val items: List<MetaPreview> = emptyList(),
     val isLoading: Boolean = false,
@@ -59,4 +61,15 @@ data class DiscoverUiState(
 
     val canLoadMore: Boolean
         get() = nextSkip != null
+}
+
+/** Several catalogs as one: first the first of each, then the second of each, nothing twice. */
+internal fun <T> mixed(lists: List<List<T>>, key: (T) -> Any): List<T> =
+    (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { at -> lists.mapNotNull { it.getOrNull(at) } }.distinctBy(key)
+
+/** A tap on a catalog adds it or takes it away; one always stays. First the leading one, then the others. */
+internal fun toggledCatalog(chosen: List<String>, key: String): List<String> = when {
+    key !in chosen -> if (chosen.size < 6) chosen + key else chosen
+    chosen.size > 1 -> chosen - key
+    else -> chosen
 }

@@ -95,20 +95,21 @@ internal fun IptvSourcesDialog(
                         .clip(RoundedCornerShape(12.dp)).background(IptvRaised),
                 ) {
                     LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 16.dp)) {
-                        item(key = "own") { Heading("MY SOURCES") }
-                        if (own.isEmpty()) item(key = "none") { Note("No M3U, Xtream Codes or Stalker source yet.") }
+                        item(key = "own") { Heading(tr("MY SOURCES")) }
+                        if (own.isEmpty()) item(key = "none") { Note(tr("No M3U, Xtream Codes or Stalker source yet.")) }
                         items(own, key = { it.id }) { source ->
                             EntryRow(
                                 title = source.name,
                                 detail = kindLabel(source.kind) + " · " + IptvSourceFolders.site(source.url),
+                                sign = { SourceSign(listOf(source)) },
                             ) {
                                 SourceRefreshButton(setOf(source.id), source.name) { onRefresh(setOf(source.id)) }
                                 TextAction(tr("Edit")) { onEdit(source) }
                                 RemoveAction(asking == source.id, { asking = source.id }) { asking = null; onRemove(listOf(source)) }
                             }
                         }
-                        item(key = "addons") { Heading("FROM ADD-ONS") }
-                        if (folders.isEmpty()) item(key = "no-addons") { Note("None yet. \"Choose add-on channels\" shows what your add-ons offer.") }
+                        item(key = "addons") { Heading(tr("FROM ADD-ONS")) }
+                        if (folders.isEmpty()) item(key = "no-addons") { Note(tr("None yet. \"Choose add-on channels\" shows what your add-ons offer.")) }
                         folders.forEach { folder ->
                             val lists = folder.lists.mapNotNull { byId[it.sourceId] }
                             val on = lists.filter { it.enabled }
@@ -116,8 +117,8 @@ internal fun IptvSourcesDialog(
                             item(key = "folder:${folder.key}") {
                                 EntryRow(
                                     title = folder.name,
-                                    detail = "${on.size} of ${lists.size} list${if (lists.size == 1) "" else "s"} on · " +
-                                        IptvSourceFolders.site(lists.firstOrNull()?.url.orEmpty()),
+                                    detail = tr("{0} of {1} lists on", on.size, lists.size) + " · " + IptvSourceFolders.site(lists.firstOrNull()?.url.orEmpty()),
+                                    sign = { SourceSign(on) },
                                     expanded = isOpen,
                                     onClick = { open = if (isOpen) open - folder.key else open + folder.key },
                                 ) {
@@ -132,7 +133,7 @@ internal fun IptvSourcesDialog(
                             if (isOpen) {
                                 items(folder.lists, key = { it.sourceId }) { list ->
                                     val source = byId[list.sourceId] ?: return@items
-                                    EntryRow(title = list.label, detail = null, inside = true) {
+                                    EntryRow(title = list.label, detail = null, inside = true, sign = { if (source.enabled) SourceSign(listOf(source)) }) {
                                         if (source.enabled) SourceRefreshButton(setOf(source.id), list.label) { onRefresh(setOf(source.id)) }
                                         OnOff(source.enabled) { onToggle(listOf(source), it) }
                                     }
@@ -146,6 +147,31 @@ internal fun IptvSourcesDialog(
             }
         }
     }
+}
+
+/** In words: waiting, being read, how many channels and since when, or what went wrong. */
+@Composable
+internal fun SourceSign(sources: List<IptvSource>) {
+    val states = sources.mapNotNull { IptvSession.states[it.id] }
+    val failed = states.filterIsInstance<IptvSourceState.Failed>()
+    val read = states.filterIsInstance<IptvSourceState.Read>()
+    val reading = states.filterIsInstance<IptvSourceState.Reading>()
+    val open = sources.count { it.id in IptvSession.loadingSources && IptvSession.states[it.id].let { state -> state == null || state is IptvSourceState.Reading } }
+    val channels = read.sumOf { it.channels } + reading.sumOf { it.channels }
+    val (text, color) = when {
+        open > 0 && reading.isEmpty() && read.isEmpty() -> tr("Waiting its turn") to IptvMuted
+        open > 0 -> (if (channels > 0) tr("Being read, {0} channels so far", channels) else tr("Being read, {0} %", reading.maxOfOrNull { it.percent } ?: 0)) to Color(0xFFFFC857)
+        failed.isNotEmpty() && read.isEmpty() -> failed.first().reason to Color(0xFFFF8A9B)
+        failed.isNotEmpty() -> tr("{0} channels, {1} lists do not answer", channels, failed.size) to Color(0xFFFFC857)
+        read.isNotEmpty() -> (if (channels == 0 && read.any { it.movies > 0 }) tr("{0} films and series", read.sumOf { it.movies }) else tr("{0} channels", channels)) + " · " +
+            java.text.SimpleDateFormat("HH:mm").format(java.util.Date(read.maxOf { it.at })) to Color(0xFF7FD8A4)
+        else -> {
+            val kept = remember(IptvSession.loadCount, sources) { val ids = sources.mapTo(HashSet()) { it.id }; IptvSession.guide.channels.count { it.sourceId in ids } }
+            if (kept == 0) return
+            tr("{0} channels", kept) to IptvMuted
+        }
+    }
+    Text(text, fontSize = 11.5.sp, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 private fun kindLabel(kind: String) = when (kind) {
@@ -175,12 +201,14 @@ private fun EntryRow(
     expanded: Boolean? = null,
     inside: Boolean = false,
     onClick: (() -> Unit)? = null,
+    /** What is going on with it, under the address. */
+    sign: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (inside) 44.dp else 58.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (inside) 44.dp else 58.dp).padding(vertical = 4.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (hovered && onClick != null) Color(0x14FFFFFF) else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, enabled = onClick != null) { onClick?.invoke() }
@@ -206,6 +234,7 @@ private fun EntryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (detail != null) Text(detail, fontSize = 11.5.sp, color = IptvMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            sign()
         }
         actions()
     }
@@ -229,7 +258,7 @@ private fun OnOff(on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun RemoveAction(sure: Boolean, onAsk: () -> Unit, onRemove: () -> Unit) {
-    TextAction(if (sure) tr("Really remove?") else "Remove", if (sure) Color(0xFFFF8A9B) else IptvMuted, if (sure) onRemove else onAsk)
+    TextAction(if (sure) tr("Really remove?") else tr("Remove"), if (sure) Color(0xFFFF8A9B) else IptvMuted, if (sure) onRemove else onAsk)
 }
 
 @Composable

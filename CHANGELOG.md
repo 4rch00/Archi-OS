@@ -3,6 +3,48 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.7 Beta (4R0S06.7)</b></summary>
+
+**All your devices**
+- "Only this device decides": one switch, and sources, order, start page, plugins and Live TV come from this device only. No other one can write over them. Favorites, history and sign-ins stay with everyone
+- The sign-in on Windows has a place of its own. Another app built on the same code can no longer sign you out. Once after this update you may have to sign in again
+- Should a sign-in ever be lost, everything stays on the device and nothing has to be read again
+
+**Sources and plugins**
+- Pinned sources really stand at the top
+- Plugins work without a TMDB key too: the title's number comes from Wikidata
+- Small TV sticks give slow plugins the time they need
+
+**Live TV**
+- Every login is a category of its own, with its number of channels. Favorites and recently watched stand above them
+- A new link or TV guide reads only itself. Channels you have stay on screen
+- Windows says beside every source what is going on: waiting, being read, how many channels, or in plain words what went wrong
+- Lists that a server only gives to VLC or Kodi are read on every device. Everybody else gets the provider's web page at the same address
+- Sports: choose which of your logins are searched for games
+- Small TV sticks no longer run out of memory with many lists or while searching: your own channels, favorites and your language come first, and there is a limit for the rest
+
+**TV as a receiver**
+- Archi OS on a TV or stick shows up where Archi OS on Windows and the phone cast to, and in Windows under "Cast to Device". Same Wi-Fi, app open, nothing to set up. Can be switched off under About
+
+**Home, search and library**
+- Posters show the rating and the streaming service that has the title. Can be switched off. The services come from JustWatch by way of TMDB and need your TMDB key
+- Discover mixes several catalogs
+- On the TV, lists in the library stand side by side, and the choices of the search stand above the field
+
+**Every device at its own pace**
+- Windows and the phone find out how strong they are. Wherever the picture stutters, effects step back by themselves
+- Settings on small TV sticks build a page only once the remote rests
+- Buttons that are busy keep the remote where it is instead of letting it jump to the menu
+
+**More**
+- Requests carry the sign of Seerr
+- "Discover" in the settings: eight short tours through what the app can do
+- What is new after an update is told in your language
+- Quiz: twelve more faces, and drawings of our own on the phone pages instead of emojis
+
+</details>
+
+<details>
 <summary><b>0.6.6 Beta (4R0S06.6)</b></summary>
 
 **Home and catalogs**

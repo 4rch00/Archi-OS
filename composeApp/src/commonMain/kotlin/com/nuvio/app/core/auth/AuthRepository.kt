@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.getString
 
 private const val KEY_HAD_ACCOUNT_SESSION = "had_account_session"
 private const val KEY_SIGNED_OUT_NOTICE = "signed_out_notice"
+private const val KEY_OWNER = "archi_owner"
 
 object AuthRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -67,6 +68,7 @@ object AuthRepository {
                         val user = status.session.user
                         val userId = user?.id.orEmpty()
                         if (!validateRemoteSession(userId)) return@collect
+                        keepOrClearFor(userId)
                         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
                         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
                         _state.value = AuthState.Authenticated(
@@ -117,6 +119,7 @@ object AuthRepository {
     fun signInAnonymously() {
         _error.value = null
         val userId = Uuid.random().toString()
+        keepOrClearFor(userId)
         AuthStorage.saveAnonymousUserId(userId)
         _state.value = AuthState.Authenticated(
             userId = userId,
@@ -249,14 +252,22 @@ object AuthRepository {
         val notice = runCatching { getString(Res.string.auth_notice_signed_out) }.getOrNull()
         AuthStorage.clearAnonymousUserId()
         validatedRemoteUserId = null
-        val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
+        // The sign-in is gone, not the person: everything stays on the device. Whoever signs in next finds it again,
+        // or, with another account, it is cleared then (keepOrClearFor).
+        runCatching { com.nuvio.app.core.sync.SyncManager.cancelAccountSync() }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, true)
         _error.value = notice
         _state.value = AuthState.Unauthenticated
-        localCleanup.onFailure { error ->
-            log.e(error) { "Local account cleanup failed after losing the session" }
-        }
+    }
+
+    /** What is on this device belongs to one account. The same one again keeps it, another one starts clean. */
+    private fun keepOrClearFor(userId: String) {
+        if (userId.isBlank()) return
+        val before = com.nuvio.app.features.seerr.SeerrStorage.loadShared(KEY_OWNER)
+        if (before == userId) return
+        if (before != null) runCatching { LocalAccountDataCleaner.wipe() }.onFailure { log.e(it) { "Could not clear the previous account's data" } }
+        com.nuvio.app.features.seerr.SeerrStorage.saveShared(KEY_OWNER, userId)
     }
 
     suspend fun deleteAccount(): Result<Unit> = runCatching {

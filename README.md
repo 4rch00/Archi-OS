@@ -33,9 +33,9 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 
 ## Download
 
-<a href="../../releases/download/0.6.6/Archi-OS-Windows-4R0S06.6-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
-<a href="../../releases/download/0.6.6/Archi-OS-TV-4R0S06.6-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
-<a href="../../releases/download/0.6.6/Archi-OS-Mobile-4R0S06.6-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
+<a href="../../releases/download/0.6.7/Archi-OS-Windows-4R0S06.7-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
+<a href="../../releases/download/0.6.7/Archi-OS-TV-4R0S06.7-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
+<a href="../../releases/download/0.6.7/Archi-OS-Mobile-4R0S06.7-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
 All three apps find new versions themselves.<br>
 Archi OS installs next to Nuvio One, so you can keep both.
@@ -185,6 +185,7 @@ Archi OS exists thanks to the work of others.
 [Nuvio](https://github.com/NuvioMedia) by NuvioMedia, the foundation of all of them<br>
 [NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of Live TV and Sports in Nuvio One<br>
 [Piper](https://github.com/rhasspy/piper) and [Thorsten](https://www.thorsten-voice.de), the voice of the quiz host on Windows<br>
+[Seerr](https://github.com/seerr-team/seerr), whose logo marks the requests (MIT License)<br>
 [Major Mono](https://github.com/googlefonts/majormono), the letters of the logo (SIL Open Font License)
 
 <br>

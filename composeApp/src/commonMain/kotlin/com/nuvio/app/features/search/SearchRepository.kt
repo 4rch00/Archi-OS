@@ -428,9 +428,8 @@ object SearchRepository {
             return
         }
 
-        val preferredCatalogKey = DiscoverSelectionStorage.loadCatalogKey()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+        val savedKeys = DiscoverSelectionStorage.loadCatalogKey().orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val preferredCatalogKey = savedKeys.firstOrNull { key -> sources.any { it.key == key } }
         val selectedCatalog = requireNotNull(
             resolveDiscoverCatalog(
                 sources = sources,
@@ -448,6 +447,7 @@ object SearchRepository {
             selectedType = selectedType,
             catalogOptions = catalogOptions,
             selectedCatalogKey = selectedCatalog.key,
+            alsoKeys = savedKeys.filter { key -> key != selectedCatalog.key && catalogOptions.any { it.key == key } },
             selectedGenre = selectedGenre,
             items = emptyList(),
             isLoading = false,
@@ -477,6 +477,7 @@ object SearchRepository {
                 selectedType = type,
                 catalogOptions = emptyList(),
                 selectedCatalogKey = null,
+                alsoKeys = emptyList(),
                 selectedGenre = null,
                 items = emptyList(),
                 isLoading = false,
@@ -491,6 +492,7 @@ object SearchRepository {
             selectedType = type,
             catalogOptions = catalogOptions,
             selectedCatalogKey = selectedCatalog.key,
+            alsoKeys = emptyList(),
             selectedGenre = selectedCatalog.resolveGenreSelection(null),
             items = emptyList(),
             isLoading = false,
@@ -505,21 +507,25 @@ object SearchRepository {
         )
     }
 
+    /** Adds the catalog to the ones shown, or takes it away again. */
     fun selectDiscoverCatalog(catalogKey: String) {
         val current = _discoverUiState.value
-        if (current.selectedCatalogKey == catalogKey) return
+        val before = listOfNotNull(current.selectedCatalogKey) + current.alsoKeys
+        val keys = toggledCatalog(before, catalogKey)
+        if (keys == before) return
 
-        val selectedCatalog = current.catalogOptions.firstOrNull { it.key == catalogKey } ?: return
+        val selectedCatalog = current.catalogOptions.firstOrNull { it.key == keys.first() } ?: return
         _discoverUiState.value = current.copy(
             selectedCatalogKey = selectedCatalog.key,
-            selectedGenre = selectedCatalog.resolveGenreSelection(null),
+            alsoKeys = keys.drop(1),
+            selectedGenre = selectedCatalog.resolveGenreSelection(current.selectedGenre),
             items = emptyList(),
             isLoading = false,
             nextSkip = null,
             emptyStateReason = null,
             errorMessage = null,
         )
-        DiscoverSelectionStorage.saveCatalogKey(selectedCatalog.key)
+        DiscoverSelectionStorage.saveCatalogKey(keys.joinToString("\n"))
         loadDiscoverFeed(
             reset = true,
             forceRefresh = false,
@@ -624,6 +630,16 @@ object SearchRepository {
 
     private const val MAX_ANSWERS = 150
 
+    private suspend fun DiscoverCatalogOption.page(genre: String?, skip: Int, forceRefresh: Boolean): CatalogPage =
+        server?.let { ServerCatalog.page(it, skip = skip) } ?: fetchCatalogPage(
+            manifestUrl = manifestUrl,
+            type = type,
+            catalogId = catalogId,
+            genre = genre,
+            skip = skip.takeIf { it > 0 },
+            forceRefresh = forceRefresh,
+        )
+
     private fun loadDiscoverFeed(
         reset: Boolean,
         forceRefresh: Boolean,
@@ -662,23 +678,23 @@ object SearchRepository {
 
         activeDiscoverJob = scope.launch {
             runCatching {
-                val server = selectedCatalog.server
-                if (server != null) {
-                    ServerCatalog.page(server, skip = requestedSkip)
-                } else {
-                    fetchCatalogPage(
-                        manifestUrl = selectedCatalog.manifestUrl,
-                        type = selectedCatalog.type,
-                        catalogId = selectedCatalog.catalogId,
-                        genre = current.selectedGenre,
-                        skip = requestedSkip.takeIf { it > 0 },
-                        forceRefresh = forceRefresh,
+                // A genre only asks the catalogs that have it.
+                val also = current.alsoKeys.mapNotNull { key -> current.catalogOptions.firstOrNull { it.key == key } }
+                    .filter { current.selectedGenre == null || current.selectedGenre in it.genreOptions }
+                coroutineScope {
+                    val others = also.map { async { runCatching { it.page(current.selectedGenre, requestedSkip, forceRefresh) }.getOrNull() } }
+                    val first = selectedCatalog.page(current.selectedGenre, requestedSkip, forceRefresh)
+                    val pages = listOf(first) + others.awaitAll().filterNotNull()
+                    if (pages.size == 1) first else CatalogPage(
+                        items = mixed(pages.map { it.items }) { "${it.type}:${it.id}" },
+                        rawItemCount = pages.maxOf { it.rawItemCount },
+                        nextSkip = pages.firstNotNullOfOrNull { it.nextSkip },
                     )
                 }.withUnreleasedFilter()
             }.fold(
                 onSuccess = { page ->
                     val latest = _discoverUiState.value
-                    if (latest.selectedCatalogKey != selectedCatalog.key || latest.selectedGenre != current.selectedGenre) {
+                    if (latest.selectedCatalogKey != selectedCatalog.key || latest.alsoKeys != current.alsoKeys || latest.selectedGenre != current.selectedGenre) {
                         return@fold
                     }
                     val mergedItems = if (reset) {
@@ -726,7 +742,7 @@ object SearchRepository {
                     }
 
                     val latest = _discoverUiState.value
-                    if (latest.selectedCatalogKey != selectedCatalog.key || latest.selectedGenre != current.selectedGenre) {
+                    if (latest.selectedCatalogKey != selectedCatalog.key || latest.alsoKeys != current.alsoKeys || latest.selectedGenre != current.selectedGenre) {
                         return@fold
                     }
                     log.e(error) {

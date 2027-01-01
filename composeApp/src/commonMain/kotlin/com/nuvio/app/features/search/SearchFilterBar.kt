@@ -130,7 +130,7 @@ internal fun SearchFilterBar(
 }
 
 @Composable
-private fun FilterWord(text: String, chosen: Boolean, onClick: () -> Unit) {
+internal fun FilterWord(text: String, chosen: Boolean, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     Surface(
         color = if (chosen) tokens.colors.textPrimary else tokens.colors.surface,

@@ -155,7 +155,7 @@ internal object AppUpdaterRepository {
                 tag = tag,
                 title = release.name?.takeIf { it.isNotBlank() } ?: tag,
                 // Below this line stands what is only for the web page.
-                notes = release.body.orEmpty().substringBefore("<!-- page -->").trim(),
+                notes = ownNotes(release.body.orEmpty()),
                 releaseUrl = release.htmlUrl,
                 assetName = asset.name,
                 assetUrl = asset.downloadUrl,

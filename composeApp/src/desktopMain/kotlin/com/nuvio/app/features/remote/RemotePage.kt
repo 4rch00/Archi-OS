@@ -43,7 +43,7 @@ details{background:#141417;border-radius:18px;padding:16px}summary{font-weight:5
 .game{background:#ffc857;color:#241a05;border:0}
 </style></head><body><header><span>4RCHI0S</span><small id="st">…</small></header>
 <button id="game" class="game" hidden>${t("game")}</button>
-$tabs<div id="p0"><div id="box"><input id="tx" placeholder="${t("type")}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button id="eye">👁</button><button data-k="enter">⏎</button></div><p class="tip" id="tip">${t("hint")}</p>
+$tabs<div id="p0"><div id="box"><input id="tx" placeholder="${t("type")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button id="eye">👁</button><button data-k="enter">⏎</button></div><p class="tip" id="tip">${t("hint")}</p>
 ${if (pointer) touch else keys}
 <div class="row"><button data-k="back">↩ ${t("back")}</button>${if (pointer) """<button data-k="full">⛶ ${t("home")}</button>""" else """<button data-k="hold">⋯ ${t("menu")}</button>"""}</div>
 <div class="row"><button data-k="rewind">⏪</button><button data-k="play">⏯</button><button data-k="forward">⏩</button></div>

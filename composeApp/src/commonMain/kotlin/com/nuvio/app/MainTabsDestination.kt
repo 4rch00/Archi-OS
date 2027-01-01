@@ -211,7 +211,8 @@ internal fun MainTabsDestination(
             isSidebarExpanded -> DesktopSidebarExpandedWidth
             else -> DesktopSidebarCollapsedWidth
         }
-        val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+        val navBarGlowEnabledChosen by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+        val navBarGlowEnabled = navBarGlowEnabledChosen && com.nuvio.app.core.device.DevicePower.shine
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
         val extraItems = if (!isDesktop || sectionNavigation == null) {
             emptyList()

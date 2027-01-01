@@ -244,3 +244,11 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
 
 **Grundregel (1. Jänner, 11:57):** So wenig wie möglich von Add-ons und Plugins abhängig sein. Was ohne geht, kommt in die App selbst, solange es sie nicht überlädt; abschaltbar und erst geladen, wenn es gebraucht wird.
 - 0.6.7, ZUERST: Geräteerkennung auch am PC und Handy (automatisch, ohne Nachfrage), und überall laufend: ruckelt es oder wird der Speicher knapp, eine Stufe zurück.
+- 0.6.7 Live TV (TV, Handy): je IPTV-Zugang eine eigene aufklappbare Kategorie in der Seitenliste mit Name und Senderzahl, wie am PC; Favoriten und Zuletzt darüber gemeinsam; je Zugang ein Schalter, ob Sport darin sucht.
+- 0.6.7: „Entdecken“: ein Knopf (Einstellungen, oben) mit kurzen Rundgängen auf den echten Seiten (2 bis 4 Schritte), Häkchen für Gesehenes, Neues nach einem Update oben, nie von selbst.
+- 0.6.7: Neuerungen nach einem Update in der Gerätesprache (notes.de.md neben notes.md, in releases.json).
+
+## Neujahr, 15:01 (0.6.8, ZUERST)
+
+- Leiste mit Streaming-Diensten unter dem großen Bild der Startseite, ÜBER den Franchises (PC, TV, Handy): ganze Leiste ein/aus, jeder Dienst einzeln, Reihenfolge; Antippen öffnet Filme und Serien des Dienstes in der eigenen Region (TMDB discover, with_watch_providers, watch_region). Zeichen der Dienste kommen zur Laufzeit von TMDB, nichts davon liegt in der App. Hinweis JustWatch. Schwache Geräte ohne Glas. Ohne TMDB-Schlüssel bleibt sie weg, mit kurzem Hinweis in den Einstellungen.
+- Aus 0.6.7 übrig: Bibliothek und Quellen-Seite auch am PC und Handy, 4K/HDR und Top 10 auf Postern, ein Design für alles (Formen, Farben, 4RCHI0S-Schriftzüge), Darstellung mit fertigen Designs.

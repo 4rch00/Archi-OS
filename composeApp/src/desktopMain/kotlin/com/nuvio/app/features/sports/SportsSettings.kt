@@ -67,6 +67,13 @@ internal object SportsSettings {
         store.putInt("scoreDelayMinutes", value)
     }
 
+    /** Lists (by source id) that Sports leaves alone. */
+    fun sourcesOff(): Set<String> = store.getStringSet("sourcesOff") ?: emptySet()
+
+    fun setSourcesOff(value: Set<String>) {
+        store.putStringSet("sourcesOff", value)
+    }
+
     /** Channel groups that go to the top of every game's channel list. */
     fun preferredGroups(): List<String> =
         store.getString("preferredGroups").orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }

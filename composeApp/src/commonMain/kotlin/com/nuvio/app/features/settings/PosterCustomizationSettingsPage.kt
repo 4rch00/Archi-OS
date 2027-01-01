@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.home.PosterServices
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -787,6 +789,16 @@ private fun PosterCardStyleControls(
         PosterLandscapeModeToggleRow(
             checked = catalogLandscapeModeEnabled,
             onCheckedChange = onCatalogLandscapeModeChange,
+        )
+        PosterToggleRow(
+            title = tr("Signs on posters"),
+            checked = PosterServices.on,
+            onCheckedChange = PosterServices::change,
+        )
+        Text(
+            tr("Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PosterToggleRow(
             title = stringResource(Res.string.settings_poster_hide_labels),

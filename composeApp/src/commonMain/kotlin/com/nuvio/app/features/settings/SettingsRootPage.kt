@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.rounded.Groups
@@ -24,6 +25,16 @@ internal fun LazyListScope.settingsRootContent(
             SettingsGroup(isTablet = isTablet) {
                 when (group) {
                     SettingsCategory.You -> {
+                        var discovering by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        SettingsNavigationRow(
+                            title = com.nuvio.app.core.i18n.tr("Get to know the app"),
+                            description = com.nuvio.app.core.i18n.tr("Short explanations, and straight to the right place."),
+                            icon = androidx.compose.material.icons.Icons.Rounded.Explore,
+                            isTablet = isTablet,
+                            onClick = { discovering = true },
+                        )
+                        if (discovering) DiscoverDialog(onPage = onPageClick) { discovering = false }
+                        SettingsGroupDivider(isTablet = isTablet)
                         SettingsPageRow(
                             page = SettingsPage.BestSettings,
                             description = Res.string.best_settings_text,
@@ -47,6 +58,8 @@ internal fun LazyListScope.settingsRootContent(
                                 onClick = onSwitchProfileClick,
                             )
                         }
+                        SettingsGroupDivider(isTablet = isTablet)
+                        LeaderRow()
                         if (hasOthersToSetUp()) {
                             var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                             SettingsGroupDivider(isTablet = isTablet)

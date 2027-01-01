@@ -1,5 +1,12 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.core.i18n.tr
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +62,10 @@ internal fun LazyListScope.discoverContent(
             onGenreSelected = onGenreSelected,
         )
     }
-    state.selectedCatalog?.let { selectedCatalog ->
+    if (state.catalogOptions.size > 1) item {
+        DiscoverCatalogs(state, onCatalogSelected, Modifier.padding(horizontal = 16.dp))
+    }
+    state.selectedCatalog?.takeIf { state.alsoKeys.isEmpty() }?.let { selectedCatalog ->
         item {
             Text(
                 text = stringResource(
@@ -149,15 +159,6 @@ private fun DiscoverFilterRow(
             enabled = state.typeOptions.isNotEmpty(),
             onSelected = { onTypeSelected(it.key) },
         )
-        NuvioDropdownChip(
-            title = stringResource(Res.string.discover_select_catalog),
-            label = state.selectedCatalog?.catalogName ?: stringResource(Res.string.discover_catalog),
-            selectedKey = state.selectedCatalogKey,
-            options = state.catalogOptions.map { option -> NuvioDropdownOption(key = option.key, label = option.catalogName) },
-            enabled = state.catalogOptions.isNotEmpty(),
-            onSelected = { onCatalogSelected(it.key) },
-        )
-
         val selectedCatalog = state.selectedCatalog
         val genreOptions = buildList {
             if (selectedCatalog?.genreRequired != true) {
@@ -175,6 +176,21 @@ private fun DiscoverFilterRow(
                 onGenreSelected(option.key.ifBlank { null })
             },
         )
+    }
+}
+
+/** Every catalog as a word to tap; several together are mixed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DiscoverCatalogs(state: DiscoverUiState, onToggle: (String) -> Unit, modifier: Modifier = Modifier) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val chosen = listOfNotNull(state.selectedCatalogKey) + state.alsoKeys
+    val few = 8
+    // The chosen ones first, so none of them hides behind "show all".
+    val shown = if (all) state.catalogOptions else state.catalogOptions.sortedBy { it.key !in chosen }.take(few)
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shown.forEach { option -> FilterWord(option.catalogName, option.key in chosen) { onToggle(option.key) } }
+        if (state.catalogOptions.size > few) FilterWord(if (all) tr("Show less") else tr("Show all"), false) { all = !all }
     }
 }
 

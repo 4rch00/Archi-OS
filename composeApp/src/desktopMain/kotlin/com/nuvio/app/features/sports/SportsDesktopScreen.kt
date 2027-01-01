@@ -125,7 +125,9 @@ internal fun SportsDesktopScreen(
     LaunchedEffect(iptvSources.size) {
         IptvSession.ensureLoaded(iptvSources)
     }
-    val iptvChannels = IptvSession.guide.channels
+    val sourcesOff = remember(sourcesChanged) { SportsSettings.sourcesOff() }
+    val allChannels = IptvSession.guide.channels
+    val iptvChannels = remember(allChannels, sourcesOff) { if (sourcesOff.isEmpty()) allChannels else allChannels.filter { it.sourceId !in sourcesOff } }
     val iptvPrograms = IptvSession.guide.programs
     // Games the installed sports addons list now, found without adding them as Live TV sources.
     var addonGameChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
@@ -2211,6 +2213,8 @@ private fun SportsSettingsBody(
                     },
                 )
 
+                SearchedSources()
+
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(tr("Preferred channel groups"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     Text(
@@ -2440,4 +2444,30 @@ private fun languageTitle(language: SportsLanguage): String = when (language) {
     SportsLanguage.DUTCH -> tr("Dutch")
     SportsLanguage.POLISH -> tr("Polish")
     SportsLanguage.OTHER -> tr("Other languages")
+}
+
+/** Counts up with every tap below, so the page behind looks again. */
+private var sourcesChanged by mutableStateOf(0)
+
+/** Your logins and lists as words to tap: does Sports look for games in it? */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SearchedSources() {
+    val sources = remember { IptvSourceStore.load().filter { it.enabled } }
+    if (sources.size < 2) return
+    var off by remember { mutableStateOf(SportsSettings.sourcesOff()) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(tr("Search for games in"), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(tr("Which of your Live TV logins and lists Sports looks through."), fontSize = 11.sp, color = SportsDim)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            sources.forEach { source ->
+                val on = source.id !in off
+                Box(
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(if (on) SportsAccent else Color(0x1AFFFFFF))
+                        .clickable { off = if (on) off + source.id else off - source.id; SportsSettings.setSourcesOff(off); sourcesChanged++ }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) { Text(source.name, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color(0xFF0B0B0C) else SportsDim) }
+            }
+        }
+    }
 }

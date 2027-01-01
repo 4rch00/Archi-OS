@@ -100,6 +100,8 @@ object TmdbService {
             imdbToTmdbCache[cacheKey]?.let { return it }
         }
 
+        if (apiKey.isBlank()) return WikidataNumbers.tmdb(imdbId, normalizedType)?.also { number -> cacheMutex.withLock { imdbToTmdbCache[cacheKey] = number } }
+
         val body = fetch<TmdbFindResponse>(
             endpoint = "find/$imdbId",
             apiKey = apiKey,

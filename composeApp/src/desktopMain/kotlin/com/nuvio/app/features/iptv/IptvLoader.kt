@@ -1,5 +1,7 @@
 package com.nuvio.app.features.iptv
 
+import kotlinx.coroutines.CancellationException
+import com.nuvio.app.core.i18n.tr
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -35,13 +37,41 @@ internal class IptvReuse(
     /** Source id -> its films and series. */
     val movies: Map<String, List<VodItem>> = emptyMap(),
     val guideChannelNames: Map<String, List<String>> = emptyMap(),
+    /** Sources whose list stays as it is, but whose guide has to be read again. */
+    private val guideAgain: Set<String> = emptySet(),
 ) {
-    /** Loaded already: neither its list nor its guide is read again. */
+    /** Loaded already: its list is not read again. */
     operator fun contains(source: IptvSource) = source.id in channels || source.id in movies
+
+    /** Its guide is still right as well. */
+    fun keepsGuide(source: IptvSource) = source in this && source.id !in guideAgain
+}
+
+/** Where a source is right now, to be read beside its name. */
+internal sealed interface IptvSourceState {
+    data class Reading(val channels: Int, val percent: Int) : IptvSourceState
+    data class Read(val channels: Int, val movies: Int, val at: Long) : IptvSourceState
+    data class Failed(val reason: String) : IptvSourceState
 }
 
 internal object IptvLoader {
     private const val MAX_REDIRECTS = 8
+    private const val OWN_AGENT = "NuvioOneDesktop/0.1"
+    /** Some servers give their list only to players they know; to all others they send a web page. The TV app does the same. */
+    private const val PLAYER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
+    /** Some know only Kodi: at the same address everybody else finds the provider's web page. */
+    private const val KODI_AGENT = "Kodi/21.2 (Windows NT 10.0; Win64; x64) App_Bitness/64 Version/21.2-Git:20250112-1f8d6f5e4c"
+    private val agents = listOf(OWN_AGENT, PLAYER_AGENT, KODI_AGENT)
+    /** Which one worked, by server: that one is asked first from then on. */
+    private val worked = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun serverOf(address: String) = splitLogin(address.trim()).first.substringAfter("://").substringBefore('/').substringBefore('?').lowercase()
+    private fun agentsFor(address: String): List<String> = worked[serverOf(address)]?.let { listOf(it) + (agents - it) } ?: agents
+
+    /** The guides named inside a list, so they can be read again without the list. */
+    private val foundGuides = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    fun knowsGuides(source: IptvSource): Boolean = source.kind == "xtream" || foundGuides.containsKey(sameSourceKey(source))
 
     /**
      * Titles read from one source before the rest are dropped.
@@ -79,6 +109,9 @@ internal object IptvLoader {
         onProgress: (IptvLoadProgress) -> Unit = {},
         onPlaylistsReady: (IptvGuide) -> Unit = {},
         onAllPlaylistsRead: suspend (IptvGuide) -> Unit = {},
+        /** One source is read completely. */
+        onSourceRead: (IptvSource, List<LiveChannel>, List<VodItem>) -> Unit = { _, _, _ -> },
+        onState: (IptvSource, IptvSourceState) -> Unit = { _, _ -> },
         reuse: IptvReuse = IptvReuse(),
         guideFromMs: Long = System.currentTimeMillis() - 7L * 86_400_000,
         guideUntilMs: Long = System.currentTimeMillis() + 7L * 86_400_000,
@@ -89,7 +122,7 @@ internal object IptvLoader {
         // Loading it twice doubles every channel, and providers answer the extra downloads with
         // HTTP 429, so each address + login loads once (the first entry, with any guide link).
         val orderedSources = distinctSources(sources).sortedWith(
-            compareBy({ if (it.id in first) 0 else 1 }, { if (it.kind.equals("xtream", true)) 0 else 1 }),
+            compareBy({ if (it.id in first) 0 else 1 }, { if (it.kind.equals("xtream", true)) 0 else if (it.kind == "addon") 2 else 1 }),
         )
         val sourceCount = orderedSources.size
         val lock = Any()
@@ -119,7 +152,7 @@ internal object IptvLoader {
             }
             onProgress(
                 IptvLoadProgress(
-                    title = "Reading playlists",
+                    title = tr("Reading playlists"),
                     detail = detail,
                     sourceIndex = results.count { it != null },
                     sourceCount = sourceCount,
@@ -157,7 +190,7 @@ internal object IptvLoader {
 
         fun publish() = onPlaylistsReady(channelsSoFar())
 
-        reportPlaylists(if (orderedSources.isEmpty()) "No sources" else "${orderedSources.first().name} · 1 of $sourceCount")
+        reportPlaylists(if (orderedSources.isEmpty()) "No sources" else "${orderedSources.first().name} · 1/$sourceCount")
 
         coroutineScope {
             // Guides: start every URL known up front right away (an Xtream
@@ -172,15 +205,17 @@ internal object IptvLoader {
                             runCatching {
                                 var parsed: XmltvGuide? = null
                                 var lastError: IOException? = null
-                                for (attempt in 0..1) {
+                                for ((turn, agent) in agentsFor(url).withIndex()) {
                                     try {
-                                        open(url).use { input ->
-                                            parsed = XmltvGuideParser.parse(input, guideFromMs, guideUntilMs)
-                                        }
-                                        break
-                                    } catch (e: IOException) {
-                                        lastError = e
-                                        if (attempt == 0) delay(900)
+                                        val guide = open(url, agent).use { input -> XmltvGuideParser.parse(input, guideFromMs, guideUntilMs) }
+                                        if (parsed == null || guide.programs.isNotEmpty()) parsed = guide
+                                        if (guide.programs.isNotEmpty()) break
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        // A web page instead of a guide breaks off as well.
+                                        lastError = e as? IOException ?: IOException(e.message ?: e.javaClass.simpleName)
+                                        if (turn == 0) delay(900)
                                     }
                                 }
                                 parsed ?: throw (lastError ?: IOException("Guide download failed"))
@@ -189,7 +224,8 @@ internal object IptvLoader {
                     }
                 }
             }
-            orderedSources.filterNot { it in reuse }.forEach { source ->
+            orderedSources.filterNot(reuse::keepsGuide).forEach { source ->
+                if (source in reuse) foundGuides[sameSourceKey(source)]?.forEach { startGuide(it) }
                 if (source.epgUrl.isNotBlank()) startGuide(source.epgUrl)
                 if (source.kind == "xtream") runCatching { startGuide(xtreamUrl(source, "xmltv.php")) }
             }
@@ -216,7 +252,7 @@ internal object IptvLoader {
                     }
                     if (show) {
                         publish()
-                        reportPlaylists("${source.name} · channels ready, loading the full playlist")
+                        reportPlaylists("${source.name} · " + tr("channels are there, the rest follows"))
                     }
                 }
             }
@@ -234,21 +270,27 @@ internal object IptvLoader {
 
             // Full playlists, a few sources at a time.
             val sourceGate = Semaphore(SOURCE_PARALLELISM)
+            val addonGate = Semaphore(SOURCE_PARALLELISM)
             orderedSources.withIndex().filterNot { it.value in reuse }.map { (index, source) ->
                 async(Dispatchers.IO) {
-                    sourceGate.withPermit {
+                    // Your own lists do not queue behind those of the add-ons.
+                    (if (source.kind == "addon") addonGate else sourceGate).withPermit {
+                        fun reading() = synchronized(lock) { IptvSourceState.Reading(previews[index]?.size ?: 0, (fractions[index] * 100).toInt().coerceIn(0, 100)) }
+                        onState(source, reading())
                         val result = loadSource(
                             source,
                             index,
                             onPartial = { channels ->
                                 // An add-on list is read page by page at a slow pace: show what is there.
                                 synchronized(lock) { previews[index] = channels }
+                                onState(source, reading())
                                 publish()
-                                reportPlaylists("${source.name} · ${index + 1} of $sourceCount")
+                                reportPlaylists("${source.name} · ${index + 1}/$sourceCount")
                             },
                         ) { within ->
                             synchronized(lock) { fractions[index] = within }
-                            reportPlaylists("${source.name} · ${index + 1} of $sourceCount")
+                            onState(source, reading())
+                            reportPlaylists("${source.name} · ${index + 1}/$sourceCount")
                         }
                         synchronized(lock) {
                             results[index] = result
@@ -256,7 +298,16 @@ internal object IptvLoader {
                             fractions[index] = 1f
                         }
                         result.epgUrls.forEach { startGuide(it) }
-                        reportPlaylists("${source.name} · ${index + 1} of $sourceCount")
+                        onState(
+                            source,
+                            if (result.errors.isNotEmpty() && result.channels.isEmpty() && result.movies.isEmpty()) IptvSourceState.Failed(result.errors.first().removePrefix(source.name + ": "))
+                            else IptvSourceState.Read(result.channels.size, result.movies.size, System.currentTimeMillis()),
+                        )
+                        if (result.errors.isEmpty() && (result.channels.isNotEmpty() || result.movies.isNotEmpty())) {
+                            foundGuides[sameSourceKey(source)] = result.epgUrls
+                            onSourceRead(source, result.channels, result.movies)
+                        }
+                        reportPlaylists("${source.name} · ${index + 1}/$sourceCount")
                         publish()
                     }
                 }
@@ -280,8 +331,8 @@ internal object IptvLoader {
             jobs.forEachIndexed { index, (_, job) ->
                 onProgress(
                     IptvLoadProgress(
-                        title = "Loading guide",
-                        detail = "Guide ${index + 1} of ${jobs.size}",
+                        title = tr("Loading guide"),
+                        detail = tr("TV guide {0} of {1}", index + 1, jobs.size),
                         sourceIndex = index,
                         sourceCount = jobs.size,
                         channels = channels.size,
@@ -311,9 +362,9 @@ internal object IptvLoader {
             val addonGuide = HashMap<String, List<EpgProgram>>()
             orderedSources.filter { it.kind == "addon" }.forEach { s ->
                 val own = channels.filter { it.sourceId == s.id }
-                if (s !in reuse) addonGuide += IptvAddonChannels.loadGuide(s, own)
+                if (!reuse.keepsGuide(s)) addonGuide += IptvAddonChannels.loadGuide(s, own)
             }
-            val reused = orderedSources.filter { it in reuse }.mapTo(HashSet()) { it.id }
+            val reused = orderedSources.filter(reuse::keepsGuide).mapTo(HashSet()) { it.id }
             val programs = channels.associate { channel ->
                 // An unchanged source keeps the programmes it has.
                 if (channel.sourceId in reused) {
@@ -364,8 +415,8 @@ internal object IptvLoader {
             }
             onProgress(
                 IptvLoadProgress(
-                    title = "Ready",
-                    detail = "${channels.size} channels · ${movies.size} titles",
+                    title = tr("Ready"),
+                    detail = tr("{0} channels", channels.size),
                     sourceIndex = sourceCount,
                     sourceCount = sourceCount,
                     channels = channels.size,
@@ -402,7 +453,7 @@ internal object IptvLoader {
                 channels,
                 emptyList(),
                 emptyList(),
-                if (channels.isEmpty()) listOf("${source.name}: the addon returned no channels.") else emptyList(),
+                if (channels.isEmpty()) listOf("${source.name}: " + tr("The add-on has no channels right now.")) else emptyList(),
             )
         } catch (e: Exception) {
             com.nuvio.app.features.youtube.OneTubeDebugLog.line("iptv-addon [${source.name}] FAILED: ${safeError(e)}")
@@ -435,7 +486,9 @@ internal object IptvLoader {
             return SourceResult(emptyList(), emptyList(), emptyList(), listOf("${source.name}: ${safeError(e)}"))
         }
         var lastError: Exception? = null
-        for (attempt in 0..1) {
+        // First as ourselves, then once more as the players a server may know.
+        val agents = agentsFor(playlistUrl)
+        for ((turn, agent) in agents.withIndex()) for (attempt in 0..1) {
             try {
                 var totalBytes = 0L
                 var lastEmit = 0L
@@ -443,7 +496,7 @@ internal object IptvLoader {
                 // Counted per source. A shared counter made the truncation depend on which
                 // playlist happened to finish first.
                 var vodBudget = MAX_VOD_ITEMS
-                val playlist = open(playlistUrl, onLength = { totalBytes = it }).use { raw ->
+                val playlist = open(playlistUrl, agent, onLength = { totalBytes = it }).use { raw ->
                     val input = CountingInputStream(raw) { read ->
                         val nowMs = System.currentTimeMillis()
                         val finished = totalBytes > 0 && read >= totalBytes
@@ -464,7 +517,7 @@ internal object IptvLoader {
                                     group = entry.group?.ifBlank { null } ?: "On demand",
                                     number = number,
                                     url = entry.url,
-                                    headers = entry.headers,
+                                    headers = if (agent != OWN_AGENT && entry.headers.keys.none { it.equals("User-Agent", true) }) entry.headers + ("User-Agent" to agent) else entry.headers,
                                     drm = entry.drm,
                                     durationSeconds = entry.durationSeconds,
                                     // An M3U has no category ids: the group title is the id, as on the TV.
@@ -489,10 +542,16 @@ internal object IptvLoader {
                         group = entry.group?.ifBlank { null } ?: "Other",
                         number = entry.chno ?: index + 1,
                         url = entry.url,
-                        headers = entry.headers,
+                        headers = if (agent != OWN_AGENT && entry.headers.keys.none { it.equals("User-Agent", true) }) entry.headers + ("User-Agent" to agent) else entry.headers,
                         catchup = entry.catchup,
                         drm = entry.drm,
                     )
+                }
+                val login = if (channels.isEmpty() && sourceMovies.isEmpty()) loginIn(source) else null
+                if (login != null && turn == agents.lastIndex) {
+                    // The link holds a login: the server's other way to hand out the same channels.
+                    val apiChannels = runCatching { xtreamApiChannels(login) }.getOrNull()
+                    if (!apiChannels.isNullOrEmpty()) return SourceResult(apiChannels, xtreamVod(login, emptyList()), playlist.epgUrls.toList(), emptyList())
                 }
                 if (channels.isEmpty() && source.kind.equals("xtream", true)) {
                     val apiChannels = runCatching { xtreamApiChannels(source) }.getOrNull()
@@ -501,10 +560,11 @@ internal object IptvLoader {
                         return SourceResult(apiChannels, apiMovies, playlist.epgUrls.toList(), emptyList())
                     }
                 }
-                if (channels.isEmpty()) {
-                    errors += "${source.name}: the link returned no channels. It may be a login page, " +
-                        "an HTML page, or a redirect the provider only allows in its own app."
+                if (channels.isEmpty() && sourceMovies.isEmpty()) {
+                    if (turn < agents.lastIndex) break
+                    errors += "${source.name}: " + tr("The server sends a web page instead of a list. Is the login still valid, and is it the address of the list itself?")
                 }
+                if (errors.isEmpty()) worked[serverOf(playlistUrl)] = agent
                 return SourceResult(channels, xtreamVod(source, sourceMovies), playlist.epgUrls.toList(), errors)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -512,10 +572,11 @@ internal object IptvLoader {
                 if (attempt == 0 && e is IOException) delay(900) else break
             }
         }
-        if (source.kind.equals("xtream", true)) {
-            val apiChannels = runCatching { xtreamApiChannels(source) }.getOrNull()
+        val login = if (source.kind.equals("xtream", true)) source else loginIn(source)
+        if (login != null) {
+            val apiChannels = runCatching { xtreamApiChannels(login) }.getOrNull()
             if (!apiChannels.isNullOrEmpty()) {
-                return SourceResult(apiChannels, xtreamVod(source, emptyList()), emptyList(), emptyList())
+                return SourceResult(apiChannels, xtreamVod(login, emptyList()), emptyList(), emptyList())
             }
         }
         return SourceResult(
@@ -524,6 +585,16 @@ internal object IptvLoader {
             emptyList(),
             listOf("${source.name}: ${safeError(lastError ?: IOException("Playlist download failed"))}"),
         )
+    }
+
+    /** "…/get.php?username=…&password=…" as the login it is; null for any other link. */
+    internal fun loginIn(source: IptvSource): IptvSource? {
+        if (source.kind != "m3u") return null
+        val uri = runCatching { URI.create(source.url.trim()) }.getOrNull()?.takeIf { it.path.orEmpty().endsWith("/get.php") } ?: return null
+        val values = uri.rawQuery.orEmpty().split('&').associate { it.substringBefore('=') to runCatching { java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }.getOrDefault("") }
+        val user = values["username"]?.ifBlank { null } ?: return null
+        val password = values["password"]?.ifBlank { null } ?: return null
+        return source.copy(kind = "xtream", url = source.url.trim().substringBefore("/get.php"), username = user, password = password)
     }
 
     /**
@@ -718,7 +789,7 @@ internal object IptvLoader {
             .getOrDefault(base)
     }
 
-    private fun open(rawUrl: String, onLength: (Long) -> Unit = {}): InputStream {
+    private fun open(rawUrl: String, agent: String = OWN_AGENT, onLength: (Long) -> Unit = {}): InputStream {
         val (address, login) = splitLogin(rawUrl.trim())
         val uri = URI.create(address)
         require(uri.scheme?.lowercase() in setOf("http", "https", "file")) { "Use an HTTP(S) or file URL" }
@@ -737,7 +808,7 @@ internal object IptvLoader {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
             connection.setRequestProperty("Accept-Encoding", "gzip")
-            connection.setRequestProperty("User-Agent", "NuvioOneDesktop/0.1")
+            connection.setRequestProperty("User-Agent", agent)
             // The login goes to the server it was written for and to nobody it sends us on to.
             if (login != null && current.scheme == uri.scheme && current.authority == uri.authority) connection.setRequestProperty("Authorization", login)
             val status = connection.responseCode
@@ -845,12 +916,21 @@ internal object IptvLoader {
         return String(out)
     }
 
+    /** What a server means by its number. */
+    private fun refusal(code: Int): String = when (code) {
+        401, 403 -> tr("The server refuses the login. Expired, blocked or mistyped?")
+        404 -> tr("The server no longer knows this list.")
+        429, 458 -> tr("Too many connections at once. Try again in a few minutes.")
+        in 500..599 -> tr("The server has a problem of its own. Try again later.")
+        else -> tr("The server refuses ({0}).", code)
+    }
+
     private fun safeError(error: Exception): String = when {
-        error is SocketTimeoutException -> "Timed out while downloading"
-        error is UnknownHostException -> "Server not found"
-        error.message?.matches(Regex("HTTP [0-9]{3}")) == true -> error.message!!
-        error is IllegalArgumentException -> "Invalid source URL"
-        error is IOException -> "Network error: ${error.javaClass.simpleName}"
+        error is SocketTimeoutException -> tr("The server did not answer in time.")
+        error is UnknownHostException -> tr("This address does not exist. Is it written correctly, and is the internet on?")
+        error.message?.matches(Regex("HTTP [0-9]{3}")) == true -> refusal(error.message!!.takeLast(3).toInt())
+        error is IllegalArgumentException -> tr("The address is not written correctly.")
+        error is IOException -> tr("The connection broke off.")
         else -> error.javaClass.simpleName
     }
 }
