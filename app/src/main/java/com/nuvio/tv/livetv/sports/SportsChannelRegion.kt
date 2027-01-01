@@ -179,8 +179,7 @@ internal fun RegionDialog(
     SportsDialog(onDismiss = onDismiss, width = 520.dp) {
         LiveText(stringResource(R.string.iptv_sports_channels_from), color = Color.White, size = 20.sp, weight = FontWeight.Bold)
         LiveText(
-            "Shows only that region's channels for every game (handy for commentary in your language). " +
-                "Reminders and Watch now use them first too. The others are one click away.",
+            tr("Shows only that region's channels for every game (handy for commentary in your language). Reminders and Watch now use them first too. The others are one click away."),
             color = SportsLook.Dim, size = 12.sp, maxLines = 3
         )
         Spacer(Modifier.height(10.dp))

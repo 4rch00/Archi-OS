@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,7 +57,7 @@ internal fun LibrarySettingsContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
-        SettingsGroupCard(title = "Storage") {
+        SettingsGroupCard(title = tr("Storage")) {
             // Where downloads can be kept besides this device: one network share, set up once.
             val shareLabel = remember(shareVersion) { com.nuvio.tv.livetv.record.RecordingStorage.smbLabel(context) }
             val shareConfigured = remember(shareVersion) { com.nuvio.tv.livetv.record.RecordingStorage.isSmbConfigured(context) }
@@ -68,7 +69,7 @@ internal fun LibrarySettingsContent(
                 onClick = { showShareDialog = true }
             )
         }
-        SettingsGroupCard(title = "Posters") {
+        SettingsGroupCard(title = tr("Posters")) {
             SettingsActionRow(
                 title = stringResource(R.string.iptv_settings_download_posters),
                 subtitle = stringResource(

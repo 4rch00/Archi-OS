@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,9 +94,9 @@ internal fun SmbShareDialog(
         },
         validate = { v ->
             when {
-                v[0].isBlank() -> "Enter the server name or IP address."
-                v[1].isBlank() -> "Enter the share name."
-                (v[5].toIntOrNull() ?: 0) !in 1..65535 -> "The port must be a number from 1 to 65535."
+                v[0].isBlank() -> tr("Enter the server name or IP address.")
+                v[1].isBlank() -> tr("Enter the share name.")
+                (v[5].toIntOrNull() ?: 0) !in 1..65535 -> tr("The port must be a number from 1 to 65535.")
                 else -> null
             }
         },

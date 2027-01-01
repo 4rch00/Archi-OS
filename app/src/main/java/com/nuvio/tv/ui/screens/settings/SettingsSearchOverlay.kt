@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,25 +81,25 @@ internal fun SettingsSearchOverlay(
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
             ) {
                 SettingsDetailHeader(
-                    title = "Search settings",
-                    subtitle = "Find a setting by name — subtitles, HDR, buffer, CloudStream…"
+                    title = tr("Search settings"),
+                    subtitle = tr("Find a setting by name — subtitles, HDR, buffer, CloudStream…")
                 )
 
                 NuvioTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = "Type to search settings…",
+                    placeholder = tr("Type to search settings…"),
                     focusRequester = fieldFocus,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search
                 )
 
                 when {
                     query.isBlank() -> SettingsNote(
-                        text = "Try “subtitles”, “audio”, “HDR”, “buffer”, “plugins” or “CloudStream”."
+                        text = tr("Try “subtitles”, “audio”, “HDR”, “buffer”, “plugins” or “CloudStream”.")
                     )
                     results.isEmpty() -> SettingsNote(
-                        text = "No settings match “$query”."
+                        text = tr("No settings match “{0}”.", query)
                     )
                     else -> LazyColumn(
                         modifier = Modifier
@@ -121,7 +122,7 @@ internal fun SettingsSearchOverlay(
                 }
 
                 Text(
-                    text = "Press Back to close search.",
+                    text = tr("Press Back to close search."),
                     style = MaterialTheme.typography.bodySmall,
                     color = NuvioTheme.colors.TextTertiary
                 )

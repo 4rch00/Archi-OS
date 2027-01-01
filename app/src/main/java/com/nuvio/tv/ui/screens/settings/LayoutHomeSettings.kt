@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -142,8 +143,8 @@ internal fun LayoutHomeLayoutSection(
     // Navigation sound. Home Layout is the one section Essential mode still shows, so the sound
     // options live here and stay reachable on both settings layouts.
     SettingsToggleRow(
-        title = "Sounds when moving around",
-        subtitle = "A short sound as the highlight moves between rows, cards and buttons",
+        title = tr("Sounds when moving around"),
+        subtitle = tr("A short sound as the highlight moves between rows, cards and buttons"),
         checked = uiState.uiSoundsEnabled,
         onToggle = { onEvent(LayoutSettingsEvent.SetUiSoundsEnabled(!uiState.uiSoundsEnabled)) }
     )
@@ -155,14 +156,13 @@ internal fun LayoutHomeLayoutSection(
             SettingsActionRow(
                 title = (if (selected) "✓  " else "     ") + sound.label,
                 subtitle = sound.description,
-                value = "Preview",
+                value = tr("Preview"),
                 onClick = { onEvent(LayoutSettingsEvent.SetUiSoundChoice(sound.id)) }
             )
         }
         SettingsActionRow(
-            title = "Volume",
-            subtitle = "How loud the navigation sound is (does not change your TV's volume). " +
-                "OK steps it up; it starts again from 10% after 100%.",
+            title = tr("Volume"),
+            subtitle = tr("How loud the navigation sound is (does not change your TV's volume). OK steps it up; it starts again from 10% after 100%."),
             value = "${uiState.uiSoundVolume}%",
             onClick = {
                 // Steps up in tens and wraps, so one button covers the range without a slider row

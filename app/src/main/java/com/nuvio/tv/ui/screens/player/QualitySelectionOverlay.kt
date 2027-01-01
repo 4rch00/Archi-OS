@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,7 +65,7 @@ internal fun QualitySelectionOverlay(
                 .background(Color(0xF2111114))
                 .padding(24.dp)
         ) {
-            Text("Video quality", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Video quality"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             LazyColumn(
                 Modifier.fillMaxSize().padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)

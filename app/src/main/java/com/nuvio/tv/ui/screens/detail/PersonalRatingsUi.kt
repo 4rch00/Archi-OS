@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -114,18 +115,18 @@ internal fun PersonalRatingDialog(
     onClose: () -> Unit
 ) {
     if (!state.open) return
-    NuvioDialog(onDismiss = onClose, title = "Your rating", subtitle = title, width = 560.dp) {
+    NuvioDialog(onDismiss = onClose, title = tr("Your rating"), subtitle = title, width = 560.dp) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Half-star steps · 1–10 on your trackers", style = MaterialTheme.typography.bodyMedium)
-            if (state.busy) Text("Saving…", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Half-star steps · 1–10 on your trackers"), style = MaterialTheme.typography.bodyMedium)
+            if (state.busy) Text(tr("Saving…"), style = MaterialTheme.typography.bodyMedium)
             state.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             for (result in state.results) {
                 val status = when {
                     !result.ok -> "failed" + (result.message?.let { " — $it" } ?: "")
-                    state.rating == null -> "rating removed"
+                    state.rating == null -> tr("rating removed")
                     else -> "${state.rating}/10"
                 }
                 Text("${result.provider.name.lowercase()}: $status", style = MaterialTheme.typography.bodyMedium)
@@ -143,10 +144,10 @@ internal fun PersonalRatingDialog(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Submit to: " + connected.joinToString { it.name.lowercase() }, style = MaterialTheme.typography.bodySmall)
+            Text(tr("Submit to: ") + connected.joinToString { it.name.lowercase() }, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { onSubmit(null) }, enabled = !state.busy) { Text("Remove rating") }
-                Button(onClick = onClose) { Text("Close") }
+                Button(onClick = { onSubmit(null) }, enabled = !state.busy) { Text(tr("Remove rating")) }
+                Button(onClick = onClose) { Text(tr("Close")) }
             }
         }
     }

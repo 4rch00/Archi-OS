@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
@@ -169,7 +170,7 @@ private fun sectionLabel(section: String): String = when (section) {
     SectionScales.CALENDAR -> "Calendar"
     SectionScales.LIVE_TV -> "Live TV"
     SectionScales.SPORTS -> "Sports"
-    SectionScales.ON_DEMAND -> "On Demand"
+    SectionScales.ON_DEMAND -> tr("On Demand")
     SectionScales.RECORDINGS -> "Recordings"
     SectionScales.YOUTUBE -> "OneTube"
     SectionScales.MUSIC -> "Music"
@@ -272,14 +273,14 @@ private fun ScalingPreviewPanel(
                         }
                     }
                     Text(
-                        text = "Your shows, your size",
+                        text = tr("Your shows, your size"),
                         style = MaterialTheme.typography.titleSmall,
                         color = NuvioTheme.colors.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "S2E4 · The Long Way Home",
+                        text = tr("S2E4 · The Long Way Home"),
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioTheme.colors.TextSecondary,
                         maxLines = 1,

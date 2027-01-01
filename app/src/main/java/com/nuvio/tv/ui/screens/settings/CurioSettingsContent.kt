@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -69,7 +70,7 @@ fun CurioSettingsContent(initialFocusRequester: FocusRequester? = null) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
         SettingsDetailHeader(
             title = "Curio",
-            subtitle = "Rows Curio puts on Home, ranked by what you watch and rate. Reorder Home Catalogs sets where they sit."
+            subtitle = tr("Rows Curio puts on Home, ranked by what you watch and rate. Reorder Home Catalogs sets where they sit.")
         )
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -135,15 +136,15 @@ fun CurioSettingsContent(initialFocusRequester: FocusRequester? = null) {
                 CurioHiddenTitlesSection(store = store, picksSource = picksSource, scope = scope)
             }
             item(key = "trailers") {
-                SettingsGroupCard(title = "Trailers") {
+                SettingsGroupCard(title = tr("Trailers")) {
                     SettingsToggleRow(
-                        "Trailers on Curio",
+                        tr("Trailers on Curio"),
                         "Play a title's trailer while it's focused on the Curio page",
                         trailersOn,
                         { scope.launch { store.setTrailersOn(!trailersOn) } },
                     )
                     SettingsToggleRow(
-                        "Play trailers muted",
+                        tr("Play trailers muted"),
                         "Curio's trailers play without sound",
                         trailersMuted,
                         { scope.launch { store.setTrailersMuted(!trailersMuted) } },
@@ -228,7 +229,7 @@ private fun CurioKindSection(
     val onCount = CurioMood.entries.count { curioRowHomeKey(section, it) in homeRowKeys }
     SettingsCollapsibleSection(
         title = section.homeRowTitle(),
-        description = if (onCount == 0) "No rows on" else "$onCount row${if (onCount == 1) "" else "s"} on",
+        description = if (onCount == 0) tr("No rows on") else "$onCount row${if (onCount == 1) "" else "s"} on",
         expanded = open,
         onToggle = { open = !open },
         focusRequester = focusRequester,

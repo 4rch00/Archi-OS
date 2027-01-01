@@ -163,8 +163,8 @@ private fun SevenBandEqualizerRows() {
     var showPresetPicker by remember { mutableStateOf(false) }
 
     SettingsActionRow(
-        title = "Seven-band equalizer",
-        subtitle = "Choose a preset and adjust the seven frequency bands.",
+        title = tr("Seven-band equalizer"),
+        subtitle = tr("Choose a preset and adjust the seven frequency bands."),
         value = profile.preset.label,
         onClick = { showEditor = true }
     )
@@ -186,14 +186,14 @@ private fun SevenBandEqualizerRows() {
         }
         NuvioDialog(
             onDismiss = { showEditor = false },
-            title = "Seven-band equalizer",
-            subtitle = "Applies to decoded audio in built-in ExoPlayer, MPV, and VLC. Enabling it uses PCM audio, so bitstream passthrough is unavailable.",
+            title = tr("Seven-band equalizer"),
+            subtitle = tr("Applies to decoded audio in built-in ExoPlayer, MPV, and VLC. Enabling it uses PCM audio, so bitstream passthrough is unavailable."),
             width = dialogWidth,
             scrollContent = true
         ) {
             SettingsActionRow(
-                title = "Preset",
-                subtitle = "Choose a starting curve, then tune individual bands.",
+                title = tr("Preset"),
+                subtitle = tr("Choose a starting curve, then tune individual bands."),
                 value = profile.preset.label,
                 modifier = Modifier.focusRequester(presetFocusRequester),
                 onClick = { showPresetPicker = true }
@@ -223,7 +223,7 @@ private fun SevenBandEqualizerRows() {
 
     if (showPresetPicker) {
         SettingsSingleChoiceDialog(
-            title = "Equalizer preset",
+            title = tr("Equalizer preset"),
             options = SevenBandPreset.selectable.map { SettingsPickerOption(it, it.label) },
             selectedValue = profile.preset.takeIf { it != SevenBandPreset.CUSTOM } ?: SevenBandPreset.FLAT,
             onOptionSelected = {

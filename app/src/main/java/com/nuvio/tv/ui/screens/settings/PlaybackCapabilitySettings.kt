@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -55,15 +56,14 @@ internal fun PlaybackCapabilitySection(
     val activeAudioRoute = remember(current, generation) {
         AudioOutputRouteDetector.detect(context)
     }
-    SettingsSectionLabel(text = "This device")
+    SettingsSectionLabel(text = tr("This device"))
     SettingsNote(
-        text = "Checked on this TV. The hardware's claims are a guide, not a guarantee: " +
-            "a real file is the only way to prove a format plays, especially Dolby Vision and DTS."
+        text = tr("Checked on this TV. The hardware's claims are a guide, not a guarantee: a real file is the only way to prove a format plays, especially Dolby Vision and DTS.")
     )
 
     if (checking || current == null) {
         SettingsActionRow(
-            title = "Checking what this device supports…",
+            title = tr("Checking what this device supports…"),
             subtitle = null,
             value = null,
             enabled = false,
@@ -71,7 +71,7 @@ internal fun PlaybackCapabilitySection(
         )
     } else {
         SettingsActionRow(
-            title = "Display",
+            title = tr("Display"),
             subtitle = buildString {
                 append(
                     if (current.displayModesKnown) {
@@ -100,23 +100,23 @@ internal fun PlaybackCapabilitySection(
             } else {
                 "Reported by the TV over HDMI. Dolby Vision needs both the TV and the player to support it."
             },
-            value = current.hdrTypes.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "SDR only",
+            value = current.hdrTypes.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: tr("SDR only"),
             onClick = { generation++ }
         )
         SettingsActionRow(
-            title = "Video decoding",
+            title = tr("Video decoding"),
             subtitle = codecDetail(current.supportedVideoLabels, current.missingVideoLabels),
-            value = current.supportedVideoLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "None reported",
+            value = current.supportedVideoLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: tr("None reported"),
             onClick = { generation++ }
         )
         val anime = animeShader
         SettingsActionRow(
-            title = "Anime 4K shaders",
+            title = tr("Anime 4K shaders"),
             subtitle = animeShaderDetail(anime),
             value = when (anime?.level) {
                 AnimeShaderSupport.Level.SUPPORTED -> "Supported"
-                AnimeShaderSupport.Level.MAY_BE_SLOW -> "May be slow"
-                AnimeShaderSupport.Level.UNSUPPORTED -> "Not supported"
+                AnimeShaderSupport.Level.MAY_BE_SLOW -> tr("May be slow")
+                AnimeShaderSupport.Level.UNSUPPORTED -> tr("Not supported")
                 null -> null
             },
             onClick = {
@@ -125,15 +125,15 @@ internal fun PlaybackCapabilitySection(
             }
         )
         SettingsActionRow(
-            title = "Audio decoding",
+            title = tr("Audio decoding"),
             subtitle = codecDetail(current.supportedAudioLabels, current.missingAudioLabels) +
                 " The app's built-in FFmpeg decoder also handles AC-3, E-AC-3, DTS, DTS-HD and " +
                 "TrueHD when the device has no platform decoder.",
-            value = current.supportedAudioLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "None reported",
+            value = current.supportedAudioLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: tr("None reported"),
             onClick = { generation++ }
         )
         SettingsActionRow(
-            title = "Audio passthrough",
+            title = tr("Audio passthrough"),
             subtitle = if (activeAudioRoute?.isBluetooth == true) {
                 "Bluetooth media output is PCM-only; encoded surround passthrough is not available on this route."
             } else {
@@ -142,24 +142,24 @@ internal fun PlaybackCapabilitySection(
             value = if (activeAudioRoute?.isBluetooth == true) {
                 "PCM only"
             } else {
-                current.passthroughLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: "None reported"
+                current.passthroughLabels.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: tr("None reported")
             },
             onClick = { generation++ }
         )
         SettingsActionRow(
-            title = "Audio output",
+            title = tr("Audio output"),
             subtitle = buildString {
                 activeAudioRoute?.let { append("Active media route: ${it.label}. ") }
                 append(outputDetail(current))
             },
-            value = activeAudioRoute?.label ?: current.audioOutputs.firstOrNull()?.typeName ?: "No output reported",
+            value = activeAudioRoute?.label ?: current.audioOutputs.firstOrNull()?.typeName ?: tr("No output reported"),
             onClick = { generation++ }
         )
-        SettingsNote(text = "Tap any row to check again after changing a TV or receiver setting.")
+        SettingsNote(text = tr("Tap any row to check again after changing a TV or receiver setting."))
 
-        SettingsSectionLabel(text = "Recent playback")
+        SettingsSectionLabel(text = tr("Recent playback"))
         if (lastPlayback.timestampMs == 0L || lastPlayback.host.isBlank()) {
-            SettingsNote(text = "No playback diagnostics yet. Play a video to capture startup and buffering details.")
+            SettingsNote(text = tr("No playback diagnostics yet. Play a video to capture startup and buffering details."))
         } else {
             SettingsNote(
                 text = buildString {
@@ -173,21 +173,20 @@ internal fun PlaybackCapabilitySection(
             SettingsNote(
                 text = buildString {
                     append("First frame: ")
-                    append(if (lastPlayback.firstFrameMs >= 0) "${lastPlayback.firstFrameMs} ms" else "not rendered")
+                    append(if (lastPlayback.firstFrameMs >= 0) "${lastPlayback.firstFrameMs} ms" else tr("not rendered"))
                     append(" · Rebuffers: ${lastPlayback.rebufferCount} (${lastPlayback.rebufferTotalMs} ms)")
                 }
             )
-            SettingsNote(text = "Detailed playback diagnostics remain available under Advanced settings.")
+            SettingsNote(text = tr("Detailed playback diagnostics remain available under Advanced settings."))
         }
 
         val suggestions = capabilitySuggestions(current, settings)
-        SettingsSectionLabel(text = "Suggested settings")
+        SettingsSectionLabel(text = tr("Suggested settings"))
         if (suggestions.isEmpty()) {
-            SettingsNote(text = "No changes suggested. The playback settings already match this device.")
+            SettingsNote(text = tr("No changes suggested. The playback settings already match this device."))
         } else {
             SettingsNote(
-                text = "Suggestions only — nothing is changed until you pick one. Each one opens here, " +
-                    "so you can undo it in the section above."
+                text = tr("Suggestions only — nothing is changed until you pick one. Each one opens here, so you can undo it in the section above.")
             )
             suggestions.forEach { suggestion ->
                 SettingsActionRow(
@@ -210,16 +209,16 @@ private fun animeShaderDetail(report: AnimeShaderSupport.Report?): String {
         report.glVersion?.let { Regex("OpenGL ES [\\d.]+").find(it)?.value },
     ).joinToString(" · ")
     val verdict = when (report.level) {
-        AnimeShaderSupport.Level.SUPPORTED -> "The GPU can run the Anime 4K shaders."
+        AnimeShaderSupport.Level.SUPPORTED -> tr("The GPU can run the Anime 4K shaders.")
         AnimeShaderSupport.Level.MAY_BE_SLOW ->
-            "The GPU can run the Anime 4K shaders, but they may be slow. Turn them on only if playback stays smooth."
-        AnimeShaderSupport.Level.UNSUPPORTED -> "This GPU can't run the Anime 4K shaders, so they stay off."
+            tr("The GPU can run the Anime 4K shaders, but they may be slow. Turn them on only if playback stays smooth.")
+        AnimeShaderSupport.Level.UNSUPPORTED -> tr("This GPU can't run the Anime 4K shaders, so they stay off.")
     }
     return if (gpu.isEmpty()) verdict else "$gpu. $verdict"
 }
 
 private fun codecDetail(supported: List<String>, missing: List<String>): String = when {
-    missing.isEmpty() -> "Every format checked has a decoder on this device."
+    missing.isEmpty() -> tr("Every format checked has a decoder on this device.")
     supported.isEmpty() -> "No decoder found for any of: ${missing.joinToString(", ")}."
     else -> "No decoder for: ${missing.joinToString(", ")}."
 }
@@ -256,9 +255,8 @@ private fun capabilitySuggestions(
     if (report.displayModesKnown && report.frameRateSwitching && !afrOn) {
         suggestions += CapabilitySuggestion(
             key = "afr_off",
-            title = "Match the display refresh rate to the video",
-            detail = "This display reports more than one refresh rate. Matching it reduces judder on " +
-                "24 fps films and keeps the TV from doing its own conversion.",
+            title = tr("Match the display refresh rate to the video"),
+            detail = tr("This display reports more than one refresh rate. Matching it reduces judder on 24 fps films and keeps the TV from doing its own conversion."),
             actionLabel = "Turn on",
             apply = { setFrameRateMatchingMode(FrameRateMatchingMode.START_STOP) }
         )
@@ -266,9 +264,8 @@ private fun capabilitySuggestions(
     if (report.displayModesKnown && !report.frameRateSwitching && afrOn) {
         suggestions += CapabilitySuggestion(
             key = "afr_unsupported",
-            title = "Turn off refresh-rate matching",
-            detail = "This display reports a single refresh rate, so matching cannot change anything " +
-                "and only adds a mode switch when playback starts.",
+            title = tr("Turn off refresh-rate matching"),
+            detail = tr("This display reports a single refresh rate, so matching cannot change anything and only adds a mode switch when playback starts."),
             actionLabel = "Turn off",
             apply = { setFrameRateMatchingMode(FrameRateMatchingMode.OFF) }
         )
@@ -276,9 +273,8 @@ private fun capabilitySuggestions(
     if (report.displayModesKnown && report.resolutionSwitching && !settings.resolutionMatchingEnabled) {
         suggestions += CapabilitySuggestion(
             key = "resolution_off",
-            title = "Match the display resolution to the video",
-            detail = "This display reports more than one resolution. Matching avoids the TV scaling " +
-                "1080p content up to 4K and back.",
+            title = tr("Match the display resolution to the video"),
+            detail = tr("This display reports more than one resolution. Matching avoids the TV scaling 1080p content up to 4K and back."),
             actionLabel = "Turn on",
             apply = { setResolutionMatchingEnabled(true) }
         )
@@ -286,8 +282,8 @@ private fun capabilitySuggestions(
     if (report.displayModesKnown && !report.resolutionSwitching && settings.resolutionMatchingEnabled) {
         suggestions += CapabilitySuggestion(
             key = "resolution_unsupported",
-            title = "Turn off resolution matching",
-            detail = "This display reports a single resolution, so matching cannot change anything.",
+            title = tr("Turn off resolution matching"),
+            detail = tr("This display reports a single resolution, so matching cannot change anything."),
             actionLabel = "Turn off",
             apply = { setResolutionMatchingEnabled(false) }
         )
@@ -298,9 +294,8 @@ private fun capabilitySuggestions(
     if (hardwareHevcOrAv1 && settings.decoderPriority == 2) {
         suggestions += CapabilitySuggestion(
             key = "hardware_decoder",
-            title = "Prefer the device decoder",
-            detail = "Hardware HEVC/AV1 decoding is available. The app decoder uses more CPU, can lose " +
-                "HDR output and may not keep up with 4K.",
+            title = tr("Prefer the device decoder"),
+            detail = tr("Hardware HEVC/AV1 decoding is available. The app decoder uses more CPU, can lose HDR output and may not keep up with 4K."),
             actionLabel = "Prefer device",
             apply = { setDecoderPriority(1) }
         )
@@ -312,9 +307,8 @@ private fun capabilitySuggestions(
     ) {
         suggestions += CapabilitySuggestion(
             key = "downmix_stereo",
-            title = "Downmix to 2.0 for this output",
-            detail = "The output reports at most ${report.maxAudioChannels} channels. A 7.1 downmix is " +
-                "folded by the TV anyway; setting 2.0 keeps the mix predictable.",
+            title = tr("Downmix to 2.0 for this output"),
+            detail = tr("The output reports at most {0} channels. A 7.1 downmix is folded by the TV anyway; setting 2.0 keeps the mix predictable.", report.maxAudioChannels),
             actionLabel = "Set 2.0",
             apply = {
                 setDownmixEnabled(true)

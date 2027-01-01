@@ -1,5 +1,6 @@
 package com.nuvio.tv.mytv
 
+import com.nuvio.tv.core.i18n.tr
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -98,7 +99,7 @@ internal object MyTv {
                 ?: runCatching { input.loadLabel(context)?.toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Input"
             val connected = runCatching { manager.getInputState(input.id) }.getOrNull().let { it != null && it != TvInputManager.INPUT_STATE_DISCONNECTED }
             TvTile(
-                "input:" + input.id, label, if (connected) "Connected" else "Nothing connected or switched off", Icons.Default.Input, null, false,
+                "input:" + input.id, label, if (connected) "Connected" else tr("Nothing connected or switched off"), Icons.Default.Input, null, false,
                 Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(input.id)),
             )
         }
@@ -172,7 +173,7 @@ fun MyTvScreen() {
         item(key = "title", span = wide) {
             Column {
                 Text("My TV", color = NuvioTheme.colors.TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Your TV's inputs and apps. Hold OK on one to hide it.", color = NuvioTheme.colors.TextSecondary, fontSize = 13.sp)
+                Text(tr("Your TV's inputs and apps. Hold OK on one to hide it."), color = NuvioTheme.colors.TextSecondary, fontSize = 13.sp)
             }
         }
         if (inputs.isNotEmpty()) item(key = "inputs", span = wide) { Heading("Inputs") }
@@ -180,7 +181,7 @@ fun MyTvScreen() {
             Tile(tile, tile.id in hidden, if (tile === inputs.first()) Modifier.focusRequester(first) else Modifier, { open(tile) }, { toggle(tile) })
         }
         if (now.inputs.isEmpty()) item(key = "none", span = wide) {
-            Text("This device reports no TV inputs. They show when Archi OS runs on the television itself.", color = NuvioTheme.colors.TextSecondary, fontSize = 13.sp)
+            Text(tr("This device reports no TV inputs. They show when Archi OS runs on the television itself."), color = NuvioTheme.colors.TextSecondary, fontSize = 13.sp)
         }
         if (apps.isNotEmpty()) item(key = "apps", span = wide) { Heading("Apps") }
         items(apps, key = { it.id }) { tile ->
@@ -188,7 +189,7 @@ fun MyTvScreen() {
         }
         if (count > 0) item(key = "hidden") {
             val tile = remember(showHidden, count) {
-                TvTile("hidden", if (showHidden) "Done" else "Hidden ($count)", if (showHidden) "Hold OK to show one again" else null, Icons.Default.Visibility, null, false, Intent())
+                TvTile("hidden", if (showHidden) "Done" else tr("Hidden ({0})", count), if (showHidden) tr("Hold OK to show one again") else null, Icons.Default.Visibility, null, false, Intent())
             }
             Tile(tile, false, Modifier, { showHidden = !showHidden }, {})
         }

@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components.posteroptions
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.layout.Arrangement
@@ -353,7 +354,7 @@ fun PosterOptionsHost(
                 }
                 controller.dismiss()
             },
-            bellLabel = bell?.let { if (it.on) "Turn off the bell" else "Ring the bell (new episodes on your Calendar)" },
+            bellLabel = bell?.let { if (it.on) tr("Turn off the bell") else tr("Ring the bell (new episodes on your Calendar)") },
             onBell = {
                 bell?.toggle?.invoke()
                 controller.dismiss()

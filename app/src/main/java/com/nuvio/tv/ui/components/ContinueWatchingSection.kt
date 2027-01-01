@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.components
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.screens.home.continueWatchingItemKey
 
 import android.view.KeyEvent as AndroidKeyEvent
@@ -1562,7 +1563,7 @@ fun ContinueWatchingOptionsDialog(
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Not today (back on Home tomorrow)")
+                Text(tr("Not today (back on Home tomorrow)"))
             }
         }
 

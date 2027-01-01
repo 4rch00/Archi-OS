@@ -2339,8 +2339,7 @@ private fun GamePage(
             vodLooked == null || official == null -> LiveText(tr("Looking for replays and highlights…"), color = SportsLook.Dim, size = 12.sp,
                 modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
             vodAddons != null && vodAddons.isEmpty() -> LiveText(
-                "Replays and highlights come from sports add-ons that offer them (HighFly Premium, StremVerse…). " +
-                    "None of your add-ons do yet: install one in Add-ons and they'll show here." + nuvioSportsTip,
+                tr("Replays and highlights come from sports add-ons that offer them (HighFly Premium, StremVerse…). None of your add-ons do yet: install one in Add-ons and they'll show here.") + nuvioSportsTip,
                 color = SportsLook.Dim, size = 12.sp, maxLines = 4, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)
             )
             else -> LiveText(

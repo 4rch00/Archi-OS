@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.detail
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.theme.NuvioMotion
 
 import android.view.KeyEvent as AndroidKeyEvent
@@ -324,7 +325,7 @@ fun HeroContentSection(
                             ActionIconButton(
                                 icon = if (bell.on) Icons.Default.NotificationsActive
                                 else Icons.Default.NotificationsNone,
-                                contentDescription = if (bell.on) "Turn off the bell" else "Ring the bell: new episodes on Home and in your Calendar",
+                                contentDescription = if (bell.on) tr("Turn off the bell") else tr("Ring the bell: new episodes on Home and in your Calendar"),
                                 onClick = bell.toggle,
                                 selected = bell.on,
                                 selectedContainerColor = Color.White,

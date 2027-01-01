@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -451,34 +452,34 @@ internal fun PlayerButtonsDialog(
 }
 
 private fun playerControlLabel(control: PlayerControlButton): String = when (control) {
-    PlayerControlButton.NEXT_EPISODE -> "Next Episode Button"
-    PlayerControlButton.REPEAT -> "Repeat Button"
-    PlayerControlButton.SUBTITLES -> "Subtitles Button"
-    PlayerControlButton.SPEED -> "Speed Button"
-    PlayerControlButton.QUALITY -> "Quality Button"
-    PlayerControlButton.AUDIO -> "Audio Button"
-    PlayerControlButton.CHAPTERS -> "Chapters Button"
-    PlayerControlButton.SOURCES -> "Sources Button"
-    PlayerControlButton.EPISODES -> "Episodes Button"
-    PlayerControlButton.PARTY -> "Watch Party Button"
-    PlayerControlButton.DOWNLOAD -> "Download Button"
-    PlayerControlButton.STREAM_INFO -> "Info Button"
-    PlayerControlButton.MORE -> "More Menu"
+    PlayerControlButton.NEXT_EPISODE -> tr("Next Episode Button")
+    PlayerControlButton.REPEAT -> tr("Repeat Button")
+    PlayerControlButton.SUBTITLES -> tr("Subtitles Button")
+    PlayerControlButton.SPEED -> tr("Speed Button")
+    PlayerControlButton.QUALITY -> tr("Quality Button")
+    PlayerControlButton.AUDIO -> tr("Audio Button")
+    PlayerControlButton.CHAPTERS -> tr("Chapters Button")
+    PlayerControlButton.SOURCES -> tr("Sources Button")
+    PlayerControlButton.EPISODES -> tr("Episodes Button")
+    PlayerControlButton.PARTY -> tr("Watch Party Button")
+    PlayerControlButton.DOWNLOAD -> tr("Download Button")
+    PlayerControlButton.STREAM_INFO -> tr("Info Button")
+    PlayerControlButton.MORE -> tr("More Menu")
 }
 
 private fun playerControlDescription(control: PlayerControlButton): String = when (control) {
-    PlayerControlButton.NEXT_EPISODE -> "The next-episode shortcut in the control row. Auto-play is unaffected."
-    PlayerControlButton.REPEAT -> "The repeat shortcut for movies and episodes. It loops the current video until you turn it off."
-    PlayerControlButton.SUBTITLES -> "The subtitles shortcut. Subtitles keep working."
-    PlayerControlButton.SPEED -> "The speed shortcut. Playback speed is unchanged."
-    PlayerControlButton.QUALITY -> "The quality shortcut. The current quality is unchanged."
-    PlayerControlButton.AUDIO -> "The audio-track shortcut. The selected track is unchanged."
-    PlayerControlButton.CHAPTERS -> "The chapter-list shortcut. Chapter titles on the seek bar remain."
-    PlayerControlButton.SOURCES -> "The sources shortcut. Automatic fallback still works."
-    PlayerControlButton.EPISODES -> "The episode-list shortcut. Auto-play is unaffected."
-    PlayerControlButton.PARTY -> "The Watch Party shortcut. An active party is unchanged."
-    PlayerControlButton.DOWNLOAD -> "Save a permitted, non-DRM direct video file to device, USB, or SMB storage."
-    PlayerControlButton.STREAM_INFO -> "The stream-info shortcut in the More menu. The remote INFO key still opens it."
-    PlayerControlButton.MORE -> "Aspect ratio, stream info, engine switch and reports. Turning this off hides the whole menu."
+    PlayerControlButton.NEXT_EPISODE -> tr("The next-episode shortcut in the control row. Auto-play is unaffected.")
+    PlayerControlButton.REPEAT -> tr("The repeat shortcut for movies and episodes. It loops the current video until you turn it off.")
+    PlayerControlButton.SUBTITLES -> tr("The subtitles shortcut. Subtitles keep working.")
+    PlayerControlButton.SPEED -> tr("The speed shortcut. Playback speed is unchanged.")
+    PlayerControlButton.QUALITY -> tr("The quality shortcut. The current quality is unchanged.")
+    PlayerControlButton.AUDIO -> tr("The audio-track shortcut. The selected track is unchanged.")
+    PlayerControlButton.CHAPTERS -> tr("The chapter-list shortcut. Chapter titles on the seek bar remain.")
+    PlayerControlButton.SOURCES -> tr("The sources shortcut. Automatic fallback still works.")
+    PlayerControlButton.EPISODES -> tr("The episode-list shortcut. Auto-play is unaffected.")
+    PlayerControlButton.PARTY -> tr("The Watch Party shortcut. An active party is unchanged.")
+    PlayerControlButton.DOWNLOAD -> tr("Save a permitted, non-DRM direct video file to device, USB, or SMB storage.")
+    PlayerControlButton.STREAM_INFO -> tr("The stream-info shortcut in the More menu. The remote INFO key still opens it.")
+    PlayerControlButton.MORE -> tr("Aspect ratio, stream info, engine switch and reports. Turning this off hides the whole menu.")
 }
 

@@ -325,16 +325,14 @@ private fun SportsSettingsContentActive(
                     )
                     SettingsActionRow(
                         title = tr("Channels From"),
-                        subtitle = "Each game lists only this region's (or language's) channels, with the others one click away. " +
-                            "Also on each game's page",
+                        subtitle = tr("Each game lists only this region's (or language's) channels, with the others one click away. Also on each game's page"),
                         value = ChannelRegions.shortName(s.channelRegion),
                         leadingIcon = Icons.Default.Public,
                         onClick = { dialog = "channelRegion" }
                     )
                     SettingsActionRow(
                         title = tr("Preferred Channel Groups"),
-                        subtitle = "Channels in these groups go to the top of every game's list (your UK sports channels, say). " +
-                            "Without any, channels from your region come first",
+                        subtitle = tr("Channels in these groups go to the top of every game's list (your UK sports channels, say). Without any, channels from your region come first"),
                         value = if (s.preferredGroups.isEmpty()) "None" else s.preferredGroups.size.toString(),
                         leadingIcon = Icons.Default.Star,
                         onClick = { dialog = "groups" }
@@ -358,8 +356,7 @@ private fun SportsSettingsContentActive(
             }
             item(key = "about") {
                 Text(
-                    text = "Scores, schedules, team logos and colors come from ESPN's free public feed and FotMob's league data through our sports data service. " +
-                        "Some event dates come from sporting-events.org" +
+                    text = "Scores, schedules, team logos and colors come from ESPN's free public feed and FotMob's league data through our sports data service. Some event dates come from sporting-events.org" +
                         (if (SportsCatalog.SHARED_DATA_ENABLED) ", and wrestling/boxing schedules from WWE, AEW, TNA and boxing sources" else "") +
                         ". Darts, snooker, rugby and other sports they don't cover are found in your own TV guide.",
                     style = MaterialTheme.typography.bodySmall,

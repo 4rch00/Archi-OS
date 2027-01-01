@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -755,10 +756,10 @@ internal fun TrackingSettingsOverview(
                 }
                 if (traktConnected || simklState.mode == SimklConnectionMode.CONNECTED || mdbListState.isConnected) {
                     item(key = "tracking_rating_prompt") {
-                        SettingsGroupCard(title = "Ratings") {
+                        SettingsGroupCard(title = tr("Ratings")) {
                             SettingsToggleRow(
-                                title = "Prompt to rate after watching",
-                                subtitle = "Ask for a rating when a movie finishes. Uses your connected trackers.",
+                                title = tr("Prompt to rate after watching"),
+                                subtitle = tr("Ask for a rating when a movie finishes. Uses your connected trackers."),
                                 checked = traktState.promptToRateAfterWatching,
                                 enabled = true,
                                 onToggle = {

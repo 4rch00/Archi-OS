@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +88,7 @@ internal fun TabOrderEditor(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = "Up and Down choose a tab. Press OK to pick it up, move it, then OK to put it down. Back when you're done.",
+            text = tr("Up and Down choose a tab. Press OK to pick it up, move it, then OK to put it down. Back when you're done."),
             style = MaterialTheme.typography.bodyMedium,
             color = NuvioTheme.colors.TextSecondary,
             modifier = Modifier.padding(bottom = 4.dp)

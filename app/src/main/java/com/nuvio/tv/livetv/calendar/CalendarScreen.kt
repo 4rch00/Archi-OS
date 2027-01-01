@@ -854,7 +854,7 @@ private fun Hero(
         if (line.isNotBlank()) LiveText(line, size = 16.sp, weight = FontWeight.SemiBold, shadow = true, modifier = Modifier.width(560.dp))
         val whenText = dayWord(e.day, today) + when {
             airMs != null && !e.streaming -> " " + formatClock(airMs, use24h)
-            e.streaming && e.kind == CalendarKind.EPISODE -> " · streaming"
+            e.streaming && e.kind == CalendarKind.EPISODE -> tr(" · streaming")
             else -> ""
         }
         if (!plain) LiveText(

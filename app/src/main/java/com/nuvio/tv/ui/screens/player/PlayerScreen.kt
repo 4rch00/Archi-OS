@@ -5,6 +5,7 @@
 
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.layout.boundsInWindow
 import android.graphics.RectF
@@ -3796,7 +3797,7 @@ private fun PlayerControlsOverlay(
                         onYouTubeLike?.takeIf { oneTubeShown(OneTubeControl.LIKE) }?.let { like ->
                             ControlButton(
                                 icon = Icons.Default.ThumbUp,
-                                contentDescription = if (youtubeLiked) "Remove like" else "Like",
+                                contentDescription = if (youtubeLiked) tr("Remove like") else "Like",
                                 onClick = like,
                                 focusRequester = actionFocus(OneTubeControl.LIKE),
                                 downFocusRequester = progressBarFocusRequester,
@@ -3808,7 +3809,7 @@ private fun PlayerControlsOverlay(
                             ControlButton(
                                 icon = Icons.Default.ThumbDown,
                                 focusRequester = actionFocus(OneTubeControl.DISLIKE),
-                                contentDescription = if (youtubeDisliked) "Remove dislike" else "Dislike",
+                                contentDescription = if (youtubeDisliked) tr("Remove dislike") else "Dislike",
                                 onClick = dislike,
                                 downFocusRequester = progressBarFocusRequester,
                                 onFocused = onResetHideTimer,
@@ -3836,7 +3837,7 @@ private fun PlayerControlsOverlay(
                             ControlButton(
                                 icon = Icons.Default.Forum,
                                 focusRequester = actionFocus(OneTubeControl.COMMENTS),
-                                contentDescription = "Comments",
+                                contentDescription = tr("Comments"),
                                 onClick = comments,
                                 downFocusRequester = progressBarFocusRequester,
                                 onFocused = onResetHideTimer
@@ -3847,7 +3848,7 @@ private fun PlayerControlsOverlay(
                                 icon = Icons.Default.AccountCircle,
                                 focusRequester = actionFocus(OneTubeControl.CHANNEL),
                                 avatarUrl = youtubeChannelImage,
-                                contentDescription = "Open channel",
+                                contentDescription = tr("Open channel"),
                                 onClick = channel,
                                 // Hold OK hides the channel from the OneTube page (it moved here from the side menu).
                                 onLongClick = onYouTubeHideChannel,
@@ -3860,7 +3861,7 @@ private fun PlayerControlsOverlay(
                                 // Crossed-out eye while hidden; open eye when shown. Press again to toggle.
                                 icon = if (youtubeChannelHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 focusRequester = actionFocus(OneTubeControl.HIDE_CHANNEL),
-                                contentDescription = if (youtubeChannelHidden) "Show this channel" else "Hide this channel",
+                                contentDescription = if (youtubeChannelHidden) tr("Show this channel") else tr("Hide this channel"),
                                 onClick = hide,
                                 downFocusRequester = progressBarFocusRequester,
                                 onFocused = onResetHideTimer
@@ -3989,7 +3990,7 @@ private fun PlayerControlsOverlay(
                     // OneTube: previous and next sit beside Play; the reactions are in the row above the bar.
                     if (showYouTubeButton) {
                         onYouTubePrevious?.takeIf { oneTubeShown(OneTubeControl.PREVIOUS) }?.let { previous ->
-                            ControlButton(Icons.Default.SkipPrevious, contentDescription = "Previous video", onClick = previous, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer)
+                            ControlButton(Icons.Default.SkipPrevious, contentDescription = tr("Previous video"), onClick = previous, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer)
                         }
                     }
                     ControlButton(
@@ -4005,7 +4006,7 @@ private fun PlayerControlsOverlay(
                     )
                     if (showYouTubeButton) {
                         onYouTubeNext?.takeIf { oneTubeShown(OneTubeControl.NEXT) }?.let { next ->
-                            ControlButton(Icons.Default.SkipNext, contentDescription = "Next video", onClick = next, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer)
+                            ControlButton(Icons.Default.SkipNext, contentDescription = tr("Next video"), onClick = next, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer)
                         }
                     }
 
@@ -4085,7 +4086,7 @@ private fun PlayerControlsOverlay(
                                 if (uiState.videoQualities.isNotEmpty() && !isLivePlayback && PlayerControlButton.QUALITY !in hiddenControls && !showYouTubeButton) {
                                     ControlButton(
                                         icon = Icons.Default.HighQuality,
-                                        contentDescription = "Video quality",
+                                        contentDescription = tr("Video quality"),
                                         onClick = onShowQualityDialog,
                                         upFocusRequester = progressUpTarget,
                                         onDownKey = onMainDown,
@@ -4117,7 +4118,7 @@ private fun PlayerControlsOverlay(
                                 if (showYouTubeButton) {
                                     if (YouTubePageScrollUi.ENABLED && oneTubeShown(OneTubeControl.RECOMMENDATIONS)) {
                                         ControlButton(
-                                            Icons.Default.Explore, contentDescription = "Up next and related",
+                                            Icons.Default.Explore, contentDescription = tr("Up next and related"),
                                             onClick = onShowYouTubeRecommendations,
                                             upFocusRequester = progressUpTarget, onDownKey = onMainDown,
                                             onFocused = onResetHideTimer
@@ -4126,7 +4127,7 @@ private fun PlayerControlsOverlay(
                                     onYouTubeLoop?.takeIf { oneTubeShown(OneTubeControl.LOOP) }?.let { loop ->
                                         ControlButton(
                                             icon = if (youtubeLoopOn) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                                            contentDescription = if (youtubeLoopOn) "Stop looping" else "Loop this video",
+                                            contentDescription = if (youtubeLoopOn) tr("Stop looping") else tr("Loop this video"),
                                             onClick = loop, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer,
                                             contentColor = if (youtubeLoopOn) Color(0xFFFF4D6A) else Color.White
                                         )
@@ -4134,7 +4135,7 @@ private fun PlayerControlsOverlay(
                                     onYouTubeChat?.takeIf { oneTubeShown(OneTubeControl.CHAT) }?.let { chat ->
                                         ControlButton(
                                             icon = Icons.Default.Forum,
-                                            contentDescription = if (youtubeChatOn) "Hide live chat" else "Show live chat",
+                                            contentDescription = if (youtubeChatOn) tr("Hide live chat") else tr("Show live chat"),
                                             onClick = chat, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer,
                                             contentColor = if (youtubeChatOn) Color(0xFFFF4D6A) else Color.White
                                         )
@@ -4338,7 +4339,7 @@ private fun PlayerControlsOverlay(
                             ControlButton(
                                 icon = Icons.Default.HighQuality,
                                 label = if (uiState.selectedVideoQualityHeight > 0) "${uiState.selectedVideoQualityHeight}p" else "Auto",
-                                contentDescription = "Video quality",
+                                contentDescription = tr("Video quality"),
                                 focusRequester = if (rightmostControl == PlayerControlButton.QUALITY) rightmostControlFocusRequester else null,
                                 rightFocusRequester = if (rightmostControl == PlayerControlButton.QUALITY) playPauseFocusRequester else null,
                                 onClick = onShowQualityDialog,

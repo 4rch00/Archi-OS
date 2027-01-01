@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.view.KeyEvent
@@ -560,7 +561,7 @@ private fun ratingProviderLabel(provider: String): String = when (provider) {
     "imdb" -> "IMDb"
     "tmdb" -> "TMDB"
     "tomatoes" -> "Rotten Tomatoes"
-    "audience" -> "Audience Score"
+    "audience" -> tr("Audience Score")
     "letterboxd" -> "Letterboxd"
     "metacritic" -> "Metacritic"
     "mal" -> "MyAnimeList"

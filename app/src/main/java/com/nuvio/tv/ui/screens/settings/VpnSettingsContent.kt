@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -272,8 +273,8 @@ fun VpnSettingsContent(initialFocusRequester: FocusRequester? = null) {
                             subtitle = if (profile.readable) {
                                 val kind = stringResource(VpnR.string.vpn_profiles_pending, profile.kind)
                                 val login = when (profile.login) {
-                                    VpnSettingsController.LOGIN_SAVED -> " · Login saved"
-                                    VpnSettingsController.LOGIN_REQUIRED -> " · Login needed"
+                                    VpnSettingsController.LOGIN_SAVED -> tr(" · Login saved")
+                                    VpnSettingsController.LOGIN_REQUIRED -> tr(" · Login needed")
                                     else -> ""
                                 }
                                 if (profile.selected) kind + " · " + stringResource(VpnR.string.vpn_profiles_selected) + login else kind + login

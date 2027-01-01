@@ -254,8 +254,7 @@ fun SportsPicker(viewModel: SportsViewModel, onClose: () -> Unit) {
                             val q = query.trim()
                             val already = follows.words.any { it.equals(q, ignoreCase = true) }
                             LiveText(
-                                "\"$q\" isn't in the leagues we list yet. You can still follow it as a name: " +
-                                    "any show in your TV guide with \"$q\" in the title will show on My Sports.",
+                                tr("\"{0}\" isn't in the leagues we list yet. You can still follow it as a name: any show in your TV guide with \"{1}\" in the title will show on My Sports.", q, q),
                                 color = colors.TextSecondary, size = 13.sp, maxLines = 3
                             )
                             Spacer(Modifier.height(12.dp))
@@ -337,13 +336,11 @@ fun SportsPicker(viewModel: SportsViewModel, onClose: () -> Unit) {
                         when {
                             listingChoice && league.guideOnly -> Unit
                             league.guideOnly -> LiveText(
-                                "${league.name} comes from your own TV guide: live shows with \"${league.guideWords.first()}\" in the title. " +
-                                    "Follow it to see them on My Sports. Follow a name (a player, a team) to catch shows that mention it.",
+                                tr("{0} comes from your own TV guide: live shows with \"{1}\" in the title. Follow it to see them on My Sports. Follow a name (a player, a team) to catch shows that mention it.", league.name, league.guideWords.first()),
                                 color = colors.TextSecondary, size = 13.sp, maxLines = 4
                             )
                             league.kind == LeagueKind.EVENT -> LiveText(
-                                "${league.name} is listed by event (each race, card or tournament). Follow it to see every one on My Sports, " +
-                                    "or follow a name to catch shows that mention a driver or fighter.",
+                                tr("{0} is listed by event (each race, card or tournament). Follow it to see every one on My Sports, or follow a name to catch shows that mention a driver or fighter.", league.name),
                                 color = colors.TextSecondary, size = 13.sp, maxLines = 4
                             )
                             teams == null -> LiveText(tr("Getting the teams…"), color = colors.TextSecondary, size = 13.sp)
@@ -461,9 +458,7 @@ internal fun SportsListingSourceChoices(
         }
         Spacer(Modifier.height(8.dp))
         LiveText(
-            "Choose the event cards shown for this league. Scheduled events come from the sports feeds; " +
-                "TV guide listings are extra events found in your guide. Your guide still helps find channels for scheduled events. " +
-                "Names you follow remain included.",
+            tr("Choose the event cards shown for this league. Scheduled events come from the sports feeds; TV guide listings are extra events found in your guide. Your guide still helps find channels for scheduled events. Names you follow remain included."),
             color = NuvioTheme.colors.TextSecondary, size = 13.sp, maxLines = 4
         )
     }
