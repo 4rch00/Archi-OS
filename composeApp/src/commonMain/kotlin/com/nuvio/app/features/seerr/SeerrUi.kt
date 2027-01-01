@@ -37,6 +37,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,14 +73,44 @@ private val SeerrProblem.text: StringResource
         SeerrProblem.FAILED -> Res.string.seerr_failed
     }
 
-/** What a request is up to, in one line. */
+/** What a request is up to, in a few words. */
 internal fun SeerrProgress.words(): String = when (stage) {
-    SeerrStage.WAITING -> tr("Requested. Waiting for approval.")
-    SeerrStage.LOOKING -> tr("Approved. Being looked for.")
-    SeerrStage.LOADING -> tr("Loading: {0} %", percent ?: 0) + minutes?.let { " · " + timeLeft(it) }.orEmpty()
-    SeerrStage.SORTING -> tr("Loaded. Will be ready in a moment.")
-    SeerrStage.READY -> tr("Ready to watch")
+    SeerrStage.WAITING -> tr("Requested · waiting for approval")
+    SeerrStage.LOOKING -> tr("Requested · being looked for")
+    SeerrStage.LOADING -> tr("Loading · {0} %", percent ?: 0) + minutes?.let { " · " + timeLeft(it) }.orEmpty()
+    SeerrStage.SORTING -> tr("Ready in a moment")
+    SeerrStage.READY -> tr("Available now")
     SeerrStage.DECLINED -> tr("Declined")
+    SeerrStage.GONE -> tr("No longer there")
+}
+
+private val SeerrStage.sign: Pair<androidx.compose.ui.graphics.vector.ImageVector, Color>
+    get() = when (this) {
+        SeerrStage.WAITING -> Icons.Rounded.Schedule to Color(0xFFE8B04A)
+        SeerrStage.LOOKING -> Icons.Rounded.Search to Color(0xFF8FB4FF)
+        SeerrStage.LOADING, SeerrStage.SORTING -> Icons.Rounded.Download to Color(0xFF8FB4FF)
+        SeerrStage.READY -> Icons.Rounded.CheckCircle to Color(0xFF4CC38A)
+        SeerrStage.DECLINED, SeerrStage.GONE -> Icons.Rounded.Close to Color(0xFF9A9AA3)
+    }
+
+/** A sign and a few words; how far it is only where the server really says so. */
+@Composable
+internal fun SeerrBadge(progress: SeerrProgress, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val (icon, color) = progress.stage.sign
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier.clip(shape).background(color.copy(alpha = 0.13f)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+            Text(progress.words(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+        val percent = progress.percent
+        if (progress.stage == SeerrStage.LOADING && percent != null) Box(Modifier.width(220.dp).height(4.dp).clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.25f))) {
+            Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(color))
+        }
+    }
 }
 
 private fun timeLeft(minutes: Int): String = when {
@@ -134,20 +174,14 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
     }
 
     val standing = title?.standing
-    if (standing == null && problem == null || standing == SeerrStanding.Available) return
+    if (standing == null && problem == null || standing == SeerrStanding.Available && title?.asked != true) return
     val missing = standing as? SeerrStanding.Missing
     var listed by remember { mutableStateOf(false) }
     if (listed) SeerrWishes { listed = false }
-    val progress = (standing as? SeerrStanding.Requested)?.progress
+    val progress = if (standing == SeerrStanding.Available) SeerrProgress(SeerrStage.READY) else (standing as? SeerrStanding.Requested)?.progress
     if (progress != null && problem == null) {
         // A press shows all requests.
-        Column(
-            modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { listed = true }.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Text(progress.words(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            ProgressBar(progress)
-        }
+        SeerrBadge(progress, modifier) { listed = true }
         return
     }
     Row(
@@ -287,15 +321,6 @@ internal fun SeerrSettingsRow(isTablet: Boolean) {
     )
 }
 
-@Composable
-private fun ProgressBar(progress: SeerrProgress, modifier: Modifier = Modifier) {
-    val part = when (progress.stage) { SeerrStage.WAITING -> 0.05f; SeerrStage.LOOKING -> 0.12f; SeerrStage.LOADING -> 0.12f + 0.8f * (progress.percent ?: 0) / 100; SeerrStage.SORTING -> 0.95f; SeerrStage.READY -> 1f; SeerrStage.DECLINED -> 0f }
-    val shape = RoundedCornerShape(50)
-    Box(modifier.fillMaxWidth().height(5.dp).clip(shape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))) {
-        Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(shape).background(MaterialTheme.colorScheme.onSurface))
-    }
-}
-
 /** All own requests and how far they are. Looks again only while it is open. */
 @Composable
 internal fun SeerrWishes(onDismiss: () -> Unit) {
@@ -321,8 +346,7 @@ internal fun SeerrWishes(onDismiss: () -> Unit) {
                 list?.forEach { wish ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(wish.name.ifEmpty { "?" }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        ProgressBar(wish.progress)
-                        Text(wish.progress.words(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SeerrBadge(wish.progress)
                     }
                 }
             }

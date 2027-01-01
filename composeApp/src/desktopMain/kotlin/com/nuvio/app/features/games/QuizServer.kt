@@ -15,7 +15,7 @@ internal class QuizServer(
     override val page: String get() = QuizPage.html
     override fun leads(id: String) = game.view.leader == id
     override val logo get() = GameLogo.QUIZ
-    override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
+    override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}.${QuizSongs.onAir?.no ?: 0}" }
 
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
@@ -53,6 +53,7 @@ internal class QuizServer(
         when {
             what == "game" -> return v.leader == id && v.phase == QuizPhase.LOBBY && GameWish.ask(value, id)
             what == "pause" -> return true.also { game.pause(id) }
+            what == "next" -> return game.skip(id)
             what == "leave" -> return true.also { game.leave(id) }
             what == "resume" && v.pausedBy == id -> return true.also { game.resume() }
         }
@@ -62,7 +63,6 @@ internal class QuizServer(
         fun person() = v.players.firstOrNull { it.name == value }?.id
         when (what) {
             "start" -> game.start()
-            "next" -> game.next()
             "lobby" -> game.lobby()
             "finish" -> game.finish()
             "resume" -> game.resume()
@@ -107,6 +107,10 @@ internal class QuizServer(
             // Everybody has the points of all on the phone, so they take no room on the big screen.
             if (v.phase != QuizPhase.LOBBY) {
                 put("table", JsonArray(v.ranking.map { p -> JsonArray(listOf(p.avatar + " " + p.name, "${p.score}", if (v.phase == QuizPhase.END) "" else "${p.lastPoints}", if (p.id == id) "1" else "").map(::JsonPrimitive)) }))
+            }
+            QuizSongs.onAir.let { air ->
+                put("air", air?.no ?: 0)
+                if (air != null) { put("airSpeed", air.speed); put("airSeconds", air.seconds) }
             }
             put("phase", v.phase.name)
             put("known", me != null)
@@ -169,13 +173,12 @@ internal class QuizServer(
                 put("mine", mine)
                 put("mood", hot.mood.title)
                 put("moodText", hot.mood.text)
-                put("aim", hot.aim)
                 put("passes", hot.passes)
                 put("holder", v.players.firstOrNull { it.id == hot.holder }?.let { it.avatar + " " + it.name }.orEmpty())
                 if (mine && hot.stage == HotStage.RUN && !v.paused) {
                     put("task", hot.task.text)
                     put("wait", (hot.lockedUntil - now()).coerceAtLeast(0))
-                    put("buttons", JsonArray((if (hot.aim) hot.targets(v.players).map { it.avatar + " " + it.name } else hot.task.choices).map(::JsonPrimitive)))
+                    put("buttons", JsonArray(hot.task.choices.map(::JsonPrimitive)))
                 }
             }
             v.task?.let { task ->
@@ -278,6 +281,12 @@ internal class QuizServer(
             }
             if (v.showdown == null) put("category", v.category)
             put("double", v.double)
+            v.fate?.takeIf { v.phase == QuizPhase.READY || v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL }?.let { put("fate", if (v.phase == QuizPhase.REVEAL) it.result else it.text(v)) }
+            if (me != null && !me.out) {
+                put("skips", v.skipsNow.size)
+                put("skipNeed", v.skipsNeeded)
+                put("skipped", id in v.skipsNow)
+            }
             put("special", v.specialText)
             put("kind", v.special?.name.orEmpty())
             if (v.phase == QuizPhase.LOBBY || v.phase == QuizPhase.READY && v.round == 0) put("rules", JsonArray(game.rules.map(::JsonPrimitive)))
@@ -324,6 +333,15 @@ internal class QuizServer(
                     put("joking", v.takesJokers && own == null)
                     put("joked", own?.let { it.joker.icon + " " + it.joker.title }.orEmpty())
                     put("hidden", JsonArray(own?.hidden.orEmpty().sorted().map(::JsonPrimitive)))
+                    // Who is getting on this one's nerves, and how.
+                    v.played.entries.lastOrNull { it.value.joker.prank && it.value.target == id }?.let { (from, p) ->
+                        put("prank", p.joker.name)
+                        put("prankBy", v.players.firstOrNull { it.id == from }?.name.orEmpty() + ": " + p.joker.icon + " " + p.joker.title)
+                    }
+                    v.fate?.takeIf { it.pest != null && id in it.one && v.played.none { p -> p.value.joker.prank && p.value.target == id } }?.let { fate ->
+                        put("prank", fate.pest!!.name)
+                        put("prankBy", "Das Schicksal: ${fate.pest.icon} ${fate.pest.title}")
+                    }
                     put("others", JsonArray(v.players.filter { it.id != id && !it.out }.map { JsonPrimitive(it.name) }))
                     // Only the spy learns what the others think.
                     if (own?.joker == QuizJoker.SPY) put("spied", JsonArray(v.choices.indices.map { n -> v.players.filter { it.id != id && it.choice == n }.joinToString(", ") { it.name } }.map(::JsonPrimitive)))

@@ -1197,6 +1197,12 @@ private fun PlaybackTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
         settings.openChannelsFullScreen,
     ) { onChange(settings.copy(openChannelsFullScreen = it)) }
 
+    ToggleRow(
+        tr("Ask when leaving Live TV"),
+        tr("Whether a running channel goes on in a small window"),
+        LiveLeave.choice.isEmpty(),
+    ) { LiveLeave.choose(if (it) "" else "stop") }
+
     SectionTitle("Streaming")
     ToggleRow(
         tr("Auto reconnect"),

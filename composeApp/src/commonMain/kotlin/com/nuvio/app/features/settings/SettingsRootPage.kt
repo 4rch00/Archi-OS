@@ -5,6 +5,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -44,6 +46,18 @@ internal fun LazyListScope.settingsRootContent(
                                 isTablet = isTablet,
                                 onClick = onSwitchProfileClick,
                             )
+                        }
+                        if (hasOthersToSetUp()) {
+                            var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = com.nuvio.app.core.i18n.tr("Use my setup for everybody"),
+                                description = com.nuvio.app.core.i18n.tr("Catalogs and settings of the main profile, for every other profile at once."),
+                                icon = Icons.Default.People,
+                                isTablet = isTablet,
+                                onClick = { open = true },
+                            )
+                            if (open) ForEverybodyDialog { open = false }
                         }
                         if (onWatchPartyClick != null) {
                             SettingsGroupDivider(isTablet = isTablet)

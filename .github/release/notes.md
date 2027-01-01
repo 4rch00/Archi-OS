@@ -1,3 +1,41 @@
+## 0.6.6 Beta (4R0S06.6)
+
+**Home and catalogs**
+- Catalogs are grouped by add-on. One line opens, switches or moves all of them, or just one
+- Franchises in the right order, now on Windows and on the phone too, and with franchises of your own
+- "Use my setup for everybody": the main profile's catalogs and settings for all other profiles at once. Sign-ins, favorites and history stay with everyone
+- Trailers play in your language where there is one
+
+**Live TV**
+- Opens straight on the channel you watched last, in full screen
+- Windows asks whether a running channel should go on in a small window when you leave
+- Favorites on the TV count from 1
+
+**Android TV**
+- A keyboard of its own for every text field. It can be switched off under About
+- The app finds out how strong the device is and switches off what would slow it down. Every setting says what it does
+
+**Requests**
+- A title that was deleted from the server no longer counts as available
+- Clear signs for requested, loading and available now instead of the bar
+
+**Quiz**
+- Duels in between: one against one, the last against the first, one against all, side against side, and plain luck
+- Pranks for the phones of the others: fog, upside down, sticky buttons and more
+- Voices on Windows: five to choose from, twelve characters that really sound different, and chance for both. A woman's voice brings a hostess
+- The music can be heard on every phone, and the page says why there is no music
+- Film questions use the German titles and ask about places, roles, years and directors, not only pictures
+- The answer shows clearly what was right, who knew it and who did not
+- Skipping takes more than half of the players
+- The bomb flies on by itself, to anybody
+- Fairer points: knowing counts more, luck less
+- A bigger moment for the winner, and a new podium
+- The phone page on TVs is the new one too
+
+**All apps**
+- Slimmer, calmer type everywhere
+- On Windows the profiles no longer cover the menu
+
 ## 0.6.5 Beta (4R0S06.5)
 
 **Games on the phone**

@@ -19,6 +19,7 @@ internal data class QuizItem(
     @SerialName("RunTimeTicks") val ticks: Long? = null,
     @SerialName("BackdropImageTags") val backdrops: List<String> = emptyList(),
     @SerialName("People") val people: List<QuizPerson> = emptyList(),
+    @SerialName("ProviderIds") val ids: Map<String, String?>? = null,
 )
 
 @Serializable

@@ -169,28 +169,38 @@ internal fun rememberQuizVoice(): (String) -> Unit {
     return voice::say
 }
 
-/**
- * The host's own voice: Thorsten, a free German voice (CC0), spoken by Piper on this computer. It is fetched
- * once (about 100 MB), checked, and needs no internet afterwards. Until it is there Windows speaks.
- */
 /** Is he still speaking? Windows' own voice does not say so, there it is counted by the length of the line. */
 internal fun hostTalks(): Boolean = HostVoice.talking || System.currentTimeMillis() < windowsTalksUntil
 
 @Volatile private var windowsTalksUntil = 0L
 
+/** Who can lend him a voice. All are free German voices; Thorsten comes first, the others once they are chosen. */
+private enum class HostWho(val title: String, val model: String, val size: Long, val sha256: String) {
+    THORSTEN("Thorsten", "thorsten_emotional-medium", 80_215_792, "4e55e6c7ba21700b6fb71e9544e1615bb348f74114799d23395826fdb33ee6f7"),
+    KARLSSON("Karlsson", "karlsson-low", 67_100_500, "5ba231af059746ac2052c9b7d7eaf116e07003dc6948066ab4f40951dca260af"),
+    KERSTIN("Kerstin", "kerstin-low", 67_107_768, "4bfe121d5f690a3b87acecd7ae1e70b48f4589ce6ae9f45a1809e6eb19fad97b"),
+    RAMONA("Ramona", "ramona-low", 67_084_795, "79f985c10f86c4d58205b519abc488aa65eb713d54665ff729880a02e2625a42"),
+    EVA("Eva", "eva_k-x_low", 26_521_242, "daec8658456d8e5ec714972f2e5a71f8a84d58b974db396f4eaeace0df06455a");
+
+    val path get() = "vits-piper-de_DE-$model/de_DE-$model.onnx"
+}
+
+/**
+ * The host's own voices, spoken by Piper on this computer. Each is fetched once (25 to 80 MB), checked, and
+ * needs no internet afterwards. Until the first one is there Windows speaks.
+ */
 private object HostVoice {
     private class Part(val file: String, val address: String, val sha256: String)
 
-    private val parts = listOf(
-        Part("piper.zip", "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip", "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea"),
-        Part("stimme.tar.bz2", "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-thorsten_emotional-medium.tar.bz2", "4e55e6c7ba21700b6fb71e9544e1615bb348f74114799d23395826fdb33ee6f7"),
-    )
-    private const val MODEL = "vits-piper-de_DE-thorsten_emotional-medium/de_DE-thorsten_emotional-medium.onnx"
+    private val piper = Part("piper.zip", "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip", "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea")
+    private fun partOf(who: HostWho) = Part("stimme.tar.bz2", "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-${who.model}.tar.bz2", who.sha256)
+
     private val folder: java.io.File? by lazy { DesktopQuizMemory.folder?.resolve("stimme-1") }
     private val fetching = java.util.concurrent.atomic.AtomicBoolean(false)
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "host-voice").apply { isDaemon = true } }
     private val turn = java.util.concurrent.atomic.AtomicInteger()
-    private var helper: Process? = null
+    /** The voices that are open, the one used last at the end. Two are enough; each needs its room in memory. */
+    private val helpers = LinkedHashMap<HostWho, Process>()
     private var said = 0
     @Volatile var talking = false
         private set
@@ -198,60 +208,71 @@ private object HostVoice {
     /** How far it is, in percent; -1: it did not come. */
     var loaded by androidx.compose.runtime.mutableStateOf(0)
         private set
-    /** How he speaks, by the numbers of the model; -1: another way with every line. */
-    val styles = listOf("Wechselt ab" to -1, "Gut gelaunt" to 0, "Ruhig" to 4, "Überrascht" to 6, "Grantig" to 1, "Beschwipst" to 3, "Verschlafen" to 5, "Flüstert" to 7)
-    var style by androidx.compose.runtime.mutableStateOf(DesktopQuizMemory.get("voiceStyle")?.toIntOrNull()?.takeIf { it in styles.indices } ?: 0)
+    /** Which of them is being fetched beside the first. */
+    var coming by androidx.compose.runtime.mutableStateOf<HostWho?>(null)
+        private set
+    private var failed by androidx.compose.runtime.mutableStateOf(false)
+    private var here by androidx.compose.runtime.mutableStateOf(emptySet<HostWho>())
+
+    /** The first place of both is chance. */
+    val people = listOf("🎲 Zufall") + HostWho.entries.map { it.title }
+    var style by androidx.compose.runtime.mutableStateOf(DesktopQuizMemory.get("hostStyle")?.toIntOrNull()?.takeIf { it in HostStyle.titles.indices } ?: 1)
+        private set
+    var person by androidx.compose.runtime.mutableStateOf(DesktopQuizMemory.get("hostWho")?.toIntOrNull()?.takeIf { it in people.indices } ?: 1)
         private set
 
     fun choose(next: Int) {
         style = next
-        DesktopQuizMemory.put("voiceStyle", "$next")
-        if (ready) say("So klinge ich jetzt, meine Damen und Herren. Und? Bereit für ein paar falsche Antworten?") { }
+        DesktopQuizMemory.put("hostStyle", "$next")
+        if (ready) HostStyle.at(next).let { say(it.hello, it) { } }
     }
 
-    private fun speaker(): Int = styles[style].second.takeIf { it >= 0 } ?: listOf(0, 0, 4, 6, 1).random()
+    fun choosePerson(next: Int) {
+        person = next
+        DesktopQuizMemory.put("hostWho", "$next")
+        fetchMissing()
+        if (ready && (next == 0 || HostWho.entries[next - 1].isHere())) HostStyle.at(style).let { say(it.hello, it) { } }
+    }
 
-    private const val WHOLE = 102_700_000L
+    fun state(): String {
+        val wanted = HostWho.entries.getOrNull(person - 1)
+        return when {
+            loaded < 0 && !ready -> "Seine eigene Stimme konnte nicht geladen werden, Windows spricht. Öffne das Quiz neu, dann versucht er es noch einmal."
+            !ready -> "Seine eigene Stimme lädt: $loaded %. Bis dahin spricht Windows."
+            coming != null -> "${coming?.title} lädt: $loaded %. Bis dahin spricht jemand anderer."
+            failed && (wanted == null || wanted !in here) -> "Diese Stimme konnte nicht geladen werden. Tippe sie noch einmal an."
+            else -> "Er liest seine Sprüche vor."
+        }
+    }
+
+    private fun HostWho.isHere(): Boolean = this in here || (if (this == HostWho.THORSTEN) ready else folder?.resolve("$path.fertig")?.isFile == true).also { if (it) here = here + this }
+
+    /** Who spoke last, or will. */
+    private var last by androidx.compose.runtime.mutableStateOf<HostWho?>(null)
+    val woman: Boolean get() = ready && ((if (person == 0) last else HostWho.entries[person - 1].takeIf { it in here }) ?: HostWho.THORSTEN).let { it == HostWho.KERSTIN || it == HostWho.RAMONA || it == HostWho.EVA }
+
+    private fun speaker(): HostWho = when (person) {
+        0 -> HostWho.entries.filter { it.isHere() }.randomOrNull()
+        else -> HostWho.entries[person - 1].takeIf { it.isHere() }
+    } ?: HostWho.THORSTEN
 
     val ready: Boolean get() = folder?.resolve("fertig")?.isFile == true
 
     /** In the background, and only one time; what is broken or half is thrown away. */
     fun prepare() {
         val here = folder ?: return
-        if (ready || !fetching.compareAndSet(false, true)) return
+        if (ready) return fetchMissing()
+        if (!fetching.compareAndSet(false, true)) return
         thread(isDaemon = true, name = "host-voice-load") {
             val fresh = java.io.File(here.path + ".neu")
             runCatching {
                 fresh.deleteRecursively()
                 fresh.mkdirs()
-                loaded = 0
-                var bytes = 0L
-                parts.forEach { part ->
-                    val file = fresh.resolve(part.file)
-                    val digest = java.security.MessageDigest.getInstance("SHA-256")
-                    val http = java.net.URI(part.address).toURL().openConnection().apply { connectTimeout = 15_000; readTimeout = 30_000 }
-                    java.security.DigestInputStream(http.getInputStream(), digest).use { input ->
-                        file.outputStream().use { out ->
-                            val part = ByteArray(65_536)
-                            while (true) {
-                                val n = input.read(part)
-                                if (n < 0) break
-                                out.write(part, 0, n)
-                                bytes += n
-                                loaded = (bytes * 99 / WHOLE).toInt().coerceIn(0, 99)
-                            }
-                        }
-                    }
-                    check(digest.digest().joinToString("") { "%02x".format(it) } == part.sha256) { "wrong file" }
-                    // Windows brings its own tar, which knows zip and bz2.
-                    val tar = java.io.File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\tar.exe").takeIf { it.isFile }?.path ?: "tar"
-                    val work = ProcessBuilder(tar, "-xf", part.file).directory(fresh).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-                    check(work.waitFor(3, java.util.concurrent.TimeUnit.MINUTES) && work.exitValue() == 0) { "not unpacked" }
-                    file.delete()
-                }
-                check(fresh.resolve(MODEL).isFile && fresh.resolve("piper/piper.exe").isFile)
-                // The model says it needs a newer reader than Piper brings, but uses nothing of it.
-                java.io.RandomAccessFile(fresh.resolve(MODEL), "rw").use { it.seek(1); if (it.read() > 8) { it.seek(1); it.write(8) } }
+                val whole = 22_500_000L + HostWho.THORSTEN.size
+                val first = fetch(piper, fresh, 0, whole)
+                fetch(partOf(HostWho.THORSTEN), fresh, first, whole)
+                check(fresh.resolve("piper/piper.exe").isFile)
+                readable(fresh.resolve(HostWho.THORSTEN.path))
                 fresh.resolve("fertig").writeText("1")
                 here.deleteRecursively()
                 check(fresh.renameTo(here))
@@ -261,17 +282,82 @@ private object HostVoice {
                 loaded = -1
             }
             fetching.set(false)
+            if (ready) fetchMissing()
         }
     }
 
+    /** The chosen voice, or with chance all of them, one after the other. */
+    private fun fetchMissing() {
+        val home = folder ?: return
+        fun next() = (if (person == 0) HostWho.entries else listOf(HostWho.entries[person - 1])).firstOrNull { !it.isHere() }
+        if (!ready || next() == null || !fetching.compareAndSet(false, true)) return
+        failed = false
+        thread(isDaemon = true, name = "host-voice-load") {
+            while (true) {
+                val who = next() ?: break
+                coming = who
+                val worked = runCatching {
+                    fetch(partOf(who), home, 0, who.size)
+                    readable(home.resolve(who.path))
+                    home.resolve("${who.path}.fertig").writeText("1")
+                }.isSuccess
+                if (!worked) {
+                    failed = true
+                    break
+                }
+            }
+            coming = null
+            fetching.set(false)
+        }
+    }
+
+    private fun fetch(part: Part, into: java.io.File, before: Long, whole: Long): Long {
+        val file = into.resolve(part.file)
+        var bytes = before
+        loaded = (bytes * 99 / whole).toInt().coerceIn(0, 99)
+        try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val http = java.net.URI(part.address).toURL().openConnection().apply { connectTimeout = 15_000; readTimeout = 30_000 }
+            java.security.DigestInputStream(http.getInputStream(), digest).use { input ->
+                file.outputStream().use { out ->
+                    val some = ByteArray(65_536)
+                    while (true) {
+                        val n = input.read(some)
+                        if (n < 0) break
+                        out.write(some, 0, n)
+                        bytes += n
+                        loaded = (bytes * 99 / whole).toInt().coerceIn(0, 99)
+                    }
+                }
+            }
+            check(digest.digest().joinToString("") { "%02x".format(it) } == part.sha256) { "wrong file" }
+            // Windows brings its own tar, which knows zip and bz2.
+            val tar = java.io.File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\tar.exe").takeIf { it.isFile }?.path ?: "tar"
+            val work = ProcessBuilder(tar, "-xf", part.file).directory(into).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            check(work.waitFor(3, java.util.concurrent.TimeUnit.MINUTES) && work.exitValue() == 0) { "not unpacked" }
+        } finally {
+            file.delete()
+        }
+        return bytes
+    }
+
+    /** The models say they need a newer reader than Piper brings, but use nothing of it. */
+    private fun readable(model: java.io.File) {
+        check(model.isFile)
+        java.io.RandomAccessFile(model, "rw").use { it.seek(1); if (it.read() > 8) { it.seek(1); it.write(8) } }
+    }
+
     /** False: it cannot speak, somebody else has to. A new line cuts off the one before. */
-    fun say(text: String, otherwise: (String) -> Unit) {
+    fun say(text: String, how: HostStyle = HostStyle.at(style), otherwise: (String) -> Unit) {
         val mine = turn.incrementAndGet()
         talking = text.isNotEmpty()
         if (text.isEmpty()) return
         worker.execute {
             if (turn.get() != mine) return@execute
-            val file = runCatching { make(text) }.getOrNull()
+            // Only Thorsten can whisper.
+            val who = if (how == HostStyle.WHISPER) HostWho.THORSTEN else speaker()
+            last = who
+            val file = runCatching { make(how.says(text), who, how.mood) }.getOrNull()
             if (file == null) {
                 stop()
                 if (turn.get() == mine) {
@@ -280,7 +366,7 @@ private object HostVoice {
                 }
             } else {
                 thread(isDaemon = true, name = "host-voice-play") {
-                    runCatching { play(file, mine) }
+                    runCatching { play(file, mine, how) }
                     if (turn.get() == mine) talking = false
                 }
             }
@@ -288,11 +374,13 @@ private object HostVoice {
     }
 
     /** Piper stays open: starting it takes a second, a line only a moment. All names are relative, so no letter in the user's name matters. */
-    private fun make(text: String): java.io.File? {
+    private fun make(text: String, who: HostWho, mood: Int): java.io.File? {
         val here = folder ?: return null
-        val running = helper?.takeIf { it.isAlive } ?: ProcessBuilder(
-            here.resolve("piper/piper.exe").path, "-m", MODEL, "--espeak_data", "piper/espeak-ng-data", "--json-input", "--length_scale", "0.86", "--sentence_silence", "0.28", "--noise_scale", "0.8", "--noise_w", "0.95",
-        ).directory(here).redirectError(ProcessBuilder.Redirect.DISCARD).start().also { helper = it }
+        val running = helpers.remove(who)?.takeIf { it.isAlive } ?: ProcessBuilder(
+            here.resolve("piper/piper.exe").path, "-m", who.path, "--espeak_data", "piper/espeak-ng-data", "--json-input", "--length_scale", "0.86", "--sentence_silence", "0.28", "--noise_scale", "0.8", "--noise_w", "0.95",
+        ).directory(here).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        helpers[who] = running
+        if (helpers.size > 2) helpers.remove(helpers.keys.first())?.destroy()
         val name = "satz${said++ % 4}.wav"
         val line = buildString {
             append("{\"text\":\"")
@@ -303,7 +391,9 @@ private object HostVoice {
                     else -> append("\\u%04x".format(c.code))
                 }
             }
-            append("\",\"speaker_id\":${speaker()},\"output_file\":\"$name\"}\n")
+            append("\"")
+            if (who == HostWho.THORSTEN) append(",\"speaker_id\":$mood")
+            append(",\"output_file\":\"$name\"}\n")
         }
         running.outputStream.apply { write(line.toByteArray(Charsets.US_ASCII)); flush() }
         // It answers with the name of the file as soon as it is written.
@@ -311,26 +401,28 @@ private object HostVoice {
         return here.resolve(name).takeIf { answer != null && it.length() > 100 }
     }
 
-    private fun play(file: java.io.File, mine: Int) {
-        AudioSystem.getAudioInputStream(file.readBytes().inputStream()).use { sound ->
-            // A little deeper than it was spoken: more of a showman.
-            val deep = sound.format.let { AudioFormat(it.sampleRate * 0.91f, it.sampleSizeInBits, it.channels, true, false) }
-            (runCatching { AudioSystem.getSourceDataLine(deep).apply { open(deep) } }.getOrNull() ?: AudioSystem.getSourceDataLine(sound.format).apply { open(sound.format) }).use { line ->
-                line.start()
-                val part = ByteArray(4_096)
-                while (turn.get() == mine) {
-                    val n = sound.read(part)
-                    if (n <= 0) break
-                    line.write(part, 0, n)
-                }
-                if (turn.get() == mine) line.drain() else line.stop()
+    private fun play(file: java.io.File, mine: Int, how: HostStyle) {
+        val (bytes, rate) = AudioSystem.getAudioInputStream(file.readBytes().inputStream()).use { it.readAllBytes() to it.format.sampleRate.toInt() }
+        val spoken = FloatArray(bytes.size / 2) { ((bytes[it * 2 + 1].toInt() shl 8) or (bytes[it * 2].toInt() and 255)) / 32_768f }
+        val ready = VoiceSound.change(spoken, rate, how.pitch, how.pace, how.color)
+        val out = ByteArray(ready.size * 2)
+        ready.forEachIndexed { i, v -> (v.coerceIn(-1f, 1f) * 32_767).toInt().let { out[i * 2] = it.toByte(); out[i * 2 + 1] = (it shr 8).toByte() } }
+        val format = AudioFormat(rate.toFloat(), 16, 1, true, false)
+        AudioSystem.getSourceDataLine(format).apply { open(format) }.use { line ->
+            line.start()
+            var at = 0
+            while (turn.get() == mine && at < out.size) {
+                val n = minOf(4_096, out.size - at)
+                line.write(out, at, n)
+                at += n
             }
+            if (turn.get() == mine) line.drain() else line.stop()
         }
     }
 
     fun stop() {
-        runCatching { helper?.destroy() }
-        helper = null
+        helpers.values.forEach { runCatching { it.destroy() } }
+        helpers.clear()
     }
 
     fun close() {
@@ -347,9 +439,9 @@ private class WindowsVoice {
 
     fun say(text: String) {
         if (!System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) return
-        if (HostVoice.ready) return HostVoice.say(text, ::windows)
+        if (HostVoice.ready) return HostVoice.say(text, otherwise = ::windows)
         HostVoice.prepare()
-        windows(text)
+        windows(HostStyle.at(HostVoice.style).says(text))
     }
 
     /** The voice comes while people are still joining. */
@@ -442,14 +534,15 @@ internal fun HandheldPage(@Suppress("UNUSED_PARAMETER") address: String, @Suppre
 /** What there is to say about the host's voice. */
 internal fun voiceState(): String? {
     if (!System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) return null
-    val done = HostVoice.loaded
-    return when {
-        HostVoice.ready -> "Seine eigene Stimme ist bereit."
-        done < 0 -> "Seine eigene Stimme konnte nicht geladen werden, Windows spricht. Öffne das Quiz neu, dann versucht er es noch einmal."
-        else -> "Seine eigene Stimme lädt: $done %. Bis dahin spricht Windows."
-    }
+    return HostVoice.state()
 }
 
-internal val VoiceStyles: List<String> get() = if (HostVoice.ready) HostVoice.styles.map { it.first } else emptyList()
+/** Who speaks, and as whom. The first of each is chance. */
+internal val VoicePeople: List<String> get() = if (HostVoice.ready) HostVoice.people else emptyList()
+internal fun voicePerson(): Int = HostVoice.person
+/** A woman's voice belongs to a woman. */
+internal fun hostIsWoman(): Boolean = HostVoice.woman
+internal fun chooseVoicePerson(person: Int) = HostVoice.choosePerson(person)
+internal val VoiceStyles: List<String> get() = HostStyle.titles
 internal fun voiceStyle(): Int = HostVoice.style
 internal fun chooseVoiceStyle(style: Int) = HostVoice.choose(style)

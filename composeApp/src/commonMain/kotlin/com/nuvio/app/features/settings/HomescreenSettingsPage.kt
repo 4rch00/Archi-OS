@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -112,6 +113,15 @@ internal fun LazyListScope.homescreenSettingsContent(
                     checked = channelsShown,
                     isTablet = isTablet,
                     onCheckedChange = com.nuvio.app.features.home.HomeLiveTvFavoritesSource::setShown,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val franchises by com.nuvio.app.features.franchise.FranchiseRepository.choices.collectAsStateWithLifecycle()
+                SettingsSwitchRow(
+                    title = tr("Franchises in the right order"),
+                    description = if (franchises.hidden.isEmpty()) tr("Marvel, Star Wars and many more, with what you have seen.") else tr("{0} hidden. Switch off and on again to see them all.", franchises.hidden.size),
+                    checked = franchises.shown,
+                    isTablet = isTablet,
+                    onCheckedChange = com.nuvio.app.features.franchise.FranchiseRepository::setShown,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -332,6 +342,15 @@ private fun HomescreenSummaryCard(
     }
 }
 
+/** One line of the list: a whole add-on, or one catalog. */
+private class CatalogLine(val items: List<HomeCatalogSettingsItem>, val whole: Boolean, val inside: Boolean) {
+    val id get() = (if (whole) "addon " else "row ") + items.first().key
+}
+
+/**
+ * An add-on is one line, however many catalogs it brings: switched and dragged as a whole, or opened and
+ * sorted one by one.
+ */
 @Composable
 private fun HomescreenCatalogList(
     isTablet: Boolean,
@@ -339,18 +358,31 @@ private fun HomescreenCatalogList(
     onPinnedDragAttempt: () -> Unit,
 ) {
     var expandedKey by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf(emptySet<String>()) }
     val hapticFeedback = LocalHapticFeedback.current
+    val owners = remember(items) { items.associate { it.key to if (it.isCollection) null else it.addonName } }
+    val lines = remember(items, open) {
+        val byKey = items.associateBy { it.key }
+        CatalogBlocks.of(items.map { it.key }, owners::get).flatMap { block ->
+            val own = block.keys.mapNotNull(byKey::get)
+            if (own.size == 1) listOf(CatalogLine(own, whole = false, inside = false))
+            else listOf(CatalogLine(own, whole = true, inside = false)) + if (block.owner in open) own.map { CatalogLine(listOf(it), whole = false, inside = true) } else emptyList()
+        }
+    }
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
     ) { from, to ->
-        val fromItem = items.getOrNull(from.index)
-        val toItem = items.getOrNull(to.index)
-        if (fromItem?.isPinnedToTop == true || toItem?.isPinnedToTop == true) {
-            return@rememberReorderableLazyListState
+        val line = lines.firstOrNull { it.id == from.key } ?: return@rememberReorderableLazyListState
+        val keys = items.map { it.key }
+        val fixed = items.count { it.isPinnedToTop }
+        val by = if (to.index > from.index) 1 else -1
+        val key = line.items.first().key
+        val moved = if (line.whole) CatalogBlocks.moveBlock(keys, key, by, fixed, owners::get) else CatalogBlocks.moveOne(keys, key, by, fixed, owners::get)
+        if (moved != null) {
+            HomeCatalogSettingsRepository.setOrder(moved)
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
-        HomeCatalogSettingsRepository.moveByIndex(from.index, to.index)
-        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     SettingsGroup(isTablet = isTablet) {
@@ -360,20 +392,30 @@ private fun HomescreenCatalogList(
                 .heightIn(max = if (isTablet) 900.dp else 680.dp),
             state = lazyListState,
         ) {
-            itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+            itemsIndexed(lines, key = { _, line -> line.id }) { index, line ->
+                val item = line.items.first()
+                val opened = line.whole && item.addonName in open
                 ReorderableItem(
                     reorderableLazyListState,
-                    key = item.key,
+                    key = line.id,
                     enabled = !item.isPinnedToTop,
                 ) { isDragging ->
                     val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
 
                     Surface(shadowElevation = elevation) {
-                        Column {
+                        Column(Modifier.padding(start = if (line.inside) 22.dp else 0.dp)) {
                             if (index > 0) {
                                 SettingsGroupDivider(isTablet = isTablet)
                             }
-                            HomescreenCatalogRow(
+                            if (line.whole) AddonCatalogsRow(
+                                items = line.items,
+                                isTablet = isTablet,
+                                open = opened,
+                                onOpen = { open = if (opened) open - item.addonName else open + item.addonName },
+                                // Closed while it travels: short ways, and nothing jumps.
+                                onDragStarted = { open = open - item.addonName },
+                                dragHandleScope = this@ReorderableItem,
+                            ) else HomescreenCatalogRow(
                                 item = item,
                                 isTablet = isTablet,
                                 expanded = expandedKey == item.key,
@@ -390,5 +432,46 @@ private fun HomescreenCatalogList(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AddonCatalogsRow(
+    items: List<HomeCatalogSettingsItem>,
+    isTablet: Boolean,
+    open: Boolean,
+    onOpen: () -> Unit,
+    onDragStarted: () -> Unit,
+    dragHandleScope: ReorderableCollectionItemScope,
+) {
+    val hapticFeedback = LocalHapticFeedback.current
+    val shown = items.count { it.enabled }
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = if (isTablet) 18.dp else 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            contentDescription = tr(if (open) "Close" else "Open"),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(items.first().addonName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (shown == items.size) tr("{0} catalogs", shown) else tr("{0} of {1} catalogs shown", shown, items.size),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        androidx.compose.material3.Switch(checked = shown > 0, onCheckedChange = { on -> HomeCatalogSettingsRepository.setRowsShown(items.associate { it.key to on }) })
+        androidx.compose.material3.IconButton(
+            modifier = with(dragHandleScope) {
+                Modifier.draggableHandle(onDragStarted = {
+                    onDragStarted()
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                })
+            },
+            onClick = {},
+        ) { Icon(Icons.Rounded.Menu, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

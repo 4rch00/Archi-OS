@@ -226,3 +226,21 @@ In 0.4.6: eigene Listen am TV (nur auf dem Gerät), Seerr gilt für alle Profile
 - Idee aus Scorio TV (28.12. 20:40): beim Fußballspiel den besten Sender schon vor dem Klick bereit haben; höchstens eine Verbindung je Zugang belegen. Nur Idee, keinen Code übernehmen.
 - 28.12. 21:04: Live TV am Handy neu geordnet (Suche immer sichtbar und über alle Sender und laufende Sendungen, Knöpfe Favoriten/Alle/Gruppen/Zuletzt, Gruppe suchen). Danach am PC und TV vergleichen.
 - Offen: PC-Player darf die Anmeldung aus der Adresse bei Weiterleitungen nicht weitergeben (mpv/ffmpeg prüfen).
+
+## Neujahr (01.01., 09:53–09:58), der Reihe nach
+0.6.6: Eingabefenster am Stick schließt sich (eigene Tastatur, kein Amazon-QR), Favoriten beginnen bei 1, Live TV öffnet den letzten Sender im Vollbild, eigene Franchise genau und in Kanon-Reihenfolge, Trailer in Gerätesprache, Musik, Reihenfolge am TV beginnt oben, Kataloge je Add-on eingeklappt, PC: Profile überlappen „Startseite“, Curio blendet sich nicht von selbst ein, Admin-Knopf „Für alle übernehmen“, Franchise-Reihenfolge am PC.
+0.6.7: ein Design für alles; Live TV (Liste, Seite, Weg nach oben, Zahnrad), Bibliothek, Suche/Entdecken, Quellen-Seite, Darstellung mit fertigen Designs.
+0.6.8: Uhren (eigene Schriften; Sport: Wechseltafel, Basketball-Anzeige, Tennis), Statistik auf der Startseite und genauer, Beste Einstellungen erklärt, eigenes Curio, Musikserver im Musik-Bereich.
+Danach: Sender „Auf die Startseite“, Plugins umbenennen, „Für wen?“ überall, Update-Hinweis, Widgets statt Uhr, „Alles prüfen“, IMDb-Export, Seerr auf allen Geräten, höchstens 5 Zugänge, sherpa-onnx, RapidFuzz, Media3 neu.
+Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel zu verraten). Gerät beim ersten Start selbst erkennen und alles Unnötige ohne Nachfrage abschalten. Punkt 44 (Emulatoren, eigene Apps) bleibt hinten.
+10:23: Seerr: Gelöschtes gilt nicht mehr als verfügbar; klare Kennzeichen (Angefragt, Wird geladen, Jetzt verfügbar) statt Balken; Knöpfe und Symbole überlappen nie. 10:24 (0.6.7): Symbol des Streamingdienstes auf jedem Poster (TMDB/JustWatch, nur mit Schlüssel, nur sichtbare Poster, eine Woche gemerkt).
+
+## Neujahr, 10:31 bis 10:49
+
+- 0.6.6: schlankere Schrift überall; mehr Stimmen und Arten, Zufall; Filmquiz deutsch und abwechslungsreicher; Bombe fliegt zufällig; Auflösung deutlicher; Überspringen nur mit Mehrheit und klein in der Ecke; Sieger und Podest; Punkte; PC fragt beim Verlassen von Live TV.
+- 0.6.7: Archi OS am Fire Stick als Empfänger: Der PC (und das Handy) findet ihn im selben WLAN in der Liste am TV-Symbol, ohne Einstellung. Nur Adresse, Kopfzeilen und Titel, verschlüsselt im eigenen Konto oder nur im WLAN nach einmaligem Ja am Fernseher.
+- 0.6.7: Zeichen auf den Postern, selbst gezeichnet (Anregung: Pictorium, kein Code daraus, AGPL): Bewertung, Streamingdienst, 4K/HDR wo die Quelle bekannt ist, Top 10. Auf schwachen Geräten aus.
+- 0.6.7: mehr und aufwendigere Profilbilder; am Handy gezeichnete Zeichen statt Emojis; 4RCHI0S-Schriftzüge prüfen.
+
+**Grundregel (1. Jänner, 11:57):** So wenig wie möglich von Add-ons und Plugins abhängig sein. Was ohne geht, kommt in die App selbst, solange es sie nicht überlädt; abschaltbar und erst geladen, wenn es gebraucht wird.
+- 0.6.7, ZUERST: Geräteerkennung auch am PC und Handy (automatisch, ohne Nachfrage), und überall laufend: ruckelt es oder wird der Speicher knapp, eine Stufe zurück.

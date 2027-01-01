@@ -58,7 +58,7 @@ internal object TvBrowser {
         // Old televisions have old browsers: nothing newer than they know.
         override val page: String = """<!doctype html><html><head><meta charset="utf-8"><title>4RCHI0S</title><style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}
-p{position:absolute;left:0;right:0;top:45%;text-align:center;color:#999;font:600 28px sans-serif}</style></head><body><p id="p">4RCHI0S</p><img id="a"><script>
+p{position:absolute;left:0;right:0;top:45%;text-align:center;color:#999;font:500 28px sans-serif}</style></head><body><p id="p">4RCHI0S</p><img id="a"><script>
 var base=location.pathname.replace(/\/+${'$'}/,''),img=document.getElementById('a'),p=document.getElementById('p'),v='',bad=0;
 function next(){var x=new XMLHttpRequest();x.open('GET',base+'/picture?v='+v,true);x.responseType='blob';x.timeout=5000;
 x.onload=function(){if(x.status!==200)return fail();v=x.getResponseHeader('X-Number')||(''+(+v+1));bad=0;var u=URL.createObjectURL(x.response);img.onload=function(){URL.revokeObjectURL(u);p.style.display='none';next()};img.onerror=fail;img.src=u};

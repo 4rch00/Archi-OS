@@ -165,8 +165,14 @@ object HomeCatalogSettingsRepository {
         val pinned = collectionDefinitions.filter { it.isPinnedToTop }.mapTo(mutableSetOf()) { it.key }
         val (fixed, free) = allOrderedKeys().partition { it in pinned }
         val (chosen, others) = free.partition { it in keys }
+        setOrder(fixed + if (toTop) chosen + others else others + chosen)
+    }
+
+    /** The rows in this order; what is not named keeps its place behind them. */
+    fun setOrder(keys: List<String>) {
+        ensureLoaded()
         val updated = preferences.toMutableMap()
-        (fixed + if (toTop) chosen + others else others + chosen).forEachIndexed { index, key ->
+        (keys + allOrderedKeys().filterNot(keys.toSet()::contains)).forEachIndexed { index, key ->
             updated[key]?.let { updated[key] = it.copy(order = index) }
         }
         preferences = updated

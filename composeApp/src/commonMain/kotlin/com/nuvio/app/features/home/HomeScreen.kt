@@ -976,6 +976,8 @@ fun HomeScreen(
         homeCatalogLoading = homeUiState.isLoading,
     )
 
+    // Stays open behind a film that is opened from it.
+    var openFranchise by rememberSaveable(activeProfileId) { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
@@ -1290,6 +1292,9 @@ fun HomeScreen(
                         onItemLongPress = onContinueWatchingLongPress,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
+                    item(key = "home_franchises", contentType = "franchises") {
+                        com.nuvio.app.features.franchise.FranchiseRow(activeProfileId, homeSectionPadding, onOpen = { openFranchise = it }, modifier = Modifier.padding(bottom = 14.dp))
+                    }
 
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
@@ -1343,6 +1348,12 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+        openFranchise?.let { id ->
+            com.nuvio.app.features.franchise.FranchisePage(
+                id = id, padding = homeSectionPadding,
+                onOpenTitle = { onPosterClick?.invoke(it) }, onClose = { openFranchise = null }
+            )
         }
     }
 }

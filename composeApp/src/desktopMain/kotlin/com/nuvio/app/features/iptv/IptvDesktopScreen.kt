@@ -836,6 +836,8 @@ LaunchedEffect(playing, playRetry, livePlayerController) {
         }
     }
 }
+androidx.compose.runtime.SideEffect { LiveLeave.playing = playing?.let { it.title.ifBlank { playingChannel?.name.orEmpty() } } }
+DisposableEffect(Unit) { onDispose { LiveLeave.playing = null } }
 /** Ends the picture and frees the connection to the provider; the channel stays selected. */
 fun stopPlaying() {
     autoPlayed = true
@@ -852,6 +854,7 @@ LaunchedEffect(activeTab, visibleChannels) {
     val channel = visibleChannels.firstOrNull { it.key == key } ?: return@LaunchedEffect
     selectedKey = key
     play(channel, byItself = true)
+    DesktopPlayerFullscreen.enter()
 }
 LaunchedEffect(favoriteChannelRequest, IptvSession.loadCount) {
     val key = favoriteChannelRequest ?: return@LaunchedEffect

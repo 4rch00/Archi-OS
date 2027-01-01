@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -827,6 +830,8 @@ internal fun DesktopHoverSidebar(
             }
             val extraSelected = extraItems.any { it.selected }
             val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
+            // Many profiles in a low window: while they are open the icons step aside instead of lying under them.
+            val crowded = profileStackVisible && minNavTop > maxHeight - navColumnHeight
             val navColumnOffset = (minNavTop - centeredNavTop)
                 .coerceIn(0.dp, availableNavOffset)
             val animatedNavColumnOffset by animateDpAsState(
@@ -866,6 +871,8 @@ internal fun DesktopHoverSidebar(
                         .align(Alignment.TopCenter)
                         .padding(top = profileStackTop)
                         .width(DesktopSidebarExpandedContentWidth)
+                        .heightIn(max = (maxHeight - profileStackTop - 12.dp).coerceAtLeast(DesktopSidebarProfileStackRowHeight))
+                        .verticalScroll(rememberScrollState())
                         .zIndex(NuvioTokens.Z.sheet),
                 )
             }
@@ -883,7 +890,7 @@ internal fun DesktopHoverSidebar(
                 )
             }
 
-            Column(
+            if (!crowded) Column(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = animatedNavColumnOffset)

@@ -340,6 +340,26 @@ fun main(args: Array<String>) {
                         .macosTitleBarDoubleClick(window = window, windowState = windowState),
                 ) {
                     var showTv by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    // Where somebody wanted to go while a channel was running, until it is clear what happens to it.
+                    var leavingTo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Array<DesktopSection?>?>(null) }
+                    fun goTo(section: DesktopSection?) {
+                        val leave = com.nuvio.app.features.iptv.LiveLeave
+                        if (activeSection == DesktopSection.LIVE_TV && section != DesktopSection.LIVE_TV) {
+                            if (leave.mustAsk()) {
+                                leavingTo = arrayOf(section)
+                                return
+                            }
+                            if (leave.choice == "keep") leave.keep()
+                        }
+                        activeSection = section
+                    }
+                    leavingTo?.let { (section) ->
+                        com.nuvio.app.features.iptv.LiveLeaveDialog(onStay = { leavingTo = null }) { keep ->
+                            leavingTo = null
+                            if (keep) com.nuvio.app.features.iptv.LiveLeave.keep()
+                            activeSection = section
+                        }
+                    }
                     var showMenuEditor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     if (showMenuEditor) {
                         com.nuvio.app.core.ui.CoverNativeVideo(covering = true)
@@ -352,8 +372,8 @@ fun main(args: Array<String>) {
                             CompositionLocalProvider(
                                 LocalDesktopSectionNavigation provides DesktopSectionNavigation(
                                     active = activeSection,
-                                    open = { activeSection = it },
-                                    close = { activeSection = null },
+                                    open = { goTo(it) },
+                                    close = { goTo(null) },
                                     menu = DesktopMenu.shown,
                                     editMenu = { showMenuEditor = true },
                                     showOnTv = { showTv = true },
@@ -368,17 +388,17 @@ fun main(args: Array<String>) {
                                             startTimeSeconds = (item.positionMs / 1_000L).toInt(),
                                             percentWatched = (item.progressFraction * 100).toInt(),
                                         )
-                                        activeSection = DesktopSection.YOUTUBE
+                                        goTo(DesktopSection.YOUTUBE)
                                     },
                                     playLiveTvFavorite = { channelKey ->
                                         iptvFavoriteChannelRequest = channelKey
-                                        activeSection = DesktopSection.LIVE_TV
+                                        goTo(DesktopSection.LIVE_TV)
                                     },
                                     content = { section ->
                                         when (section) {
                                             DesktopSection.LIVE_TV ->
                                                 IptvDesktopScreen(
-                                                    onBack = { activeSection = null },
+                                                    onBack = { goTo(null) },
                                                     initialSearch = iptvSearchRequest,
                                                     favoriteChannelRequest = iptvFavoriteChannelRequest,
                                                     onFavoriteChannelHandled = { iptvFavoriteChannelRequest = null },
@@ -388,15 +408,15 @@ fun main(args: Array<String>) {
                                                 )
                                             DesktopSection.SPORTS ->
                                                 SportsDesktopScreen(
-                                                    onBack = { activeSection = null },
+                                                    onBack = { goTo(null) },
                                                     onWatch = { query ->
                                                         iptvSearchRequest = query
-                                                        activeSection = DesktopSection.LIVE_TV
+                                                        goTo(DesktopSection.LIVE_TV)
                                                     },
                                                 )
                                             DesktopSection.YOUTUBE ->
                                                 YouTubeDesktopScreen(
-                                                    onBack = { activeSection = null },
+                                                    onBack = { goTo(null) },
                                                     initialVideo = youtubeInitialVideo,
                                                     onInitialVideoHandled = { youtubeInitialVideo = null },
                                                 )
@@ -404,7 +424,7 @@ fun main(args: Array<String>) {
                                             DesktopSection.CALENDAR -> {
                                                 val guide = IptvSession.guide
                                                 CalendarDesktopScreen(
-                                                    onBack = { activeSection = null },
+                                                    onBack = { goTo(null) },
                                                     guideDays = buildIptvCalendarDays(
                                                         guide = guide,
                                                         nowMs = System.currentTimeMillis(),
@@ -413,7 +433,7 @@ fun main(args: Array<String>) {
                                                     recordingIds = IptvCalendarPlans.recordingIds,
                                                     onPlayAiring = { entry ->
                                                         iptvSearchRequest = entry.title
-                                                        activeSection = DesktopSection.LIVE_TV
+                                                        goTo(DesktopSection.LIVE_TV)
                                                     },
                                                     onToggleReminder = { entry ->
                                                         IptvCalendarPlans.toggle(
@@ -436,7 +456,7 @@ fun main(args: Array<String>) {
                                                                 id = item.contentId,
                                                             ),
                                                         )
-                                                        activeSection = null
+                                                        goTo(null)
                                                     },
                                                 )
                                             }
@@ -452,7 +472,7 @@ fun main(args: Array<String>) {
                                                     Density(platform.density, themed.fontScale)
                                                 }
                                                 CompositionLocalProvider(LocalDensity provides musicDensity) {
-                                                    MusicDesktopScreen(onBack = { activeSection = null })
+                                                    MusicDesktopScreen(onBack = { goTo(null) })
                                                 }
                                             }
                                         }

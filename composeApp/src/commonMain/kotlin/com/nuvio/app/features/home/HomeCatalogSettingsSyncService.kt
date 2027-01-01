@@ -196,6 +196,27 @@ object HomeCatalogSettingsSyncService {
         }
     }
 
+    /** The rows of this profile become those of [profileId]: which ones, in which order, under which name. */
+    suspend fun copyTo(profileId: Int): Boolean {
+        val mine = currentPullToken() ?: return false
+        if (profileId == mine.profileId) return false
+        return try {
+            val params = buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+                put("p_settings_json", mergedSharedPayloadJson(mine, HomeCatalogSettingsRepository.exportToSyncPayload()))
+                putSyncOriginClientId()
+            }
+            SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
+            true
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            log.e(error) { "copyTo($profileId) — FAILED" }
+            false
+        }
+    }
+
     private suspend fun pushToRemote(token: PullToken) {
         runCatching {
             val payload = HomeCatalogSettingsRepository.exportToSyncPayload()
