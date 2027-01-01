@@ -1581,7 +1581,7 @@ private fun ModernCarouselCard(
                     )
                 }
 
-                if (!isBackdropExpanded) item.metaPreview?.let { PosterSigns(it) }
+                if (!isBackdropExpanded) item.metaPreview?.let { PosterSigns(it, isWatched) }
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier

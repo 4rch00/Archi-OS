@@ -437,7 +437,7 @@ private fun german2() = mapOf(
         "Receive from PC and phone" to "Vom PC und Handy empfangen",
         "Send films and channels here from Archi OS or with a right click in Windows. Only in your home network and while this app is open." to "Filme und Sender hierher schicken, aus Archi OS oder mit Rechtsklick in Windows. Nur im eigenen WLAN und solange die App offen ist.",
         "Signs on posters" to "Zeichen auf den Postern",
-        "Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Bewertung und Streaming-Dienst oben links. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Links der Streaming-Dienst, rechts die Bewertung. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
         "Search for games in" to "Spiele suchen in",

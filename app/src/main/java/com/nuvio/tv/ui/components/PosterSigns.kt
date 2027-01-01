@@ -49,10 +49,10 @@ internal fun startPosterSigns(context: Context) {
 
 private fun today() = System.currentTimeMillis() / 86_400_000
 
-/** The streaming service and the rating, at the top left: the watched mark has the right, a logo the bottom. */
+/** The streaming service at the top left, the rating at the top right, beside the watched mark where there is one. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun BoxScope.PosterSigns(item: MetaPreview) {
+internal fun BoxScope.PosterSigns(item: MetaPreview, watched: Boolean = false) {
     if (!carries || !PosterServices.on) return
     val kind = when (item.apiType) { "movie" -> "movie"; "series", "tv", "anime" -> "tv"; else -> null }
     val key = "$kind:${item.id}"
@@ -64,15 +64,13 @@ internal fun BoxScope.PosterSigns(item: MetaPreview) {
     val rating = item.imdbRating?.takeIf { it > 0 && (item.rawPosterUrl == null || item.rawPosterUrl == item.poster) }
     val service = PosterServices.sign(key)?.ifEmpty { null }
     if (rating == null && service == null) return
-    Row(Modifier.align(Alignment.TopStart).padding(7.dp).zIndex(2f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (service != null) AsyncImage("https://image.tmdb.org/t/p/w92$service", contentDescription = null, modifier = Modifier.size(21.dp).clip(RoundedCornerShape(6.dp)))
-        if (rating != null) Row(
-            Modifier.clip(RoundedCornerShape(6.dp)).background(Plate).padding(horizontal = 5.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Star, null, tint = Gold, modifier = Modifier.size(11.dp))
-            Text(((rating * 10).toInt() / 10.0).toString(), color = Color.White, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
+    if (service != null) AsyncImage("https://image.tmdb.org/t/p/w92$service", contentDescription = null, modifier = Modifier.align(Alignment.TopStart).padding(7.dp).zIndex(2f).size(21.dp).clip(RoundedCornerShape(6.dp)))
+    if (rating != null) Row(
+        Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = if (watched) 36.dp else 7.dp).zIndex(2f).clip(RoundedCornerShape(6.dp)).background(Plate).padding(horizontal = 5.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Star, null, tint = Gold, modifier = Modifier.size(11.dp))
+        Text(((rating * 10).toInt() / 10.0).toString(), color = Color.White, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -97,7 +95,7 @@ private fun load(path: String): String? = runCatching {
 internal fun PosterSignsRow() {
     SettingsToggleRow(
         title = tr("Signs on posters"),
-        subtitle = tr("Rating and streaming service at the top left. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out."),
+        subtitle = tr("The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out."),
         checked = PosterServices.on,
         onToggle = { PosterServices.change(!PosterServices.on) },
     )
