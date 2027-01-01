@@ -21,6 +21,7 @@ import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.games.GameHttp
 import com.nuvio.tv.games.GameLogo
 import com.nuvio.tv.games.start
+import com.nuvio.tv.keyboard.TvKeyboard
 import java.lang.ref.WeakReference
 import org.json.JSONObject
 
@@ -61,8 +62,8 @@ object PhoneRemote {
         edition++
     }
 
-    /** Whether a text field is open on this screen. */
-    fun isTyping(activity: Activity): Boolean = runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
+    /** Whether a text field is open that uses the TV's keyboard instead of ours. */
+    fun isTyping(activity: Activity): Boolean = TvKeyboard.field == null && runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
 
     /** A text field opened: the code gets ready without anybody switching something on. It stays on once a phone has come. */
     fun offer(activity: Activity) = open(activity)
@@ -136,6 +137,7 @@ object PhoneRemote {
         override val page: String = RemotePage.of(words, pointer = false, setUp = true)
         override val logo get() = GameLogo.QUIZ
         @Volatile private var typing = false
+        @Volatile private var secret = false
         @Volatile private var asked = 0L
         @Volatile private var looking = false
         @Volatile private var fieldNo = 0
@@ -156,7 +158,7 @@ object PhoneRemote {
                     main.post(look)
                 }
                 await(fields["v"])
-                json(JSONObject().put("v", stamp).put("typing", typing).put("field", fieldNo).put("secret", false)
+                json(JSONObject().put("v", stamp).put("typing", typing).put("field", fieldNo).put("secret", secret)
                     .put("pages", JSONObject(pages)).put("notes", org.json.JSONArray(notes.map { org.json.JSONArray(listOf(it.first, it.second)) })).toString())
             }
             else -> null
@@ -164,23 +166,24 @@ object PhoneRemote {
 
         /** Looks whether a text field is open, but only while a phone is asking. */
         private val look = object : Runnable {
-            private var turn = 0
             private var seen: String? = null
 
             override fun run() {
                 val activity = front.get()
                 val was = typing
-                typing = activity != null && runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
+                val own = TvKeyboard.field
+                secret = own?.secret == true
+                typing = own != null || activity != null && runCatching { keyboard(activity).isAcceptingText }.getOrDefault(false)
                 // Another field than before: what was written for the last one must not land in this one.
                 if (typing && activity != null) {
-                    val now = fieldNow(activity)
+                    val now = own?.no?.toString() ?: fieldNow(activity)
                     if (now != null && now != seen) {
                         if (seen != null) fieldNo++
                         seen = now
                     }
                 } else seen = null
-                // The phone is the keyboard now; the TV's own (Amazon's on a Fire TV) only covers the picture.
-                if (typing && activity != null && (!was || ++turn % 6 == 0)) runCatching { keyboard(activity).hideSoftInputFromWindow(window(activity).windowToken, 0) }
+                // Once, when the field opens: asked again and again, a Fire TV closed the field as well.
+                if (own == null && typing && !was && activity != null) runCatching { keyboard(activity).hideSoftInputFromWindow(window(activity).windowToken, 0) }
                 if (activity != null && SystemClock.elapsedRealtime() - asked < 5_000) main.postDelayed(this, 250) else {
                     looking = false
                     connected = false
@@ -231,6 +234,7 @@ object PhoneRemote {
 
     /** What stands in the open text field becomes [text]. */
     private fun write(text: String) {
+        TvKeyboard.field?.let { return it.replace(text) }
         val activity = front.get() ?: return
         if (!keyboard(activity).isAcceptingText) return
         val view = window(activity)

@@ -202,7 +202,7 @@ class LiveTvPreferences @Inject constructor(
         val groupDuplicateChannels = booleanPreferencesKey("group_duplicate_channels")
         val reverseZap = booleanPreferencesKey("reverse_zap")
         val zapMode = stringPreferencesKey("zap_mode")
-        val autoPlayLast = booleanPreferencesKey("auto_play_last")
+        val autoPlayLast = booleanPreferencesKey("auto_play_last_2")
         val rememberGroup = booleanPreferencesKey("remember_group")
         val fullscreenOnSelect = booleanPreferencesKey("fullscreen_on_select")
         val fullscreenOnSelectChosen = booleanPreferencesKey("fullscreen_on_select_chosen")

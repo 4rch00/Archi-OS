@@ -34,7 +34,6 @@ import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.screens.search.FilterWord
 import com.nuvio.tv.ui.screens.search.bestFirst
 import com.nuvio.tv.ui.screens.search.startYear
-import com.nuvio.tv.ui.screens.search.titleDistance
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -42,6 +41,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -53,10 +54,30 @@ class FranchiseFinder @Inject constructor(
     private val addons: AddonRepository,
     private val catalogs: CatalogRepository
 ) {
-    /** Everything whose name holds [words], oldest first. */
-    suspend fun find(words: String): List<MetaPreview> = ask(words)
-        .filter { known.matches(it.id) && it.startYear() != null && titleDistance(it.name, words) <= 4 }
-        .bestFirst(words).take(80).sortedBy { it.startYear() }
+    private val http by lazy {
+        com.nuvio.tv.livetv.data.ForkHttp.builder().callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+    private val facts = FranchiseFacts { url, body ->
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val request = okhttp3.Request.Builder().url(url).header(tr("Accept"), "application/json").header("User-Agent", AGENT)
+                    .apply { if (body != null) post(body.toRequestBody("application/json".toMediaType())) }.build()
+                http.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
+            }.getOrNull()
+        }
+    }
+
+    /** [sure]: everything in it is known to belong to the franchise, in the order of its story. */
+    internal data class Answer(val titles: List<FranchiseFind>, val sure: Boolean)
+
+    /** What belongs to the franchise called [name]. Names that only look alike are offered, never chosen. */
+    internal suspend fun find(name: String): Answer {
+        facts.find(name, java.util.Locale.getDefault().language)?.takeIf { it.isNotEmpty() }?.let { return Answer(it, sure = true) }
+        val wanted = " " + FranchiseFacts.plain(name) + " "
+        val alike = ask(name).filter { imdb.matches(it.id) && it.startYear() != null && wanted in " " + FranchiseFacts.plain(it.name) + " " }
+            .distinctBy { it.id }.bestFirst(name).take(40).sortedBy { it.startYear() }
+        return Answer(alike.map { FranchiseFind(it.id, it.apiType.equals("movie", true), it.name, it.startYear() ?: 0) }, sure = false)
+    }
 
     /** Without TMDB: most add-ons also know who plays in a film. */
     suspend fun person(name: String): com.nuvio.tv.domain.model.PersonDetail? {
@@ -91,34 +112,38 @@ class FranchiseFinder @Inject constructor(
     private companion object {
         val kinds = setOf("movie", "series", "anime")
         /** Only these ids fit into a road map. */
-        val known = Regex("tt\\d{7,10}|tmdb:\\d+")
+        val imdb = Regex("tt\\d{7,10}")
+        const val AGENT = "ArchiOS (https://github.com/4rch00/Archi-OS)"
     }
 }
 
 private val colours = listOf("#4f9d6b", "#e0a030", "#4a86d8", "#b04fc4", "#d85a4a", "#2fa6a0", "#8c7ae6", "#c9a227")
 
-/** A pack like the ones from the internet, so everything the road maps can do works for it too. */
-internal fun ownFranchise(name: String, titles: List<MetaPreview>, now: Long): String {
+/** A pack like the ones from the internet, so everything the road maps can do works for it too. [titles] are in the order to watch them in. */
+internal fun ownFranchise(name: String, titles: List<FranchiseFind>, now: Long): String {
     val nodes = JSONArray()
     val keys = JSONArray()
-    titles.distinctBy { it.id }.sortedBy { it.startYear() }.forEach { t ->
-        val key = t.id.lowercase().replace(':', '-')
-        keys.put(key)
-        nodes.put(JSONObject().put("key", key).put("type", if (t.apiType.equals("movie", true)) "movie" else "tv")
-            .put("title", t.name.take(200)).put("year", t.startYear() ?: 0)
-            .apply { if (t.id.startsWith("tt")) put("imdb", t.id) else put("tmdb", t.id.substringAfter(':').toInt()) })
+    val made = JSONArray()
+    fun key(t: FranchiseFind) = t.id.lowercase().replace(':', '-')
+    val all = titles.distinctBy { it.id }
+    all.forEach { t ->
+        keys.put(key(t))
+        nodes.put(JSONObject().put("key", key(t)).put("type", if (t.movie) "movie" else "tv").put("title", t.title.take(200)).put("year", t.year).put("imdb", t.imdb)
+            .apply { if (t.seasons.isNotEmpty()) put("seasons", JSONArray(t.seasons)) })
     }
+    all.sortedBy { it.year }.forEach { made.put(key(it)) }
     val colour = colours[Math.floorMod(name.hashCode(), colours.size)]
     return JSONObject().put("id", "own-$now").put("name", name.take(200)).put("category", FranchisePackParser.OWN)
         .put("theme", JSONObject().put("accent", colour).put("emblem", "clapperboard")).put("nodes", nodes)
-        .put("routes", JSONObject().put("release", JSONObject().put("name", tr("Release order")).put("keys", keys))).toString()
+        .put("routes", JSONObject().put("story", JSONObject().put("name", tr("Story order")).put("keys", keys)).put("release", JSONObject().put("name", tr("Release order")).put("keys", made))).toString()
 }
 
-/** A name is enough: what belongs to it is found and ticked, the viewer only takes out what doesn't fit. */
+/** A name is enough: what belongs to it is found, in the right order. Taking out and moving is up to the viewer. */
 @Composable
-internal fun OwnFranchiseDialog(finder: FranchiseFinder, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var found by remember { mutableStateOf<List<MetaPreview>?>(null) }
+internal fun OwnFranchiseDialog(finder: FranchiseFinder, onSave: (String) -> Unit, onDismiss: () -> Unit, start: String = "") {
+    var name by remember { mutableStateOf(start) }
+    var found by remember { mutableStateOf<List<FranchiseFind>?>(null) }
+    var sure by remember { mutableStateOf(true) }
     var left by remember { mutableStateOf(emptySet<String>()) }
     val field = remember { FocusRequester() }
     val save = remember { FocusRequester() }
@@ -128,8 +153,12 @@ internal fun OwnFranchiseDialog(finder: FranchiseFinder, onSave: (String) -> Uni
         found = null
         left = emptySet()
         if (name.trim().length < 2) return@LaunchedEffect
-        delay(500)
-        found = finder.find(name.trim())
+        delay(900)
+        val answer = finder.find(name.trim())
+        sure = answer.sure
+        // Found only by its name: nothing is chosen until the viewer does it.
+        left = if (answer.sure) emptySet() else answer.titles.map { it.id }.toSet()
+        found = answer.titles
     }
     val chosen = found.orEmpty().filter { it.id !in left }
     NuvioDialog(
@@ -158,14 +187,25 @@ internal fun OwnFranchiseDialog(finder: FranchiseFinder, onSave: (String) -> Uni
             name.trim().length < 2 -> Unit
             list == null -> Text(tr("Searching…"), color = NuvioTheme.colors.TextSecondary)
             list.isEmpty() -> Text(tr("Nothing found under this name."), color = NuvioTheme.colors.TextSecondary)
-            else -> LazyColumn(Modifier.fillMaxWidth().height(230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(list, key = { it.apiType + it.id }) { t ->
-                    val kind = if (t.apiType.equals("movie", true)) tr("Film") else tr("Series")
-                    FilterWord(
-                        text = (if (t.id in left) "○  " else "✓  ") + "${t.name} (${t.startYear()}) · $kind",
-                        chosen = t.id !in left,
-                        onClick = { left = if (t.id in left) left - t.id else left + t.id }
-                    )
+            else -> {
+                Text(
+                    tr(if (sure) tr("These belong to it, in the order of the story. OK takes one out, the arrows move it.") else tr("Nobody keeps a list of this one. These only have a similar name: choose what belongs to it.")),
+                    color = NuvioTheme.colors.TextSecondary, style = androidx.tv.material3.MaterialTheme.typography.bodySmall
+                )
+                LazyColumn(Modifier.fillMaxWidth().height(230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(list, key = { it.id }) { t ->
+                        val at = list.indexOf(t)
+                        fun move(by: Int) { if (at + by in list.indices) found = list.toMutableList().apply { add(at + by, removeAt(at)) } }
+                        val kind = if (t.movie) tr("Film") else if (t.seasons.isNotEmpty()) tr("Season {0}", t.seasons.joinToString()) else tr("Series")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterWord(
+                                text = (if (t.id in left) "○  " else "✓  ") + "${t.title} (${t.year}) · $kind", chosen = t.id !in left,
+                                onClick = { left = if (t.id in left) left - t.id else left + t.id }, modifier = Modifier.weight(1f)
+                            )
+                            FilterWord("▲", chosen = false, onClick = { move(-1) })
+                            FilterWord("▼", chosen = false, onClick = { move(1) })
+                        }
+                    }
                 }
             }
         }
@@ -180,12 +220,13 @@ internal fun OwnFranchiseDialog(finder: FranchiseFinder, onSave: (String) -> Uni
 }
 
 @Composable
-internal fun OwnFranchiseOptions(pack: FranchisePack, shown: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun OwnFranchiseOptions(pack: FranchisePack, shown: Boolean, onToggle: () -> Unit, onAgain: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     NuvioDialog(onDismiss = onDismiss, title = pack.name) {
         Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
             FilterWord(if (shown) tr("Hide") else tr("Show"), chosen = true, onClick = onToggle, modifier = Modifier.focusRequester(first))
+            FilterWord(tr("Look it up again"), chosen = false, onClick = onAgain)
             FilterWord(tr("Delete"), chosen = false, onClick = onDelete)
         }
     }

@@ -133,6 +133,27 @@ class HomeCatalogSettingsSyncService @Inject constructor(
         }
     }
 
+    /** The rows of this profile become those of [profileId]: which ones, in which order, under which name. */
+    suspend fun copyTo(profileId: Int): Boolean = withContext(Dispatchers.IO) {
+        val mine = currentScope(profileManager.activeProfileId.value) ?: return@withContext false
+        if (profileId == mine.profileId) return@withContext false
+        try {
+            val params = buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_settings_json", mergedSharedPayloadJson(mine, loadLocalPayload()))
+                put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+                putSyncOriginClientId(syncClientIdentity)
+            }
+            withJwtRefreshRetry { postgrest.rpc("sync_push_home_catalog_settings", params) }
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Copy to profile=$profileId failed: ${sanitizeSyncError(e)}")
+            false
+        }
+    }
+
     suspend fun pullFromRemote(onlyNews: Boolean = false): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val profileId = profileManager.activeProfileId.value

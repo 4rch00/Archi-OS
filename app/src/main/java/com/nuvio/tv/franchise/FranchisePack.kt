@@ -24,8 +24,8 @@ data class FranchisePack(
 ) {
     private val byKey: Map<String, FranchiseNode> = nodes.associateBy { it.key }
 
-    /** The route called [id], or the first one when the pack no longer has it. */
-    fun route(id: String?): FranchiseRoute = routes.firstOrNull { it.id == id } ?: routes.first()
+    /** The route called [id]; without a choice the order of the story, not of the releases. */
+    fun route(id: String?): FranchiseRoute = routes.firstOrNull { it.id == id } ?: routes.firstOrNull { it.id == "chronological" } ?: routes.first()
 
     /** The route's titles, and the one the franchise was heading for once it is out. */
     fun nodesOf(route: FranchiseRoute, today: String = today()): List<FranchiseNode> {

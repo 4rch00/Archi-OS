@@ -112,6 +112,19 @@ internal fun PhoneRemoteRow() {
     if (open) PhoneRemoteDialog { open = false }
 }
 
+/** The app's own keyboard, or the one of the TV. */
+@Composable
+internal fun OwnKeyboardRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val own = com.nuvio.tv.keyboard.TvKeyboard.isOwn(context)
+    SettingsToggleRow(
+        title = tr("Own keyboard"),
+        subtitle = tr("Simple and without the codes of the TV's keyboard. Off uses the keyboard of the device."),
+        checked = own,
+        onToggle = { com.nuvio.tv.keyboard.TvKeyboard.setOwn(context, !own) }
+    )
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun PhoneRemoteDialog(onDismiss: () -> Unit) {

@@ -351,7 +351,7 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
     } else Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             main(Modifier.weight(1f).fillMaxWidth())
-            Pill("Überspringen", start = true, onClick = onNext)
+            if (view.screenDecides(self)) Pill("Überspringen", start = true, onClick = onNext)
         }
         SideRanking(view, true)
     }

@@ -668,7 +668,7 @@ data class LiveTvSettings(
     val epgOffsetMinutes: Int = 0,
     val reverseZap: Boolean = false,
     val zapMode: ZapMode = ZapMode.GROUP,
-    val autoPlayLastChannel: Boolean = false,
+    val autoPlayLastChannel: Boolean = true,
     val rememberLastGroup: Boolean = true,
     /** OK on a channel opens it full screen at once, Up / Down then switch channels right there. */
     val openFullscreenOnSelect: Boolean = true,

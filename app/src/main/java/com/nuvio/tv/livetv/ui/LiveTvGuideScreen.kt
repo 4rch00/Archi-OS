@@ -976,8 +976,8 @@ private fun LiveTvGuideScreenBody(
                 return@LaunchedEffect
             }
         }
-        if (viewModel.playbackState.value.channelKey == null) viewModel.autoPlayCandidate()?.let { ch ->
-            viewModel.preview(ch)
+        viewModel.autoPlayCandidate()?.let { ch ->
+            if (viewModel.playbackState.value.channelKey == null) viewModel.preview(ch)
             goFullscreen()
             return@LaunchedEffect
         }

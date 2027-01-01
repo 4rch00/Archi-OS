@@ -73,14 +73,18 @@ private val SeerrProblem.text: Int
         SeerrProblem.FAILED -> R.string.seerr_failed
     }
 
-/** What a request is up to, in one line. */
-internal fun SeerrProgress.words(): String = when (stage) {
-    SeerrStage.WAITING -> tr("Requested. Waiting for approval.")
-    SeerrStage.LOOKING -> tr("Approved. Being looked for.")
-    SeerrStage.LOADING -> tr("Loading: {0} %", percent ?: 0) + minutes?.let { " · " + timeLeft(it) }.orEmpty()
-    SeerrStage.SORTING -> tr("Loaded. Will be ready in a moment.")
-    SeerrStage.READY -> tr("Ready to watch")
-    SeerrStage.DECLINED -> tr("Declined")
+/** What a request is up to, in a few words. */
+internal fun SeerrProgress.words(): String {
+    val sign = when (stage) { SeerrStage.LOADING, SeerrStage.SORTING -> "↓  "; SeerrStage.READY -> "✓  "; else -> "" }
+    return when (stage) {
+    SeerrStage.WAITING -> sign + tr("Requested · waiting for approval")
+    SeerrStage.LOOKING -> sign + tr("Requested · being looked for")
+    SeerrStage.LOADING -> sign + tr("Loading · {0} %", percent ?: 0) + minutes?.let { " · " + timeLeft(it) }.orEmpty()
+    SeerrStage.SORTING -> sign + tr("Ready in a moment")
+    SeerrStage.READY -> sign + tr("Available now")
+    SeerrStage.DECLINED -> sign + tr("Declined")
+    SeerrStage.GONE -> sign + tr("No longer there")
+    }
 }
 
 private fun timeLeft(minutes: Int): String = when {
@@ -151,10 +155,10 @@ internal fun SeerrRequestButton(
     }
 
     val standing = title?.standing
-    if ((standing == null && problem == null) || standing == SeerrStanding.Available) return
+    if ((standing == null && problem == null) || standing == SeerrStanding.Available && title?.asked != true) return
     val missing = standing as? SeerrStanding.Missing
     // The button stays in place and focusable after a press, so the focus never jumps away.
-    val progress = (standing as? SeerrStanding.Requested)?.progress
+    val progress = if (standing == SeerrStanding.Available) SeerrProgress(SeerrStage.READY) else (standing as? SeerrStanding.Requested)?.progress
     var listed by remember { mutableStateOf(false) }
     if (listed) SeerrWishes(seerr) { listed = false }
     SettingsDialogActionButton(

@@ -172,7 +172,7 @@ internal fun rememberQuizVoice(): (String) -> Unit {
     val context = LocalContext.current.applicationContext
     val voice = remember(context) { DeviceVoice(context) }
     androidx.compose.runtime.DisposableEffect(voice) { onDispose { voice.close() } }
-    return voice::say
+    return { voice.say(it) }
 }
 
 /** How Google, Samsung and others mark the voices of men. */
@@ -189,27 +189,30 @@ private class DeviceVoice(context: android.content.Context) {
     private var speech: android.speech.tts.TextToSpeech? = null
 
     init {
+        HostChoice.memory = context.getSharedPreferences("quiz_host", android.content.Context.MODE_PRIVATE)
+        talker = this
         speech = runCatching {
             android.speech.tts.TextToSpeech(context) { status ->
                 val engine = speech
                 if (status == android.speech.tts.TextToSpeech.SUCCESS && engine != null) {
                     ready = runCatching { engine.setLanguage(java.util.Locale.GERMANY) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE }.getOrDefault(false)
-                    // He is a man: the names tell which voices are; without one the voice there is gets lower.
-                    val man = runCatching {
-                        engine.voices.orEmpty().filter { v -> v.locale.language == "de" && MEN.any { it in v.name } && "notInstalled" !in v.features.orEmpty() }
-                            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { -it.quality })).firstOrNull()?.also { engine.voice = it }
-                    }.getOrNull()
-                    runCatching { engine.setPitch(if (man != null) 0.92f else 0.66f) }
-                    waiting?.let(::say)
+                    runCatching {
+                        voices = engine.voices.orEmpty().filter { v -> v.locale.language == "de" && "notInstalled" !in v.features.orEmpty() }
+                            .sortedWith(compareBy({ v -> MEN.none { it in v.name } }, { it.isNetworkConnectionRequired }, { -it.quality }, { it.name })).distinctBy { it.name.substringBefore("-local").substringBefore("-network") }.take(8)
+                    }
+                    waiting?.let { say(it) }
                 }
                 waiting = null
             }
         }.getOrNull()
     }
 
+    /** Lets a new choice be heard. */
+    fun hello() = HostStyle.at(HostChoice.style).let { say(it.hello, it) }
+
     fun speaks(): Boolean = ready && runCatching { speech?.isSpeaking == true }.getOrDefault(false)
 
-    fun say(text: String) {
+    fun say(text: String, how: HostStyle = HostStyle.at(HostChoice.style)) {
         talker = this
         if (!ready) {
             waiting = text.ifEmpty { null }
@@ -219,7 +222,17 @@ private class DeviceVoice(context: android.content.Context) {
             runCatching { speech?.stop() }
             return
         }
-        runCatching { speech?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "quiz") }
+        val engine = speech ?: return
+        val chosen = if (HostChoice.person == 0) voices.randomOrNull() else voices.getOrNull(HostChoice.person - 1) ?: voices.firstOrNull()
+        runCatching {
+            if (chosen != null) engine.voice = chosen
+            HostChoice.last = chosen?.name
+            // He is a man unless somebody else was chosen: where there is no man's voice, the one there is gets lower.
+            val own = if (HostChoice.person != 1 || chosen != null && MEN.any { it in chosen.name }) 1f else 0.72f
+            engine.setPitch(own * how.pitch)
+            engine.setSpeechRate(how.pace)
+        }
+        runCatching { engine.speak(how.says(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "quiz") }
     }
 
     fun close() {
@@ -264,6 +277,36 @@ internal fun decodePicture(bytes: ByteArray): androidx.compose.ui.graphics.Image
 /** What there is to say about the host's voice; here the device brings its own. */
 internal fun voiceState(): String? = null
 
-internal val VoiceStyles: List<String> = emptyList()
-internal fun voiceStyle(): Int = 0
-internal fun chooseVoiceStyle(@Suppress("UNUSED_PARAMETER") style: Int) = Unit
+/** Who speaks and as whom, kept on this device. The first of each is chance. */
+private object HostChoice {
+    var memory: android.content.SharedPreferences? = null
+        set(value) {
+            if (field != null || value == null) return
+            field = value
+            style = value.getInt("style", 1).coerceIn(HostStyle.titles.indices)
+            person = value.getInt("who", 1).coerceAtLeast(0)
+        }
+    var style by androidx.compose.runtime.mutableIntStateOf(1)
+    var person by androidx.compose.runtime.mutableIntStateOf(1)
+    var last by androidx.compose.runtime.mutableStateOf<String?>(null)
+}
+
+private var voices by androidx.compose.runtime.mutableStateOf(emptyList<android.speech.tts.Voice>())
+
+internal val VoicePeople: List<String> get() = if (voices.size < 2) emptyList() else listOf("🎲 Zufall") + voices.mapIndexed { i, v -> "Stimme ${i + 1}" + if (MEN.any { it in v.name }) " (Mann)" else "" }
+internal fun voicePerson(): Int = HostChoice.person
+/** A woman's voice belongs to a woman; the first place stays his. */
+internal fun hostIsWoman(): Boolean = (if (HostChoice.person == 0) HostChoice.last else voices.getOrNull(HostChoice.person - 1)?.name)?.let { name -> HostChoice.person != 1 && MEN.none { it in name } } == true
+internal fun chooseVoicePerson(person: Int) {
+    HostChoice.person = person
+    HostChoice.memory?.edit()?.putInt("who", person)?.apply()
+    talker?.hello()
+}
+internal val VoiceStyles: List<String> get() = HostStyle.titles
+internal fun voiceStyle(): Int = HostChoice.style
+internal fun chooseVoiceStyle(style: Int) {
+    HostChoice.style = style
+    HostChoice.memory?.edit()?.putInt("style", style)?.apply()
+    talker?.hello()
+}
+

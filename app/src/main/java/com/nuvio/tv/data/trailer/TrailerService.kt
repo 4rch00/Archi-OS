@@ -105,7 +105,7 @@ class TrailerService(
             Log.d(TAG, "Trailers disabled in TMDB enrichment settings; skipping lookup")
             return@withContext null
         }
-        val tmdbLanguage = normalizeTmdbTrailerLanguage(tmdbSettings?.language)
+        val tmdbLanguage = trailerLanguage(tmdbSettings?.language)
 
         val cacheKey = "$title|$year|$tmdbId|$type|${maxTrailerVideoHeight()}"
 
@@ -183,7 +183,7 @@ class TrailerService(
             return@withContext null
         }
         val mediaType = normalizeTmdbMediaType(type)
-        val tmdbLanguage = normalizeTmdbTrailerLanguage(tmdbSettings.language)
+        val tmdbLanguage = trailerLanguage(tmdbSettings.language)
         val tmdbResults = when (mediaType) {
             "movie" -> fetchTmdbMovieVideos(numericTmdbId, tmdbLanguage)
             "tv" -> fetchTmdbTvVideos(numericTmdbId, tmdbLanguage)
@@ -485,7 +485,7 @@ class TrailerService(
 
     private suspend fun getPreferredTmdbTrailerLanguage(): String {
         val rawLanguage = runCatching { tmdbSettingsDataStore.settings.first().language }.getOrNull()
-        return normalizeTmdbTrailerLanguage(rawLanguage)
+        return trailerLanguage(rawLanguage)
     }
 
     private fun isValidUrl(url: String?): Boolean {
@@ -588,6 +588,13 @@ class TrailerService(
         val expiresAt: Instant? = null
     )
 }
+
+/**
+ * Trailers speak the viewer's language: the one chosen for film data, and while that is still the
+ * English it starts with, the one of the device.
+ */
+internal fun trailerLanguage(chosen: String?, device: java.util.Locale = java.util.Locale.getDefault()): String =
+    normalizeTmdbTrailerLanguage(chosen?.takeUnless { it.isBlank() || it.startsWith("en", ignoreCase = true) } ?: device.language)
 
 internal fun normalizeTmdbTrailerLanguage(language: String?): String {
     val normalized = language

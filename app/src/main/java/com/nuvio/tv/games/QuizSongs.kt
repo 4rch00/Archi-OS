@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 internal data class QuizSong(val source: String, val id: String, val title: String, val artist: String, val album: String, val year: Int?, val seconds: Int)
 
 /** One film or series of the own collection that has a picture. */
-internal data class QuizFilm(val source: String, val id: String, val title: String, val year: Int?, val series: Boolean, val cast: List<QuizActor> = emptyList(), val directors: List<String> = emptyList(), val plot: String = "")
+internal data class QuizFilm(val source: String, val id: String, val title: String, val year: Int?, val series: Boolean, val cast: List<QuizActor> = emptyList(), val directors: List<String> = emptyList(), val plot: String = "", val imdb: String = "", /** The name the server gave it, where the German one is another. */ val english: String = "", val places: List<String> = emptyList())
 
 /** [picture]: under which id the server has a photo. */
 internal data class QuizActor(val name: String, val role: String, val picture: String?)
@@ -29,6 +29,8 @@ internal interface QuizSongSource {
     suspend fun fetch(clip: SongClip): ByteArray?
     fun play(sound: ByteArray, clip: SongClip)
     fun stop()
+    /** Why there is nothing to play, for people to read. */
+    val trouble: String? get() = null
 }
 
 /**
@@ -60,6 +62,43 @@ internal object QuizSongs {
 
     /** Which of them was opened from the page of the games; the next quiz starts with it. */
     var wanted: String? = null
+
+    /** What plays right now, for the phones that want to hear it too: only the sound, never what it is. */
+    internal class OnAir(val no: Int, val sound: ByteArray, val speed: Float, val seconds: Int)
+    @Volatile var onAir: OnAir? = null
+        private set
+    private var aired = 0
+
+    fun play(sound: ByteArray, clip: SongClip) {
+        onAir = OnAir(++aired, nameless(sound), clip.speed, clip.seconds)
+        source?.play(sound, clip)
+    }
+
+    fun stop() {
+        onAir = null
+        source?.stop()
+    }
+
+    /** Title and singer may stand inside the file as well, in front of the music and behind it. */
+    internal fun nameless(sound: ByteArray): ByteArray {
+        var from = 0
+        while (sound.size > from + 10 && sound[from] == 'I'.code.toByte() && sound[from + 1] == 'D'.code.toByte() && sound[from + 2] == '3'.code.toByte()) {
+            from += 10 + (sound[from + 6].toInt() shl 21) + (sound[from + 7].toInt() shl 14) + (sound[from + 8].toInt() shl 7) + sound[from + 9].toInt()
+        }
+        val to = if (sound.size - 128 > from && sound[sound.size - 128] == 'T'.code.toByte() && sound[sound.size - 127] == 'A'.code.toByte() && sound[sound.size - 126] == 'G'.code.toByte()) sound.size - 128 else sound.size
+        return if (from in 1..<to || to < sound.size) sound.copyOfRange(from.coerceAtMost(to), to) else sound
+    }
+
+    /** Somebody asks for the music again: everything is looked for once more. */
+    fun again(memory: QuizMemory?) {
+        at = 0
+        missing = null
+        scope.launch { load(memory) }
+    }
+
+    /** Why the music round is missing; null while it is there or still being looked for. */
+    var missing by mutableStateOf<String?>(null)
+        private set
     private var at = 0L
 
     private val kept = LinkedHashMap<SongClip, ByteArray>()
@@ -90,7 +129,7 @@ internal object QuizSongs {
     }
 
     private suspend fun findFilms(from: QuizSongSource) {
-        if (films.isEmpty()) films = runCatching { from.films() }.getOrNull()?.let { askFilms(it, kotlin.random.Random.Default, java.time.Year.now().value) }.orEmpty().delivered()
+        if (films.isEmpty()) films = runCatching { from.films() }.getOrNull()?.let { found -> askFilms(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QuizTitles.german(found) }, kotlin.random.Random.Default, java.time.Year.now().value) }.orEmpty().delivered()
     }
 
     private suspend fun findSongs(from: QuizSongSource, memory: QuizMemory?) {
@@ -98,11 +137,22 @@ internal object QuizSongs {
         val random = kotlin.random.Random.Default
         val before = memory?.get("hits").orEmpty().lines().mapNotNull(::unpack)
         if (before.size >= ENOUGH_SONGS) songs = ask(before, random).delivered()
-        val found = runCatching { from.songs() }.getOrNull().orEmpty().let(QuizHits::known)
+        val all = runCatching { from.songs() }.getOrNull().orEmpty()
+        val found = QuizHits.known(all).let { hits -> if (hits.size >= ENOUGH_SONGS) hits else (hits + favourites(all)).distinctBy { it.source + it.id } }
         if (found.size >= ENOUGH_SONGS) memory?.put("hits", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
         // Nothing is exchanged while it may already be played.
         if (songs.isEmpty()) songs = ask((found + before).distinctBy { it.source + it.id }, random).delivered()
+        missing = when {
+            songs.isNotEmpty() -> null
+            from.trouble != null -> from.trouble
+            (found + before).size < ENOUGH_SONGS -> "Auf deinem Server sind zu wenige Songs mit ordentlichem Namen und Interpreten."
+            else -> "Dein Server liefert die Songs gerade zu langsam. Die App versucht es weiter."
+        }
     }
+
+    /** A collection without the big hits: whoever is in it with several songs is known in this household. */
+    internal fun favourites(all: List<QuizSong>): List<QuizSong> = all.filter { it.artist.isNotBlank() && it.title.length in 2..60 && readable(it.title) && readable(it.artist) }
+        .groupBy { it.artist.lowercase() }.values.filter { it.size >= 3 }.flatten()
 
     private fun pack(song: QuizSong): String = listOf(song.source, song.id, song.title, song.artist, song.album, "${song.year ?: ""}", "${song.seconds}").joinToString("\t") { it.replace(Regex("[\\t\\r\\n]"), " ") }
 
@@ -137,6 +187,10 @@ internal object QuizSongs {
         if (all.size < ENOUGH) return emptyList()
         val actors = all.flatMap { film -> film.cast.map { it.name } }.distinct()
         val directors = all.flatMap { it.directors }.distinct()
+        val times = HashMap<String, Int>()
+        // Who plays in which films: for whoever is in two of them.
+        val busy = all.flatMap { film -> film.cast.map { it.name to film.title } }.groupBy({ it.first }, { it.second }).mapValues { it.value.distinct() }
+        val everywhere = all.flatMap { it.places }.distinct()
         return all.shuffled(random).mapNotNull { film ->
             val name = "„${film.title}“"
             fun clip(near: Boolean = false) = SongClip(film.source, film.id, 0, 0, if (near) 2f else 1f, picture = true)
@@ -169,12 +223,51 @@ internal object QuizSongs {
                 if (star != null && without.size == 3) add(ask("Wo spielt ${star.name} mit?", film.title, without, 2, "where", face))
                 if (film.directors.isNotEmpty() && other.size == 3) add(ask("Wer führte bei $name Regie?", film.directors.first(), other, 3, "director"))
                 if (year != null) add(ask("Aus welchem Jahr ist $name?", "$year", (-12..12).filter { kotlin.math.abs(it) >= 3 && year + it <= thisYear }.shuffled(random).take(3).map { "${year + it}" }, 3, "filmyear"))
+                val both = film.cast.map { it.name }.filter { busy[it].orEmpty().size > 1 }.randomOrNull(random)
+                if (both != null) {
+                    val second = busy.getValue(both).first { it != film.title }
+                    val never = actors.filter { it != both && film.title !in busy.getValue(it) && second !in busy.getValue(it) }.shuffled(random).take(3)
+                    add(ask("Wer spielt in $name UND in „$second“ mit?", both, never, 3, "both", null))
+                }
+                if (star != null && star.role.contains(' ') && without.size == 3 && film.title.split(' ').none { it.length > 3 && it in star.role }) add(ask("In welchem Film oder welcher Serie gibt es die Figur „${star.role}“?", film.title, without, 2, "who", null))
+                if (film.directors.size == 1 && !film.series) {
+                    val others = all.filter { !it.series && it.directors.isNotEmpty() && film.directors.first() !in it.directors }.shuffled(random).take(3).map { it.title }
+                    add(ask("Welcher Film ist von ${film.directors.first()}?", film.title, others, 3, "by", null))
+                }
+                if (year != null) {
+                    val apart = all.filter { !it.series && it.year != null && kotlin.math.abs(it.year - year) >= 2 }.shuffled(random).take(3).map { it.title }
+                    add(ask("Welcher Film kam $year heraus?", film.title, apart, 3, "ofyear", null))
+                }
+                if (film.english.isNotBlank() && readable(film.english) && plain(film.english) != plain(film.title)) {
+                    val names = all.filter { it.english.isNotBlank() && it.title != film.title && plain(it.english) != plain(it.title) }.shuffled(random).take(3).map { clean(it.english) }
+                    add(ask("Wie heißt $name auf Englisch?", clean(film.english), names, 2, "english", null))
+                }
+                val place = film.places.filter { it !in film.title }.randomOrNull(random)
+                if (place != null) add(ask("Wo spielt $name?", place, (everywhere - film.places.toSet()).shuffled(random).take(3), 2, "place", null))
                 if (later.size == 3) add(ask("Welcher dieser Filme ist der älteste?", film.title, later, 3, "oldest", null))
             }
-            // A kind first, then the question: what is there more often is not asked more often.
-            kinds.map { it.family }.distinct().random(random).let { kind -> kinds.first { it.family == kind } }
+            // The kind that was there least so far: the round stays varied, whatever the server knows about its films.
+            kinds.filter { it.wrong.size == 3 }.map { it.family }.distinct().shuffled(random).minByOrNull { times[it] ?: 0 }?.let { kind ->
+                times.merge(kind, 1, Int::plus)
+                kinds.first { it.family == kind }
+            }
         }.filter { it.wrong.size == 3 && (it.wrong + it.right).distinctBy(String::lowercase).size == 4 }
     }
+
+    /** Never the same kind twice in a row, and a picture to recognize at most every second time. */
+    internal fun mixed(questions: List<QuizQuestion>): List<QuizQuestion> {
+        val left = questions.toMutableList()
+        val out = ArrayList<QuizQuestion>(left.size)
+        while (left.isNotEmpty()) {
+            val last = out.lastOrNull()
+            val seen = last?.family in Seen
+            val next = left.indexOfFirst { it.family != last?.family && !(seen && it.family in Seen) }.takeIf { it >= 0 } ?: left.indexOfFirst { it.family != last?.family }.coerceAtLeast(0)
+            out += left.removeAt(next)
+        }
+        return out
+    }
+    /** Where the picture itself is the question. */
+    private val Seen = setOf("still", "near", "face")
 
     /** What it is about, short, and without giving the title away. */
     private fun story(film: QuizFilm): String? {

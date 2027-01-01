@@ -83,6 +83,35 @@ class CatalogOrderViewModel @Inject constructor(
         return toIndex.takeIf { it >= 0 }
     }
 
+    /** Moves the chosen row, or with [whole] everything that stands together with it. */
+    fun step(key: String, direction: Int, whole: Boolean) {
+        val draft = draftOrderKeys ?: return
+        val items = _uiState.value.items
+        val owners = items.associate { it.key to ownerOf(it) }
+        val fixed = items.count { it.isPinnedToTop }
+        val moved = (if (whole) CatalogBlocks.moveBlock(draft, key, direction, fixed, owners::get) else CatalogBlocks.moveOne(draft, key, direction, fixed, owners::get)) ?: return
+        draftOrderKeys = moved
+        applyDraftOrder(moved)
+    }
+
+    /** Moving by hand means the order is the viewer's own from now on. */
+    fun startStepping(key: String) {
+        if (_uiState.value.followAddonsOrder) toggleFollowAddonsOrder(false)
+        enterMoveMode(key)
+    }
+
+    fun setShown(items: List<CatalogOrderItem>, shown: Boolean) {
+        val keys = items.flatMap { listOfNotNull(it.disableKey, it.legacyDisableKey) }.toSet()
+        val updated = persistedDisabledKeys - keys + if (shown) emptySet() else items.map { it.disableKey }.toSet()
+        persistedDisabledKeys = updated
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                persistMutex.withLock { layoutPreferenceDataStore.setDisabledHomeCatalogKeys(updated.toList()) }
+                homeCatalogSettingsSyncService.triggerPush()
+            }
+        }
+    }
+
     fun confirmMove() {
         val draft = draftOrderKeys
         val baselineKeys = moveBaselineItems?.map { it.key }
@@ -764,6 +793,12 @@ data class CatalogOrderUiState(
     val followAddonsOrder: Boolean = false,
     val movingKey: String? = null,
 )
+
+/** Whose row it is; null for collections and rows of the viewer's own, which stand alone. */
+internal fun ownerOf(item: CatalogOrderItem): String? = when {
+    item.liveRow != null || item.typeLabel == "collection" -> null
+    else -> item.addonId.ifEmpty { item.addonName }
+}
 
 data class CatalogOrderItem(
     val key: String,

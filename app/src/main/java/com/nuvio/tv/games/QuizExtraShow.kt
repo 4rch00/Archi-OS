@@ -80,7 +80,7 @@ internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, 
         }
         ShowText(if (explain.pause) "Weiter geht es, wenn alle am Handy „Weiter“ tippen, oder gleich von selbst." else "Alles klar? Dann tippt am Handy auf „Verstanden“.", if (tall) 22 else 28, color = Gold, weight = FontWeight.SemiBold, align = TextAlign.Center)
         if (self != null && !self.out && self.id !in explain.ready) Pill(if (explain.pause) "👍 Weiter" else "👍 Verstanden", strong = true, large = true, start = true, onClick = onOkay)
-        else Pill("Nicht warten", start = true, onClick = onNext)
+        else if (view.screenDecides(self)) Pill("Nicht warten", start = true, onClick = onNext)
     }
 }
 
@@ -186,13 +186,13 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
             Column(Modifier.width(if (tall) 330.dp else 560.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     own && self != null -> {
-                        ShowText(if (hot.aim) "Wem wirfst du sie zu?" else hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
-                        OwnButtons(if (hot.aim) hot.targets(view.players).map { it.name } else hot.task.choices, onHot)
+                        ShowText(hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
+                        OwnButtons(hot.task.choices, onHot)
                     }
-                    hot.stage == HotStage.INTRO -> ShowText("${hot.mood.text} Löst schnell die Aufgabe am Handy und sucht euch aus, wer sie bekommt. ${holder.name} fängt an!", if (tall) 23 else 30, color = Light, weight = FontWeight.SemiBold, align = TextAlign.Center)
+                    hot.stage == HotStage.INTRO -> ShowText("${hot.mood.text} Löst schnell die Aufgabe am Handy, dann fliegt sie zufällig weiter. ${holder.name} fängt an!", if (tall) 23 else 30, color = Light, weight = FontWeight.SemiBold, align = TextAlign.Center)
                     hot.stage == HotStage.RUN -> {
                         ShowText("${holder.name} hat sie!", if (tall) 32 else 46, Modifier.popIn("h${hot.passes}"), weight = FontWeight.Black, align = TextAlign.Center)
-                        ShowText(if (hot.aim) "Gelöst! Wer bekommt sie?" else hot.task.text, if (tall) 22 else 28, color = if (hot.aim) Gold else Soft, weight = if (hot.aim) FontWeight.Bold else FontWeight.Normal, align = TextAlign.Center)
+                        ShowText(hot.task.text, if (tall) 22 else 28, color = Soft, weight = FontWeight.Normal, align = TextAlign.Center)
                         Bubble("💣 " + BombTalk[(hot.passes * 7 + hot.lap * 3) % BombTalk.size], if (tall) 19 else 25)
                     }
                     else -> ShowText("${holder.name} hat es erwischt!", if (tall) 32 else 46, Modifier.popIn("boom", 3), color = Light, weight = FontWeight.Black, align = TextAlign.Center)
@@ -285,7 +285,7 @@ internal fun CastleWalk(view: QuizView, castle: Castle, rules: List<String>, sai
         Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 main(Modifier.weight(1f).fillMaxWidth())
-                Pill("Überspringen", start = true, onClick = onNext)
+                if (view.screenDecides(self)) Pill("Überspringen", start = true, onClick = onNext)
             }
             SideRanking(view, true)
         }

@@ -118,6 +118,7 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
         var column by remember { mutableStateOf(0) }
         var creating by remember { mutableStateOf(false) }
         var asked by remember { mutableStateOf<FranchisePack?>(null) }
+        var again by remember { mutableStateOf<FranchisePack?>(null) }
         val shown = s.packs.count { it.id !in hidden }
 
         fun move(dx: Int, dy: Int) {
@@ -204,11 +205,19 @@ fun FranchiseManageScreen(onDone: () -> Unit, viewModel: FranchiseViewModel = hi
             onSave = { repo.addOwn(it); creating = false; row = 0; column = 0 },
             onDismiss = { creating = false }
         )
+        again?.let { old ->
+            OwnFranchiseDialog(
+                finder = viewModel.finder, start = old.name,
+                onSave = { repo.removeOwn(old.id); repo.addOwn(it); again = null; row = 0; column = 0 },
+                onDismiss = { again = null }
+            )
+        }
         asked?.let { pack ->
             OwnFranchiseOptions(
                 pack = pack,
                 shown = pack.id !in hidden,
                 onToggle = { hidden = if (pack.id in hidden) hidden - pack.id else hidden + pack.id; asked = null },
+                onAgain = { asked = null; again = pack },
                 onDelete = { row = 0; column = 0; repo.removeOwn(pack.id); asked = null },
                 onDismiss = { asked = null }
             )

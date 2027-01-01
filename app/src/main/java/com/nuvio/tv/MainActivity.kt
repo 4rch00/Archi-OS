@@ -868,7 +868,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                 appFont = mainUiPrefs.font,
                 amoledMode = mainUiPrefs.amoledMode,
                 amoledSurfacesMode = mainUiPrefs.amoledSurfacesMode
-            ) {
+            ) { com.nuvio.tv.keyboard.TvKeyboardHost {
                 val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
                 val bringIntoViewSpec = if (mainUiPrefs.smoothBringIntoViewEnabled) {
                     NuvioScrollDefaults.smoothScrollSpec
@@ -1806,7 +1806,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     }
                 }
                 }
-            }
+            } }
         }
 
         jankStats = JankStats.createAndTrack(window) { frameData ->
@@ -2461,6 +2461,7 @@ private fun ModernSidebarScaffold(
                     com.nuvio.tv.livetv.ui.LiveWindowHost(navController)
                     com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
                     com.nuvio.tv.ui.screens.settings.PhoneHub()
+                    com.nuvio.tv.ui.screens.settings.FitToDevice()
                     com.nuvio.tv.ui.seerr.SeerrWatch()
                     CurioRatingPromptHost()
                 }
@@ -2802,6 +2803,7 @@ private fun navigateToDrawerRoute(
     currentRoute: String?,
     targetRoute: String
 ) {
+    if (targetRoute == Screen.LiveTv.route) com.nuvio.tv.livetv.ui.LiveTvAppOpens.chosen++
     // Live TV fork: Search picked from the side menu always shows everything, even when the
     // search screen on top was opened from the guide or On Demand (their limited scope).
     if (targetRoute == Screen.Search.route) {

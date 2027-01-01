@@ -147,7 +147,7 @@ internal fun EmbyMusicSetupDialog(
 /** The dialog chrome the other Music dialogs use: a raised panel over a dimmed backdrop. */
 @Composable
 private fun MusicDialogSurface(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    com.nuvio.tv.keyboard.KeyboardDialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .clip(RoundedCornerShape(18.dp))

@@ -34,8 +34,6 @@ internal data class HotBomb(
     /** Which bomb of the round this is, from 1 on. */
     val lap: Int = 1,
     val mood: HotMood = HotMood.PLAIN,
-    /** Solved: now it only needs somebody to catch it. */
-    val aim: Boolean = false,
 ) {
     fun targets(players: List<QuizPlayer>): List<QuizPlayer> {
         val others = players.filter { it.id != holder && !it.out }
@@ -131,13 +129,24 @@ internal object HotTasks {
 }
 
 /** Two of these are dealt to everybody at the start; each works once, on an ordinary question, before the own answer. */
-internal enum class QuizJoker(val icon: String, val title: String, val text: String, val needsTarget: Boolean = false) {
+internal enum class QuizJoker(val icon: String, val title: String, val text: String, val needsTarget: Boolean = false, /** Only there to get on somebody's nerves: what it does, it does to the phone of the victim, and only for a few seconds. */ val prank: Boolean = false) {
     HALF("⚖️", "50:50", "Zwei falsche Antworten verschwinden bei dir."),
     KICK("🚫", "Rauswurf", "Ein Gegner darf diese Frage nicht beantworten. Aber liegst du selbst falsch, setzt du die nächste aus.", true),
     DOUBLE("✌️", "Verdoppeln", "Liegst du richtig, zählen deine Punkte doppelt."),
     CHANCE("🍀", "Zweite Chance", "Ist deine erste Antwort falsch, darfst du noch einmal."),
     SPY("👀", "Spion", "Du siehst, was die anderen antippen."),
     THIEF("🦝", "Taschendieb", "Hat dein Opfer recht, gehört die Hälfte seiner Punkte dir.", true),
+    FOG("🌫️", "Nebel", "Beim Opfer verschwinden die Antworten im Nebel. Er lichtet sich nur langsam.", true, true),
+    FLIP("🙃", "Kopfstand", "Das Handy vom Opfer steht plötzlich auf dem Kopf.", true, true),
+    MIX("🌀", "Kuddelmuddel", "Beim Opfer tauschen die Antworten ständig die Plätze.", true, true),
+    GUM("🍬", "Kaugummi", "Beim Opfer kleben die Knöpfe: Vier Sekunden lang geht gar nichts.", true, true),
+    ANTS("🐜", "Ameisen", "Beim Opfer werden die Antworten winzig und krabbeln davon.", true, true),
+    BABBLE("🗣️", "Dazwischenquatscher", "Dem Opfer quatscht dauernd jemand dazwischen, mitten ins Bild.", true, true);
+
+    companion object {
+        val helpers = entries.filter { !it.prank }
+        val pranks = entries.filter { it.prank }
+    }
 }
 
 /** A joker that was played on this question. [hidden]: answers that are gone for this player. */

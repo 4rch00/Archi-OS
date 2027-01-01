@@ -44,12 +44,12 @@ sealed interface SeerrStanding {
     data class Missing(val seasons: List<Int>, val partly: Boolean) : SeerrStanding
 }
 
-class SeerrTitle(val tmdbId: Int, val series: Boolean, val standing: SeerrStanding)
+class SeerrTitle(val tmdbId: Int, val series: Boolean, val standing: SeerrStanding, /** Somebody asked for it here, so it is worth saying that it has come. */ val asked: Boolean = false)
 
 /** Where a request is on its way. [percent] and [minutes] only where the server says so; nothing is guessed. */
 data class SeerrProgress(val stage: SeerrStage, val percent: Int? = null, val minutes: Int? = null)
 
-enum class SeerrStage { WAITING, LOOKING, LOADING, SORTING, READY, DECLINED }
+enum class SeerrStage { WAITING, LOOKING, LOADING, SORTING, READY, DECLINED, /** It was there and has been deleted since. */ GONE }
 
 /** One of the own requests. */
 data class SeerrWish(val tmdbId: Int, val series: Boolean, val name: String, val progress: SeerrProgress)
@@ -60,7 +60,8 @@ class Seerr @Inject constructor(
     @ApplicationContext context: Context,
     @Named("customServerAuth") private val http: OkHttpClient,
     private val profiles: ProfileManager,
-    private val tmdb: TmdbService
+    private val tmdb: TmdbService,
+    private val servers: dagger.Lazy<com.nuvio.tv.data.mediaserver.ServerRepository>
 ) {
     private class Answer(val status: Int, val body: String, val cookies: String)
 
@@ -130,7 +131,10 @@ class Seerr @Inject constructor(
         val tmdbId = numberOf(account, id, imdbId, series) ?: return null
         val answer = send("GET", "${account.address}/api/v1/${if (series) "tv" else "movie"}/$tmdbId", "", account.session)
         if (answer.status !in 200..299) throw problem(answer.status)
-        return SeerrTitle(tmdbId, series, standingOf(json.decodeFromString(SeerrDetails.serializer(), answer.body), series))
+        val details = json.decodeFromString(SeerrDetails.serializer(), answer.body)
+        // Seerr looks only once a day whether everything is still there; the server itself knows it at once.
+        val now = if (details.mediaInfo.isThere() && stillThere(details.mediaInfo) == false) details.copy(mediaInfo = details.mediaInfo?.copy(status = 6, seasons = emptyList())) else details
+        return SeerrTitle(tmdbId, series, standingOf(now, series), details.mediaInfo?.requests.orEmpty().any { it.status != 3 })
     }
 
     /** How many more series may be requested this month; null: no limit here. Asked at the server, so another device or signing in anew changes nothing. */
@@ -187,13 +191,31 @@ class Seerr @Inject constructor(
             val series = one.type == "tv"
             val path = "${if (series) "tv" else "movie"}/$id"
             val name = names[path] ?: json.decodeFromString(SeerrName.serializer(), get(path)).let { it.title ?: it.name }.orEmpty().also { if (it.isNotEmpty()) names[path] = it }
-            SeerrWish(id, series, name, progressOf(one.media, one.status))
+            SeerrWish(id, series, name, progressOf(if (one.media.isThere() && stillThere(one.media) == false) one.media.copy(status = 6) else one.media, one.status))
         }
         val before = openOnes.read(profile ?: 1).orEmpty().split(' ').filterTo(HashSet(), String::isNotEmpty)
         wished.value = list
-        val open = list.filter { it.progress.stage != SeerrStage.READY && it.progress.stage != SeerrStage.DECLINED }.map { (if (it.series) "tv" else "movie") + it.tmdbId }.toSet()
+        val open = list.filter { it.progress.stage !in Settled }.map { (if (it.series) "tv" else "movie") + it.tmdbId }.toSet()
         if (open != before) openOnes.write(profile ?: 1, open.joinToString(" "))
         return list.filter { it.progress.stage == SeerrStage.READY && (if (it.series) "tv" else "movie") + it.tmdbId in before }
+    }
+
+    /** Asks the server behind Seerr, where this device is signed in to it. Null: it cannot say. */
+    private suspend fun stillThere(media: SeerrMedia?): Boolean? {
+        val item = media?.jellyfinMediaId?.takeIf { it.isNotBlank() } ?: return null
+        val address = media.mediaUrl.orEmpty().replace("-", "")
+        val all = servers.get()
+        all.ensureLoaded()
+        val connection = all.enabledConnections().firstOrNull { it.remoteServerId.isNotBlank() && address.contains(it.remoteServerId.replace("-", ""), ignoreCase = true) } ?: return null
+        val provider = all.provider(connection) as? com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserProvider ?: return null
+        val session = all.session(connection.id) ?: return null
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(6_000) { provider.quizItems(session, mapOf("ids" to item, "recursive" to "true", "limit" to "1")).isNotEmpty() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** Whether a request was still on its way at the last look; only then it is worth looking again by itself. */
@@ -249,7 +271,7 @@ internal fun numberIn(answer: SeerrSearch, series: Boolean): Int? =
 internal data class SeerrDetails(val mediaInfo: SeerrMedia? = null, val seasons: List<SeerrSeason> = emptyList())
 
 @Serializable
-internal data class SeerrMedia(val tmdbId: Int? = null, val downloadStatus: List<SeerrLoad> = emptyList(), val status: Int? = null, val seasons: List<SeerrSeason> = emptyList(), val requests: List<SeerrRequest> = emptyList())
+internal data class SeerrMedia(val jellyfinMediaId: String? = null, val mediaUrl: String? = null, val tmdbId: Int? = null, val downloadStatus: List<SeerrLoad> = emptyList(), val status: Int? = null, val seasons: List<SeerrSeason> = emptyList(), val requests: List<SeerrRequest> = emptyList())
 
 @Serializable
 internal data class SeerrSeason(val seasonNumber: Int = 0, val status: Int? = null)
@@ -272,7 +294,9 @@ internal fun progressOf(media: SeerrMedia?, asked: Int?): SeerrProgress {
     val loads = media?.downloadStatus.orEmpty().filter { (it.size ?: 0.0) > 0 }
     val size = loads.sumOf { it.size ?: 0.0 }
     return when {
-        media?.status == 5 -> SeerrProgress(SeerrStage.READY)
+        media?.status == 5 || media?.status == 4 && asked == 5 -> SeerrProgress(SeerrStage.READY)
+        // Deleted, or the request is done and there is nothing any more.
+        media?.status == 6 || asked == 5 && loads.isEmpty() -> SeerrProgress(SeerrStage.GONE)
         loads.isNotEmpty() -> {
             val percent = ((1 - loads.sumOf { it.sizeLeft ?: 0.0 } / size) * 100).toInt().coerceIn(0, 100)
             if (percent == 100) SeerrProgress(SeerrStage.SORTING) else SeerrProgress(SeerrStage.LOADING, percent, loads.mapNotNull { minutesIn(it.timeLeft) }.maxOrNull())
@@ -337,3 +361,7 @@ internal fun serverBehind(seerr: String, servers: List<Pair<String, String>>): S
     val same = servers.filter { hostOf(it.second) == host }.ifEmpty { servers.filter { home(hostOf(it.second)) == home(host) } }
     return same.singleOrNull()?.first ?: host
 }
+
+private val Settled = setOf(SeerrStage.READY, SeerrStage.DECLINED, SeerrStage.GONE)
+
+private fun SeerrMedia?.isThere(): Boolean = this?.status == 4 || this?.status == 5

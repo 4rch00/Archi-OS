@@ -54,6 +54,12 @@ class BestSettingsViewModel @Inject constructor(
         SettingsSet.forThisDevice(lowMemory = MemoryBudget.isLowRamTier || manager?.isLowRamDevice == true, memoryMb = memory.totalMem / (1024 * 1024))
     }
 
+    internal suspend fun fitEveryProfile(): Unit = store.profile.collect {
+        store.fitOnce(forThisDevice)
+        canUndo = store.canUndo()
+        mode = store.mode()
+    }
+
     internal var mode by mutableStateOf(store.mode())
         private set
 
@@ -66,11 +72,19 @@ class BestSettingsViewModel @Inject constructor(
         canUndo = store.canUndo()
     }
 
+    internal fun turn(setting: BestSetting, on: Boolean) = viewModelScope.launch { store.turn(setting, on) }
+
     fun undo() = viewModelScope.launch {
         store.undo()
         canUndo = false
         mode = store.mode()
     }
+}
+
+/** On the first start with a profile the app fits itself to the device, nobody has to open the settings for it. */
+@Composable
+internal fun FitToDevice(viewModel: BestSettingsViewModel = hiltViewModel()) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.fitEveryProfile() }
 }
 
 /** The best settings for this device with one press, and ready-made sets. */
@@ -112,6 +126,19 @@ internal fun BestSettingsContent(
                 )
             }
         }
+        ForEverybodyCard()
+        // Everything one of the sets can touch, how it stands now and what it does.
+        current?.let { now ->
+            SettingsGroupCard {
+                BestSetting.entries.forEach { setting ->
+                    SettingsActionRow(
+                        title = stringResource(setting.title), subtitle = tr(setting.effect),
+                        value = stringResource(if (now[setting] == true) R.string.best_settings_on else R.string.best_settings_off),
+                        onClick = { viewModel.turn(setting, now[setting] != true) }
+                    )
+                }
+            }
+        }
         if (viewModel.canUndo) {
             SettingsGroupCard {
                 SettingsActionRow(
@@ -139,12 +166,10 @@ internal fun BestSettingsContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
                 ) {
-                    Text(
-                        text = stringResource(setting.title),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NuvioTheme.colors.TextPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                        Text(text = stringResource(setting.title), style = MaterialTheme.typography.bodyMedium, color = NuvioTheme.colors.TextPrimary)
+                        Text(text = tr(if (on) setting.effect else tr("Switched off to save power, or because something else does it better.")), style = MaterialTheme.typography.bodySmall, color = NuvioTheme.colors.TextSecondary)
+                    }
                     Text(
                         text = stringResource(if (on) R.string.best_settings_on else R.string.best_settings_off),
                         style = MaterialTheme.typography.bodyMedium,

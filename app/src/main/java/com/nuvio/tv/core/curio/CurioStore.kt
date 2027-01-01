@@ -90,10 +90,10 @@ class CurioStore @Inject constructor(
 
     suspend fun setMood(mood: CurioMood) = update { it.copy(mood = mood.storageKey) }
 
-    /** Whether the "How was it?" card shows at the end of playback. Null in storage means on. */
+    /** Whether the "How was it?" card shows at the end of playback. Only once somebody has switched it on. */
     val askAfterWatching: StateFlow<Boolean> = state
-        .map { it.askAfterWatching ?: true }
-        .stateIn(scope, SharingStarted.Eagerly, true)
+        .map { it.askAfterWatching ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     /** Whether ratings are imported from Trakt. Off until the user turns it on. */
     val traktImport: StateFlow<Boolean> = state
@@ -225,7 +225,7 @@ class CurioStore @Inject constructor(
 
         /** The Home keys of every switched-on row, in the order Curio settings lists them. */
         fun homeRowKeys(): List<String> {
-            val chosen = homeRows?.toSet() ?: setOf(curioRowHomeKey(CurioHomeType.Movie, CurioMood.ForYou))
+            val chosen = homeRows.orEmpty().toSet()
             return curioAllRowKeys().filter { it in chosen }
         }
 

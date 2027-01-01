@@ -34,9 +34,16 @@ internal class ServerQuiz(private val context: Context, private val repository: 
                     session,
                     mapOf("includeItemTypes" to kinds, "recursive" to "true", "sortBy" to "Random", "limit" to "$limit", "fields" to fields, "enableTotalRecordCount" to "false") + more,
                 )
-            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault(emptyList()).map { session.connection.id to it }
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                trouble = "Dein Server antwortet gerade nicht."
+            }.getOrDefault(emptyList()).map { session.connection.id to it }
         }
     }
+
+    /** Why there is no music round, in words for the page of the games. */
+    @Volatile override var trouble: String? = null
+        private set
 
     /** Only what nearly everybody knows is looked for: in a huge collection a song by chance is one nobody has ever heard, and asking for one takes the server far too long. */
     override suspend fun songs(): List<QuizSong> {
@@ -44,7 +51,14 @@ internal class ServerQuiz(private val context: Context, private val repository: 
         fun songs() = synchronized(found) { found.toList() }.distinctBy { it.second.id }.map { (server, song) ->
             QuizSong(server, song.id, song.name, song.artists.firstOrNull() ?: song.albumArtist.orEmpty(), song.album.orEmpty(), song.year, ((song.ticks ?: 0L) / 10_000_000L).toInt())
         }
-        for (some in QuizHits.artists.shuffled().chunked(6)) {
+        trouble = null
+        if (servers().isEmpty()) {
+            trouble = "Es ist noch kein Jellyfin oder Emby verbunden."
+            return emptyList()
+        }
+        for ((round, some) in QuizHits.artists.shuffled().chunked(6).withIndex()) {
+            // Two dozen famous names and not one song: a collection of another kind, the rest of the list would only take time.
+            if (round == 4 && found.isEmpty()) break
             coroutineScope {
                 some.map { artist -> async { withTimeoutOrNull(9_000) { items("Audio", 150, null, mapOf("artists" to artist)) }?.let(found::addAll) } }.awaitAll()
             }
@@ -52,14 +66,16 @@ internal class ServerQuiz(private val context: Context, private val repository: 
         }
         // A small collection, or one without proper names: simply a good part of it.
         if (QuizHits.known(songs()).size < 30) withTimeoutOrNull(20_000) { items("Audio", 1_500, null) }?.let(found::addAll)
+        if (found.isEmpty() && trouble == null) trouble = "Auf deinem Server liegt keine Musik, oder dein Zugang darf sie nicht sehen."
         return songs()
     }
 
-    override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People,Overview").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
+    override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People,Overview,ProviderIds").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
         QuizFilm(
             server, film.id, film.name, film.year, film.type == "Series",
             film.people.filter { it.type == "Actor" && !it.name.isNullOrBlank() }.take(8).map { QuizActor(it.name.orEmpty(), it.role.orEmpty(), it.id.takeIf { _ -> it.image != null }) },
             film.people.filter { it.type == "Director" }.mapNotNull { it.name }, film.overview.orEmpty(),
+            imdb = film.ids.orEmpty().entries.firstOrNull { it.key.equals("Imdb", ignoreCase = true) }?.value.orEmpty(),
         )
     }
 
@@ -73,6 +89,11 @@ internal class ServerQuiz(private val context: Context, private val repository: 
                 "/Audio/${clip.id}/stream.mp3" to mapOf(
                     "static" to "false", "audioCodec" to "mp3", "audioBitRate" to "128000", "maxAudioChannels" to "2",
                     "startTimeTicks" to "${clip.from * 10_000_000L}", "playSessionId" to "quiz${System.nanoTime()}",
+                ),
+                // The way every player asks for music; some servers only know this one.
+                "/Audio/${clip.id}/universal" to mapOf(
+                    "container" to "mp3", "audioCodec" to "mp3", "transcodingContainer" to "mp3", "transcodingProtocol" to "http",
+                    "maxStreamingBitrate" to "140000", "startTimeTicks" to "${clip.from * 10_000_000L}", "deviceId" to "quiz", "playSessionId" to "quiz${System.nanoTime()}",
                 ),
                 "/Audio/${clip.id}/stream" to mapOf("static" to "true"),
             )
@@ -89,7 +110,10 @@ internal class ServerQuiz(private val context: Context, private val repository: 
             http.connectTimeout = 6_000
             http.readTimeout = 10_000
             http.setRequestProperty(signIn.first, signIn.second)
-            if (http.responseCode != 200) return null
+            if (http.responseCode != 200) {
+                if (!clip.picture) trouble = if (http.responseCode in 401..403) "Dein Zugang darf auf diesem Server keine Musik abspielen." else "Dein Server gibt die Musik nicht heraus (Antwort ${http.responseCode}). Der Betreiber muss das Umwandeln von Musik erlauben."
+                return null
+            }
             // Only the piece that is played; closing ends the work of the server too.
             var most = if (clip.picture) 4_000_000 else ((clip.seconds * clip.speed + 3) * 16_000).toInt()
             val needed = most

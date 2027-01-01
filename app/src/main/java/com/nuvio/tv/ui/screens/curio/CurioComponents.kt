@@ -30,7 +30,7 @@ import com.nuvio.tv.core.curio.CurioReaction
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.keyboard.KeyboardDialog as Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.res.painterResource

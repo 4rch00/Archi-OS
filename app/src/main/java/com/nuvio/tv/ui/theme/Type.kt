@@ -17,6 +17,7 @@ val OutfitFamily = FontFamily(
     Font(R.font.outfit_medium, FontWeight.Medium),
     Font(R.font.outfit_semibold, FontWeight.SemiBold),
     Font(R.font.outfit_bold, FontWeight.Bold),
+    Font(R.font.outfit_bold, FontWeight.ExtraBold),
     Font(R.font.outfit_black, FontWeight.Black)
 )
 

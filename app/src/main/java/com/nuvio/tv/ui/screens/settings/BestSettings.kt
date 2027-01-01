@@ -24,24 +24,24 @@ import org.json.JSONObject
  * The settings a set may change. Add-ons, sources, sign-ins, the library and the watchlist are not
  * among them on purpose: no set can touch those.
  */
-internal enum class BestSetting(@param:StringRes val title: Int) {
-    PRESS_PLAY(R.string.best_setting_press_play),
-    BEST_FIRST(R.string.best_setting_best_first),
-    NEXT_SOURCE(R.string.best_setting_next_source),
-    PLAYER_SWITCH(R.string.best_setting_player_switch),
-    NEXT_EPISODE(R.string.best_setting_next_episode),
-    PREPARE_EPISODE(R.string.best_setting_prepare_episode),
-    SKIP_INTRO(R.string.best_setting_skip_intro),
-    SUBTITLES_OFF(R.string.best_setting_subtitles_off),
-    FRAME_RATE(R.string.best_setting_frame_rate),
-    RESOLUTION(R.string.best_setting_resolution),
-    LIVE_RECONNECT(R.string.best_setting_live_reconnect),
-    LIVE_BACKUP(R.string.best_setting_live_backup),
-    LIVE_LIST(R.string.best_setting_live_list),
-    LIVE_FULLSCREEN(R.string.best_setting_live_fullscreen),
-    LIVE_LARGE_BUFFER(R.string.best_setting_live_large_buffer),
-    TRAILERS(R.string.best_setting_trailers),
-    BLUR(R.string.best_setting_blur)
+internal enum class BestSetting(@param:StringRes val title: Int, /** What it does for the viewer. */ val effect: String) {
+    PRESS_PLAY(R.string.best_setting_press_play, "Press play and the film runs, without choosing a source first."),
+    BEST_FIRST(R.string.best_setting_best_first, "The sharpest version stands on top. Your own order of sources counts less then."),
+    NEXT_SOURCE(R.string.best_setting_next_source, "If a source fails, the next one starts without you doing anything."),
+    PLAYER_SWITCH(R.string.best_setting_player_switch, "If a film does not start, the app tries its other player."),
+    NEXT_EPISODE(R.string.best_setting_next_episode, "The series goes on without the remote."),
+    PREPARE_EPISODE(R.string.best_setting_prepare_episode, "The next episode starts faster. Needs some memory and internet before the end."),
+    SKIP_INTRO(R.string.best_setting_skip_intro, "One press and the opening is over."),
+    SUBTITLES_OFF(R.string.best_setting_subtitles_off, "Films start without subtitles. You switch them on in the player."),
+    FRAME_RATE(R.string.best_setting_frame_rate, "Less stutter in films. The TV may go black for a second at the start."),
+    RESOLUTION(R.string.best_setting_resolution, "The picture comes exactly as it was filmed. The TV may go black for a second at the start."),
+    LIVE_RECONNECT(R.string.best_setting_live_reconnect, "A channel that stops comes back by itself."),
+    LIVE_BACKUP(R.string.best_setting_live_backup, "If a channel stays black, the same one from another playlist takes over."),
+    LIVE_LIST(R.string.best_setting_live_list, "You see the list and the channel at the same time."),
+    LIVE_FULLSCREEN(R.string.best_setting_live_fullscreen, "One press and the channel fills the screen."),
+    LIVE_LARGE_BUFFER(R.string.best_setting_live_large_buffer, "Fewer interruptions with weak internet. Changing channels takes a little longer and needs more memory."),
+    TRAILERS(R.string.best_setting_trailers, "A trailer plays when you stay on a film. Uses a lot of power on sticks."),
+    BLUR(R.string.best_setting_blur, "Looks softer. Uses a lot of power on sticks.")
 }
 
 /** How much a device is asked to do. [AUTO] looks at the device itself and takes the one of the three that fits. */
@@ -112,6 +112,9 @@ class BestSettingsStore @Inject constructor(
     private val layout: LayoutPreferenceDataStore,
     private val profiles: ProfileManager
 ) {
+    /** Every profile is fitted once, when it is used for the first time. */
+    internal val profile get() = profiles.activeProfileId
+
     private val saved by lazy { context.getSharedPreferences("best_settings", Context.MODE_PRIVATE) }
 
     /** Every switch as it is saved now: "true", or the exact choice behind it. */
@@ -169,6 +172,8 @@ class BestSettingsStore @Inject constructor(
         }
     }
 
+    internal suspend fun turn(setting: BestSetting, on: Boolean) = write(setting, valueFor(setting, on))
+
     private val undoKey get() = "before_p${profiles.activeProfileId.value}"
 
     fun canUndo(): Boolean = saved.contains(undoKey)
@@ -190,6 +195,25 @@ class BestSettingsStore @Inject constructor(
         changes.forEach { (setting, on) -> write(setting, valueFor(setting, on)) }
     }
 
+    /**
+     * The first start on a device: what it can't do without stuttering is switched off by itself, and
+     * channels and sources help themselves. Taste (order, subtitles, trailers that are off) stays as it is.
+     */
+    internal suspend fun fitOnce(device: SettingsSet) {
+        if (mode() != null || saved.getBoolean(fittedKey, false)) return
+        val before = raw.first()
+        val changes = automatic(before.mapValues { (setting, value) -> isOn(setting, value) }, device)
+        if (changes.isNotEmpty()) {
+            val note = JSONObject()
+            changes.keys.forEach { note.put(it.name, before.getValue(it)) }
+            saved.edit().putString(undoKey, note.toString()).apply()
+            changes.forEach { (setting, on) -> write(setting, valueFor(setting, on)) }
+        }
+        saved.edit().putBoolean(fittedKey, true).apply()
+    }
+
+    private val fittedKey get() = "fitted_p${profiles.activeProfileId.value}"
+
     suspend fun undo() {
         val note = saved.getString(undoKey, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
         saved.edit().remove(undoKey).remove(modeKey).apply()
@@ -200,6 +224,13 @@ class BestSettingsStore @Inject constructor(
     }
 
     internal companion object {
+        private val helpful = setOf(BestSetting.NEXT_SOURCE, BestSetting.LIVE_RECONNECT, BestSetting.LIVE_BACKUP)
+        private val heavy = setOf(BestSetting.TRAILERS, BestSetting.BLUR, BestSetting.RESOLUTION, BestSetting.LIVE_LARGE_BUFFER, BestSetting.PREPARE_EPISODE)
+
+        /** What changes without anybody being asked: heavy things only ever go off, helpful ones on. */
+        fun automatic(current: Map<BestSetting, Boolean>, device: SettingsSet): Map<BestSetting, Boolean> =
+            SettingsSet.AUTO.changes(current, device).filter { (setting, on) -> if (on) setting in helpful else setting in heavy }
+
         fun isOn(setting: BestSetting, value: String): Boolean = when (setting) {
             // Any way of starting by itself counts, and so does any picture-rate matching.
             BestSetting.PRESS_PLAY, BestSetting.FRAME_RATE -> value != valueFor(setting, false)

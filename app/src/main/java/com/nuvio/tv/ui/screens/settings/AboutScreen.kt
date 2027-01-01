@@ -154,6 +154,7 @@ fun AboutSettingsContent(
                             }
 
                             PhoneRemoteRow()
+                            OwnKeyboardRow()
 
                             SettingsActionRow(
                                 title = stringResource(R.string.about_privacy_policy),

@@ -64,7 +64,7 @@ private fun OtSideSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     // A window of its own, so the remote stays on the card until it is closed. The window dims the page behind.
-    androidx.compose.ui.window.Dialog(
+    com.nuvio.tv.keyboard.KeyboardDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {

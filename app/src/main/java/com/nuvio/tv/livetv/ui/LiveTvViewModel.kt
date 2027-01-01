@@ -58,6 +58,8 @@ enum class LiveMenuStyle { MODERN, MODERN_BLUR }
  */
 object LiveTvAppOpens {
     @Volatile var count = 0
+    /** Live TV chosen in the menu: that counts as opening it, coming back from its settings does not. */
+    @Volatile var chosen = 0
 }
 
 /** In-memory session shared by the guide, the full-screen player and Live TV settings. */
@@ -71,8 +73,8 @@ class LiveTvSession @Inject constructor(repository: LiveTvRepository, prefs: Liv
      * to the top once you've been to another group (or left Live TV) and come back.
      */
     val heldRecent = MutableStateFlow<List<String>?>(null)
-    /** The [LiveTvAppOpens.count] that "Start in Full Screen" last ran for. */
-    var autoPlayedForOpen = -1
+    /** The [LiveTvAppOpens] that "Start in Full Screen" last ran for. */
+    var autoPlayedForOpen: Pair<Int, Int>? = null
     /** Set when full screen opens, so Back to the guide returns to the channel, not the groups. */
     var returningFromFullscreen = false
     /** Overlay mode off: Left in full screen returns to the guide with the groups open. */
@@ -2248,7 +2250,7 @@ class LiveTvViewModel @Inject constructor(
             displayChannels.first { list -> list.any { it.key == key } }
         } ?: return null
         if (skipCrashed(key)) return null
-        return channels.firstOrNull { it.key == key }
+        return channels.firstOrNull { it.key == key }?.let { upperCopy(it) }
     }
 
     /**
@@ -2264,9 +2266,24 @@ class LiveTvViewModel @Inject constructor(
         return true
     }
 
-    /** The last watched channel, once each time the app is opened, when "Start in Full Screen" is on. */
+    /**
+     * The channel to go on with. When Favorites have it twice, the one further up: otherwise the list opened
+     * at its far end every time, because the lower copy happened to be watched once.
+     */
+    private suspend fun upperCopy(channel: LiveChannel): LiveChannel {
+        val favorites = prefs.userState.first().favorites
+        val at = favorites.indexOf(channel.key)
+        if (at <= 0) return channel
+        val name = backupName(channel.name)
+        val byKey = displayChannels.value.associateBy { it.key }
+        return favorites.take(at).firstNotNullOfOrNull { key -> byKey[key]?.takeIf { backupName(it.name) == name && !skips(key) } } ?: channel
+    }
+
+    private fun skips(key: String) = playback.crashedWhileStarting == key
+
+    /** The last watched channel, each time Live TV is opened, when "Start in Full Screen" is on. */
     suspend fun autoPlayCandidate(): LiveChannel? {
-        val open = LiveTvAppOpens.count
+        val open = LiveTvAppOpens.count to LiveTvAppOpens.chosen
         if (session.autoPlayedForOpen == open) return null
         session.autoPlayedForOpen = open
         if (!prefs.currentSettings().autoPlayLastChannel) return null
@@ -2276,7 +2293,7 @@ class LiveTvViewModel @Inject constructor(
         } ?: return null
         if (skipCrashed(key)) return null
         return channels.firstOrNull { it.key == key }
-            ?.let { c -> displayChannels.value.firstOrNull { it.key == c.key } ?: c }
+            ?.let { c -> upperCopy(displayChannels.value.firstOrNull { it.key == c.key } ?: c) }
     }
 }
 
