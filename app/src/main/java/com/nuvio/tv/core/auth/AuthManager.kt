@@ -136,6 +136,8 @@ class AuthManager @Inject constructor(
                             } else if (!validateAuthenticatedSession(force = false)) {
                                 finishStartupAuthDiagnostics("signed_out", "authenticated_session_invalid")
                             } else {
+                                // What was kept after a lost sign-in belongs to that account only.
+                                accountLocalDataResetService.belongsTo(user.id)
                                 _authState.value = AuthState.FullAccount(userId = user.id, email = user.email!!)
                                 authSessionNoticeDataStore.markNuvioAuthenticated()
                                 finishStartupAuthDiagnostics("success", "authenticated_session_validated")
@@ -416,9 +418,8 @@ class AuthManager @Inject constructor(
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
         _authState.value = AuthState.SignedOut
-        if (authSessionNoticeDataStore.markUnexpectedNuvioLogoutIfNeeded()) {
-            accountLocalDataResetService.clearAfterSignOut()
-        }
+        // Nobody asked to be signed out: everything stays on the TV and is there again after signing in.
+        authSessionNoticeDataStore.markUnexpectedNuvioLogoutIfNeeded()
     }
 
     suspend fun refreshSessionIfJwtExpired(error: Throwable): Boolean {
@@ -459,11 +460,19 @@ class AuthManager @Inject constructor(
                     }
                 }
                 AuthSessionValidationResult.INVALID_SESSION -> {
-                    outcome.error?.let { error ->
-                        Log.w(TAG, "Supabase session is no longer active; clearing local authentication", error)
+                    // One refusal is not the end of a session: only when it cannot be renewed either, the sign-in is gone.
+                    val renewed = auth.currentSessionOrNull()?.refreshToken?.takeIf { it.isNotBlank() }?.let {
+                        refreshCurrentSessionSerialized(observedRefreshToken = it, reason = "Session was refused").result
+                    } ?: SessionRefreshResult.INVALID_SESSION
+                    when (renewed) {
+                        SessionRefreshResult.REFRESHED -> { sessionValidator.markCurrentSessionValidated(); true }
+                        SessionRefreshResult.TRANSIENT_FAILURE -> true
+                        SessionRefreshResult.INVALID_SESSION -> {
+                            Log.w(TAG, "Supabase session is no longer active; clearing local authentication", outcome.error)
+                            clearInvalidRemoteSession(outcome.error)
+                            false
+                        }
                     }
-                    clearInvalidRemoteSession(outcome.error)
-                    false
                 }
                 AuthSessionValidationResult.TRANSIENT_FAILURE -> {
                     Log.w(TAG, "Unable to validate Supabase session; keeping cached authentication", outcome.error)

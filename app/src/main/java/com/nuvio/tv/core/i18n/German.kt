@@ -447,7 +447,7 @@ private fun german2() = mapOf(
         "Unassigned" to "Ohne Programm",
         "{0} channels" to "{0} Sender",
         "Only this device decides" to "Nur dieses Gerät bestimmt",
-        "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
+        "On. Add-ons, plugins, the order of sources and Live TV go from here to all your devices. Every profile sorts its start page itself." to "An. Add-ons, Plugins, Quellen-Reihenfolge und Live TV gehen von hier an alle deine Geräte. Die Startseite sortiert jedes Profil selbst.",
         "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
         "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
         "Streaming services" to "Streaming-Dienste",

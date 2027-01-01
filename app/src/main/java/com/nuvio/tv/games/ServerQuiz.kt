@@ -1,5 +1,8 @@
 package com.nuvio.tv.games
 
+import com.nuvio.tv.data.mediaserver.ServerConnection
+import com.nuvio.tv.data.mediaserver.ServerException
+import com.nuvio.tv.data.mediaserver.ServerFailure
 import com.nuvio.tv.data.mediaserver.ServerRepository
 import com.nuvio.tv.data.mediaserver.ServerSession
 import com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserProvider
@@ -27,56 +30,95 @@ internal class ServerQuiz(private val context: Context, private val repository: 
         }
     }
 
-    private suspend fun items(kinds: String, limit: Int, fields: String?, more: Map<String, String> = emptyMap()): List<Pair<String, QuizItem>> = withContext(Dispatchers.IO) {
-        servers().flatMap { (provider, session) ->
-            runCatching {
-                provider.quizItems(
-                    session,
-                    mapOf("includeItemTypes" to kinds, "recursive" to "true", "sortBy" to "Random", "limit" to "$limit", "fields" to fields, "enableTotalRecordCount" to "false") + more,
-                )
-            }.onFailure {
-                if (it is kotlinx.coroutines.CancellationException) throw it
-                trouble = "Dein Server antwortet gerade nicht."
-            }.getOrDefault(emptyList()).map { session.connection.id to it }
-        }
+    /**
+     * One question to one server, by way of the list of servers: a sign-in that was renewed on another device is taken
+     * from the account then. Null: no answer, and why stands in [trouble].
+     */
+    private suspend fun <T> ask(connection: ServerConnection, question: suspend (MediaBrowserProvider, ServerSession) -> T): T? = withContext(Dispatchers.IO) {
+        runCatching { repository().call(connection.id) { provider, now -> question(provider as MediaBrowserProvider, now) }.also { trouble.remove(connection.id) } }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            trouble[connection.id] = when ((it as? ServerException)?.failure) {
+                ServerFailure.AUTH_REQUIRED -> "Die Anmeldung bei „${connection.name}“ ist abgelaufen. Melde dich dort einmal neu an."
+                ServerFailure.FORBIDDEN -> "Dein Zugang darf das auf „${connection.name}“ nicht sehen."
+                else -> "„${connection.name}“ antwortet gerade nicht."
+            }
+        }.getOrNull()
     }
 
+    private fun query(kinds: String, limit: Int, fields: String?, more: Map<String, String?> = emptyMap()): Map<String, String?> =
+        mapOf("includeItemTypes" to kinds, "recursive" to "true", "limit" to "$limit", "fields" to fields, "enableTotalRecordCount" to "false") + more
+
+    /** What is wrong with which server; one that works is enough. */
+    private val trouble = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Why there is no music round, in words for the page of the games. */
-    @Volatile override var trouble: String? = null
+    @Volatile override var noSongs: String? = null
+        private set
+    @Volatile override var noFilms: String? = null
         private set
 
-    /** Only what nearly everybody knows is looked for: in a huge collection a song by chance is one nobody has ever heard, and asking for one takes the server far too long. */
-    override suspend fun songs(): List<QuizSong> {
-        val found = java.util.Collections.synchronizedList(ArrayList<Pair<String, QuizItem>>())
-        fun songs() = synchronized(found) { found.toList() }.distinctBy { it.second.id }.map { (server, song) ->
-            QuizSong(server, song.id, song.name, song.artists.firstOrNull() ?: song.albumArtist.orEmpty(), song.album.orEmpty(), song.year, ((song.ticks ?: 0L) / 10_000_000L).toInt())
+    /**
+     * Only what nearly everybody knows is looked for, and artist by artist: a huge collection is never gone through as a
+     * whole. What one artist has is handed on at once, so the round can start long before everything is there.
+     */
+    override suspend fun songs(known: Set<String>, progress: (Int) -> Unit, some: suspend (List<QuizSong>) -> Unit) {
+        noSongs = null
+        val all = servers().map { it.second.connection }
+        if (all.isEmpty()) {
+            noSongs = "Es ist noch kein Jellyfin oder Emby verbunden."
+            return
         }
-        trouble = null
-        if (servers().isEmpty()) {
-            trouble = "Es ist noch kein Jellyfin oder Emby verbunden."
-            return emptyList()
+        val musical = all.filter { c -> withTimeoutOrNull(20_000) { ask(c) { provider, now -> provider.hasMusic(now) } } == true }
+        if (musical.isEmpty()) {
+            noSongs = all.firstNotNullOfOrNull { trouble[it.id] } ?: "Auf deinem Server liegt keine Musik, oder dein Zugang darf sie nicht sehen."
+            return
         }
-        for ((round, some) in QuizHits.artists.shuffled().chunked(6).withIndex()) {
-            // Two dozen famous names and not one song: a collection of another kind, the rest of the list would only take time.
-            if (round == 4 && found.isEmpty()) break
-            coroutineScope {
-                some.map { artist -> async { withTimeoutOrNull(9_000) { items("Audio", 150, null, mapOf("artists" to artist)) }?.let(found::addAll) } }.awaitAll()
-            }
-            if (QuizHits.known(songs()).size >= 120) break
+        progress(5)
+        val names = QuizHits.artists.filter { it !in known }.shuffled().take(60)
+        var there = 0
+        for ((round, two) in names.chunked(2).withIndex()) {
+            // Two dozen famous names and nobody of them: a collection of another kind.
+            if (round == 12 && there == 0) break
+            val found = coroutineScope { two.map { name -> async { musical.flatMap { songsOf(it, name) } } }.awaitAll().flatten() }
+            there += found.size
+            if (found.isNotEmpty()) some(found)
+            progress(5 + (round + 1) * 2 * 95 / names.size)
         }
-        // A small collection, or one without proper names: simply a good part of it.
-        if (QuizHits.known(songs()).size < 30) withTimeoutOrNull(20_000) { items("Audio", 1_500, null) }?.let(found::addAll)
-        if (found.isEmpty() && trouble == null) trouble = "Auf deinem Server liegt keine Musik, oder dein Zugang darf sie nicht sehen."
-        return songs()
+        if (there > 0) return
+        // No famous names, or a server that does not know them that way: simply a part of it, without any order.
+        musical.forEach { c ->
+            withTimeoutOrNull(30_000) { ask(c) { provider, now -> provider.quizItems(now, query("Audio", 800, null)) } }?.let { list -> there += list.size; if (list.isNotEmpty()) some(list.map { song(c, it) }) }
+        }
+        if (there == 0) noSongs = musical.firstNotNullOfOrNull { trouble[it.id] } ?: "Dein Server hat Musik, liefert sie aber zu langsam."
     }
 
-    override suspend fun films(): List<QuizFilm> = items("Movie,Series", 200, "People,Overview,ProviderIds").filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
-        QuizFilm(
-            server, film.id, film.name, film.year, film.type == "Series",
-            film.people.filter { it.type == "Actor" && !it.name.isNullOrBlank() }.take(8).map { QuizActor(it.name.orEmpty(), it.role.orEmpty(), it.id.takeIf { _ -> it.image != null }) },
-            film.people.filter { it.type == "Director" }.mapNotNull { it.name }, film.overview.orEmpty(),
-            imdb = film.ids.orEmpty().entries.firstOrNull { it.key.equals("Imdb", ignoreCase = true) }?.value.orEmpty(),
-        )
+    private suspend fun songsOf(server: ServerConnection, artist: String): List<QuizSong> = withTimeoutOrNull(20_000) {
+        val id = ask(server) { provider, now -> provider.artist(now, artist) } ?: return@withTimeoutOrNull null
+        ask(server) { provider, now -> provider.quizItems(now, query("Audio", 300, null, mapOf("artistIds" to id, "enableImages" to "false", "enableUserData" to "false"))) }?.map { song(server, it) }
+    }.orEmpty()
+
+    private fun song(server: ServerConnection, song: QuizItem) =
+        QuizSong(server.id, song.id, song.name, song.artists.firstOrNull() ?: song.albumArtist.orEmpty(), song.album.orEmpty(), song.year, ((song.ticks ?: 0L) / 10_000_000L).toInt())
+
+    /** In four smaller pieces: that is easier for the server, and one can see how far it is. */
+    override suspend fun films(progress: (Int) -> Unit): List<QuizFilm> {
+        noFilms = null
+        val all = servers().map { it.second.connection }
+        val found = ArrayList<Pair<String, QuizItem>>()
+        for (part in 1..4) {
+            all.forEach { c ->
+                withTimeoutOrNull(40_000) { ask(c) { provider, now -> provider.quizItems(now, query("Movie,Series", 50, "People,Overview,ProviderIds", mapOf("sortBy" to "Random"))) } }?.forEach { found += c.id to it }
+            }
+            progress(part * 25)
+        }
+        if (found.isEmpty()) noFilms = if (all.isEmpty()) "Es ist noch kein Jellyfin oder Emby verbunden." else all.firstNotNullOfOrNull { trouble[it.id] }
+        return found.distinctBy { it.first + it.second.id }.filter { it.second.backdrops.isNotEmpty() }.map { (server, film) ->
+            QuizFilm(
+                server, film.id, film.name, film.year, film.type == "Series",
+                film.people.filter { it.type == "Actor" && !it.name.isNullOrBlank() }.take(8).map { QuizActor(it.name.orEmpty(), it.role.orEmpty(), it.id.takeIf { _ -> it.image != null }) },
+                film.people.filter { it.type == "Director" }.mapNotNull { it.name }, film.overview.orEmpty(),
+                imdb = film.ids.orEmpty().entries.firstOrNull { it.key.equals("Imdb", ignoreCase = true) }?.value.orEmpty(),
+            )
+        }
     }
 
     override suspend fun fetch(clip: SongClip): ByteArray? = withContext(Dispatchers.IO) {
@@ -111,7 +153,7 @@ internal class ServerQuiz(private val context: Context, private val repository: 
             http.readTimeout = 10_000
             http.setRequestProperty(signIn.first, signIn.second)
             if (http.responseCode != 200) {
-                if (!clip.picture) trouble = if (http.responseCode in 401..403) "Dein Zugang darf auf diesem Server keine Musik abspielen." else "Dein Server gibt die Musik nicht heraus (Antwort ${http.responseCode}). Der Betreiber muss das Umwandeln von Musik erlauben."
+                if (!clip.picture) noSongs = if (http.responseCode in 401..403) "Dein Zugang darf auf diesem Server keine Musik abspielen." else "Dein Server gibt die Musik nicht heraus (Antwort ${http.responseCode}). Der Betreiber muss das Umwandeln von Musik erlauben."
                 return null
             }
             // Only the piece that is played; closing ends the work of the server too.

@@ -300,20 +300,28 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyK
     val modes = QuizSongs.modes
     val missing = QuizSongs.missing
     val missingFilms = QuizSongs.missingFilms
-    val choices = remember(onQuiz, onCards, onParty, modes, missing, missingFilms) {
+    val songsAt = QuizSongs.songsAt
+    val filmsAt = QuizSongs.filmsAt
+    val choices = remember(onQuiz, onCards, onParty, modes, missing, missingFilms, songsAt, filmsAt) {
         listOfNotNull(
             GameChoice(GameLogo.QUIZ, "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.QUIZ)) { QuizSongs.wanted = null; onQuiz() },
-            if (QuizSongs.TITLE !in modes) notYet(GameLogo.MUSIC, missing, memory) else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur drei Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
-            if (QuizSongs.FILMS !in modes) notYet(GameLogo.MOVIES, missingFilms, memory) else GameChoice(GameLogo.MOVIES, "Filme und Serien aus eurer eigenen Sammlung: Bilder, die sich langsam aufdecken, Schauspieler, Rollen und Jahre.", glowOf(GameLogo.MOVIES)) { QuizSongs.wanted = QuizSongs.FILMS; onQuiz() },
+            if (QuizSongs.TITLE !in modes) notYet(GameLogo.MUSIC, missing, songsAt, memory) else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur drei Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
+            if (QuizSongs.FILMS !in modes) notYet(GameLogo.MOVIES, missingFilms, filmsAt, memory) else GameChoice(GameLogo.MOVIES, "Filme und Serien aus eurer eigenen Sammlung: Bilder, die sich langsam aufdecken, Schauspieler, Rollen und Jahre.", glowOf(GameLogo.MOVIES)) { QuizSongs.wanted = QuizSongs.FILMS; onQuiz() },
             GameChoice(GameLogo.CARDS, "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.CARDS), onCards),
         ) + PartyKinds.all.map { kind -> GameChoice(kind.logo, kind.text, glowOf(kind.logo)) { onParty(kind) } }
     }
     if (LocalTallStage.current) TallHome(choices, handheld, onHandheld) else WideHome(choices, handheld, onHandheld)
 }
 
-private fun notYet(logo: GameLogo, why: String?, memory: QuizMemory) = GameChoice(
-    logo, if (why == null) "Wird gerade von eurem Server geladen. Gleich geht es los." else "Noch nicht spielbar: $why Antippen versucht es noch einmal.", glowOf(logo),
-) { if (why != null) QuizSongs.again(memory) }
+private fun notYet(logo: GameLogo, why: String?, percent: Int?, memory: QuizMemory) = GameChoice(
+    logo,
+    when {
+        percent != null -> "Wird von eurem Server geladen: $percent %" + if (why == null) "" else ". Beim letzten Mal: $why"
+        why == null -> "Wird gleich von eurem Server geladen."
+        else -> "Noch nicht spielbar: $why Antippen versucht es noch einmal."
+    },
+    glowOf(logo),
+) { if (percent == null && why != null) QuizSongs.again(memory) }
 
 /** Where in the row somebody was; coming back from a game leads there again. */
 private val HomePlace = mutableIntStateOf(0)
@@ -859,7 +867,46 @@ private fun QuizHostTalk(room: QuizRoom) {
     LaunchedEffect(view.players.map { it.id }) {
         val fresh = view.players.filter { it.id !in known }
         known = view.players.map { it.id }.toSet()
-        if (tone != null && view.phase == QuizPhase.LOBBY) fresh.lastOrNull()?.let { say(room.master.line(QuizMoment.JOIN, tone, it.name)) }
+        if (tone != null && view.phase == QuizPhase.LOBBY) fresh.lastOrNull()?.let { new ->
+            val all = view.players.filter { !it.bot }
+            say(
+                when {
+                    all.size == 1 -> room.master.live(HostTalk.Moment.ALONE to mapOf("a" to new.name), tone)
+                    all.size == 2 -> room.master.live(HostTalk.Moment.SECOND to mapOf("a" to all.first { it.id != new.id }.name, "b" to new.name), tone)
+                    all.size >= 4 && all.size % 2 == 0 -> room.master.live(HostTalk.Moment.FULL to mapOf("n" to "${all.size}"), tone)
+                    else -> room.master.line(QuizMoment.JOIN, tone, new.name)
+                },
+            )
+        }
+    }
+    /** One starts, the other answers. */
+    suspend fun duet(): Boolean {
+        val (one, two) = room.master.duet() ?: return false
+        // They call each other by name, so each has a side.
+        ShowVoice.next = Showmaster.EGO
+        say(one)
+        delay(room.view.spoken(one) + 600)
+        ShowVoice.next = Showmaster.VICTORIA
+        say(two)
+        return true
+    }
+    // While they think he watches: who was first, whom everybody is waiting for. Never whether it was right, and not over a song.
+    LaunchedEffect(view.phase, view.round, view.paused, tone) {
+        if (tone == null || view.paused || view.phase != QuizPhase.QUESTION || view.clip != null) return@LaunchedEffect
+        val said = HashSet<HostTalk.Moment>()
+        delay(2_500)
+        while (said.size < 2) {
+            val now = room.view
+            HostTalk.during(now, now.endsAt - System.currentTimeMillis(), kotlin.random.Random.Default)?.takeIf { it.first !in said }?.let { what ->
+                said += what.first
+                // Not every time, or nobody hears it any more.
+                if (kotlin.random.Random.nextInt(100) < 55) {
+                    say(room.master.live(what, tone))
+                    delay(4_500)
+                }
+            }
+            delay(400)
+        }
     }
     // He also talks when nothing happens: while people come in, read the rules or puzzle.
     LaunchedEffect(view.phase, view.round, view.paused, tone) {
@@ -872,7 +919,7 @@ private fun QuizHostTalk(room: QuizRoom) {
         }
         while (true) {
             delay(every)
-            say(room.master.chat(room.view, tone))
+            if (kotlin.random.Random.nextInt(3) > 0 || !duet()) say(room.master.chat(room.view, tone))
         }
     }
     LaunchedEffect(view.buzz?.step, view.buzz?.stage, tone) {
@@ -892,10 +939,10 @@ private fun QuizHostTalk(room: QuizRoom) {
         val names = view.ranking.map { it.name }
         when (view.phase) {
             QuizPhase.LOBBY -> Unit
-            QuizPhase.EXPLAIN -> { delay(1_200); say(room.master.chat(view, tone)) }
+            QuizPhase.EXPLAIN -> { delay(1_200); if (!duet()) say(room.master.chat(view, tone)) }
             QuizPhase.BUZZ -> Unit
             QuizPhase.READY -> say(
-                if (view.round == 0) room.master.line(QuizMoment.START, tone) else if (view.double) room.master.line(QuizMoment.LAST_QUESTION, tone) else if (view.round % 2 == 1) room.master.chat(view, tone) else null,
+                if (view.round == 0) room.master.line(QuizMoment.START, tone) else if (view.double) room.master.line(QuizMoment.LAST_QUESTION, tone) else if (view.round % 3 == 0 || view.round == view.settings.rounds / 2) room.master.live(HostTalk.standing(view, view.settings.rounds), tone) ?: room.master.chat(view, tone) else if (view.round % 2 == 1) room.master.chat(view, tone) else null,
             )
             QuizPhase.QUESTION -> {
                 before = view
@@ -918,6 +965,14 @@ private fun QuizHostTalk(room: QuizRoom) {
                 names.firstOrNull()?.let { say(room.master.line(QuizMoment.WINNER, tone, it)) }
                 delay(7_000)
                 if (names.size > 1) say(room.master.line(QuizMoment.LOSER, tone, names.last()))
+                // And then he looks back at the evening, as long as they are still sitting there.
+                delay(8_000)
+                HostTalk.afterwards(view).shuffled().take(3).forEach { what ->
+                    val line = room.master.live(what, tone) ?: return@forEach
+                    say(line)
+                    delay(room.view.spoken(line) + 1_500)
+                }
+                say(room.master.live(HostTalk.Moment.NUMBERS to emptyMap(), tone))
             }
         }
     }
@@ -1887,6 +1942,7 @@ private fun Step(place: Int, modifier: Modifier) {
 private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: List<QuizBest>, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
     val ranking = view.ranking
     val tall = LocalTallStage.current
+    var numbers by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = if (tall) 28.dp else 56.dp, vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         val title = if (view.settings.teams) {
             val best = view.teamRanking
@@ -1937,8 +1993,10 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
                 ranking.drop(3).forEachIndexed { i, p -> FaceText(p.avatar, "${i + 4}. ${p.name}  ${p.score}", 21, color = Soft) }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Behind the numbers nothing can be chosen.
+        if (!numbers) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Noch eine Runde", strong = true, large = true, start = true, onClick = onAgain)
+            if (view.stats.values.any { it.asked > 0 }) Pill("Statistik", large = true) { numbers = true }
             Pill("Einstellungen", large = true, onClick = onLobby)
             Pill("Schließen", large = true, onClick = onClose)
         }
@@ -1954,6 +2012,44 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
         Confetti("end")
     }
     WinnerMoment(view)
+    if (numbers) Numbers(view) { numbers = false }
+}
+
+/** The whole evening in numbers, for everybody who wants to know exactly. */
+@Composable
+private fun Numbers(view: QuizView, onBack: () -> Unit) {
+    val tall = LocalTallStage.current
+    val people = view.ranking
+    val awards = remember(view.stats) { QuizRecord.awards(view) }
+    Column(
+        Modifier.fillMaxSize().background(Color(0xF7101014)).padding(horizontal = if (tall) 28.dp else 64.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 14.dp else 18.dp),
+    ) {
+        ShowText("Statistik", if (tall) 42 else 54, color = Gold, weight = FontWeight.Black)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val dense = people.size > 9
+            val size = if (dense) 18 else 22
+            if (!tall) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuizRecord.columns.forEach { (name, wide) -> ShowText(name, 17, Modifier.weight(wide), color = Soft, lines = 1) }
+            }
+            people.forEachIndexed { i, p ->
+                val cells = remember(view.stats) { QuizRecord.cells(view, p.id) }
+                val row = Modifier.popIn("n$i", i).fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = if (dense) 5.dp else 11.dp)
+                if (tall) Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FaceText(p.avatar, "${i + 1}. ${p.name}", 21, weight = FontWeight.Bold)
+                    cells.forEachIndexed { c, text -> if (text != "–") ShowText("${QuizRecord.columns[c + 1].first}: $text", 17, color = Soft) }
+                } else Row(row, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FaceText(p.avatar, "${i + 1}. ${p.name}", size, Modifier.weight(QuizRecord.columns[0].second), color = if (i == 0) Gold else Light, weight = FontWeight.Bold)
+                    cells.forEachIndexed { c, text -> ShowText(text, size - 1, Modifier.weight(QuizRecord.columns[c + 1].second), lines = 1) }
+                }
+            }
+            if (awards.isNotEmpty() && (tall || people.size <= 6)) {
+                Spacer(Modifier.height(6.dp))
+                awards.take(if (people.size <= 4) 7 else 4).forEach { ShowText(it, if (tall) 18 else 21, color = Light) }
+            }
+        }
+        Pill("Zurück", strong = true, large = true, start = true, onClick = onBack)
+    }
 }
 
 /** The best ten of a playing time; what came in just now is golden. */

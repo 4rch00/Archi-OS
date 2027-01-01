@@ -60,7 +60,7 @@ internal fun LeaderCard() {
         SettingsToggleRow(
             title = tr("Only this device decides"),
             subtitle = when {
-                mine -> tr("On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it.")
+                mine -> tr("On. Add-ons, plugins, the order of sources and Live TV go from here to all your devices. Every profile sorts its start page itself.")
                 leader != null -> tr("\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead.", leader.name)
                 else -> tr("Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere.")
             },
@@ -85,7 +85,7 @@ internal fun ForEverybodyCard(modifier: Modifier = Modifier, viewModel: ForEvery
     }
     if (!open) return
     var left by remember { mutableStateOf(emptySet<Int>()) }
-    var rows by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(true) }
     val others = all.filter { it.id != active }
     val chosen = others.map { it.id }.filter { it !in left }

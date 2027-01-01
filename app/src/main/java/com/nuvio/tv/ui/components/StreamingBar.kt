@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +28,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -139,10 +139,11 @@ internal fun StreamingBar(start: Dp, onFocused: () -> Unit, onOpen: (Int) -> Uni
                 contentAlignment = Alignment.Center
             ) {
                 if (word != null && written) AsyncImage(word, service.name, Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 13.dp), contentScale = ContentScale.Fit, onError = { written = false })
-                else Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AsyncImage(StreamingServices.iconOf(service), null, Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)))
-                    Text(service.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                // Whoever has no lettering at TMDB gets one from us: all of them in one colour, never a coloured sign in between.
+                else Text(
+                    service.name, Modifier.padding(horizontal = 6.dp), color = Color(0xFFF0F0F0), fontSize = (StreamingServices.letters(service.name) * .8f).sp, lineHeight = (StreamingServices.letters(service.name) * .8f + 2).sp,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

@@ -110,4 +110,15 @@ class ServerRepositoryTest {
         assertEquals(ServerFailure.NOT_FOUND, missing.failure)
         assertEquals(ServerFailure.UNREACHABLE, disabled.failure)
     }
+
+    @Test
+    fun anOldSignInNeverReplacesANewerOneOfTheAccount() {
+        repository.store(connection("c1", "k1"), "old")
+        val theirs = listOf(connection("x", "y").toSynced("new"))
+        assertTrue(repository.adoptSignIns(1, theirs))
+        assertEquals("new", repository.session("c1")?.token)
+        assertFalse(repository.adoptSignIns(1, theirs))
+        assertFalse(repository.adoptSignIns(1, listOf(connection("x", "y").toSynced(""))))
+        assertEquals("new", repository.syncSnapshot(1)?.servers?.single()?.token)
+    }
 }

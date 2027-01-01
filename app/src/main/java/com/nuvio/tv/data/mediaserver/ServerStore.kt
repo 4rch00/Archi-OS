@@ -20,7 +20,9 @@ data class StoredServers(
     val pendingPush: Boolean = false,
     val syncedKeys: List<String>? = null,
     /** Servers of the main profile this one already got; one that was removed here does not come back. */
-    val taken: List<String> = emptyList()
+    val taken: List<String> = emptyList(),
+    /** Signed in on this device and not yet with the account: only these may replace what the account has. */
+    val signedInHere: List<String> = emptyList()
 ) {
     override fun toString(): String = "StoredServers(connections=${connections.size})"
 }

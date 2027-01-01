@@ -651,6 +651,17 @@ internal abstract class MediaBrowserProvider(
     internal suspend fun quizItems(session: ServerSession, query: Map<String, String?>): List<QuizItem> =
         get(session, itemsEndpoint(session.userId), QuizItems.serializer(), query).items
 
+    /** Whether this sign-in sees a music library at all: a short list, answered at once however much is in it. */
+    internal suspend fun hasMusic(session: ServerSession): Boolean =
+        get(session, viewsEndpoint(session.userId), ItemsResult.serializer()).items.any { it.collectionType == "music" }
+
+    /** An artist by name; null when nobody of that name is there. Found by the name itself, without going through the songs. */
+    internal suspend fun artist(session: ServerSession, name: String): String? = try {
+        get(session, Endpoint("/Artists/${pathSegment(name)}", mapOf("userId" to session.userId)), QuizItem.serializer()).id.takeIf { it.isNotBlank() }
+    } catch (error: ServerException) {
+        if (error.failure == ServerFailure.NOT_FOUND || error.failure == ServerFailure.FAILED) null else throw error
+    }
+
     /** Address and sign-in of one file; the sign-in stays out of the address. */
     internal fun quizFile(session: ServerSession, path: String, query: Map<String, String?>): Pair<String, Pair<String, String>> =
         buildUrl(session.apiRoot, path, query) to (authorizationHeader to client.authorizationValue(session.token, client.deviceId(session.apiRoot)))

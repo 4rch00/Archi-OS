@@ -33,6 +33,13 @@ class AccountLocalDataResetService @Inject constructor(
     private val credentialStores: Set<@JvmSuppressWildcards ProfileScopedCredentialStore>,
     private val androidTvChannelManager: AndroidTvChannelManager
 ) {
+    /** What is on this TV is for [userId]; what somebody else left behind goes first. */
+    suspend fun belongsTo(userId: String) {
+        val owner = context.getSharedPreferences("account_owner", Context.MODE_PRIVATE)
+        if (owner.getString("id", userId) != userId) clearAfterSignOut()
+        owner.edit().putString("id", userId).apply()
+    }
+
     suspend fun clearAfterSignOut() = withContext(Dispatchers.IO) {
         runCatching { androidTvChannelManager.clearAll() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Android TV channel data", it) }

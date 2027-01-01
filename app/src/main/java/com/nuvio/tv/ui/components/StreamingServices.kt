@@ -127,6 +127,9 @@ internal object StreamingServices {
     fun iconOf(service: StreamingService) = "https://image.tmdb.org/t/p/w92${service.icon}"
     fun wordOf(service: StreamingService) = service.word?.let { "https://image.tmdb.org/t/p/h100_filter(duotone,ffffff,e0e0e0)${it.replace(".svg", ".png")}" }
 
+    /** How large a name is written that has no lettering: short ones as large as the others' letters. */
+    fun letters(name: String): Int = when { name.length <= 4 -> 26; name.length <= 8 -> 20; name.length <= 13 -> 16; else -> 13 }
+
     private val Inside = Regex("(amazon|apple tv|roku) ?(premium )?channel|with ads|mit werbung|amazon video|basic|kids", RegexOption.IGNORE_CASE)
 
     /** The well known ones first, and under which number TMDB has their name as they write it; 0: only the sign. */

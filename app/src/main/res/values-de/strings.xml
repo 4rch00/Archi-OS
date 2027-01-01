@@ -2261,7 +2261,7 @@
 
     <string name="music_downloads_channel_name">"Musik-Downloads"</string>
     <string name="music_party_channel_name">"Musikparty"</string>
-    <string name="cw_episodes_left">"%1$d EP übrig"</string>
+    <string name="cw_episodes_left">"noch %1$d Folgen"</string>
     <string name="about_send_debug_report">Fehlerbericht senden</string>
     <string name="about_send_debug_report_subtitle">Angaben zu App, Addons und Wiedergabe an den Entwickler senden</string>
     <string name="debug_report_dialog_title">"Debug-Bericht senden?"</string>

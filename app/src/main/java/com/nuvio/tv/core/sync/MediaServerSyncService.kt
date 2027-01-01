@@ -48,7 +48,12 @@ class MediaServerSyncService @Inject constructor(
     private val refusedTypes = RefusedServerTypes(SystemClock::elapsedRealtime)
 
     init {
-        repository.hasSeveralProfiles = { profileManager.profiles.value.size > 1 }
+        repository.askAccount = { profileId ->
+            if (canSync(profileId)) {
+                val own = pull(profileId)?.let { repository.adoptSignIns(profileId, it, alsoOwn = true) } == true
+                if (!own && profileId != 1) pull(1)?.let { repository.adoptSignIns(profileId, it, alsoOwn = true) }
+            }
+        }
         observeLocalChanges()
         observeAccountAndProfile()
     }
@@ -111,7 +116,10 @@ class MediaServerSyncService @Inject constructor(
         repository.selectProfile(profileId)
         val local = repository.syncSnapshot(profileId) ?: return false
         if (local.syncedKeys != null && (pushOnly || local.pendingPush)) {
-            if (local.pendingPush) push(local)
+            if (local.pendingPush) {
+                pull(profileId)?.let { repository.adoptSignIns(profileId, it) }
+                repository.syncSnapshot(profileId)?.let { push(it) }
+            }
             return false
         }
         val remote = pull(profileId)
