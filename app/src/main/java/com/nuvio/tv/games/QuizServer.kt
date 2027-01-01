@@ -284,7 +284,7 @@ internal class QuizServer(
                 v.estimate?.let { put("solution", it.written(it.number)) }
                 v.rightChoice?.let { v.choices.getOrNull(it) }?.let { right -> put("info", QuizInfo.of(v.question, right).orEmpty()) }
                 put("source", QuizInfo.SOURCE)
-                v.players.filter { !it.out && it.choice == v.rightChoice && it.took > 0 }.minByOrNull { it.took }?.let { put("fastest", it.name + " " + QuizRecord.seconds(it.took)) }
+                v.players.filter { !it.out && it.choice == v.rightChoice && it.took > 0 }.minByOrNull { it.took }?.let { put("fastest", if (it.id == id) "du!" else it.name + " " + QuizRecord.seconds(it.took)) }
                 put("stats", QuizRecord.line(v, id))
                 // With a big screen he says it there, in front of everybody.
                 put("remark", if (handheld) v.remarks[id].orEmpty() else "")
