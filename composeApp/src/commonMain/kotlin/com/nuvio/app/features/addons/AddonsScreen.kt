@@ -5,6 +5,7 @@ import com.nuvio.app.features.home.suggestedHomeRows
 import com.nuvio.app.features.home.homeRowKeys
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.draw.scale
@@ -182,20 +183,28 @@ internal fun AddonsSettingsPageContent(
             // Such a profile shows the main one's add-ons: the arrows would do nothing.
             val usesMainAddons = com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle().value.activeProfile?.let { it.profileIndex != 1 && it.usesPrimaryAddons } == true
             if (usesMainAddons) Text(stringResource(Res.string.profile_primary_addons_required), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            uiState.addons.forEachIndexed { index, addon ->
+            var moved by remember { mutableStateOf<String?>(null) }
+            uiState.addons.forEachIndexed { index, addon -> androidx.compose.runtime.key(addon.manifestUrl) {
                 val manifest = addon.manifest
+                // The one that was moved stays in sight, however far it goes.
+                val spot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                androidx.compose.runtime.LaunchedEffect(index) {
+                    if (moved != addon.manifestUrl) return@LaunchedEffect
+                    androidx.compose.runtime.withFrameNanos { }
+                    spot.bringIntoView()
+                }
                 val behaviorHints = manifest?.behaviorHints
                 val showConfigureAction = behaviorHints?.configurable == true || behaviorHints?.configurationRequired == true
                 val configureUrl = addon.manifestUrl.toConfigureUrl()
-                InstalledAddonCard(
+                androidx.compose.foundation.layout.Box(Modifier.bringIntoViewRequester(spot)) { InstalledAddonCard(
                     addon = addon,
                     onMoveUpClick = if (index > 0 && !usesMainAddons) {
-                        { AddonRepository.moveAddon(index, index - 1) }
+                        { moved = addon.manifestUrl; AddonRepository.moveAddon(index, index - 1) }
                     } else {
                         null
                     },
                     onMoveDownClick = if (index < lastIndex && !usesMainAddons) {
-                        { AddonRepository.moveAddon(index, index + 1) }
+                        { moved = addon.manifestUrl; AddonRepository.moveAddon(index, index + 1) }
                     } else {
                         null
                     },
@@ -219,8 +228,8 @@ internal fun AddonsSettingsPageContent(
                     },
                     onDeleteClick = { addonPendingDeletionUrl = addon.manifestUrl },
                     onShareClick = if (shareWith.any { it.usesPrimaryAddons }) ({ sharingUrl = addon.manifestUrl }) else null,
-                )
-            }
+                ) }
+            } }
         }
     }
 

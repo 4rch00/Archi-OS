@@ -35,6 +35,8 @@ internal object SourceOrder {
     private val json = Json { ignoreUnknownKeys = true }
     private val state = MutableStateFlow(SourceChoice())
     private var known: String? = null
+    /** What every source seen so far calls itself: one that is not there at the moment is still passed on by its name. */
+    private var seen: Map<String, String> = emptyMap()
     private var at = 0L
 
     val choice: StateFlow<SourceChoice>
@@ -53,12 +55,16 @@ internal object SourceOrder {
         at = now
         known = raw
         val wanted = read(raw)
-        val ids = if (wanted == SourceChoice()) emptyMap() else sources().associate { it.own to it.id }
-        state.value = SourceChoice(wanted.order.map { ids[it] ?: it }, wanted.names.mapKeys { ids[it.key] ?: it.key }, wanted.always.map { ids[it] ?: it }.toSet())
+        val ids = if (wanted == SourceChoice()) emptyMap() else sources().associate { plain(it.own) to it.id }
+        fun id(name: String) = ids[plain(name)] ?: name
+        state.value = SourceChoice(wanted.order.map(::id), wanted.names.mapKeys { id(it.key) }, wanted.always.map(::id).toSet())
         return state.value
     }
 
-    private fun sources(): List<OrderedSource> = runCatching { allSources() }.getOrDefault(emptyList())
+    private fun sources(): List<OrderedSource> = runCatching { allSources() }.getOrDefault(emptyList()).also { all -> if (all.any { seen[it.id] != it.own }) seen = seen + all.associate { it.id to it.own } }
+
+    /** "AIOStreams" and "aiostreams " are the same source, whoever wrote it down. */
+    private fun plain(name: String) = name.trim().lowercase()
 
     /** What the other devices get; null while nobody has chosen anything. */
     fun shared(): String? = com.nuvio.app.features.seerr.SeerrStorage.loadShared(KEY) ?: run {
@@ -71,7 +77,8 @@ internal object SourceOrder {
     }
 
     private fun write(choice: SourceChoice, own: Map<String, String>): String {
-        val raw = json.encodeToString(SourceChoice.serializer(), SourceChoice(choice.order.map { own[it] ?: it }.distinct(), choice.names.mapKeys { own[it.key] ?: it.key }, choice.always.map { own[it] ?: it }.toSet()))
+        fun name(id: String) = own[id] ?: seen[id] ?: id
+        val raw = json.encodeToString(SourceChoice.serializer(), SourceChoice(choice.order.map(::name).distinct(), choice.names.mapKeys { name(it.key) }, choice.always.map(::name).toSet()))
         com.nuvio.app.features.seerr.SeerrStorage.saveShared(KEY, raw)
         return raw
     }
@@ -107,6 +114,18 @@ internal fun <T> numbered(items: List<T>, name: (T) -> String, address: (T) -> S
         item to if (count == 1) own else "$own $count"
     }
 }
+
+/**
+ * Two add-ons with one name, such as two AIOStreams: the second is "AIOStreams (2)", counted by their addresses.
+ * The TV app counts the same way, so their place and their new name are the same there.
+ */
+internal fun addonNames(): Map<String, String> =
+    twinNames(com.nuvio.app.features.addons.AddonRepository.uiState.value.addons.filter { it.manifest != null && it.displayTitle == it.manifest.name }.map { it.manifestUrl to it.displayTitle })
+
+internal fun twinNames(addons: List<Pair<String, String>>): Map<String, String> =
+    addons.groupBy { it.second }.values.filter { it.size > 1 }.flatMap { same ->
+        same.sortedBy { (address, _) -> address.substringBefore("/manifest.json").trimEnd('/').lowercase() }.mapIndexed { i, (address, name) -> address to if (i == 0) name else "$name (${i + 1})" }
+    }.toMap()
 
 /** What every plugin and collection of plugins is called, by the id it has in the list of streams. */
 internal fun pluginNames(): Map<String, String> {

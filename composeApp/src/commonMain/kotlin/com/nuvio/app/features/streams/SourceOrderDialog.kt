@@ -59,9 +59,10 @@ private fun isFilmOrSeries(type: String) = type.lowercase() in setOf("movie", "s
 /** Everything that can bring streams, in the order it has without a choice. */
 internal fun allSources(): List<OrderedSource> {
     PluginRepository.initialize()
+    val twins = addonNames()
     val addons = AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest?.takeIf { it.resources.any { resource -> resource.name == "stream" && resource.types.any(::isFilmOrSeries) } } ?: return@mapNotNull null
-        OrderedSource(addon.streamAddonInstanceId(manifest.id), addon.displayTitle.ifBlank { manifest.name }, Res.string.source_kind_addon)
+        OrderedSource(addon.streamAddonInstanceId(manifest.id), twins[addon.manifestUrl] ?: addon.displayTitle.ifBlank { manifest.name }, Res.string.source_kind_addon)
     }
     val plugins = PluginRepository.uiState.value.takeIf { AppFeaturePolicy.pluginsEnabled && it.pluginsEnabled }?.let { state ->
         val names = pluginNames()
