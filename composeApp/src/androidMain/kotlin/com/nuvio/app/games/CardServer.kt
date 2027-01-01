@@ -8,6 +8,7 @@ internal class CardServer(
     private val now: () -> Long = System::currentTimeMillis,
 ) : GameHttp(code) {
     override val page: String get() = CardPage.html
+    override fun leads(id: String) = game.view.leader == id
     override val logo get() = GameLogo.CARDS
     override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
 

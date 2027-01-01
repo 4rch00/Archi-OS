@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, onOkay: () -> Unit, onNext: () -> Unit) {
+    if (explain.brief) return Announced(view, explain)
     val tall = LocalTallStage.current
     Column(
         Modifier.fillMaxSize().padding(if (tall) 28.dp else 64.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -83,6 +84,24 @@ internal fun Explained(view: QuizView, explain: QuizExplain, self: QuizPlayer?, 
     }
 }
 
+/** Everybody knows it already: its name, its rule, and three, two, one. */
+@Composable
+private fun Announced(view: QuizView, explain: QuizExplain) {
+    val tall = LocalTallStage.current
+    var count by remember { mutableStateOf(9) }
+    LaunchedEffect(view.endsAt) {
+        while (true) {
+            count = ((view.left(System.currentTimeMillis()) + 999) / 1_000).toInt()
+            delay(80)
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(if (tall) 28.dp else 64.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tall) 18.dp else 30.dp, Alignment.CenterVertically)) {
+        ShowText(explain.title, if (tall) 46 else 92, color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+        explain.lines.forEach { ShowText(it, if (tall) 24 else 38, weight = FontWeight.SemiBold, align = TextAlign.Center) }
+        ShowText(if (count in 1..3) "$count" else "", if (tall) 110 else 180, Modifier.popIn("count$count"), color = Light, weight = FontWeight.Black)
+    }
+}
+
 /* ---------------------------------------------------------------- the buzzer */
 
 @Composable
@@ -97,10 +116,15 @@ internal fun BuzzerStage(view: QuizView, buzz: Buzz, self: QuizPlayer?, onBuzz: 
         ShowText("🔴 Buzzer-Frage ${buzz.step} von ${QuizGame.BUZZ_QUESTIONS}", if (tall) 24 else 32, color = Gold, weight = FontWeight.Bold)
         ShowText(buzz.question.text, if (tall) 32 else 52, Modifier.popIn("q${buzz.step}"), weight = FontWeight.Black, align = TextAlign.Center)
         when (buzz.stage) {
+            BuzzStage.READ -> {
+                ShowText(if (buzz.question.clip != null) "Hör erst zu …" else "Erst lesen …", if (tall) 30 else 46, color = Red, weight = FontWeight.Black, align = TextAlign.Center)
+                ShowText("Wer vor Grün drückt, ist gesperrt und verliert ${QuizGame.BUZZ_EARLY} Punkte.", if (tall) 20 else 28, color = Soft, align = TextAlign.Center)
+            }
             BuzzStage.OPEN -> {
-                ShowText(if (buzz.locked.isEmpty()) "Wer weiß es? Jetzt buzzern!" else "${holder?.name.orEmpty()} lag falsch: ${buzz.gained}. Wer weiß es besser?", if (tall) 26 else 38, color = Light, weight = FontWeight.Bold, align = TextAlign.Center)
+                ShowText("🟢", if (tall) 40 else 64, Modifier.popIn("go${buzz.step}"))
+                ShowText(if (buzz.wrong.isEmpty()) "Wer weiß es? Jetzt buzzern!" else "${holder?.name.orEmpty()} lag falsch: ${buzz.gained}. Wer weiß es besser?", if (tall) 26 else 38, color = Light, weight = FontWeight.Bold, align = TextAlign.Center)
                 if (own && self!!.id !in buzz.locked) Pill("🔴 BUZZER", strong = true, large = true, start = true) { onBuzz(-1) }
-                TimeLeft(view, if (buzz.locked.isEmpty()) QuizGame.BUZZ_OPEN_MS else QuizGame.BUZZ_AGAIN_MS, Modifier.fillMaxWidth(0.7f))
+                TimeLeft(view, if (buzz.wrong.isEmpty()) QuizGame.BUZZ_OPEN_MS else QuizGame.BUZZ_AGAIN_MS, Modifier.fillMaxWidth(0.7f))
             }
             BuzzStage.ANSWER -> if (holder != null) {
                 Avatar(holder, if (tall) 110 else 150, Red)

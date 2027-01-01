@@ -4,10 +4,10 @@ import kotlin.random.Random
 
 /** Rounds in which nobody just taps one of four answers. They come without a clock: thinking counts, not speed. */
 internal enum class QuizForm(val title: String, val verb: String, val how: String) {
-    MATCH("Was gehört zusammen?", "Zuordnen", "Vier Paare, aber durcheinander. Bring sie zusammen."),
+    MATCH("Was gehört zusammen?", "Zuordnen", "Vier Paare, aber eine Antwort bleibt übrig. Bring zusammen, was zusammengehört."),
     SORT("Bring Ordnung hinein!", "Sortieren", "Tipp alles in der richtigen Reihenfolge an."),
     PICK("Die große Liste", "Heraussuchen", "Nur ein Teil davon stimmt. Such alle Richtigen heraus."),
-    OUT("Raus damit!", "Aussortieren", "Zwei haben sich eingeschlichen. Wirf sie raus."),
+    OUT("Raus damit!", "Aussortieren", "Drei haben sich eingeschlichen. Wirf sie raus."),
 }
 
 /**
@@ -69,16 +69,21 @@ internal object QuizTasks {
             if (fitting.isEmpty()) return null
             fun mark(it: T) = Integer.toHexString((form.name + name(it)).hashCode())
             if (fitting.all { mark(it) in used }) used.removeAll(fitting.map(::mark).toSet())
-            return fitting.filter { mark(it) !in used }.random(random).also { used += mark(it) }
+            return QuizWheel.any(fitting.filter { mark(it) !in used }, random, category).also { used += mark(it) }
         }
         return when (form) {
             QuizForm.MATCH -> choose(tables, { it.category }, { it.ask + it.level })?.let { table ->
-                val pairs = table.pairs.shuffled(random).distinctBy { it.second }.take(4)
-                val items = pairs.map { it.second }.shuffled(random)
+                val mixed = table.pairs.shuffled(random).distinctBy { it.second }
+                val pairs = mixed.take(4)
+                // One answer too many, and it fits none of the four.
+                val none = mixed.drop(4).firstOrNull { more -> table.pairs.none { it.second == more.second && pairs.any { p -> p.first == it.first } } }
+                val items = (pairs + listOfNotNull(none)).map { it.second }.shuffled(random)
                 QuizTask(form, table.category, table.ask.replace("%", "…"), items, pairs.map { items.indexOf(it.second) }, pairs.map { it.first })
             }
             QuizForm.SORT -> choose(orders, { it.category }, { it.text })?.let { order ->
-                val right = order.items.withIndex().shuffled(random).take(5).sortedBy { it.index }.map { it.value }
+                // Neighbours, mostly: what lies far apart is no riddle.
+                val from = random.nextInt((order.items.size - SORTED - 1).coerceAtLeast(1))
+                val right = order.items.withIndex().drop(from).take(SORTED + 2).shuffled(random).take(SORTED).sortedBy { it.index }.map { it.value }
                 val items = right.shuffled(random).let { if (it == right) it.reversed() else it }
                 QuizTask(form, order.category, order.text, items, right.map { items.indexOf(it) })
             }
@@ -88,9 +93,9 @@ internal object QuizTasks {
                 QuizTask(form, group.category, "Such alle ${right.size} heraus: ${group.name}", items, right.map { items.indexOf(it) })
             }
             QuizForm.OUT -> choose(groups, { it.category }, { it.name })?.let { group ->
-                val wrong = group.wrong.shuffled(random).take(2)
-                val items = (wrong + group.right.shuffled(random).take(4)).shuffled(random)
-                QuizTask(form, group.category, "Zwei gehören nicht dazu, wirf sie raus: ${group.name}", items, wrong.map { items.indexOf(it) })
+                val wrong = group.wrong.shuffled(random).take(3)
+                val items = (wrong + group.right.shuffled(random).take(5)).shuffled(random)
+                QuizTask(form, group.category, "Drei gehören nicht dazu, wirf sie raus: ${group.name}", items, wrong.map { items.indexOf(it) })
             }
         }
     }
@@ -104,7 +109,22 @@ internal object QuizTasks {
             return QuizFacts.tables.filter { t -> t.pairs.map { it.second }.distinct().size >= 6 && t.pairs.all { it.first.length <= 34 && it.second.length <= 26 } }.also { known = online to it }
         }
 
+    private const val SORTED = 6
+
     private val orders = listOf(
+        Order("Film & Serien", "Der älteste große Kinohit zuerst", "Krieg der Sterne; Das Imperium schlägt zurück; Harry Potter und der Stein der Weisen; Spider-Man mit Tobey Maguire; Iron Man; The Avengers; Guardians of the Galaxy; Black Panther; Avengers: Endgame"),
+        Order("Film & Serien", "Der älteste Disney-Film zuerst", "Schneewittchen; Bambi; Cinderella; Das Dschungelbuch; Arielle; Der König der Löwen; Mulan; Lilo & Stitch; Küss den Frosch; Die Eiskönigin; Vaiana; Encanto"),
+        Order("Film & Serien", "Welcher James-Bond-Darsteller kam zuerst?", "Sean Connery; George Lazenby; Roger Moore; Timothy Dalton; Pierce Brosnan; Daniel Craig"),
+        Order("Film & Serien", "Welche Serie lief zuerst?", "Die Simpsons; Friends; South Park; Die Sopranos; Lost; Breaking Bad; Game of Thrones; Stranger Things; Squid Game"),
+        Order("Technik & Games", "Das älteste Spiel zuerst", "Pong; Pac-Man; Tetris; Super Mario Bros.; Sonic the Hedgehog; Tomb Raider; Die Sims; World of Warcraft; Minecraft; Fortnite; Elden Ring"),
+        Order("Technik & Games", "Das kleinste Speichermaß zuerst", "Bit; Byte; Kilobyte; Megabyte; Gigabyte; Terabyte; Petabyte"),
+        Order("Musik", "Der älteste Hit zuerst", "Satisfaction; Bohemian Rhapsody; Dancing Queen; Last Christmas; Smells Like Teen Spirit; Wonderwall; Lose Yourself; Umbrella; Poker Face; Gangnam Style; Shape of You; Blinding Lights"),
+        Order("Musik", "Die älteste Band zuerst (Gründung)", "The Rolling Stones; Pink Floyd; Queen; ABBA; AC/DC; Metallica; Nirvana; Backstreet Boys; Linkin Park"),
+        Order("Sport", "Die Fußball-Weltmeister der Männer, der früheste Titel zuerst", "Frankreich 1998; Brasilien 2002; Italien 2006; Spanien 2010; Deutschland 2014; Argentinien 2022"),
+        Order("Sport", "Die kürzeste Strecke zuerst", "Stadionrunde; 800-Meter-Lauf; 1.500-Meter-Lauf; 5.000-Meter-Lauf; Halbmarathon; Marathon; Radstrecke beim Ironman"),
+        Order("Allgemein", "Beim Poker: das schwächste Blatt zuerst", "Höchste Karte; Ein Paar; Zwei Paare; Drilling; Straße; Flush; Full House; Vierling; Straight Flush"),
+        Order("Allgemein", "Die älteste Marke zuerst", "Nintendo; Ford; BMW; Disney; Ferrari; Microsoft; Red Bull; Amazon; Netflix; Spotify"),
+        Order("Tiere", "Das Tier mit der kürzesten Tragzeit zuerst", "Hamster; Kaninchen; Hund; Löwe; Schaf; Kuh; Pferd; Giraffe; Elefant"),
         Order("Geografie", "Größtes Land zuerst (Fläche)", "Russland; Kanada; Brasilien; Australien; Indien; Argentinien; Algerien; Mexiko; Ägypten; Frankreich; Deutschland; Österreich; Luxemburg"),
         Order("Geografie", "Meiste Einwohner zuerst", "Indien; USA; Indonesien; Brasilien; Japan; Deutschland; Italien; Polen; Österreich; Malta"),
         Order("Geografie", "Höchster Berg zuerst", "Mount Everest; K2; Aconcagua; Kilimandscharo; Elbrus; Mont Blanc; Großglockner; Zugspitze; Vesuv"),
@@ -130,6 +150,22 @@ internal object QuizTasks {
     )
 
     private val groups = listOf(
+        Group("Film & Serien", "Filme von Quentin Tarantino", "Pulp Fiction; Kill Bill; Django Unchained; Reservoir Dogs; Jackie Brown; Inglourious Basterds; The Hateful Eight", "Fight Club; Sin City; Snatch; Goodfellas; Drive; Scarface; Casino; Heat"),
+        Group("Film & Serien", "Filme mit Leonardo DiCaprio", "Titanic; Inception; The Revenant; Shutter Island; The Wolf of Wall Street; Catch Me If You Can; Blood Diamond; Django Unchained", "Interstellar; Fight Club; Gladiator; The Dark Knight; Forrest Gump; Ocean’s Eleven; The Prestige; Cast Away"),
+        Group("Film & Serien", "Filme von Christopher Nolan", "Inception; Interstellar; Memento; Tenet; Dunkirk; Oppenheimer; The Dark Knight; The Prestige", "Gravity; Matrix; Shutter Island; Der Marsianer; Blade Runner; Arrival; Fight Club; Avatar"),
+        Group("Film & Serien", "Figuren aus Game of Thrones", "Jon Snow; Arya Stark; Tyrion Lannister; Daenerys Targaryen; Cersei Lannister; Brienne von Tarth; Samwell Tarly", "Aragorn; Geralt von Riva; Legolas; Ragnar Lothbrok; Saruman; Ciri; Boromir; Yennefer"),
+        Group("Film & Serien", "Figuren aus Die Simpsons", "Ned Flanders; Moe Szyslak; Krusty; Mr. Burns; Ralph Wiggum; Apu; Milhouse", "Stewie Griffin; Eric Cartman; Bender; Roger; Kenny McCormick; Glenn Quagmire; Philip J. Fry"),
+        Group("Musik", "Lieder von Michael Jackson", "Thriller; Billie Jean; Beat It; Bad; Smooth Criminal; Earth Song; Black or White; Man in the Mirror", "Purple Rain; Careless Whisper; Kiss; Like a Prayer; Uptown Funk; Yeah!; Let’s Dance; Faith"),
+        Group("Musik", "Lieder von Eminem", "Lose Yourself; Stan; Without Me; Mockingbird; The Real Slim Shady; Rap God; Not Afraid", "In da Club; Still D.R.E.; Hot in Herre; Empire State of Mind; Gold Digger; Candy Shop; Gangsta’s Paradise"),
+        Group("Musik", "Lieder von Rammstein", "Du hast; Sonne; Engel; Mein Herz brennt; Amerika; Ich will; Deutschland; Ohne dich", "Haus am See; Schrei nach Liebe; Tage wie diese; Durch den Monsun; Major Tom; Leuchtturm; Schwarz zu Blau"),
+        Group("Musik", "Frauen mit Welthits aus den 2000ern", "Rihanna; Lady Gaga; Shakira; Beyoncé; Britney Spears; Nelly Furtado; Avril Lavigne; Kylie Minogue", "Dua Lipa; Billie Eilish; Cyndi Lauper; Olivia Rodrigo; Bonnie Tyler; Sabrina Carpenter; Donna Summer"),
+        Group("Technik & Games", "Spiele von Rockstar Games", "Red Dead Redemption; GTA: Vice City; Bully; L.A. Noire; Max Payne 3; GTA: San Andreas; Manhunt", "Watch Dogs; Mafia; Saints Row; Just Cause; Far Cry; Driver; Sleeping Dogs; True Crime"),
+        Group("Technik & Games", "Pokémon der ersten Generation", "Pikachu; Glurak; Relaxo; Mewtu; Enton; Karpador; Gengar; Evoli", "Lucario; Togepi; Feurigel; Plinfa; Quajutsu; Lugia; Bauz; Celebi"),
+        Group("Sport", "Spieler, die schon für Real Madrid gespielt haben", "Zinédine Zidane; David Beckham; David Alaba; Luka Modrić; Toni Kroos; Luís Figo; Raúl; Ronaldo Nazário", "Lionel Messi; Andrés Iniesta; Francesco Totti; Steven Gerrard; Thierry Henry; Neymar; Carles Puyol; Paolo Maldini"),
+        Group("Sport", "Mannschaften aus der NBA", "Lakers; Celtics; Bulls; Heat; Warriors; Knicks; Spurs; Raptors", "Patriots; Yankees; Cowboys; Red Sox; Packers; Rangers; Bruins; Steelers"),
+        Group("Allgemein", "Gott oder Göttin aus Griechenland", "Zeus; Athene; Poseidon; Hermes; Artemis; Hades; Dionysos; Ares", "Jupiter; Mars; Odin; Venus; Anubis; Neptun; Loki; Merkur"),
+        Group("Allgemein", "Nudelsorten", "Penne; Farfalle; Linguine; Rigatoni; Orecchiette; Fusilli; Tagliatelle; Conchiglie", "Risotto; Polenta; Bruschetta; Burrata; Focaccia; Caprese; Tiramisu; Antipasti"),
+        Group("Allgemein", "Automarken aus Italien", "Ferrari; Lancia; Maserati; Alfa Romeo; Lamborghini; Fiat; Pagani", "Bugatti; Seat; McLaren; Koenigsegg; Škoda; Lotus; Dacia; Aston Martin"),
         Group("Geografie", "Länder der EU", "Österreich; Kroatien; Irland; Malta; Estland; Rumänien; Zypern; Slowenien; Dänemark", "Schweiz; Norwegen; Serbien; Island; Großbritannien; Türkei; Albanien; Ukraine"),
         Group("Geografie", "Hauptstädte", "Canberra; Ottawa; Bern; Ankara; Brasília; Rabat; Wellington; Washington", "Sydney; Toronto; Zürich; Istanbul; Rio de Janeiro; Casablanca; Auckland; New York"),
         Group("Geografie", "Inselstaaten", "Island; Japan; Kuba; Madagaskar; Malta; Neuseeland; Sri Lanka; Philippinen", "Portugal; Thailand; Südkorea; Panama; Vietnam; Ghana; Norwegen; Chile"),

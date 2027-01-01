@@ -30,6 +30,7 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
         private val Front = Regex("""^\W*([A-Za-z]{2,5})\s*[|:\]\)\-•▎┃]""")
         private val Back = Regex("""[\s|(\[]([A-Z]{2,3})[)\]]?\s*$""")
         private val Quality = Regex("""^\s*[(\[]?(4K|UHD|FHD|HD|SD)[)\]]?\s*[:|\-]\s*""", RegexOption.IGNORE_CASE)
+        private val OnlyGerman = Regex("""\bsky (sport )?(bundesliga|austria)\b|\bmagenta ?sport|\bservus ?tv\b|\borf ?(1|2|3|iii|sport)""", RegexOption.IGNORE_CASE)
         private val Parts = Regex("""[|:\[\]()•·/–-]""")
         private val AlsoWords = setOf("AT", "IT", "US", "ES", "CA", "LAT", "POR", "EN", "CH", "AR", "BR", "TR")
         private val Words = Regex("""[^\p{L}]+""")
@@ -45,6 +46,8 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
 
         private fun read(channel: LiveChannel): SportsLanguage {
             val name = channel.name.replace(Quality, "")
+            // These exist in German only, whatever group a playlist puts them into.
+            if (OnlyGerman.containsMatchIn(name)) return GERMAN
             // "DE: Name" is certain. Otherwise the group and the source say where a channel comes from; its bare
             // name comes last, as "Sky Sport" and the like exist in several countries.
             return front(name) ?: country(channel.group) ?: country(channel.sourceName)
