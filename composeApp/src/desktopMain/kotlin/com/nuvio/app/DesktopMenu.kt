@@ -78,7 +78,7 @@ internal fun DesktopMenuDialog(entries: List<MenuEntry>, onChange: (List<MenuEnt
     Dialog(onDismissRequest = onDismiss) {
         Surface(color = Color(0xFF1A1A1D), contentColor = Color(0xFFF5F5F7), shape = RoundedCornerShape(16.dp), modifier = Modifier.width(420.dp)) {
             Column(Modifier.padding(20.dp)) {
-                Text(tr("Edit menu"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Edit menu"), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Text(tr("Sort the sections and hide what you don't use. Hidden ones come back here: Settings, Layout, Menu items."), fontSize = 12.sp, color = Color(0xFF9A9AA2))
                 Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

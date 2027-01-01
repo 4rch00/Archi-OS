@@ -108,7 +108,7 @@ internal fun IptvVodGroupsDialog(
             modifier = Modifier.width(660.dp).height(640.dp),
         ) {
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                Text(tr("Manage VOD groups"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Manage VOD groups"), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     tr("Choose which movie and series groups show, their names and order. The eye hides a group; the arrows move it."),

@@ -66,7 +66,7 @@ internal object DesktopDebugReport {
     }
 
     private fun build(id: String): String = buildString {
-        appendLine("Archi OS debug report")
+        appendLine("4R0S debug report")
         appendLine("ID: $id")
         appendLine("Generated: ${timestamp()}")
 

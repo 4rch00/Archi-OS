@@ -884,7 +884,7 @@ private fun YouTubeApp(
                         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = tr("Back to Archi OS"),
+                                contentDescription = tr("Back to 4R0S"),
                                 tint = YouTubeTextMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -906,7 +906,7 @@ private fun YouTubeApp(
                                     letterSpacing = (-0.3).sp,
                                 )
                                 Text(
-                                    "4RCHI0S by Archi",
+                                    "4R0S by Archi",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 8.sp,
                                         letterSpacing = 1.4.sp,
@@ -5169,7 +5169,7 @@ private fun YouTubeSettingsBody(
                             onCheckedChange = { YouTubeSettingsStore.openOnLastTab = it },
                         )
                         Text(
-                            tr("Archi OS accent colour and density are controlled in the main Settings section."),
+                            tr("4R0S accent colour and density are controlled in the main Settings section."),
                             style = MaterialTheme.typography.labelSmall,
                             color = YouTubeTextDim,
                         )

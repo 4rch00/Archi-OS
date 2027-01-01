@@ -77,7 +77,7 @@ internal fun CastPickerDialog(onDismiss: () -> Unit, onPick: (CastDevice) -> Uni
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Cast to"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(tr("Cast to"), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont, modifier = Modifier.weight(1f))
                 if (scanning) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Muted)
             }
             if (devices.isEmpty()) {
@@ -142,7 +142,7 @@ internal fun CastingPanel(state: CastState, onStop: () -> Unit, modifier: Modifi
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(Icons.Filled.Cast, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-            Text(tr("Casting to {0}", state.device.name), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Casting to {0}", state.device.name), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
             Text(state.title, color = Muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
                 state.error != null -> Text(state.error, color = Color(0xFFFF8A80), fontSize = 13.sp)

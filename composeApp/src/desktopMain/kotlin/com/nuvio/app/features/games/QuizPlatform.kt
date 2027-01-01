@@ -27,7 +27,7 @@ import kotlin.concurrent.thread
 
 /** What differs between the PC and the TV; the show itself is the same file in both apps. */
 internal const val QuizWifiHint =
-    "Geht die Seite nicht auf? Das Handy muss im selben WLAN sein, nicht im Gäste-WLAN. Fragt Windows, ob Archi OS ins Netzwerk darf, dann erlaub es für private Netzwerke."
+    "Geht die Seite nicht auf? Das Handy muss im selben WLAN sein, nicht im Gäste-WLAN. Fragt Windows, ob 4R0S ins Netzwerk darf, dann erlaub es für private Netzwerke."
 internal const val QuizTeamHint = "Klick auf das Team neben einem Namen, um es zu wechseln."
 
 @Composable
@@ -40,7 +40,7 @@ internal fun ShowText(
     align: TextAlign = TextAlign.Start,
     lines: Int = Int.MAX_VALUE,
 ) {
-    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, fontFamily = if (size >= 24 && weight >= FontWeight.Bold) com.nuvio.app.core.ui.headingFont else null, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
 /** A click chooses, a second one or the button starts. Choosing by hovering made the row slide under the pointer and choose again. */

@@ -98,7 +98,7 @@ internal fun MusicSettingsPane(onOpenParty: (() -> Unit)?) {
         ) {
             item {
                 Column {
-                    Text(tr("Music settings"), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text(tr("Music settings"), fontSize = 27.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                     Text(tr("Playback, account and sharing options"), fontSize = 13.sp, color = SettingsDim)
                 }
             }
@@ -452,7 +452,7 @@ private fun DriveCard() {
         }
         state.message?.let { Text(it, fontSize = 12.sp, color = SettingsAccent) }
         state.error?.let { Text(it, fontSize = 12.sp, color = SettingsDanger) }
-        Text(tr("Only uploads your scanned local files; the drive.file scope limits access to files Archi OS creates."), fontSize = 11.sp, color = SettingsDim)
+        Text(tr("Only uploads your scanned local files; the drive.file scope limits access to files 4R0S creates."), fontSize = 11.sp, color = SettingsDim)
     }
 }
 
@@ -484,7 +484,7 @@ private fun AccountCard(scope: kotlinx.coroutines.CoroutineScope) {
             }
         } else {
             Text(
-                tr("No Music profile pinned. Music uses the same account as the rest of Archi OS."),
+                tr("No Music profile pinned. Music uses the same account as the rest of 4R0S."),
                 fontSize = 12.sp,
                 color = SettingsDim,
             )

@@ -144,7 +144,7 @@ internal fun GamesPane(
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(stringResource(Res.string.sports_title), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Bright)
+            Text(stringResource(Res.string.sports_title), fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont, color = Bright)
             Row(Modifier.clip(CircleShape).background(Card).padding(4.dp)) {
                 listOf(-1 to Res.string.sports_yesterday, 0 to Res.string.sports_today, 1 to Res.string.sports_tomorrow).forEach { (offset, label) ->
                     val on = day == offset
@@ -208,7 +208,7 @@ internal fun GamesPane(
             fun title(key: String, live: Boolean = false, text: @Composable () -> String) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (live) Box(Modifier.size(9.dp).background(LiveRed, CircleShape))
-                    Text(text(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bright)
+                    Text(text(), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont, color = Bright)
                 }
             }
             byClub.forEach { (state, days) ->

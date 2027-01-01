@@ -115,7 +115,7 @@ private fun Ways(window: Window, onShown: () -> Unit) {
             delay(2_000)
         }
     }
-    Part("1.  " + tr("Phone as remote"), tr("Scan once and control 4RCHI0S with the phone. Text can be typed there too.")) { RemoteCode() }
+    Part("1.  " + tr("Phone as remote"), tr("Scan once and control 4R0S with the phone. Text can be typed there too.")) { RemoteCode() }
     Part("2.  " + tr("Bring the picture to the TV"), "") {
         if (links > 1) {
             Text("✅  " + tr("A TV is connected."), color = Plain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -125,7 +125,7 @@ private fun Ways(window: Window, onShown: () -> Unit) {
                 scope.launch { if (other != null) TvScreen.showOn(window, other) else if (!isDesktopAppFullscreen(window)) toggleDesktopAppFullscreen(window) }
             }
         }
-        Way(tr("With an HDMI cable"), tr("The safest way: best picture, sound included, no delay. Just plug it in, 4RCHI0S notices by itself."))
+        Way(tr("With an HDMI cable"), tr("The safest way: best picture, sound included, no delay. Just plug it in, 4R0S notices by itself."))
         Way(tr("Without a cable"), tr(if (canSend == false) tr("This PC cannot send its picture wirelessly, its Wi-Fi or graphics driver does not allow it. Take the cable or the TV's browser.") else tr("Opens the Windows list of TVs nearby (Miracast). Many from Samsung, LG and Sony can do it, but not all. A cable always works."))) {
             if (canSend != false) Pill(tr("Search for TVs"), links < 2) { TvScreen.search() }
         }
@@ -191,7 +191,7 @@ internal fun TvScreenWatcher(window: Window, open: Boolean, onOpen: (Boolean) ->
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(if (lost) tr("The TV is gone") else tr("To the TV")), color = Plain, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(tr(if (lost) tr("The TV is gone") else tr("To the TV")), color = Plain, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Pill(tr("Done")) { lost = false; onOpen(false) }
             }
             if (lost) Text(tr("The connection to the TV was lost. Plug the cable in again or search for the TV once more, then it goes on where it was."), color = Quiet, fontSize = 15.sp, lineHeight = 21.sp)

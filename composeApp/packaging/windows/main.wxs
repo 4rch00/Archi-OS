@@ -25,9 +25,15 @@
     <?define JpUpgradeVersionOnlyDetectDowngrade="yes"?>
   <?endif?>
 
+  <!--
+    What people read is 4R0S. The program itself stays "Archi OS.exe" in its old folder: the update of an
+    older version opens exactly that file again, and shortcuts pinned to the taskbar point to it.
+  -->
+  <?define ShownName="4R0S" ?>
+
   <Product
     Id="$(var.JpProductCode)"
-    Name="$(var.JpAppName)"
+    Name="$(var.ShownName)"
     Language="$(var.JpProductLanguage)"
     Version="$(var.JpAppVersion)"
     Manufacturer="$(var.JpAppVendor)"
@@ -53,7 +59,7 @@
       The exe path is built by a custom action rather than a Property value, because a set-property
       CustomAction is the only form where [INSTALLDIR] is actually resolved.
     -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run Archi OS" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run 4R0S" />
     <CustomAction Id="JpSetLaunchTarget"
                   Property="WixShellExecTarget"
                   Value="[INSTALLDIR]$(var.JpAppName).exe" />
@@ -102,8 +108,25 @@
     <!-- Standard required root -->
     <Directory Id="TARGETDIR" Name="SourceDir"/>
 
+    <!-- The shortcuts, written here because jpackage can only name them like the exe. -->
+    <DirectoryRef Id="TARGETDIR">
+      <Directory Id="DesktopFolder" />
+      <Directory Id="ProgramMenuFolder" />
+    </DirectoryRef>
+    <ComponentGroup Id="OwnShortcuts">
+      <Component Id="OwnDesktopShortcut" Directory="DesktopFolder" Guid="6E0B7C52-3B0E-4B0C-9E6D-4A0D5C1F4001" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\4rch00\4R0S" Name="Desktop" Type="string" Value="1" KeyPath="yes" />
+        <Shortcut Id="OwnDesktopLink" Name="$(var.ShownName)" Target="[INSTALLDIR]$(var.JpAppName).exe" WorkingDirectory="INSTALLDIR" Icon="JpARPPRODUCTICON" />
+      </Component>
+      <Component Id="OwnMenuShortcut" Directory="ProgramMenuFolder" Guid="6E0B7C52-3B0E-4B0C-9E6D-4A0D5C1F4002" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\4rch00\4R0S" Name="Menu" Type="string" Value="1" KeyPath="yes" />
+        <Shortcut Id="OwnMenuLink" Name="$(var.ShownName)" Target="[INSTALLDIR]$(var.JpAppName).exe" WorkingDirectory="INSTALLDIR" Icon="JpARPPRODUCTICON" />
+      </Component>
+    </ComponentGroup>
+
     <Feature Id="DefaultFeature" Title="!(loc.MainFeatureTitle)" Level="1">
       <ComponentGroupRef Id="Shortcuts"/>
+      <ComponentGroupRef Id="OwnShortcuts"/>
       <ComponentGroupRef Id="Files"/>
       <ComponentGroupRef Id="FileAssociations"/>
     </Feature>

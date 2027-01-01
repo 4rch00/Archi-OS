@@ -682,8 +682,8 @@
     <string name="settings_appearance_app_icon_change_failed">L’icône n’a pas pu être modifiée. Veuillez réessayer.</string>
     <string name="settings_appearance_app_icon_copper">Cuivre</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Or rose</string>
     <string name="settings_appearance_app_icon_sheet_title">Choisir l’icône de l’application</string>
     <string name="settings_appearance_app_language">Langue de l’application</string>
@@ -1778,7 +1778,7 @@
     <string name="addon_already_installed">Cet addon est déjà installé.</string>
     <string name="addon_invalid_url">Saisissez une URL d’addon valide</string>
     <string name="addon_load_manifest_failed">Impossible de charger le manifeste</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Impossible de supprimer le compte</string>
     <string name="auth_sign_in_failed">Échec de la connexion</string>
     <string name="auth_sign_out_failed">Échec de la déconnexion</string>

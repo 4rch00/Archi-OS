@@ -1,5 +1,17 @@
 ## 0.6.10
 
+**Ein Aussehen**
+- Überall 4R0S in Graphit: App-Symbole, Kachel am Fernseher, Startbild, Installationsfenster und der Name auf allen Geräten
+- Überschriften, Menü und Knöpfe haben die Schrift des Logos. Alles Längere bleibt so gut lesbar wie bisher
+
+**Filmreihen**
+- Selbst sortieren und auswählen, welche zu sehen sind. Die Reihenfolge ist auf allen deinen Geräten gleich, jedes Profil hat seine eigene
+
+**Live TV**
+- Zugang hinzufügen: Ein Server allein wird als Anmeldung erkannt, und die App fragt nach Name und Passwort. Zugänge werden gefunden, egal wie sie geschrieben sind, auch als zwei lose Wörter neben drei Adressen. Von mehreren Servern wird der genommen, der antwortet
+- Am PC und Handy stellt ein Tipp die Art um, falls sie doch einmal nicht stimmt
+
+**Außerdem**
 - Jellyfin: Meldest du dich auf einem Gerät neu an, übernehmen es alle anderen von selbst. Bisher konnte ein Gerät die neue Anmeldung mit seiner alten überschreiben
 - Fernseher: Eine einzelne Ablehnung des Servers meldet dich nicht mehr ab, und falls es doch passiert, bleibt alles am Gerät
 - Streaming-Dienste: alle Zeichen einfarbig und einheitlich

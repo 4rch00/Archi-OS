@@ -76,7 +76,7 @@ internal fun MusicIntegrationsPane() {
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column {
-                Text(tr("Integrations"), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                Text(tr("Integrations"), fontSize = 27.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Text(tr("Connect your own music servers"), fontSize = 13.sp, color = MusicDim)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

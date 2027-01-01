@@ -100,7 +100,7 @@ internal fun IptvSettingsDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Live TV settings"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Live TV settings"), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(
                             tr("Channel rows, guide and playback"),
                             fontSize = 11.5.sp,
@@ -617,7 +617,7 @@ private fun ChannelOrderDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Channel order"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Channel order"), fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(tr("Pick a group on the left, then drag channels. Mark several with Ctrl or Shift and they move together."), fontSize = 11.5.sp, color = IptvDim)
                     }
                     IconButton(onClick = { keep(); onDismiss() }, modifier = Modifier.size(32.dp)) {
@@ -716,7 +716,7 @@ private fun GroupOrderDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Group order"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Group order"), fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(tr("Move groups up or down"), fontSize = 11.5.sp, color = IptvDim)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
@@ -1348,7 +1348,7 @@ private fun HiddenGroupsDialog(
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Show & hide groups"), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Show & hide groups"), fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(tr("{0} of {1} groups shown", shownCount, groups.size), fontSize = 11.5.sp, color = IptvDim)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {

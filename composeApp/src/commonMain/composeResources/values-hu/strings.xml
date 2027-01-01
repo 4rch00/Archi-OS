@@ -1171,7 +1171,7 @@
     <string name="addon_already_installed">Ez a kiegészítő már telepítve van.</string>
     <string name="addon_invalid_url">Kérjük, érvényes kiegészítő URL-t adj meg</string>
     <string name="addon_load_manifest_failed">Nem sikerült betölteni a manifest fájlt</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">A fiók törlése sikertelen</string>
     <string name="auth_sign_in_failed">Bejelentkezés sikertelen</string>
     <string name="auth_sign_out_failed">Kijelentkezés sikertelen</string>
@@ -1998,8 +1998,8 @@
     <string name="settings_appearance_app_icon_change_failed">Az ikont nem sikerült módosítani. Kérjük, próbáld újra.</string>
     <string name="settings_appearance_app_icon_copper">Rézvörös</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Rózsaarany</string>
     <string name="settings_appearance_app_icon_sheet_title">Válassz alkalmazásikont</string>
     <string name="settings_appearance_nav_bar_style">Navigációs sáv</string>

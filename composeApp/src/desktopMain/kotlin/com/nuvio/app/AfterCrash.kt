@@ -57,7 +57,7 @@ internal object AfterCrash {
             runCatching { mark.writeText("") }
             if (windows && !again) restartWindowsApp()
             else {
-                javax.swing.JOptionPane.showMessageDialog(null, "4RCHI0S musste beendet werden. Bitte öffne es noch einmal.\nDer Grund steht in ${File(folder, "letzter-fehler.txt").path}", "4RCHI0S", javax.swing.JOptionPane.INFORMATION_MESSAGE)
+                javax.swing.JOptionPane.showMessageDialog(null, "4R0S musste beendet werden. Bitte öffne es noch einmal.\nDer Grund steht in ${File(folder, "letzter-fehler.txt").path}", "4R0S", javax.swing.JOptionPane.INFORMATION_MESSAGE)
                 OneWindow.leaving = true
                 Runtime.getRuntime().halt(1)
             }

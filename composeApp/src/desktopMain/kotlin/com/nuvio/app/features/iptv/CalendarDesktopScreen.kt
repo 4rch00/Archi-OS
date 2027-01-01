@@ -338,7 +338,7 @@ private fun CalendarHero(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (item == null) {
-            Text(tr("Calendar"), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+            Text(tr("Calendar"), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.nuvio.app.core.ui.headingFont)
             Text(
                 if (loading) tr("Looking up release dates…") else tr("Nothing to show yet."),
                 fontSize = 15.sp,

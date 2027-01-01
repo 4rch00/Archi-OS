@@ -585,8 +585,8 @@
     <string name="settings_appearance_app_icon_change_failed">Simge değiştirilemedi. Lütfen tekrar deneyin.</string>
     <string name="settings_appearance_app_icon_copper">Bakır</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Roze Altın</string>
     <string name="settings_appearance_app_icon_sheet_title">Uygulama Simgesi Seçin</string>
     <string name="settings_appearance_app_language">Uygulama dili</string>
@@ -1537,7 +1537,7 @@
     <string name="addon_already_installed">Bu eklenti zaten kurulu.</string>
     <string name="addon_invalid_url">Geçerli bir eklenti URL'si gir</string>
     <string name="addon_load_manifest_failed">Manifest yüklenemedi</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Hesap silinemedi</string>
     <string name="auth_sign_in_failed">Giriş yapılamadı</string>
     <string name="auth_sign_out_failed">Çıkış yapılamadı</string>

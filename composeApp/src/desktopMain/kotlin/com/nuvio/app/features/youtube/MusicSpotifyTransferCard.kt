@@ -78,12 +78,12 @@ internal fun SpotifyTransferCard() {
 
     SettingsCard(
         tr("Spotify transfer"),
-        tr("Copy playlists and Liked Songs into Archi OS, with match review"),
+        tr("Copy playlists and Liked Songs into 4R0S, with match review"),
         Icons.Filled.Sync,
     ) {
         if (cookie.isBlank()) {
             Text(
-                tr("Sign in once to read Liked Songs and private playlists. A Spotify window opens and Archi OS saves the session automatically. Public playlists work without signing in."),
+                tr("Sign in once to read Liked Songs and private playlists. A Spotify window opens and 4R0S saves the session automatically. Public playlists work without signing in."),
                 fontSize = 11.5.sp,
                 color = SpotifyDim,
             )
@@ -344,7 +344,7 @@ private fun SpotifyReviewDialog(onClose: () -> Unit) {
     val current = unsure.getOrNull(position.coerceIn(0, (unsure.size - 1).coerceAtLeast(0)))
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(tr("Review Spotify matches"), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(tr("Review Spotify matches"), fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont) },
         text = {
             Column(Modifier.widthIn(min = 440.dp, max = 620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (current == null) {

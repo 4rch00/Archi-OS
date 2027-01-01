@@ -5,6 +5,18 @@ What came with every version. Click a version to unfold it.
 <details open>
 <summary><b>0.6.10 Beta (4R0S06.10)</b></summary>
 
+**One look**
+- 4R0S everywhere, in graphite: the app icons, the tile on the TV, the picture at the start, the Windows installer and the name on every device
+- Headings, menus and buttons use the letters of the logo, everything you read longer stays as readable as before
+
+**Franchises**
+- Put them in your own order and choose which ones are shown. The order is the same on all your devices, and every profile has its own
+
+**Live TV**
+- Adding a source: a server alone is known as a login, and the app asks for name and password. Logins are found however they are written, even as two words beside three addresses. Of several servers the one that answers is taken
+- On Windows and the phone, one tap corrects the kind should it ever be wrong
+
+**And**
 - Jellyfin: sign in again on one device and all others take it over by themselves. Before, a device could replace the new sign-in with its old one
 - TV: a single refusal by the server no longer signs you out, and if it does happen, everything stays on the device
 - Streaming services: all signs in one colour and one style

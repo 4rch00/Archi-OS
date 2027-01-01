@@ -458,7 +458,7 @@ private fun NativePlayerSurface(
                         media = CastMedia(
                             url = sourceUrl,
                             headers = sourceHeaders,
-                            title = playerControlsState.title.ifBlank { "Archi OS" },
+                            title = playerControlsState.title.ifBlank { "4R0S" },
                             contentType = CastFormats.contentTypeOf(sourceUrl),
                         ),
                         startMs = startMs,

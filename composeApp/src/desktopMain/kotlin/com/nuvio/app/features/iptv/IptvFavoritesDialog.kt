@@ -143,7 +143,7 @@ internal fun IptvFavoritesDialog(
             Column(Modifier.fillMaxSize().padding(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.browser_edit_favorites), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.browser_edit_favorites), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(
                             stringResource(Res.string.favorites_hint),
                             fontSize = 11.5.sp,

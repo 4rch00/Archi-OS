@@ -80,7 +80,7 @@
     <string name="addons_section_overview">Oversikt</string>
     <string name="addons_summary_id_rules">%1$d ID-regler</string>
     <string name="addons_version_format">Versjon %1$s</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="app_exit_message">Vil du avslutte appen?</string>
     <string name="app_exit_title">Avslutt app</string>
     <string name="auth_account_deletion_failed">Konto-sletting mislyktes</string>
@@ -1329,8 +1329,8 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_appearance_app_icon_change_failed">Ikonet kunne ikke endres. Prøv igjen.</string>
     <string name="settings_appearance_app_icon_copper">Copper</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Rose Gold</string>
     <string name="settings_appearance_app_icon_sheet_title">Velg appikon</string>
     <string name="settings_appearance_app_language">Appspråk</string>

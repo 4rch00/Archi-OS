@@ -287,3 +287,10 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
 - Aussehen „Graphit“ als Standard auf allen Geräten: dunkle Kacheln, alle Zeichen einfarbig hellgrau, auch die Streaming-Dienste (durchsichtige Logos von TMDB networks/{id}/images einfärben). Fertige Designs zum Durchblättern mit Vorschau (Graphit, Glut, Lagune, Wald, Orchidee, „Mein Design“). Uhr und Wetter klein oben rechts. Vorbild: Bilder einer TV-Oberfläche mit einfarbigen Symbolen, nichts davon 1:1. Erst ein Bild zeigen, dann bauen. Kein Glas am Handy.
 - 18:46 Fire TV: Kachel zeigt noch Name und Zeichen vom 25./26.12. („Archi OS“, Λ), also aus dem Zwischenspeicher von Fire OS. Nach Neuinstallation ansehen: wird das breite Zeichen (android:icon = Banner) gezeigt oder gequetscht? Gequetscht -> quadratisches Zeichen für Fire OS. Großes Bild oben nur mit Eintrag im Amazon Appstore.
 - 18:46 TV: Anmeldung ging verloren. Gebaut (noch nicht geprüft/veröffentlicht): eine Ablehnung versucht zuerst zu erneuern, und beim Verlust bleibt alles am Gerät (bisher wurde alles gelöscht).
+
+## Aussehen 4R0S (1. Jänner)
+- [x] Graphit-Symbol mit 4R0S in einer Zeile (Schrift Michroma) auf PC, Fernseher und Handy, Installationsfenster, Startbild, Projektseite
+- [x] Anzeigename überall 4R0S
+- [x] Schrift gemischt: Überschriften, Menü, Knöpfe und Quiz-Titel in der Logo-Schrift, Texte in der normalen
+- [x] Filmreihen sortieren, auf allen Geräten gleich
+- [ ] Seerr, Geräteliste und Gerätenamen: prüfen, wo noch der alte Name steht

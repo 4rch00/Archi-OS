@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2500).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2512).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -106,6 +106,12 @@ private fun german1() = mapOf(
         "{0} episodes left" to "noch {0} Folgen",
         "Last episode" to "letzte Folge",
         "The page is called {0}." to "Die Seite heißt {0}.",
+        "Order and selection" to "Reihenfolge und Auswahl",
+        "The ones you have begun come first. As soon as you move one, your own order counts." to "Was du angefangen hast, steht vorne. Sobald du etwas verschiebst, zählt deine eigene Reihenfolge.",
+        "Your own order counts, on all your devices." to "Deine eigene Reihenfolge zählt, auf allen deinen Geräten.",
+        "To the front" to "Ganz nach vorne",
+        "Sort on its own" to "Automatisch sortieren",
+        "Which franchises are shown, and where they stand." to "Welche Filmreihen zu sehen sind und wo sie stehen.",
         "Channel number" to "Sendernummer",
         "Stop recording" to "Aufnahme beenden",
         "Cancel recording" to "Aufnahme abbrechen",
@@ -257,15 +263,15 @@ private fun german1() = mapOf(
         "Search recordings and schedule" to "Aufnahmen und Planung durchsuchen",
         "Use Record while watching a channel, schedule one from the Calendar, or connect the TV's SMB share in Share & export." to "Drück beim Zuschauen auf „Aufnehmen“, plane eine Aufnahme im Kalender oder verbinde den Netzwerkordner des Fernsehers.",
         "No scheduled recordings match your search." to "Keine geplante Aufnahme passt zur Suche.",
+)
+
+private fun german2() = mapOf(
         "Nothing is scheduled. Use Record once or Record series in the Live TV guide." to "Nichts geplant. Im Guide kannst du eine Sendung oder eine ganze Serie aufnehmen.",
-        "Scheduled recordings only start while Archi OS is open." to "Geplante Aufnahmen starten nur, solange Archi OS offen ist.",
+        "Scheduled recordings only start while 4R0S is open." to "Geplante Aufnahmen starten nur, solange 4R0S offen ist.",
         "{0} airings · {1} · next {2}" to "{0} Ausstrahlungen · {1} · nächste {2}",
         "Cancel all" to "Alle absagen",
         "On the SMB share - scanning {0}" to "Im Netzwerkordner · {0} wird durchsucht",
         "Reading the share..." to "Netzwerkordner wird gelesen …",
-)
-
-private fun german2() = mapOf(
         "No other recordings on the share yet." to "Noch keine weiteren Aufnahmen im Netzwerkordner.",
         "Combine" to "Zusammenfügen",
         "Export MP4" to "Als MP4 speichern",
@@ -510,15 +516,15 @@ private fun german2() = mapOf(
         "Focus" to "Konzentration",
         "Workout" to "Training",
         "Sleep" to "Einschlafen",
+)
+
+private fun german3() = mapOf(
         "Classical" to "Klassik",
         "Electronic" to "Elektronisch",
         "Could not load YouTube Music." to "YouTube Music lässt sich nicht laden.",
         "Could not load {0}." to "{0} lässt sich nicht laden.",
         "YouTube refused the request." to "YouTube hat die Anfrage abgelehnt.",
         "Could not load this album." to "Das Album lässt sich nicht laden.",
-)
-
-private fun german3() = mapOf(
         "Could not load this release." to "Die Veröffentlichung lässt sich nicht laden.",
         "Could not load playlist." to "Die Playlist lässt sich nicht laden.",
         "Could not load the album." to "Das Album lässt sich nicht laden.",
@@ -533,7 +539,7 @@ private fun german3() = mapOf(
         "Music settings" to "Musik-Einstellungen",
         "New playlist" to "Neue Playlist",
         "Create" to "Erstellen",
-        "Back to Archi OS" to "Zurück zu Archi OS",
+        "Back to 4R0S" to "Zurück zu 4R0S",
         "YOUR LIBRARY" to "DEINE BIBLIOTHEK",
         "Your Library" to "Deine Bibliothek",
         "Recently played" to "Zuletzt gehört",
@@ -542,7 +548,7 @@ private fun german3() = mapOf(
         "MUSIC PROFILE" to "MUSIKPROFIL",
         "No YouTube profiles yet" to "Noch keine YouTube-Profile",
         "Refresh profiles" to "Profile neu laden",
-        "Use Archi OS's current profile" to "Aktuelles Profil von Archi OS verwenden",
+        "Use 4R0S's current profile" to "Aktuelles Profil von 4R0S verwenden",
         "Choose a song from your library" to "Such dir ein Lied aus deiner Bibliothek aus",
         "Choose a song from your library to start listening." to "Such dir ein Lied aus deiner Bibliothek aus und los geht’s.",
         "Play {0}" to "{0} abspielen",
@@ -724,11 +730,11 @@ private fun german3() = mapOf(
         "Open Nuvio Music folder" to "Musikordner öffnen",
         "Sign out" to "Abmelden",
         "Upload local library" to "Lokale Musik hochladen",
-        "Only uploads your scanned local files; the drive.file scope limits access to files Archi OS creates." to "Lädt nur deine lokalen Lieder hoch. Archi OS sieht in Google Drive nur Dateien, die es selbst angelegt hat.",
+        "Only uploads your scanned local files; the drive.file scope limits access to files 4R0S creates." to "Lädt nur deine lokalen Lieder hoch. 4R0S sieht in Google Drive nur Dateien, die es selbst angelegt hat.",
         "Music account" to "Musikkonto",
         "Pinned to Music" to "Fest für Musik gewählt",
         "Unpin" to "Lösen",
-        "No Music profile pinned. Music uses the same account as the rest of Archi OS." to "Kein eigenes Musikprofil. Musik verwendet dasselbe Konto wie Archi OS.",
+        "No Music profile pinned. Music uses the same account as the rest of 4R0S." to "Kein eigenes Musikprofil. Musik verwendet dasselbe Konto wie 4R0S.",
         "Use in Music" to "Für Musik verwenden",
         "Likes made in Music are written to this profile's YouTube liked videos." to "Was dir in Musik gefällt, landet in den „Mag ich“-Videos dieses YouTube-Profils.",
         "Last.fm scrobbling" to "Gehörtes an Last.fm melden",
@@ -752,7 +758,7 @@ private fun german3() = mapOf(
         "Host view" to "Ansicht für den Gastgeber",
         "Start a party to show the guest link and approve requests." to "Starte eine Party, dann siehst du den Link für Gäste und ihre Wünsche.",
         "Spotify transfer" to "Umzug von Spotify",
-        "Sign in once to read Liked Songs and private playlists. A Spotify window opens and Archi OS saves the session automatically. Public playlists work without signing in." to "Für Lieblingssongs und private Playlists einmal anmelden. Es öffnet sich ein Fenster von Spotify, den Rest merkt sich Archi OS. Öffentliche Playlists gehen ohne Anmeldung.",
+        "Sign in once to read Liked Songs and private playlists. A Spotify window opens and 4R0S saves the session automatically. Public playlists work without signing in." to "Für Lieblingssongs und private Playlists einmal anmelden. Es öffnet sich ein Fenster von Spotify, den Rest merkt sich 4R0S. Öffentliche Playlists gehen ohne Anmeldung.",
         "Waiting for Spotify…" to "Warte auf Spotify …",
         "Sign in automatically" to "Automatisch anmelden",
         "Could not read the Spotify session." to "Die Anmeldung bei Spotify lässt sich nicht lesen.",
@@ -763,15 +769,15 @@ private fun german3() = mapOf(
         "Paste the sp_dc value from open.spotify.com" to "Wert von sp_dc aus open.spotify.com einfügen",
         "Save Spotify session" to "Anmeldung speichern",
         "In a browser signed in to Spotify, open developer tools → Application → Cookies → open.spotify.com and copy sp_dc." to "Im Browser bei Spotify anmelden, Entwicklertools → Application → Cookies → open.spotify.com öffnen und sp_dc kopieren.",
+)
+
+private fun german4() = mapOf(
         "Spotify connected" to "Spotify verbunden",
         "Liked Songs and private playlists are available." to "Lieblingssongs und private Playlists sind da.",
         "Load library" to "Bibliothek laden",
         "Your Spotify library" to "Deine Spotify-Bibliothek",
         "Reading Spotify: {0}/{1}" to "Spotify wird gelesen: {0}/{1}",
         "Matching {0}/{1} · {2} found · {3} to review · {4} missing" to "Abgleich {0}/{1} · {2} gefunden · {3} zu prüfen · {4} fehlen",
-)
-
-private fun german4() = mapOf(
         "No tracks found." to "Keine Lieder gefunden.",
         "{0} matched · {1} to review · {2} missing" to "{0} passen · {1} zu prüfen · {2} fehlen",
         "Review {0}" to "{0} prüfen",
@@ -912,7 +918,7 @@ private fun german4() = mapOf(
         "Show the time in the OneTube header." to "Zeigt die Uhrzeit oben in OneTube.",
         "Open on the last tab used" to "Mit dem letzten Reiter öffnen",
         "Off: OneTube always opens on the first tab." to "Aus: OneTube beginnt immer beim ersten Reiter.",
-        "Archi OS accent colour and density are controlled in the main Settings section." to "Farbe und Dichte stellst du in den Einstellungen von Archi OS ein.",
+        "4R0S accent colour and density are controlled in the main Settings section." to "Farbe und Dichte stellst du in den Einstellungen von 4R0S ein.",
         "Enhancements" to "Extras",
         "Skip parts of videos viewers have marked, like sponsor reads." to "Überspringt Stellen, die Zuschauer markiert haben, zum Beispiel Werbung.",
         "Show a Skip button when a marked part starts instead of skipping it." to "Zeigt an markierten Stellen einen Knopf, statt gleich zu überspringen.",
@@ -946,7 +952,7 @@ private fun german4() = mapOf(
         "Could not find {0}." to "{0} nicht gefunden.",
         "Like songs or add a playlist first so Discover has a seed." to "Markiere erst ein paar Lieder oder füge eine Playlist hinzu, dann hat „Entdecken“ einen Anfang.",
         "Could not start a station from your library." to "Aus deiner Bibliothek lässt sich gerade kein Sender starten.",
-        "This removes the playlist from Archi OS. The songs stay in your library." to "Die Playlist verschwindet aus Archi OS. Die Lieder bleiben in deiner Bibliothek.",
+        "This removes the playlist from 4R0S. The songs stay in your library." to "Die Playlist verschwindet aus 4R0S. Die Lieder bleiben in deiner Bibliothek.",
         "This deletes the playlist from your YouTube account. It can't be undone." to "Die Playlist wird aus deinem YouTube-Konto gelöscht. Das lässt sich nicht rückgängig machen.",
         "Refresh your picks" to "Vorschläge neu laden",
         "Quick picks" to "Schnell reinhören",
@@ -972,7 +978,7 @@ private fun german4() = mapOf(
         "Search the enabled addons directly" to "Durchsucht die aktiven Add-ons direkt",
         "Where lyrics come from, in the order they're used" to "Woher Songtexte kommen, in dieser Reihenfolge",
         "Start the party" to "Party starten",
-        "Archi OS shows a link that works on the same Wi-Fi network." to "Archi OS zeigt einen Link, der im selben WLAN geht.",
+        "4R0S shows a link that works on the same Wi-Fi network." to "4R0S zeigt einen Link, der im selben WLAN geht.",
         "Guests open the link" to "Gäste öffnen den Link",
         "They search YouTube Music and tap + to add a song." to "Sie suchen ein Lied und tippen auf +.",
         "Keep control" to "Du behältst die Kontrolle",
@@ -1002,7 +1008,7 @@ private fun german4() = mapOf(
         "Matching {0} of {1}…" to "Abgleich {0} von {1} …",
         "Add WebDAV or Navidrome servers from your phone" to "WebDAV oder Navidrome bequem am Handy einrichten",
         "Let guests add songs from their phones" to "Gäste fügen mit dem Handy Lieder hinzu",
-        "Copy playlists and Liked Songs into Archi OS, with match review" to "Playlists und Lieblingssongs in Archi OS übernehmen und Treffer prüfen",
+        "Copy playlists and Liked Songs into 4R0S, with match review" to "Playlists und Lieblingssongs in 4R0S übernehmen und Treffer prüfen",
         "Sign in to like videos." to "Für „Mag ich“ bitte anmelden.",
         "Sign in to dislike videos." to "Für „Mag ich nicht“ bitte anmelden.",
         "Sign in to subscribe." to "Zum Abonnieren bitte anmelden.",
@@ -1016,15 +1022,15 @@ private fun german4() = mapOf(
         "Last viewed" to "Zuletzt gesehen",
         "Picture in picture" to "Bild im Bild",
         "Playing in picture in picture" to "Läuft als Bild im Bild",
+)
+
+private fun german5() = mapOf(
         "Back to the player" to "Zurück zum Player",
         "Skipped {0}" to "Übersprungen: {0}",
         "YouTube channel" to "YouTube-Kanal",
         "Any time" to "Jederzeit",
         "Last hour" to "Letzte Stunde",
         "This year" to "Dieses Jahr",
-)
-
-private fun german5() = mapOf(
         "Under 4 min" to "Unter 4 Min.",
         "4-20 min" to "4 bis 20 Min.",
         "Over 20 min" to "Über 20 Min.",
@@ -1058,7 +1064,7 @@ private fun german5() = mapOf(
         "Fold up" to "Einklappen",
         "Unfold" to "Ausklappen",
         "Phone as remote" to "Handy als Fernbedienung",
-        "Scan once and control 4RCHI0S with the phone. Text can be typed there too." to "Einmal scannen und 4RCHI0S mit dem Handy steuern. Auch Text tippst du dort.",
+        "Scan once and control 4R0S with the phone. Text can be typed there too." to "Einmal scannen und 4R0S mit dem Handy steuern. Auch Text tippst du dort.",
         "Scan the code with the phone's camera. Both have to be in the same Wi-Fi." to "Scann den Code mit der Handykamera. Beide müssen im selben WLAN sein.",
         "Switch off and disconnect all phones" to "Ausschalten und alle Handys trennen",
         "Type here" to "Hier schreiben",
@@ -1075,7 +1081,7 @@ private fun german5() = mapOf(
         "A TV is connected." to "Ein Fernseher ist verbunden.",
         "Full screen on the TV" to "Vollbild am Fernseher",
         "With an HDMI cable" to "Mit HDMI-Kabel",
-        "The safest way: best picture, sound included, no delay. Just plug it in, 4RCHI0S notices by itself." to "Der sicherste Weg: bestes Bild, mit Ton, ohne Verzögerung. Einfach anstecken, 4RCHI0S merkt es von selbst.",
+        "The safest way: best picture, sound included, no delay. Just plug it in, 4R0S notices by itself." to "Der sicherste Weg: bestes Bild, mit Ton, ohne Verzögerung. Einfach anstecken, 4R0S merkt es von selbst.",
         "This PC cannot send its picture wirelessly, its Wi-Fi or graphics driver does not allow it. Take the cable or the TV's browser." to "Dieser PC kann sein Bild nicht per Funk senden, sein WLAN- oder Grafiktreiber lässt es nicht zu. Nimm das Kabel oder den Browser des Fernsehers.",
         "With the TV's own browser" to "Mit dem Browser des Fernsehers",
         "Works on almost every smart TV in the same Wi-Fi. Good for the games; the sound stays on the PC." to "Geht auf fast jedem Smart-TV im selben WLAN. Gut für die Spiele, der Ton bleibt am PC.",
@@ -1269,6 +1275,9 @@ private fun german5() = mapOf(
         "This server does not allow signing in with a code. Whoever runs it can switch on Quick Connect." to "Dieser Server erlaubt keine Anmeldung mit Code. Der Betreiber kann dafür „Quick Connect“ einschalten.",
         "With a code" to "Mit Code",
         "Sign in another device" to "Anderes Gerät anmelden",
+)
+
+private fun german6() = mapOf(
         "Choose \"With a code\" on the TV and type the code it shows. No password needed." to "Wähle am Fernseher „Mit Code“ und gib den angezeigten Code hier ein. Ein Passwort brauchst du nicht.",
         "Done. The other device signs in now." to "Erledigt. Das andere Gerät meldet sich jetzt an.",
         "That code was not accepted." to "Dieser Code wurde nicht angenommen.",

@@ -26,7 +26,7 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class)
 class FranchisePreviewTest {
     private fun load() {
-        FranchiseRepository.load()
+        FranchiseRepository.load(1)
         repeat(100) { if (FranchiseRepository.packs.value.isEmpty() || FranchiseRepository.emblems.value.isEmpty()) Thread.sleep(50) }
     }
 

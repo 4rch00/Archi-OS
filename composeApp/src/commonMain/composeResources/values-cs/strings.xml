@@ -1353,7 +1353,7 @@
     <string name="addon_already_installed">Tento doplněk je již nainstalován.</string>
     <string name="addon_invalid_url">Zadejte platnou URL doplňku</string>
     <string name="addon_load_manifest_failed">Nepodařilo se načíst manifest</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Smazání účtu selhalo</string>
     <string name="auth_sign_in_failed">Přihlášení selhalo</string>
     <string name="auth_sign_out_failed">Odhlášení selhalo</string>
@@ -2033,8 +2033,8 @@
     <string name="settings_appearance_app_icon_change_failed">Ikonu se nepodařilo změnit. Zkuste to znovu.</string>
     <string name="settings_appearance_app_icon_copper">Měděná</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Růžové zlato</string>
     <string name="settings_appearance_app_icon_sheet_title">Vybrat ikonu aplikace</string>
     <string name="settings_appearance_nav_bar_style">Navigační lišta</string>

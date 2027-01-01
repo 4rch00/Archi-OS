@@ -230,7 +230,7 @@ fun main(args: Array<String>) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides androidx.compose.ui.window.WindowExceptionHandlerFactory { AfterCrash.handler }) {
         SwingWindow(
             onCloseRequest = closeApplication,
-            title = if (smokePlayerUrl == null) "4RCHI0S" else "Nuvio Player Smoke",
+            title = if (smokePlayerUrl == null) "4R0S" else "Nuvio Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             init = ::configureMacosWindowBeforePeer,

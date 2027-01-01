@@ -1293,7 +1293,7 @@
     <string name="addon_already_installed">Ten dodatek jest już zainstalowany.</string>
     <string name="addon_invalid_url">Wprowadź prawidłowy URL dodatku</string>
     <string name="addon_load_manifest_failed">Nie można załadować manifestu</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Usunięcie konta nie powiodło się</string>
     <string name="auth_sign_in_failed">Logowanie nie powiodło się</string>
     <string name="auth_sign_out_failed">Wylogowanie nie powiodło się</string>
@@ -2135,8 +2135,8 @@
     <string name="settings_appearance_app_icon_change_failed">Nie udało się zmienić ikony. Spróbuj ponownie.</string>
     <string name="settings_appearance_app_icon_copper">Miedź</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Różowe złoto</string>
     <string name="settings_appearance_app_icon_sheet_title">Wybierz ikonę</string>
     <string name="settings_nav_bar_glow">Szklany blask</string>

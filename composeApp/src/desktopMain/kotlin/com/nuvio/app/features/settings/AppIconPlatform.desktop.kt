@@ -45,8 +45,7 @@ internal fun restartWindowsApp() {
     Thread({
         runCatching {
             Thread.sleep(900)
-            val appHome = System.getProperty("compose.application.home")?.let { Paths.get(it) }
-            val installedLauncher = appHome?.parent?.resolve("Nuvio.exe")
+            val installedLauncher = System.getProperty("jpackage.app-path")?.let { Paths.get(it) }
             val parentLauncher = ProcessHandle.current().parent().orElse(null)?.info()?.command()?.orElse(null)?.let { Paths.get(it) }
             val currentLauncher = ProcessHandle.current().info().command().orElse(null)?.let { Paths.get(it) }
             val launcher = sequenceOf(installedLauncher, parentLauncher, currentLauncher).filterNotNull().firstOrNull(Files::isRegularFile)

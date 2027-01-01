@@ -708,8 +708,8 @@
     <string name="settings_appearance_app_icon_change_failed">Иконата не можа да бъде променена. Опитайте отново.</string>
     <string name="settings_appearance_app_icon_copper">Мед</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Розово злато</string>
     <string name="settings_appearance_app_icon_sheet_title">Изберете икона</string>
     <string name="settings_appearance_app_language">Език на приложението</string>
@@ -1749,7 +1749,7 @@
     <string name="addon_already_installed">Тази добавка вече е инсталирана.</string>
     <string name="addon_invalid_url">Въведете валиден URL на добавка</string>
     <string name="addon_load_manifest_failed">Манифестът не можа да се зареди</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Изтриването на акаунта не бе успешно</string>
     <string name="auth_sign_in_failed">Влизането не бе успешно</string>
     <string name="auth_sign_out_failed">Излизането не бе успешно</string>

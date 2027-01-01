@@ -172,7 +172,7 @@ internal fun MusicPartyPane() {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(tr("How it works"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    PartyStep("1", tr("Start the party"), tr("Archi OS shows a link that works on the same Wi-Fi network."))
+                    PartyStep("1", tr("Start the party"), tr("4R0S shows a link that works on the same Wi-Fi network."))
                     PartyStep("2", tr("Guests open the link"), tr("They search YouTube Music and tap + to add a song."))
                     PartyStep("3", tr("Keep control"), tr("Lock the party or approve each request from this screen."))
                 }

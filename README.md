@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/banner.svg" width="100%" alt="4RCHI0S by Archi: movies, series, Live TV, sports, music and game night. One app. Every screen. Everyone on the sofa.">
+<img src="docs/brand/banner.svg" width="100%" alt="4R0S by Archi: movies, series, Live TV, sports, music and game night. One app. Every screen. Everyone on the sofa.">
 
 <br><br>
 
@@ -12,7 +12,7 @@
 
 ### Movies, series, Live TV, sports and game night. One app on every screen.
 
-**4RCHI0S** (say "Archi OS") runs on Windows, Android TV, Fire TV and Android phones.<br>
+**4R0S** (short for "Archi OS") runs on Windows, Android TV, Fire TV and Android phones.<br>
 Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../issues).
 
 <br>
@@ -38,7 +38,7 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 <a href="../../releases/download/0.6.10/Archi-OS-Mobile-4R0S06.10-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
 All three apps find new versions themselves.<br>
-Archi OS installs next to Nuvio One, so you can keep both.
+4R0S installs next to Nuvio One, so you can keep both.
 
 <details>
 <summary><b>How to install</b></summary>
@@ -122,7 +122,7 @@ scan the code once and write. Arrows, volume and playback are there too.
 
 <br>
 
-## What Archi OS adds
+## What 4R0S adds
 
 It is built on [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), a great app that already does a lot. This came on top:
 
@@ -147,7 +147,7 @@ It is built on [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), a 
 ## Questions
 
 **Does it come with channels or films?**<br>
-No. Archi OS is a player. It does not include, host or provide any media. You are responsible<br>
+No. 4R0S is a player. It does not include, host or provide any media. You are responsible<br>
 for the sources you add and for having the right to use them.
 
 **Do my friends need the app to play along?**<br>
@@ -179,7 +179,7 @@ The apps have separate code bases, so each has its own branch.<br>
 
 ## Credits
 
-Archi OS exists thanks to the work of others.
+4R0S exists thanks to the work of others.
 
 [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, the apps this fork is based on<br>
 [Nuvio](https://github.com/NuvioMedia) by NuvioMedia, the foundation of all of them<br>
@@ -188,7 +188,7 @@ Archi OS exists thanks to the work of others.
 [game-icons.net](https://game-icons.net), the emblems of the franchises by Lorc and Delapouite (CC BY 3.0)<br>
 [TMDB](https://www.themoviedb.org) and [JustWatch](https://www.justwatch.com), who knows what runs where; this product uses the TMDB API but is not endorsed or certified by TMDB<br>
 [Seerr](https://github.com/seerr-team/seerr), whose logo marks the requests (MIT License)<br>
-[Major Mono](https://github.com/googlefonts/majormono), the letters of the logo (SIL Open Font License)
+[Michroma](https://github.com/googlefonts/Michroma-font), the letters of the logo (SIL Open Font License)
 
 <br>
 

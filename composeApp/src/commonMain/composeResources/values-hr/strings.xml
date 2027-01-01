@@ -669,8 +669,8 @@
     <string name="settings_appearance_app_icon_change_failed">Ikona se nije mogla promijeniti. Pokušajte ponovno.</string>
     <string name="settings_appearance_app_icon_copper">Bakrena</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Ružičasto zlato</string>
     <string name="settings_appearance_app_icon_sheet_title">Odaberite ikonu aplikacije</string>
     <string name="settings_appearance_app_language">Jezik aplikacije</string>
@@ -1745,7 +1745,7 @@
     <string name="addon_already_installed">Taj je dodatak već instaliran.</string>
     <string name="addon_invalid_url">Unesite valjani URL dodatka</string>
     <string name="addon_load_manifest_failed">Nije uspjelo učitavanje manifesta</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Brisanje računa nije uspjelo</string>
     <string name="auth_sign_in_failed">Prijava nije uspjela</string>
     <string name="auth_sign_out_failed">Odjava nije uspjela</string>

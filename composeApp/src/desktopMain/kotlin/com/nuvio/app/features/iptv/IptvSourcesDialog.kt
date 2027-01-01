@@ -82,7 +82,7 @@ internal fun IptvSourcesDialog(
             Column(Modifier.fillMaxSize().padding(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Sources"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("Sources"), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(tr("Click an add-on to see its lists."), fontSize = 11.5.sp, color = IptvMuted)
                     }
                     Pill(tr("Choose add-on channels"), false, onAddonChannels)

@@ -54,17 +54,33 @@ internal fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (IptvSource) -> Unit,
     var username by remember { mutableStateOf(existing?.username.orEmpty()) }
     var password by remember { mutableStateOf(existing?.password.orEmpty()) }
     var note by remember { mutableStateOf<StringResource?>(null) }
+    // What the text left open is asked for right below it.
+    var open by remember { mutableStateOf(false) }
     val found = note == null && pasted.isNotBlank()
+
+    // Several servers for one login: the one that answers is taken.
+    var choosing by remember { mutableStateOf<PastedSource.Login?>(null) }
+    androidx.compose.runtime.LaunchedEffect(choosing) {
+        val login = choosing ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(400)
+        val best = login.answering { place ->
+            kotlinx.coroutines.withTimeoutOrNull(6_000) { runCatching { com.nuvio.app.features.addons.httpGetText(place) }.getOrNull() }
+        }
+        if (url == login.server) url = best.server
+        choosing = null
+    }
 
     fun take(text: String) {
         pasted = text
         note = null
+        open = false
+        choosing = null
         when (val source = readPastedSource(text)) {
             is PastedSource.Playlist -> { kind = "m3u"; url = source.url; guide = source.guide }
-            is PastedSource.Login -> { kind = "xtream"; url = source.server; username = source.user; password = source.password; guide = source.guide }
+            is PastedSource.Login -> { kind = "xtream"; url = source.server; username = source.user; password = source.password; guide = source.guide; if (source.others.isNotEmpty()) choosing = source }
             is PastedSource.Portal -> { kind = "stalker"; url = source.url; username = source.mac; guide = source.guide }
-            // Nothing else in it but a link: most of them are playlists.
-            is PastedSource.Link -> { kind = "m3u"; url = source.url }
+            // A server alone is never a playlist: its name and password are still missing. Other links mostly are one.
+            is PastedSource.Link -> { kind = if (source.onlyServer) "xtream" else "m3u"; url = source.url; open = source.onlyServer }
             is PastedSource.Guide -> note = Res.string.add_source_only_guide
             is PastedSource.Manifest -> note = Res.string.add_source_is_addon
             null -> note = Res.string.add_source_nothing
@@ -74,7 +90,7 @@ internal fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (IptvSource) -> Unit,
     // People leave out the beginning, or copy a blank along with it.
     val address = url.trim().let { if ("://" in it || '.' !in it || it.any(Char::isWhitespace)) it else "http://$it" }
     val addressFits = Regex("https?://.+", RegexOption.IGNORE_CASE).matches(address) || kind == "m3u" && address.startsWith("file:", ignoreCase = true)
-    val ready = addressFits && (byHand || found) && when (kind) {
+    val ready = choosing == null && addressFits && (byHand || found) && when (kind) {
         "xtream" -> username.isNotBlank() && password.isNotBlank()
         "stalker" -> IptvStalker.cleanMac(username) != null
         else -> true
@@ -99,6 +115,12 @@ internal fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (IptvSource) -> Unit,
                         placeholder = { Text(stringResource(Res.string.add_source_paste), color = IptvDim) },
                     )
                     if (pasted.isNotBlank()) Found(note, kind, address)
+                    if (found) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KINDS.forEach { (key, label) -> IptvChip(stringResource(label), kind == key) { if (kind != key) { kind = key; open = key != "m3u" } } }
+                        }
+                        if (open) Access(kind, username, { username = it }, password) { password = it }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         IptvChip(stringResource(Res.string.add_source_file), false) {
                             choosePlaylist()?.let { file ->
@@ -115,13 +137,7 @@ internal fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (IptvSource) -> Unit,
                         KINDS.forEach { (key, label) -> IptvChip(stringResource(label), kind == key) { kind = key } }
                     }
                     Field(url, { url = it }, if (kind == "m3u") Res.string.add_source_link else Res.string.add_source_server, wrong = url.isNotBlank() && !addressFits)
-                    when (kind) {
-                        "stalker" -> Field(username, { username = it }, Res.string.add_source_mac, example = "00:1A:79:00:00:00", wrong = username.isNotBlank() && IptvStalker.cleanMac(username) == null)
-                        "xtream" -> {
-                            Field(username, { username = it }, Res.string.add_source_user)
-                            Field(password, { password = it }, Res.string.add_source_password, secret = true)
-                        }
-                    }
+                    Access(kind, username, { username = it }, password) { password = it }
                     Field(guide, { guide = it }, Res.string.add_source_guide)
                 }
                 if (byHand || found) Field(name, { name = it }, Res.string.add_source_name)
@@ -176,6 +192,18 @@ private fun Field(value: String, onChange: (String) -> Unit, label: StringResour
     label = { Text(stringResource(label)) }, placeholder = example?.let { { Text(it) } },
     visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
 )
+
+/** Name and password, or the number of the box, as the kind of source needs it. */
+@Composable
+private fun Access(kind: String, user: String, onUser: (String) -> Unit, password: String, onPassword: (String) -> Unit) {
+    when (kind) {
+        "stalker" -> Field(user, onUser, Res.string.add_source_mac, example = "00:1A:79:00:00:00", wrong = user.isNotBlank() && IptvStalker.cleanMac(user) == null)
+        "xtream" -> {
+            Field(user, onUser, Res.string.add_source_user)
+            Field(password, onPassword, Res.string.add_source_password, secret = true)
+        }
+    }
+}
 
 private fun choosePlaylist(): File? {
     val chooser = JFileChooser().apply {

@@ -125,6 +125,12 @@ internal fun LazyListScope.homescreenSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = com.nuvio.app.features.franchise.FranchiseRepository::setShown,
                 )
+                if (franchises.shown) {
+                    var sorting by remember { mutableStateOf(false) }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(title = tr("Order and selection"), description = tr("Which franchises are shown, and where they stand."), isTablet = isTablet, onClick = { sorting = true })
+                    if (sorting) com.nuvio.app.features.franchise.FranchiseOrderDialog { sorting = false }
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.layout_catalog_type),

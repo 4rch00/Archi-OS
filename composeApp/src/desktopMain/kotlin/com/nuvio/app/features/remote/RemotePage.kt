@@ -26,7 +26,7 @@ let last={};function go(s){last=s;if(want&&s.pages&&s.pages[want]){const u=s.pag
 window.addEventListener('pageshow',e=>{if(e.persisted){want='';tell('');tab(1);tick()}});
 </script>"""
         return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0b0b0d"><title>4RCHI0S</title><style>
+<meta name="theme-color" content="#0b0b0d"><title>4R0S</title><style>
 :root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;background:#0b0b0d;color:#f5f5f7;font:500 17px system-ui,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;gap:14px;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));max-width:520px;margin:auto;user-select:none;-webkit-user-select:none;touch-action:none}
 header{display:flex;justify-content:space-between;align-items:center;font-weight:600;letter-spacing:.5px}header small{color:#8d8d95;font-weight:500}header small.off{color:#ff6b6b}
@@ -41,7 +41,7 @@ button{font:inherit;color:#f5f5f7;background:#1b1b1f;border:1px solid #ffffff12;
 .say{margin:0;background:#1b1b1f;border-radius:16px;padding:14px 16px}.say.bad{background:#4a1a1e}#notes h3{margin:8px 4px 4px;font-size:15px;color:#a6a6ae}#notes p{margin:6px 0;background:#141417;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:430}#notes .no{background:#3a1c1e}
 details{background:#141417;border-radius:18px;padding:16px}summary{font-weight:550}details p{color:#c9c9cf;font-size:15px;font-weight:430;line-height:1.45}
 .game{background:#ffc857;color:#241a05;border:0}
-</style></head><body><header><span>4RCHI0S</span><small id="st">…</small></header>
+</style></head><body><header><span>4R0S</span><small id="st">…</small></header>
 <button id="game" class="game" hidden>${t("game")}</button>
 $tabs<div id="p0"><div id="box"><input id="tx" placeholder="${t("type")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button id="eye">👁</button><button data-k="enter">⏎</button></div><p class="tip" id="tip">${t("hint")}</p>
 ${if (pointer) touch else keys}

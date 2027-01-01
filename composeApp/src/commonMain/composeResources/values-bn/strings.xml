@@ -670,8 +670,8 @@
     <string name="settings_appearance_app_icon_change_failed">আইকন পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="settings_appearance_app_icon_copper">কপার</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">রোজ গোল্ড</string>
     <string name="settings_appearance_app_icon_sheet_title">অ্যাপ আইকন বাছুন</string>
     <string name="settings_appearance_app_language">অ্যাপের ভাষা</string>
@@ -1691,7 +1691,7 @@
     <string name="addon_already_installed">এই অ্যাডনটি ইতিমধ্যেই ইনস্টল করা আছে।</string>
     <string name="addon_invalid_url">একটি বৈধ অ্যাডন URL লিখুন</string>
     <string name="addon_load_manifest_failed">ম্যানিফেস্ট লোড করা যায়নি</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">অ্যাকাউন্ট ডিলিট করতে ব্যর্থ</string>
     <string name="auth_sign_in_failed">সাইন ইন ব্যর্থ হয়েছে</string>
     <string name="auth_sign_out_failed">সাইন-আউট ব্যর্থ হয়েছে</string>

@@ -115,7 +115,7 @@ internal fun IptvRecordingsPane(
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Recordings"), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+                Text(tr("Recordings"), fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont, letterSpacing = (-0.4).sp)
                 Text(
                     buildString {
                         append("${recordings.size} on this computer")
@@ -248,7 +248,7 @@ internal fun IptvRecordingsPane(
                 } else {
                     item(key = "sched-note") {
                         Text(
-                            tr("Scheduled recordings only start while Archi OS is open."),
+                            tr("Scheduled recordings only start while 4R0S is open."),
                             fontSize = 11.sp,
                             color = IptvDim,
                             modifier = Modifier.padding(horizontal = 4.dp),

@@ -947,7 +947,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                                         MusicLibraryStore.deletePlaylist(localPlaylist.id)
                                         localPlaylistId = null
                                     },
-                                    deleteWarning = tr("This removes the playlist from Archi OS. The songs stay in your library."),
+                                    deleteWarning = tr("This removes the playlist from 4R0S. The songs stay in your library."),
                                 )
                                 detail?.playlist == true -> {
                                     val page = detail!!
@@ -1174,18 +1174,18 @@ private fun MusicSidebar(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = tr("Back to Archi OS"),
+                    contentDescription = tr("Back to 4R0S"),
                     tint = MusicMuted,
                     modifier = Modifier.size(17.dp),
                 )
             }
             androidx.compose.foundation.Image(
                 painter = org.jetbrains.compose.resources.painterResource(Res.drawable.nuvio_one_logo),
-                contentDescription = "Archi OS",
+                contentDescription = "4R0S",
                 modifier = Modifier.size(34.dp),
             )
             Column {
-                Text("4RCHI0S", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("4R0S", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                 Text("MUSIC", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = MusicAccent)
             }
         }
@@ -1427,7 +1427,7 @@ private fun MusicProfileButton() {
             )
             if (MusicAccountScope.pinnedKey != null) {
                 DropdownMenuItem(
-                    text = { Text(tr("Use Archi OS's current profile"), fontSize = 12.5.sp) },
+                    text = { Text(tr("Use 4R0S's current profile"), fontSize = 12.5.sp) },
                     onClick = {
                         MusicAccountScope.unpin()
                         scope.launch { MusicAccountScope.refreshAccounts() }
@@ -1847,7 +1847,7 @@ private fun MusicExplorePane(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Explore"), fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text(tr("Explore"), fontSize = 30.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                     Text(tr("Moods, genres, new releases and charts from everywhere"), fontSize = 12.5.sp, color = MusicDim)
                 }
                 MusicRefreshButton(loading, tr("Refresh Explore"), onRefresh)
@@ -1922,7 +1922,7 @@ private fun MusicDiscoverPane(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Discover"), fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text(tr("Discover"), fontSize = 30.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                     Text(tr("Music that's new to you, picked from what you love"), fontSize = 12.5.sp, color = MusicDim)
                 }
                 MusicRefreshButton(curationLoading, tr("Refresh discovery"), onRefresh)
@@ -1948,7 +1948,7 @@ private fun MusicDiscoverPane(
                     MusicCuratedMixCard(weekly, accent = Color(0xFF6D28D9), width = 150.dp, onPlay = { onPlayMix(weekly) }, onOpen = { onOpenMix(weekly) })
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr("DISCOVER WEEKLY"), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = Color(0xFFC4B5FD))
-                        Text(tr("Your weekly mixtape of fresh music"), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text(tr("Your weekly mixtape of fresh music"), fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                         Text(
                             tr("{0} songs you haven't played, from artists your favourites lead to. New every Monday.", weekly.tracks.size),
                             fontSize = 12.5.sp,
@@ -2000,7 +2000,7 @@ private fun MusicDiscoverPane(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(tr("DISCOVERY STATION"), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = MusicAccent)
-                Text(tr("An endless station that keeps finding new music"), fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Text(tr("An endless station that keeps finding new music"), fontSize = 22.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Text(
                     tr("Starts from a song in your library, then keeps going through YouTube Music radio."),
                     fontSize = 12.5.sp,
@@ -2107,7 +2107,7 @@ private fun MusicNowPlayingPanel(
             ) {
                 Text("♪", fontSize = 64.sp, color = MusicDim.copy(alpha = 0.5f))
             }
-            Text(tr("Nothing playing"), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text(tr("Nothing playing"), fontSize = 20.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
             Text(tr("Choose a song from your library to start listening."), fontSize = 13.sp, color = MusicMuted)
             TextButton(onClick = onExplore, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("Explore music"), color = MusicAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -2299,7 +2299,7 @@ private fun MusicLibraryPane(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Your Library"), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text(tr("Your Library"), fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Spacer(Modifier.weight(1f))
                 Row(
                     Modifier.clip(RoundedCornerShape(999.dp)).background(MusicAccentFill)
@@ -2526,7 +2526,7 @@ private fun MusicLocalPane() {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column {
-                Text(tr("Local Music"), fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Text(tr("Local Music"), fontSize = 26.sp, fontWeight = FontWeight.Black, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Text(tr("{0} tracks from {1} folders", tracks.size, folders.size), fontSize = 12.5.sp, color = MusicDim)
             }
             Spacer(Modifier.weight(1f))

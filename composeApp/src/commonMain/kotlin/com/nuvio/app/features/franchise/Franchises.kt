@@ -4,13 +4,16 @@ import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpPostJsonWithHeaders
+import com.nuvio.app.features.home.HomeCatalogSettingsSyncService
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.buildTmdbUrl
 import com.nuvio.app.features.watched.WatchedItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,7 +92,9 @@ internal data class Franchise(
 
 @Serializable
 internal data class FranchiseChoices(
-    val shown: Boolean = true, val hidden: Set<String> = emptySet(), val routes: Map<String, String> = emptyMap(), val own: List<Franchise> = emptyList()
+    val shown: Boolean = true, val hidden: Set<String> = emptySet(), val routes: Map<String, String> = emptyMap(), val own: List<Franchise> = emptyList(),
+    /** The order somebody gave them; empty: the ones begun come first, then the best known. */
+    val order: List<String> = emptyList()
 )
 
 internal expect object FranchiseStorage {
@@ -188,12 +193,33 @@ internal object FranchiseRepository {
 
     /** Read again for every profile: each has its own. */
     @OptIn(ExperimentalResourceApi::class)
-    fun load() {
+    fun load(profileId: Int) {
         _choices.value = runCatching { json.decodeFromString<FranchiseChoices>(FranchiseStorage.loadPayload().orEmpty()) }.getOrDefault(FranchiseChoices())
         if (_packs.value.isEmpty()) scope.launch {
             runCatching { json.decodeFromString<List<Franchise>>(Res.readBytes("files/franchises.json").decodeToString()) }
                 .onSuccess { all -> _packs.value = all.sortedByDescending { it.popularity } }
             runCatching { _emblems.value = json.decodeFromString<Map<String, FranchiseEmblem>>(Res.readBytes("files/franchises/emblems.json").decodeToString()) }
+        }
+        profile = profileId
+        if (profileId !in fetched) scope.launch {
+            val there = runCatching { HomeCatalogSettingsSyncService.loadShared(ORDER + profileId) }.getOrNull() ?: return@launch
+            fetched += profileId
+            if (there.isNotBlank() && profile == profileId && sending?.isActive != true) change { it.copy(order = orderOf(there)) }
+        }
+    }
+
+    private var profile = 1
+    private val fetched = HashSet<Int>()
+    private var sending: Job? = null
+
+    /** [ids] as they shall stand on the start page, on every device of the account; empty: on its own again. */
+    fun sort(ids: List<String>) {
+        change { it.copy(order = ids) }
+        val key = ORDER + profile
+        sending?.cancel()
+        sending = scope.launch {
+            delay(1_500)
+            runCatching { HomeCatalogSettingsSyncService.saveShared(key, textOf(ids)) }
         }
     }
 
@@ -215,6 +241,19 @@ internal object FranchiseRepository {
     fun add(name: String, titles: List<FranchiseFind>, id: String) = change { c -> c.copy(own = c.own.filterNot { it.id == id } + own(name, titles, id)) }
 
     fun all(choices: FranchiseChoices, packs: List<Franchise>): List<Franchise> = choices.own + packs
+
+    private const val ORDER = "archi_franchise_order_"
+
+    /** "-" and not nothing, so the other devices can tell "on its own" from "never chosen". */
+    internal fun textOf(ids: List<String>): String = ids.joinToString(",").ifEmpty { "-" }
+    internal fun orderOf(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != "-" }
+
+    /** Those that were given a place stand in it; what is not in [order] follows as it came. */
+    internal fun <T> sorted(list: List<T>, order: List<String>, id: (T) -> String): List<T> {
+        if (order.isEmpty()) return list
+        val place = order.withIndex().associate { it.value to it.index }
+        return list.sortedBy { place[id(it)] ?: Int.MAX_VALUE }
+    }
 
     /** Null when nobody knows a franchise of this name; only similar names are never offered as one. */
     suspend fun find(name: String, language: String): List<FranchiseFind>? = facts.find(name, language)

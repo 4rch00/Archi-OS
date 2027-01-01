@@ -47,4 +47,44 @@ class PastedSourceTest {
         assertEquals(PastedSource.Login("http://tv.example", "anna", "50%"), read("http://tv.example/get.php?username=anna&password=50%"))
         assertEquals(PastedSource.Login("http://tv.example", "anna", "a&b"), read("http://tv.example/get.php?username=anna&password=a%26b"))
     }
+
+    @Test
+    fun loginsAreFoundTheWayPeopleSendThem() {
+        val login = PastedSource.Login("http://tv.example:8080", "anna", "g3heim")
+        listOf(
+            "http://tv.example:8080\nanna\ng3heim",
+            "http://tv.example:8080/ anna g3heim",
+            "tv.example:8080|anna|g3heim",
+            "URL http://tv.example:8080\nUsername anna\nPassword g3heim",
+            "🌐 Host ➤ http://tv.example:8080\n👤 User ➤ anna\n🔑 Pass ➤ g3heim",
+            "*Server:* http://tv.example:8080\n*Username:* anna\n*Password:* g3heim",
+            "Server:\nhttp://tv.example:8080\nBenutzername:\nanna\nPasswort:\ng3heim",
+            "Host: tv.example\nPort: 8080\nUser: anna\nPass: g3heim",
+            "Hilfe: https://t.me/anbieter\nServer URL = http://tv.example:8080\nuser = anna\npwd = g3heim",
+            "http://tv.example:8080\nUser/Pass: anna / g3heim",
+            "Unser Server tv.example:8080 ist da. User: anna Passwort: g3heim",
+            "http://tv.example:8080/live/anna/g3heim/1234.ts",
+            "http://tv.example:8080/anna/g3heim/1234",
+            "http://tv.example:8080/playlist/anna/g3heim/m3u_plus",
+            "http://tv.example:8080/player_api.php?user=anna&pass=g3heim",
+        ).forEach { assertEquals(login, read(it), it) }
+        assertEquals(login.copy(guide = "http://tv.example:8080/xmltv.php?username=anna&password=g3heim"), read("http://tv.example:8080/xmltv.php?username=anna&password=g3heim"))
+    }
+
+    @Test
+    fun aServerAloneStillNeedsItsLogin() {
+        assertEquals(true, (read("http://tv.example:8080") as PastedSource.Link).onlyServer)
+        assertEquals(true, (read("http://tv.example:8080/") as PastedSource.Link).onlyServer)
+        assertEquals(false, (read("https://tv.example/abc") as PastedSource.Link).onlyServer)
+        assertEquals(PastedSource.Playlist("https://anna:g3heim@tv.example/list.m3u"), read("https://anna:g3heim@tv.example/list.m3u"))
+        assertEquals(PastedSource.Playlist("https://cdn.example/live/news/720p/index.m3u8"), read("https://cdn.example/live/news/720p/index.m3u8"))
+    }
+
+    @Test
+    fun twoWordsAndSeveralServersAreALogin() {
+        val login = PastedSource.Login("http://a.example:8080", "anna", "g3heim", others = listOf("http://b.example:80", "https://c.example:443"))
+        val servers = "http://a.example:8080\nhttp://b.example:80/\nhttps://c.example:443"
+        listOf("anna\ng3heim\n$servers", "$servers\nanna\ng3heim", "$servers\n\nanna g3heim", "Hallo, hier dein Zugang\n\nanna\ng3heim\n\n$servers\n\nViel Spaß damit", "https://anbieter.example\nanna\ng3heim\n$servers")
+            .forEach { assertEquals(login, read(it)) }
+    }
 }

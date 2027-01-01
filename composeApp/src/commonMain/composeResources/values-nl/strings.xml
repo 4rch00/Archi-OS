@@ -679,8 +679,8 @@
     <string name="settings_appearance_app_icon_change_failed">Het pictogram kon niet worden gewijzigd. Probeer het opnieuw.</string>
     <string name="settings_appearance_app_icon_copper">Koper</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Roségoud</string>
     <string name="settings_appearance_app_icon_sheet_title">Kies app-pictogram</string>
     <string name="settings_appearance_app_language">App-taal</string>
@@ -1773,7 +1773,7 @@
     <string name="addon_already_installed">Die add-on is al geïnstalleerd.</string>
     <string name="addon_invalid_url">Voer een geldige add-on-URL in</string>
     <string name="addon_load_manifest_failed">Kan manifest niet laden</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Verwijderen van account mislukt</string>
     <string name="auth_sign_in_failed">Inloggen mislukt</string>
     <string name="auth_sign_out_failed">Uitloggen mislukt</string>

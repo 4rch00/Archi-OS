@@ -661,8 +661,8 @@
     <string name="settings_appearance_app_icon_change_failed">Значок не удалось изменить. Пожалуйста, попробуйте еще раз.</string>
     <string name="settings_appearance_app_icon_copper">Медь</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Розовое золото</string>
     <string name="settings_appearance_app_icon_sheet_title">Выберите значок приложения</string>
     <string name="settings_appearance_app_language">Язык приложения</string>
@@ -1611,7 +1611,7 @@
     <string name="addon_already_installed">Этот аддон уже установлен.</string>
     <string name="addon_invalid_url">Введите действительный аддон URL.</string>
     <string name="addon_load_manifest_failed">Не удалось загрузить манифест</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Удаление аккаунта не удалось</string>
     <string name="auth_sign_in_failed">Не удалось войти в систему</string>
     <string name="auth_sign_out_failed">Не удалось выйти из системы</string>

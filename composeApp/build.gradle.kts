@@ -1387,7 +1387,9 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+            // Only the exe and its folder; what Windows shows is in packaging/windows/main.wxs.
             packageName = "Archi OS"
+            description = "4R0S"
             packageVersion = desktopReleasePackageVersion
             vendor = "4rch00"
             if (isMacHost) {
@@ -1445,9 +1447,9 @@ compose.desktop {
             windows {
                 iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-one-icon.ico"))
                 upgradeUuid = windowsMsiUpgradeUuid
-                shortcut = true
-                menu = true
-                menuGroup = "Archi OS"
+                // Both are in packaging/windows/main.wxs, under the name people know.
+                shortcut = false
+                menu = false
             }
             linux {
                 iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-one-icon.png"))
@@ -1481,7 +1483,6 @@ val prepareInstallerResources = tasks.register<Sync>("prepareInstallerResources"
 tasks.withType<AbstractJPackageTask>()
     .matching { it.name.endsWith("Msi") || it.name.endsWith("Exe") }
     .configureEach {
-        freeArgs.add("--win-shortcut-prompt")
         // Our main.wxs (jpackage's, minus its broken FindRelatedProductsEx step) so a new MSI
         // replaces the installed version instead of installing beside it.
         dependsOn(prepareInstallerResources)
