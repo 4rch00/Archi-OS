@@ -42,6 +42,8 @@ internal fun playlistAgentAttempts(
     fallbackUserAgent: String,
     defaultUserAgent: String,
     playerUserAgent: String,
+    /** Asked last, such as Kodi: some servers know only that one. */
+    others: List<String> = emptyList(),
 ): List<PlaylistAgentAttempt> {
     val first = fallbackUserAgent.ifBlank { defaultUserAgent }
     val second = if (first == defaultUserAgent) playerUserAgent else defaultUserAgent
@@ -49,7 +51,7 @@ internal fun playlistAgentAttempts(
         userAgent = agent,
         fallbackUserAgent = if (agent == defaultUserAgent) "" else agent,
     )
-    return listOf(attempt(first), attempt(second))
+    return (listOf(first, second) + others + listOf(defaultUserAgent, playerUserAgent)).distinct().take(2 + others.size).map(::attempt)
 }
 
 /**

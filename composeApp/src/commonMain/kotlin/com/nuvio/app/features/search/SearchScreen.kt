@@ -261,6 +261,17 @@ fun SearchScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
+                    SearchFilterBar(
+                        filter = filter,
+                        wish = wish,
+                        sources = if (query.isBlank()) emptyList() else searchSources,
+                        onFilterChange = { chosen ->
+                            if (chosen.area != filter.area && query.isBlank()) discoverUiState.typeFor(chosen.area)?.let(SearchRepository::selectDiscoverType)
+                            filter = chosen
+                        },
+                        onTextChange = { query = it },
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    )
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NuvioInputField(
                             value = query,
@@ -286,17 +297,6 @@ fun SearchScreen(
                             },
                         )
                     }
-                    SearchFilterBar(
-                        filter = filter,
-                        wish = wish,
-                        sources = if (query.isBlank()) emptyList() else searchSources,
-                        onFilterChange = { chosen ->
-                            if (chosen.area != filter.area && query.isBlank()) discoverUiState.typeFor(chosen.area)?.let(SearchRepository::selectDiscoverType)
-                            filter = chosen
-                        },
-                        onTextChange = { query = it },
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                    )
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
                 }
             }

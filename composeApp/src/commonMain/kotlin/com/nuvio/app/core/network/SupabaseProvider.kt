@@ -24,6 +24,8 @@ import kotlin.time.Duration.Companion.seconds
 
 object SupabaseProvider {
     private val clientLock = SynchronizedObject()
+    /** Where the sign-in is kept, if not at the usual place. Set before the first use. */
+    var ownSessions: (() -> io.github.jan.supabase.auth.SessionManager)? = null
     private var cachedClient: SupabaseClient? = null
     private val rateLimitCoordinator = BackendRateLimitCoordinator()
 
@@ -116,7 +118,9 @@ object SupabaseProvider {
                     contentConverter = KotlinxWebsocketSerializationConverter(supabaseJson)
                 }
             }
-            install(Auth)
+            install(Auth) {
+                ownSessions?.let { sessionManager = it() }
+            }
             install(Postgrest)
             install(Functions)
             install(Storage)

@@ -27,6 +27,18 @@ internal object QuizFaces {
         "🤖" to "Staubsauger 3000",
         "🐐" to "Ziege Gudrun",
         "🧀" to "Käsefuß Karl",
+        "🐼" to "Bernd aus dem Homeoffice",
+        "🐧" to "Baron von Frost",
+        "🦈" to "Hai-Ner, Vegetarier",
+        "🌵" to "Bitte umarmen",
+        "🥑" to "Toni Avocado",
+        "🍕" to "Das letzte Stück",
+        "🦉" to "Nora Nachtschicht",
+        "🐻" to "Vor dem ersten Kaffee",
+        "🦁" to "König Gerhard beim Friseur",
+        "🍍" to "Miss Ananas",
+        "⛄" to "Schneemann im Juli",
+        "🐹" to "Harald Hamsterkauf",
     )
     val all: List<String> = titles.keys.toList()
 

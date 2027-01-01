@@ -1,5 +1,6 @@
 package com.nuvio.app.features.seerr
 
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -195,6 +196,7 @@ internal fun SeerrRequest(type: String, id: String, modifier: Modifier = Modifie
             missing.partly -> Res.string.seerr_missing_seasons
             else -> Res.string.seerr_missing
         }
+        androidx.compose.foundation.Image(painterResource(Res.drawable.seerr_logo), contentDescription = null, modifier = Modifier.size(22.dp))
         // With several servers it says which one is meant.
         val server = if (problem == null) seerrServerName() else null
         Text(stringResource(text) + server?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -269,7 +271,7 @@ internal fun SeerrSettingsRow(isTablet: Boolean) {
         SettingsNavigationRow(
             title = stringResource(Res.string.seerr_title),
             description = account?.let { stringResource(Res.string.seerr_connected, it.user) } ?: stringResource(Res.string.seerr_hint),
-            isTablet = isTablet, onClick = { open = true },
+            iconPainter = painterResource(Res.drawable.seerr_logo), isTablet = isTablet, onClick = { open = true },
         )
         if (account != null) SettingsNavigationRow(
             title = tr("My requests"), description = tr("How far they are and how long it still takes"),
@@ -285,7 +287,12 @@ internal fun SeerrSettingsRow(isTablet: Boolean) {
     var problem by remember { mutableStateOf<SeerrProblem?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) open = false },
-        title = { Text(stringResource(Res.string.seerr_title)) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.foundation.Image(painterResource(Res.drawable.seerr_logo), contentDescription = null, modifier = Modifier.size(30.dp))
+                Text(stringResource(Res.string.seerr_title))
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(problem?.text ?: Res.string.seerr_sign_in_hint), style = MaterialTheme.typography.bodySmall, color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

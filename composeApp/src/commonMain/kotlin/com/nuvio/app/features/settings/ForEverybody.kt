@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun hasOthersToSetUp(): Boolean {
     val state by ProfileRepository.state.collectAsStateWithLifecycle()
-    return state.activeProfile?.profileIndex == 1 && state.profiles.size > 1
+    return state.activeProfile?.profileIndex == 1 && state.profiles.size > 1 && !com.nuvio.app.core.sync.SetupLeader.blocks()
 }
 
 /** The main profile's setup for everybody else, in one go. Sign-ins and what people watch are never touched. */

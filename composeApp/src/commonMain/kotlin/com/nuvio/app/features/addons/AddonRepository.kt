@@ -210,7 +210,7 @@ object AddonRepository {
                         put("p_addons", json.encodeToJsonElement(addons))
                         putSyncOriginClientId()
                     }
-                    SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
+                    if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
                     log.i { "pullFromServer() — migration push done (${addons.size} addons)" }
                     InAppLogger.info("Addons/Repository", "migrated local addons to server count=${addons.size}")
                     return
@@ -556,7 +556,7 @@ object AddonRepository {
                     put("p_addons", json.encodeToJsonElement(addons))
                     putSyncOriginClientId()
                 }
-                SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
+                if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
                 log.d { "pushToServer() — success" }
                 InAppLogger.info("Addons/Repository", "pushToServer success count=${addons.size}")
             } catch (error: CancellationException) {
@@ -654,7 +654,7 @@ object AddonRepository {
     }
 
     private suspend fun pushRows(profileId: Int, items: List<AddonPushItem>) {
-        SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
+        if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_addons", buildJsonObject {
             put("p_profile_id", profileId)
             put("p_addons", json.encodeToJsonElement(items))
             putSyncOriginClientId()

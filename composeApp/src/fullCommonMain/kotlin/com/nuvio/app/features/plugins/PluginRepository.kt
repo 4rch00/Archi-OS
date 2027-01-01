@@ -559,7 +559,7 @@ actual object PluginRepository {
                     put("p_profile_id", currentProfileId)
                     put("p_plugins", json.encodeToJsonElement(repos))
                 }
-                SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
+                if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
             }.onFailure { error ->
                 log.e(error) { "pushToServer failed" }
             }

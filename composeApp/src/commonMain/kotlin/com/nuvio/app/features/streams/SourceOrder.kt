@@ -17,11 +17,11 @@ internal data class SourceChoice(
 ) {
     fun nameOf(id: String, own: String): String = names[id]?.takeIf(String::isNotBlank) ?: own
 
-    /** Ready debrid links stay on top. What was added after the choice comes after everything chosen. */
+    /** Ready debrid links stay on top, then what is pinned. What was added after the choice comes after everything chosen. */
     fun <T> sorted(items: List<T>, id: (T) -> String, onTop: (T) -> Boolean = { false }): List<T> {
-        if (order.isEmpty()) return items
+        if (order.isEmpty() && always.isEmpty()) return items
         val place = order.withIndex().associate { it.value to it.index }
-        return items.sortedBy { if (onTop(it)) -1 else place[id(it)] ?: Int.MAX_VALUE }
+        return items.sortedWith(compareBy({ if (onTop(it)) 0 else if (id(it) in always) 1 else 2 }, { place[id(it)] ?: Int.MAX_VALUE }))
     }
 }
 

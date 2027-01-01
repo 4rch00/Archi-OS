@@ -591,6 +591,15 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     StatusLine(status)
                     // Where to look, always in the same place: search, own favorites, all, lately, a group.
                     if (!showCalendar && !showSports && !showOnDemand && !showRecordings) {
+                        // Several accesses: each is a place of its own, so their channels never run into each other.
+                        val own = remember(playlists, allChannels) { allChannels.groupingBy { it.sourceId }.eachCount().let { n -> playlists.filter { it.enabled && (n[it.id] ?: 0) > 0 }.map { it to n.getValue(it.id) } } }
+                        if (own.size > 1) Row(
+                            Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            GroupChip(tr("All"), sourceFilter == null) { sourceFilter = null }
+                            own.forEach { (playlist, count) -> GroupChip("${playlist.name}  $count", sourceFilter == playlist.id) { sourceFilter = if (sourceFilter == playlist.id) null else playlist.id } }
+                        }
                         ChannelFinder(
                             query = query, onQuery = { query = it }, group = group,
                             groupName = chips.firstOrNull { it.id == group }?.title,

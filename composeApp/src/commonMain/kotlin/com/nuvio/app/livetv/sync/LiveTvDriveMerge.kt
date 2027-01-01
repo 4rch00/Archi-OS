@@ -37,6 +37,7 @@ internal fun mergeLiveTvSetups(
     // A device without a list of favourites never had one; that takes nobody else's away.
     (here.keys + there.keys).filter { it.replace(PROFILE_SUFFIX_RE, "") == "favorites" && it !in out }
         .forEach { k -> (here[k] ?: there[k])?.let { out[k] = it } }
+    com.nuvio.app.core.sync.SetupLeader.settle(out, here, there, known = base != null)
     return JsonObject(out)
 }
 

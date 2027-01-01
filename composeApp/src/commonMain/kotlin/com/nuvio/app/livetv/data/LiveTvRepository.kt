@@ -3268,27 +3268,21 @@ class LiveTvRepository(
             fallbackUserAgent = pl.fallbackUserAgent,
             defaultUserAgent = DEFAULT_UA,
             playerUserAgent = PLAYER_UA,
+            others = listOf(KODI_UA),
         )
-        val first = attempts[0]
-        val second = attempts[1]
-        fun nameOf(agent: String) = if (agent == DEFAULT_UA) "the app's user agent" else "a media player's user agent"
-        val firstProblem = try {
-            val changed = download(url, target, first.userAgent, progressLabel = progressLabel, checkPlaylist = true)
-            rememberPlaylistFallbackAgent(pl.id, first.fallbackUserAgent)
-            return changed || pl.fallbackUserAgent != first.fallbackUserAgent
-        } catch (e: NotAPlaylistException) {
-            e.what
+        var firstProblem: String? = null
+        for (attempt in attempts) {
+            val changed = try {
+                download(url, target, attempt.userAgent, progressLabel = progressLabel, checkPlaylist = true)
+            } catch (e: NotAPlaylistException) {
+                if (firstProblem == null) firstProblem = e.what
+                LIVE_REPORT.add("Playlist \"${pl.name}\": \"${attempt.userAgent.substringBefore('/')}\" got ${e.what}, not channels")
+                continue
+            }
+            rememberPlaylistFallbackAgent(pl.id, attempt.fallbackUserAgent)
+            return changed || pl.fallbackUserAgent != attempt.fallbackUserAgent
         }
-        LIVE_REPORT.add("Playlist \"${pl.name}\": ${nameOf(first.userAgent)} got $firstProblem, not channels; trying ${nameOf(second.userAgent)}")
-        val changed = try {
-            download(url, target, second.userAgent, progressLabel = progressLabel, checkPlaylist = true)
-        } catch (e: NotAPlaylistException) {
-            LIVE_REPORT.add("Playlist \"${pl.name}\": ${nameOf(second.userAgent)} got ${e.what} too")
-            error("The link sent $firstProblem instead of a channel list. If the provider asks for a specific user agent, enter it in this playlist's settings.")
-        }
-        rememberPlaylistFallbackAgent(pl.id, second.fallbackUserAgent)
-        LIVE_REPORT.add("Playlist \"${pl.name}\": loaded with ${nameOf(second.userAgent)}; using it for this playlist from now on")
-        return changed || pl.fallbackUserAgent != second.fallbackUserAgent
+        error("The link sent $firstProblem instead of a channel list. If the provider asks for a specific user agent, enter it in this playlist's settings.")
     }
 
     private suspend fun rememberPlaylistFallbackAgent(playlistId: String, userAgent: String) {
@@ -4191,6 +4185,8 @@ class LiveTvRepository(
         const val DEFAULT_UA = "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
         /** Media-player agent tried when a link blocks the app's default browser-style agent. */
         const val PLAYER_UA = "VLC/3.0.20 LibVLC/3.0.20"
+        /** Some servers know only Kodi: at the same address everybody else finds the provider's web page. */
+        const val KODI_UA = "Kodi/21.2 (Linux; Android 12) App_Bitness/64 Version/21.2-Git:20250112-1f8d6f5e4c"
 
         private val qualityTokens = Regex("""\b(fhd|uhd|hd|sd|4k|8k|hevc|h265|h264|1080p|720p|backup|raw)\b""")
         private val prefixToken = Regex("""^[a-z]{2,3}\s*[:|]\s*""")

@@ -172,9 +172,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         return ImageLoader.Builder(context)
-            .crossfade(true)
+            .crossfade(com.nuvio.app.core.device.DevicePower.fades)
             .memoryCache {
-                coil3.memory.MemoryCache.Builder().maxSizePercent(context, 0.15).build()
+                coil3.memory.MemoryCache.Builder().maxSizePercent(context, com.nuvio.app.core.device.DevicePower.pictureShare).build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)

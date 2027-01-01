@@ -76,7 +76,7 @@ fun WhatsNewPopupHost() {
         val current = AppVersionConfig.VERSION_NAME
         if (AppUpdaterPlatform.getWhatsNewSeenVersion() == current) return@LaunchedEffect
         val notes = fetchReleaseNotes(current) ?: return@LaunchedEffect
-        val readable = readableNotes(notes)
+        val readable = readableNotes(com.nuvio.app.features.updater.ownNotes(notes))
         AppUpdaterPlatform.setWhatsNewSeenVersion(current)
         if (readable.isNotBlank()) {
             content = WhatsNewPopupContent(current, readable)

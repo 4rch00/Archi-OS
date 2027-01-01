@@ -140,7 +140,8 @@ internal fun MainTabsDestination(
         val tabsRouteActive = rootRouteActive
         val navBarScrollState = rememberNuvioNavBarScrollState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
-        val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+        val navBarGlowEnabledChosen by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+        val navBarGlowEnabled = navBarGlowEnabledChosen && com.nuvio.app.core.device.DevicePower.shine
         val navBarPosition by ThemeSettingsRepository.navBarPosition.collectAsStateWithLifecycle()
         val navBarGlass by ThemeSettingsRepository.navBarGlass.collectAsStateWithLifecycle()
         val navBarDefaultIconColorEnabled by ThemeSettingsRepository.navBarDefaultIconColorEnabled.collectAsStateWithLifecycle()
@@ -671,7 +672,8 @@ internal fun BoxScope.MainNewStyleBarHost(
 ) {
     val storedPins by ThemeSettingsRepository.navNewPins.collectAsStateWithLifecycle()
     val editRequest by ThemeSettingsRepository.navEditRequest.collectAsStateWithLifecycle()
-    val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+    val glowEnabledChosen by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+        val glowEnabled = glowEnabledChosen && com.nuvio.app.core.device.DevicePower.shine
     val glass by ThemeSettingsRepository.navBarGlass.collectAsStateWithLifecycle()
     val barEffects by ThemeSettingsRepository.navBarLiquidGlassBarEffects.collectAsStateWithLifecycle()
     val selectionEffects by ThemeSettingsRepository.navBarLiquidGlassSelectionEffects.collectAsStateWithLifecycle()
@@ -935,7 +937,8 @@ internal fun BoxScope.SettingsRouteNavigationBar(
     curioOpen: Boolean = false,
 ) {
     val style by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
-    val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+    val glowEnabledChosen by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+        val glowEnabled = glowEnabledChosen && com.nuvio.app.core.device.DevicePower.shine
     val position by ThemeSettingsRepository.navBarPosition.collectAsStateWithLifecycle()
     val glass by ThemeSettingsRepository.navBarGlass.collectAsStateWithLifecycle()
     val liquidGlassBarEffects by ThemeSettingsRepository.navBarLiquidGlassBarEffects.collectAsStateWithLifecycle()

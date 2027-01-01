@@ -46,6 +46,7 @@ internal object SharedAccounts {
 
     fun export(): Map<String, JsonObject> = buildMap {
         SeerrStorage.loadPayload(1)?.let { put(SEERR, entry(it)) }
+        SetupLeader.raw()?.let { put(SetupLeader.KEY, entry(it)) }
         tmdbKey?.let { put(TMDB, entry(it)) }
         SharedPlugins.raw()?.let { put(PLUGINS, entry(it)) }
         SeerrStorage.loadShared(LOOK)?.let { put(LOOK, entry(it)) }
@@ -54,6 +55,7 @@ internal object SharedAccounts {
     }
 
     fun import(data: JsonObject): Boolean {
+        data[SetupLeader.KEY].text()?.let(SetupLeader::take)
         val seerr = data[SEERR].text()?.takeIf { it != SeerrStorage.loadPayload(1) }
         val key = data[TMDB].text()?.takeIf { it != tmdbKey }
         val plugins = data[PLUGINS].text()?.takeIf { it != SeerrStorage.loadShared(PLUGINS) }
@@ -110,11 +112,12 @@ internal object SharedAccounts {
     /** Another account's sign-ins are never carried over. */
     fun clear() {
         SeerrStorage.clearShared()
+        SetupLeader.forget()
         arrived.value++
     }
 
     /** Missing on one side is never a removal: the side that has it hands it on. */
-    fun combine(out: MutableMap<String, JsonElement>, local: JsonObject, remote: JsonObject) = KEYS.forEach { key ->
+    fun combine(out: MutableMap<String, JsonElement>, local: JsonObject, remote: JsonObject) = (KEYS + SetupLeader.KEY).forEach { key ->
         val here = local[key]
         val there = remote[key]
         if (here == null && there != null) out[key] = there else if (here != null && there == null) out[key] = here

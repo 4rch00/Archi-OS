@@ -216,7 +216,7 @@ internal object WhatsNewRepository {
             WhatsNewRelease(
                 version = version,
                 title = release.name?.takeIf { it.isNotBlank() } ?: version,
-                notes = WhatsNewSnapshotBuilder.cleanReleaseNotes(release.body.orEmpty()),
+                notes = WhatsNewSnapshotBuilder.cleanReleaseNotes(com.nuvio.app.features.updater.ownNotes(release.body.orEmpty())),
                 publishedAt = release.publishedAt,
                 releaseUrl = release.htmlUrl?.takeIf(::isTrustedReleaseUrl),
             )
