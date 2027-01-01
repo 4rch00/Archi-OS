@@ -4638,12 +4638,9 @@ private fun EpgSidePanel(
 
     // Panel surface, matching Nuvio's side menu for the chosen menu appearance.
     val amoled = NuvioTheme.colors.BackgroundElevated == Color.Black
-    val classic = style == LiveMenuStyle.CLASSIC
-    val panelShape = if (classic) androidx.compose.ui.graphics.RectangleShape
-    else RoundedCornerShape(com.nuvio.tv.ui.theme.NuvioComponents.tokens.sidebar.panelRadius)
+    val panelShape = RoundedCornerShape(com.nuvio.tv.ui.theme.NuvioComponents.tokens.sidebar.panelRadius)
     // The theme's own surfaces (they carry its tint), like the rest of the guide.
     val panelBackground = when {
-        classic -> NuvioTheme.colors.Background
         amoled -> Color.Black
         style == LiveMenuStyle.MODERN_BLUR -> NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.65f)
         else -> NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.97f)
@@ -4654,8 +4651,8 @@ private fun EpgSidePanel(
         modifier = modifier
             .onFocusChanged { panelFocused = it.hasFocus }
             .fillMaxHeight()
-            .width(if (classic) 440.dp else 480.dp)
-            .then(if (classic) Modifier else Modifier.padding(top = 24.dp, bottom = 16.dp, end = 20.dp))
+            .width(480.dp)
+            .padding(top = 24.dp, bottom = 16.dp, end = 20.dp)
             .graphicsLayer {
                 alpha = progress
                 val sc = 0.92f + 0.08f * progress
@@ -4674,13 +4671,9 @@ private fun EpgSidePanel(
                 } else Modifier
             )
             .background(panelBackground, panelShape)
-            .then(
-                if (!classic) {
-                    Modifier.border(1.dp, NuvioTheme.colors.Border.copy(alpha = 0.9f), panelShape)
-                } else Modifier
-            )
+            .border(1.dp, NuvioTheme.colors.Border.copy(alpha = 0.9f), panelShape)
             .padding(
-                horizontal = if (classic) NuvioTheme.spacing.card.outer else 16.dp,
+                horizontal = 16.dp,
                 vertical = 20.dp
             )
     ) {
@@ -4862,47 +4855,6 @@ private fun EpgSidePanel(
         )
     }
 }
-
-/** Item colors copied from Nuvio's side menu, for whichever menu appearance is selected. */
-private data class MenuItemColors(val background: Color, val content: Color, val secondary: Color)
-
-@Composable
-private fun menuItemColors(style: LiveMenuStyle, focused: Boolean, selected: Boolean): MenuItemColors {
-    val colors = NuvioTheme.colors
-    val target = if (style == LiveMenuStyle.CLASSIC) {
-        // Classic drawer: theme focus fill; the current choice filled with the accent.
-        when {
-            focused -> MenuItemColors(colors.FocusBackground, colors.TextPrimary, colors.TextSecondary)
-            selected -> MenuItemColors(colors.Secondary, colors.OnSecondary, colors.OnSecondary.copy(alpha = 0.8f))
-            else -> MenuItemColors(Color.Transparent, colors.TextSecondary, colors.TextTertiary)
-        }
-    } else {
-        // Modern panel: soft white when focused, accent tint and accent text for the current choice.
-        val accent = NuvioTheme.palette.secondary
-        MenuItemColors(
-            background = when {
-                focused && selected -> accent.copy(alpha = 0.28f)
-                focused -> Color.White.copy(alpha = 0.12f)
-                selected -> accent.copy(alpha = 0.15f)
-                else -> Color.Transparent
-            },
-            content = when {
-                selected -> accent
-                focused -> colors.TextPrimary
-                else -> colors.text.onOverlay
-            },
-            secondary = colors.TextSecondary
-        )
-    }
-    val bg by androidx.compose.animation.animateColorAsState(target.background, androidx.compose.animation.core.tween(150), label = "menuItemBg")
-    val fg by androidx.compose.animation.animateColorAsState(target.content, androidx.compose.animation.core.tween(150), label = "menuItemFg")
-    return MenuItemColors(bg, fg, target.secondary)
-}
-
-@Composable
-private fun menuItemShape(style: LiveMenuStyle): androidx.compose.ui.graphics.Shape =
-    if (style == LiveMenuStyle.CLASSIC) NuvioTheme.shapes.navItem
-    else RoundedCornerShape(com.nuvio.tv.ui.theme.NuvioRadii.tokens.full)
 
 /** Assign EPG tiles: the guide's own look (theme surface, focus fill and ring). */
 @Composable
@@ -5734,11 +5686,8 @@ private fun LogoSidePanel(
     }
 
     val amoled = NuvioTheme.colors.BackgroundElevated == Color.Black
-    val classic = style == LiveMenuStyle.CLASSIC
-    val panelShape = if (classic) androidx.compose.ui.graphics.RectangleShape
-    else RoundedCornerShape(com.nuvio.tv.ui.theme.NuvioComponents.tokens.sidebar.panelRadius)
+    val panelShape = RoundedCornerShape(com.nuvio.tv.ui.theme.NuvioComponents.tokens.sidebar.panelRadius)
     val panelBackground = when {
-        classic -> NuvioTheme.colors.Background
         amoled -> Color.Black
         style == LiveMenuStyle.MODERN_BLUR -> NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.65f)
         else -> NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.97f)
@@ -5748,8 +5697,8 @@ private fun LogoSidePanel(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .width(if (classic) 460.dp else 500.dp)
-            .then(if (classic) Modifier else Modifier.padding(top = 24.dp, bottom = 16.dp, end = 20.dp))
+            .width(500.dp)
+            .padding(top = 24.dp, bottom = 16.dp, end = 20.dp)
             .clip(panelShape)
             .then(
                 if (style == LiveMenuStyle.MODERN_BLUR) {
@@ -5761,8 +5710,8 @@ private fun LogoSidePanel(
                 } else Modifier
             )
             .background(panelBackground, panelShape)
-            .then(if (!classic) Modifier.border(1.dp, NuvioTheme.colors.Border.copy(alpha = 0.9f), panelShape) else Modifier)
-            .padding(horizontal = if (classic) NuvioTheme.spacing.card.outer else 16.dp, vertical = 20.dp)
+            .border(1.dp, NuvioTheme.colors.Border.copy(alpha = 0.9f), panelShape)
+            .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
             Column(Modifier.weight(1f)) {

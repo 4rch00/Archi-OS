@@ -71,8 +71,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -127,13 +125,8 @@ internal object MusicPalette {
     val error = Color(0xFFFF6B6B)
 }
 
-/** Schibsted Grotesk: the Music section's single sans family, close to the streaming apps. */
-internal val MusicSans = FontFamily(
-    Font(R.font.schibsted_grotesk_regular, FontWeight.Normal),
-    Font(R.font.schibsted_grotesk_medium, FontWeight.Medium),
-    Font(R.font.schibsted_grotesk_semibold, FontWeight.SemiBold),
-    Font(R.font.schibsted_grotesk_bold, FontWeight.Bold)
-)
+/** The Music section speaks with the app's own voice. */
+internal val MusicSans = com.nuvio.tv.ui.theme.OutfitFamily
 
 /** The display face is the same family, so headings and lyrics share one voice. */
 internal val MusicDisplay = MusicSans

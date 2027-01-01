@@ -49,7 +49,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Matches Nuvio's side-menu setting: classic drawer, modern floating panel, or modern with blur. */
-enum class LiveMenuStyle { CLASSIC, MODERN, MODERN_BLUR }
+enum class LiveMenuStyle { MODERN, MODERN_BLUR }
 
 /**
  * Counts each time the app is opened (MainActivity created fresh). Android TV usually keeps the
@@ -153,22 +153,15 @@ class LiveTvViewModel @Inject constructor(
 
 
     /** Nuvio's side-menu appearance (Layout settings), so Live TV panels can match it. */
-    val menuStyle: StateFlow<LiveMenuStyle> = combine(
-        layoutPrefs.modernSidebarEnabled,
-        layoutPrefs.modernSidebarBlurEnabled
-    ) { modern, blur ->
+    val menuStyle: StateFlow<LiveMenuStyle> = layoutPrefs.modernSidebarBlurEnabled.map { blur ->
         when {
-            !modern -> LiveMenuStyle.CLASSIC
             blur && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> LiveMenuStyle.MODERN_BLUR
             else -> LiveMenuStyle.MODERN
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, LiveMenuStyle.CLASSIC)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LiveMenuStyle.MODERN)
 
     /** True once the side-menu look has really been read (until then [menuStyle] is only a placeholder). */
-    val menuStyleLoaded: StateFlow<Boolean> = combine(
-        layoutPrefs.modernSidebarEnabled,
-        layoutPrefs.modernSidebarBlurEnabled
-    ) { _, _ -> true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val menuStyleLoaded: StateFlow<Boolean> = layoutPrefs.modernSidebarBlurEnabled.map { true }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
 
     /**

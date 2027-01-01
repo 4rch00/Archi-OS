@@ -94,13 +94,13 @@ import com.nuvio.tv.ui.util.rememberRawSvgPainter
 internal val SettingsContainerRadius = NuvioComponents.tokens.settings.containerRadius
 internal val SettingsPillRadius = NuvioRadii.tokens.full
 internal val SettingsSecondaryCardRadius = NuvioComponents.tokens.settings.secondaryCardRadius
-private val SettingsRailRowHeight = 40.dp
+private val SettingsRailRowHeight = 38.dp
 
-internal val SettingsRowShape = RoundedCornerShape(12.dp)
-internal val SettingsGroupShape = RoundedCornerShape(16.dp)
+internal val SettingsRowShape = RoundedCornerShape(14.dp)
+internal val SettingsGroupShape = RoundedCornerShape(18.dp)
 
 /** Height of a settings row: one line, easy to read from the sofa, many of them on a screen. */
-internal val SettingsRowHeight = 46.dp
+internal val SettingsRowHeight = 42.dp
 
 /**
  * Marks a row that holds several options side by side. Without it, moving into the row uses a
@@ -123,20 +123,23 @@ internal fun settingsFocusFillColor(): Color = NuvioTheme.colors.TextPrimary.cop
 @androidx.compose.runtime.ReadOnlyComposable
 internal fun settingsHeaderInset(): Dp = NuvioTheme.spacing.md
 
-/** [filled]: the highlighted row is one solid light bar with dark text, easy to spot from the sofa. */
+/** [filled]: the highlighted row glows softly in the accent colour and has a fine line around it. */
 @Composable
 internal fun settingsRowColors(filled: Boolean = false): CardColors = CardDefaults.colors(
     containerColor = Color.Transparent,
-    focusedContainerColor = if (filled) NuvioTheme.colors.TextPrimary else settingsFocusFillColor()
+    focusedContainerColor = if (filled) NuvioTheme.colors.Secondary.copy(alpha = 0.20f) else settingsFocusFillColor()
 )
 
-/** Text and signs on a row: dark on the solid bar of the highlighted one. */
+/** Text and signs on a row: full brightness on the highlighted one. */
 @Composable
 internal fun settingsInk(focused: Boolean, otherwise: Color = NuvioTheme.colors.TextPrimary): Color =
-    if (focused) NuvioTheme.colors.Background else otherwise
+    if (focused) NuvioTheme.colors.TextPrimary else otherwise
 
 @Composable
-internal fun settingsRowBorder(): CardBorder = CardDefaults.border(border = Border.None, focusedBorder = Border.None)
+internal fun settingsRowBorder(shape: androidx.compose.ui.graphics.Shape = SettingsRowShape): CardBorder = CardDefaults.border(
+    border = Border.None,
+    focusedBorder = Border(BorderStroke(1.5.dp, NuvioTheme.colors.Secondary.copy(alpha = 0.85f)), shape = shape)
+)
 
 internal object SettingsTestTags {
     const val ROW_ICON = "settings_row_icon"
@@ -242,8 +245,8 @@ internal fun SettingsRailButton(
                 this.selected = isSelected
             },
         colors = CardDefaults.colors(
-            containerColor = if (showSelected) NuvioTheme.colors.TextPrimary.copy(alpha = 0.08f) else Color.Transparent,
-            focusedContainerColor = NuvioTheme.colors.TextPrimary
+            containerColor = if (showSelected) NuvioTheme.colors.TextPrimary.copy(alpha = 0.06f) else Color.Transparent,
+            focusedContainerColor = NuvioTheme.colors.Secondary.copy(alpha = 0.20f)
         ),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(SettingsRowShape),
@@ -372,7 +375,7 @@ internal fun SettingsGroupCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(SettingsGroupShape)
-                .background(NuvioTheme.colors.BackgroundCard.copy(alpha = 0.55f))
+                .background(NuvioTheme.colors.BackgroundCard.copy(alpha = 0.38f))
                 .padding(NuvioTheme.spacing.xs),
             content = content
         )
@@ -531,8 +534,7 @@ internal fun SettingsToggleRow(
             Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
             SettingsTogglePill(
                 checked = checked,
-                enabled = enabled,
-                focused = isFocused
+                enabled = enabled
             )
         }
     }
@@ -998,22 +1000,20 @@ internal fun SettingsChoiceChip(
 @Composable
 internal fun SettingsTogglePill(
     checked: Boolean,
-    enabled: Boolean,
-    focused: Boolean = false
+    enabled: Boolean
 ) {
     val alpha = if (enabled) 1f else 0.35f
-    val trackColor = if (focused) NuvioTheme.colors.Background.copy(alpha = if (checked) alpha else 0.3f * alpha)
-    else if (checked) NuvioTheme.colors.Secondary.copy(alpha = 0.9f * alpha)
+    val trackColor = if (checked) NuvioTheme.colors.Secondary.copy(alpha = 0.9f * alpha)
     else NuvioTheme.colors.Border.copy(alpha = alpha)
-    val knobColor = if (checked && !focused) {
+    val knobColor = if (checked) {
         NuvioTheme.colors.OnSecondary.copy(alpha = alpha)
     } else {
         Color.White.copy(alpha = alpha)
     }
     Box(
         modifier = Modifier
-            .width(40.dp)
-            .height(22.dp)
+            .width(36.dp)
+            .height(20.dp)
             .clip(RoundedCornerShape(SettingsPillRadius))
             .background(trackColor)
             .padding(NuvioTheme.spacing.xxs),
@@ -1021,7 +1021,7 @@ internal fun SettingsTogglePill(
     ) {
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(16.dp)
                 .clip(CircleShape)
                 .background(knobColor)
         )

@@ -18,7 +18,6 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,8 +36,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.verticalScroll
 import com.nuvio.tv.ui.screens.player.CurioRatingPromptHost
 import com.nuvio.tv.livetv.record.LiveTvRecordingService
-import com.nuvio.tv.livetv.ui.shrinkToFit
-import com.nuvio.tv.livetv.ui.shrinkWithMenu
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -142,15 +139,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.DrawerValue
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ModalNavigationDrawer
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import androidx.tv.material3.contentColorFor
-import androidx.tv.material3.rememberDrawerState
 import com.nuvio.tv.R
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.auth.DeviceSessionRegistration
@@ -289,7 +283,7 @@ private data class MainUiPrefs(
     val theme: AppTheme = AppTheme.WHITE,
     val customThemeColors: CustomThemeColors = CustomThemeColors.Default,
     val memberAccess: MemberAccess = MemberAccess.None,
-    val font: AppFont = AppFont.INTER,
+    val font: AppFont = AppFont.OUTFIT,
     val amoledMode: Boolean = false,
     val amoledSurfacesMode: Boolean = false,
     val hasChosenLayout: Boolean? = null,
@@ -297,7 +291,6 @@ private data class MainUiPrefs(
     val experienceModeLoaded: Boolean = false,
     val addonSetupSkipped: Boolean = false,
     val sidebarCollapsed: Boolean = false,
-    val modernSidebarEnabled: Boolean = false,
     val modernSidebarBlurPref: Boolean = false,
     val discoverLocation: DiscoverLocation? = null,
     val smoothBringIntoViewEnabled: Boolean = true,
@@ -746,14 +739,12 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                 val layoutAndFeaturesFlow = combine(
                     layoutPreferenceDataStore.hasChosenLayout,
                     layoutPreferenceDataStore.sidebarCollapsedByDefault,
-                    layoutPreferenceDataStore.modernSidebarEnabled,
                     layoutPreferenceDataStore.modernSidebarBlurEnabled,
                     layoutPreferenceDataStore.discoverLocation,
-                ) { hasChosenLayout, sidebarCollapsed, modernSidebarEnabled, modernSidebarBlurPref, discoverLocation ->
+                ) { hasChosenLayout, sidebarCollapsed, modernSidebarBlurPref, discoverLocation ->
                     MainUiPrefs(
                         hasChosenLayout = hasChosenLayout,
                         sidebarCollapsed = sidebarCollapsed,
-                        modernSidebarEnabled = modernSidebarEnabled,
                         modernSidebarBlurPref = modernSidebarBlurPref,
                         discoverLocation = discoverLocation,
                     )
@@ -786,7 +777,6 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     themePrefs.copy(
                         hasChosenLayout = layoutPrefs.hasChosenLayout,
                         sidebarCollapsed = layoutPrefs.sidebarCollapsed,
-                        modernSidebarEnabled = layoutPrefs.modernSidebarEnabled,
                         modernSidebarBlurPref = layoutPrefs.modernSidebarBlurPref,
                         discoverLocation = layoutPrefs.discoverLocation,
                         addonSetupSkipped = extraPrefs.addonSetupSkipped,
@@ -1165,7 +1155,6 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         )
                     } else {
                     val sidebarCollapsed = mainUiPrefs.sidebarCollapsed
-                    val modernSidebarEnabled = mainUiPrefs.modernSidebarEnabled
                     val modernSidebarBlurEnabled =
                         mainUiPrefs.modernSidebarBlurPref && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
                     // Live TV fork: the modern sidebar is hidden until opened now, and there is no
@@ -1665,7 +1654,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                 LocalNavViewModelStoreOwner provides navViewModelStoreOwner,
                                 com.nuvio.tv.livetv.ui.LocalSideMenuFit provides liveTvSettingsNow.sideMenuFit
                             ) {
-                                if (modernSidebarEnabled || menuAtTop) {
+                                    // There is one menu. The other one grew into its place every time it opened.
                                     ModernSidebarScaffold(
                                         atTop = menuAtTop,
                                         longPressBackHeld = longPressBackHeld,
@@ -1695,34 +1684,6 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                             if (!expanded) menuScope.launch { delay(600); if (!sidebarOpenNow) liveTvGroupOpen = false }
                                         }
                                     )
-                                } else {
-                                    LegacySidebarScaffold(
-                                        longPressBackHeld = longPressBackHeld,
-                                        navController = navController,
-                                        startDestination = startDestination,
-                                        currentRoute = currentRoute,
-                                        rootRoutes = rootRoutes,
-                                        drawerItems = drawerItems,
-                                        selectedDrawerRoute = selectedDrawerRoute,
-                                        sidebarCollapsed = sidebarCollapsed,
-                                        hideBuiltInHeaders = false,
-                                        activeProfileName = activeProfile?.name ?: "",
-                                        activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                                        activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
-                                        showProfileSelector = profiles.size > 1,
-                                        onSwitchProfile = handleSwitchProfile,
-                                        onNavigate = { optimisticRoute = it },
-                                        onExitApp = handleExitApp,
-                                        onToggleLiveTvGroup = { liveTvGroupOpen = !liveTvGroupOpen },
-                                        onSidebarExpandedChange = { expanded ->
-                                            sidebarOpenNow = expanded
-                                            sidebarOpenForBack = expanded
-                                            // Closed: ready for next time (unchanged when opening).
-                                            // Only once the menu has faded out: fewer rows made it grow for a moment.
-                                            if (!expanded) menuScope.launch { delay(600); if (!sidebarOpenNow) liveTvGroupOpen = false }
-                                        }
-                                    )
-                                }
                             }
 
                             com.nuvio.tv.ui.screens.settings.SideMenuEditorDialog()
@@ -2107,614 +2068,6 @@ private fun SidebarFocusRecoveryEffect(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun LegacySidebarScaffold(
-    longPressBackHeld: MutableState<Boolean>,
-    navController: NavHostController,
-    startDestination: String,
-    currentRoute: String?,
-    rootRoutes: Set<String>,
-    drawerItems: List<DrawerItem>,
-    selectedDrawerRoute: String?,
-    sidebarCollapsed: Boolean,
-    hideBuiltInHeaders: Boolean,
-    activeProfileName: String,
-    activeProfileColorHex: String,
-    activeProfileAvatarImageUrl: String?,
-    showProfileSelector: Boolean,
-    onSwitchProfile: () -> Unit,
-    onNavigate: (String) -> Unit,
-    onExitApp: () -> Unit,
-    onToggleLiveTvGroup: () -> Unit = {},
-    onSidebarExpandedChange: (Boolean) -> Unit = {}
-) {
-    val context = LocalContext.current
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val drawerItemFocusRequesters = rememberDrawerItemFocusRequesters(drawerItems)
-    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    // Live TV fork: full screen now happens inside the Live TV screen (one video view that just
-    // grows), which is one of the menu's pages, so the menu has to step aside for it.
-    val liveTvFullscreen by com.nuvio.tv.livetv.ui.LiveTvFullscreen.active.collectAsState()
-    val showSidebar = currentRoute in rootRoutes && !liveTvFullscreen &&
-        !com.nuvio.tv.livetv.ui.LiveTvFullscreen.pending
-    // Music is a full-bleed page: its rail only appears when the menu is opened, not as a
-    // permanently visible collapsed strip along the left edge.
-    // Live TV fork: no permanent collapsed strip or pill in any section. The menu opens with
-    // Left/Menu/Back and hides again after a selection, as it already did in Music.
-    val hideSidebarRail = true
-
-    val sidebarTokens = NuvioComponents.tokens.sidebar
-    val closedDrawerWidth = if (sidebarCollapsed || hideSidebarRail) NuvioTheme.spacing.none else sidebarTokens.legacyCollapsedWidth
-    val openDrawerWidth = sidebarTokens.legacyExpandedWidth
-    val openDrawerItemWidth = sidebarTokens.itemWidth
-
-    val focusManager = LocalFocusManager.current
-    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-    val contentFocusRequester = remember { FocusRequester() }
-    var pendingContentFocusTransfer by remember { mutableStateOf(false) }
-    var pendingSidebarFocusRequest by remember { mutableStateOf(false) }
-    var drawerHasFocus by remember { mutableStateOf(false) }
-    // Bumped on every key event the drawer sees so the auto-collapse timer
-    // resets while the user navigates between drawer items.
-    var legacyDrawerInteractionVersion by remember { mutableStateOf(0) }
-
-    LaunchedEffect(currentRoute) {
-        longPressBackHeld.value = false
-        drawerState.setValue(DrawerValue.Closed)
-    }
-
-    // Live TV fork: Back with the menu open returns Home; once Home is showing it is the exit prompt.
-    val backFromMenu: () -> Unit = {
-        if (currentRoute == Screen.Home.route || currentRoute == Screen.Curio.route) onExitApp()
-        else navigateToDrawerRoute(navController, currentRoute, Screen.Home.route)
-    }
-
-    BackHandler(
-        enabled = currentRoute in rootRoutes &&
-            currentRoute != Screen.Music.route &&
-            drawerState.currentValue == DrawerValue.Closed &&
-            !com.nuvio.tv.livetv.ui.LiveTvGuideBack.reorderActive
-    ) {
-        if (System.currentTimeMillis() < com.nuvio.tv.livetv.ui.LiveTvGuideBack.suppressMenuUntilMs) {
-            com.nuvio.tv.livetv.ui.LiveTvGuideBack.suppressMenuUntilMs = 0L
-            return@BackHandler
-        }
-        // Back opens the side menu from every section, Home included (the same as Left).
-        // With the menu open, the next Back shows the exit prompt on Home.
-        pendingSidebarFocusRequest = true
-        drawerState.setValue(DrawerValue.Open)
-    }
-
-    BackHandler(enabled = currentRoute in rootRoutes && drawerState.currentValue == DrawerValue.Open) {
-        if (longPressBackHeld.value) return@BackHandler
-        backFromMenu()
-    }
-
-    // Live TV fork: back from the menu to Home, the Live TV row gets the highlight back only if
-    // it had it when the menu opened (otherwise Nuvio returns to the row you were on).
-    LaunchedEffect(drawerState.currentValue) {
-        if (drawerState.currentValue == DrawerValue.Open) com.nuvio.tv.livetv.home.LiveTvHomeFocus.menuOpened()
-        else if (currentRoute == Screen.Home.route) com.nuvio.tv.livetv.home.LiveTvHomeFocus.menuClosed()
-        onSidebarExpandedChange(drawerState.currentValue == DrawerValue.Open)
-    }
-
-    // Live TV fork: Back in the Live TV list returns to the main menu.
-    val liveTvListShowing = drawerItems.any { it.isGroup && it.groupOpen }
-    BackHandler(enabled = currentRoute in rootRoutes && drawerState.currentValue == DrawerValue.Open && liveTvListShowing) {
-        if (longPressBackHeld.value) return@BackHandler
-        onToggleLiveTvGroup()
-    }
-    // Live TV fork: opening the Live TV list puts the highlight on its first page (or the one
-    // you're on).
-    var pendingLiveTvListFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(drawerItems, pendingLiveTvListFocus) {
-        if (!pendingLiveTvListFocus) return@LaunchedEffect
-        val pages = drawerItems.filter { it.isChild }
-        if (pages.isEmpty()) return@LaunchedEffect
-        val target = pages.firstOrNull { it.route == selectedDrawerRoute } ?: pages.first()
-        repeat(2) { withFrameNanos { } }
-        runCatching { drawerItemFocusRequesters[target.route]?.requestFocus() }
-        pendingLiveTvListFocus = false
-    }
-
-    LaunchedEffect(drawerState.currentValue, pendingContentFocusTransfer) {
-        if (!pendingContentFocusTransfer || drawerState.currentValue != DrawerValue.Closed) {
-            return@LaunchedEffect
-        }
-        repeat(2) { withFrameNanos { } }
-        runCatching { contentFocusRequester.requestFocus() }
-        pendingContentFocusTransfer = false
-    }
-
-    LaunchedEffect(drawerState.currentValue, selectedDrawerRoute, showSidebar, pendingSidebarFocusRequest) {
-        if (!showSidebar || !pendingSidebarFocusRequest || drawerState.currentValue != DrawerValue.Open) {
-            return@LaunchedEffect
-        }
-        val targetRoute = selectedDrawerRoute ?: drawerItems.firstOrNull()?.route ?: run {
-            pendingSidebarFocusRequest = false
-            return@LaunchedEffect
-        }
-        val requester = drawerItemFocusRequesters[targetRoute] ?: run {
-            pendingSidebarFocusRequest = false
-            return@LaunchedEffect
-        }
-        repeat(2) { withFrameNanos { } }
-        runCatching { requester.requestFocus() }
-        pendingSidebarFocusRequest = false
-    }
-
-    SidebarFocusRecoveryEffect(
-        drawerItems = drawerItems,
-        selectedDrawerRoute = selectedDrawerRoute,
-        drawerItemFocusRequesters = drawerItemFocusRequesters,
-        sidebarOwnsFocus = showSidebar && drawerState.currentValue == DrawerValue.Open,
-        sidebarHasFocus = drawerHasFocus
-    )
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = { drawerValue ->
-            if (showSidebar && (drawerValue == DrawerValue.Open || !hideSidebarRail)) {
-                val drawerWidth = if (drawerValue == DrawerValue.Open) openDrawerWidth else closedDrawerWidth
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(drawerWidth)
-                        .background(NuvioTheme.colors.Background)
-                        .padding(NuvioTheme.spacing.card.outer)
-                        .selectableGroup()
-                        .onFocusChanged { drawerHasFocus = it.hasFocus }
-                        .onPreviewKeyEvent { keyEvent ->
-                            if (keyEvent.type == KeyEventType.KeyDown) {
-                                legacyDrawerInteractionVersion++
-                            }
-                            if (keyEvent.key == Key.Back) {
-                                if (keyEvent.type == KeyEventType.KeyUp) {
-                                    if (longPressBackHeld.value) longPressBackHeld.value = false
-                                    // Consume the release too: otherwise the drawer's own
-                                    // handler still sees it and closes the menu.
-                                    if (drawerValue == DrawerValue.Open) return@onPreviewKeyEvent true
-                                }
-                                if (keyEvent.type == KeyEventType.KeyDown && drawerValue == DrawerValue.Open) {
-                                    // The menu is open: Back goes Home first, then the exit prompt.
-                                    if (!longPressBackHeld.value) {
-                                        if (liveTvListShowing) onToggleLiveTvGroup() else backFromMenu()
-                                    }
-                                    return@onPreviewKeyEvent true
-                                }
-                            }
-                            val closeKey = if (isRtl) Key.DirectionLeft else Key.DirectionRight
-                            if (keyEvent.key == closeKey && keyEvent.type == KeyEventType.KeyDown) {
-                                drawerState.setValue(DrawerValue.Closed)
-                                pendingContentFocusTransfer = false
-                                true
-                            } else {
-                                false
-                            }
-                        }
-                ) {
-                    val isExpanded = drawerValue == DrawerValue.Open
-                    val itemWidth by animateDpAsState(
-                        targetValue = if (isExpanded) openDrawerItemWidth else NuvioTheme.sizes.avatars.md,
-                        animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast, easing = NuvioMotion.tokens.easings.standard),
-                        label = "legacySidebarItemWidth"
-                    )
-
-                    if (isExpanded) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .fillMaxWidth()
-                        ) {
-                            Spacer(modifier = Modifier.height(30.dp))
-                            if (showProfileSelector && activeProfileName.isNotEmpty()) {
-                                var isProfileFocused by remember { mutableStateOf(false) }
-                                val profileItemShape = NuvioTheme.shapes.navItem
-                                val profileLeadingInset = NuvioTheme.spacing.lg + NuvioTheme.spacing.xxs
-                                val profileAvatarSize = NuvioTheme.sizes.sidebar.leadingVisual
-                                val profileLabelStart = 60.dp
-                                val profileGapAfterAvatar =
-                                    (profileLabelStart - profileLeadingInset - profileAvatarSize).coerceAtLeast(NuvioTheme.spacing.none)
-                                val profileBgColor = if (isProfileFocused) NuvioTheme.colors.FocusBackground else Color.Transparent
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .width(itemWidth)
-                                            .height(sidebarTokens.itemHeight)
-                                            .background(color = profileBgColor, shape = profileItemShape)
-                                            .onFocusChanged { isProfileFocused = it.isFocused }
-                                            .clickable {
-                                                onSwitchProfile()
-                                                drawerState.setValue(DrawerValue.Closed)
-                                            }
-                                            .semantics { role = Role.Button },
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Spacer(modifier = Modifier.width(profileLeadingInset))
-                                        ProfileAvatarCircle(
-                                            name = activeProfileName,
-                                            colorHex = activeProfileColorHex,
-                                            size = profileAvatarSize,
-                                            avatarImageUrl = activeProfileAvatarImageUrl,
-                                            imageCrossfade = false
-                                        )
-                                        Spacer(modifier = Modifier.width(profileGapAfterAvatar))
-                                        Text(
-                                            text = activeProfileName,
-                                            color = if (isProfileFocused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Start,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            } else {
-                                BrandWordmark(
-                                    contentDescription = stringResource(R.string.app_name),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(42.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Live TV fork: every page in one menu. Slimmer items, a thin line between
-                    // Nuvio's pages and the Live TV pages, Settings kept at the bottom, and the
-                    // list starts below the logo (scrolling if it ever doesn't fit) instead of
-                    // being centred, which grew up into the logo as pages were added.
-                    val renderItem: @Composable (DrawerItem) -> Unit = { item ->
-                        key(item.route) {
-                            Column {
-                                if (item.sectionStart) {
-                                    Box(
-                                        Modifier
-                                            .offset(x = NuvioTheme.spacing.md)
-                                            .width(itemWidth)
-                                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                                            .height(1.dp)
-                                            .background(Color.White.copy(alpha = 0.14f))
-                                    )
-                                }
-                                LegacySidebarButton(
-                                    label = item.label,
-                                    iconRes = item.iconRes,
-                                    icon = item.icon,
-                                    selected = selectedDrawerRoute == item.route,
-                                    expanded = isExpanded,
-                                    badge = item.badge,
-                                    trailingIcon = null,
-                                    onClick = click@{
-                                        if (item.route == CLOCK_ROUTE) {
-                                            com.nuvio.tv.ui.components.ClockStyle.next(context)
-                                            return@click
-                                        }
-                                        keyboardController?.hide()
-                                        onNavigate(item.route)
-                                        navigateToDrawerRoute(
-                                            navController = navController,
-                                            currentRoute = currentRoute,
-                                            targetRoute = item.route
-                                        )
-                                        drawerState.setValue(DrawerValue.Closed)
-                                        pendingContentFocusTransfer = currentRoute == item.route
-                                    },
-                                    modifier = Modifier.focusRequester(
-                                        drawerItemFocusRequesters.getValue(item.route)
-                                    )
-                                        // Live TV fork: Up / Down go to the item above / below,
-                                        // across the gap above Settings too (with fewer pages in
-                                        // the menu, Down from the last one landed on the page).
-                                        .focusProperties {
-                                            val i = drawerItems.indexOfFirst { it.route == item.route }
-                                            drawerItems.getOrNull(i + 1)?.let { n -> drawerItemFocusRequesters[n.route]?.let { down = it } }
-                                            if (i > 0) drawerItems.getOrNull(i - 1)?.let { p -> drawerItemFocusRequesters[p.route]?.let { up = it } }
-                                        }
-                                        .width(itemWidth)
-                                        .offset(x = NuvioTheme.spacing.md)
-                                )
-                            }
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .fillMaxSize()
-                            .padding(top = 92.dp, bottom = 8.dp)
-                    ) {
-                        // Shrinks a little to fit when the pages don't (Settings → Menu & Features).
-                        val fitMenu = com.nuvio.tv.livetv.ui.LocalSideMenuFit.current
-                        val menuScale = com.nuvio.tv.livetv.ui.rememberSideMenuScale()
-                        androidx.compose.foundation.layout.BoxWithConstraints(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                        ) {
-                            val room = maxHeight - 8.dp
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                                    // Room for the highlighted item, which grows a little.
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .shrinkToFit(fitMenu, room, 0f, menuScale),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    horizontalAlignment = Alignment.Start
-                                ) {
-                                    drawerItems.filter { !it.pinnedBottom }.forEach { renderItem(it) }
-                                }
-                            }
-                        }
-                        Column(
-                            modifier = Modifier.shrinkWithMenu(fitMenu, 0f, menuScale),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            horizontalAlignment = Alignment.Start
-                        ) {
-                            drawerItems.filter { it.pinnedBottom }.forEach { renderItem(it) }
-                        }
-                    }
-            }
-        }
-        }
-    ) {
-        // Applied per root destination (not on the NavHost container) so it only changes
-        // with the collapse setting, never during a navigation transition.
-        val rootContentInset by animateDpAsState(
-            targetValue = if (sidebarCollapsed || hideSidebarRail) {
-                NuvioTheme.spacing.none
-            } else {
-                NuvioLayout.tokens.sidebarContentOffset
-            },
-            animationSpec = tween(NuvioMotion.tokens.durations.medium),
-            label = "rootContentInset"
-        )
-        // Live TV fork pages keep the old rule: room for the menu only while it's showing.
-        val forkPageInset by animateDpAsState(
-            targetValue = if (showSidebar && !sidebarCollapsed && !hideSidebarRail) {
-                NuvioLayout.tokens.sidebarContentOffset
-            } else {
-                NuvioTheme.spacing.none
-            },
-            animationSpec = tween(NuvioMotion.tokens.durations.medium),
-            label = "forkPageInset"
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .onPreviewKeyEvent { keyEvent ->
-                    // Long-press Back on a root route directly opens the sidebar,
-                    // bypassing the "scroll row to start" BackHandler in home content.
-                    if (keyEvent.key == Key.Back) {
-                        if (
-                            keyEvent.type == KeyEventType.KeyDown &&
-                            showSidebar &&
-                            drawerState.currentValue == DrawerValue.Closed &&
-                            currentRoute in rootRoutes &&
-                            // Live TV fork: in the guide and on Sports, holding Back returns to
-                            // full screen (Sports opens the menu itself when nothing's playing).
-                            // Music handles holding Back itself to jump to the player bar.
-                            currentRoute != Screen.LiveTv.route &&
-                            currentRoute != Screen.Sports.route &&
-                            // OneTube: holding Back jumps to its Search page, so the page handles it.
-                            currentRoute != Screen.YouTube.route &&
-                            currentRoute != Screen.Music.route &&
-                            keyEvent.nativeKeyEvent.isLongPress
-                        ) {
-                            if (!longPressBackHeld.value) {
-                                longPressBackHeld.value = true
-                                pendingSidebarFocusRequest = true
-                                drawerState.setValue(DrawerValue.Open)
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-                        if (longPressBackHeld.value) {
-                            if (keyEvent.type == KeyEventType.KeyUp) longPressBackHeld.value = false
-                            return@onPreviewKeyEvent true
-                        }
-                    }
-                    false
-                }
-                .onKeyEvent { keyEvent ->
-                    val openKey = if (isRtl) Key.DirectionRight else Key.DirectionLeft
-                    if (
-                        showSidebar &&
-                        drawerState.currentValue == DrawerValue.Closed &&
-                        keyEvent.type == KeyEventType.KeyDown &&
-                        keyEvent.key == openKey
-                    ) {
-                        // Live TV and Music use Left for their own navigation/focus. Back opens
-                        // the Nuvio menu from those sections instead.
-                        if (currentRoute == Screen.LiveTv.route || currentRoute == Screen.Music.route) {
-                            false
-                        } else if (focusManager.moveFocus(if (isRtl) FocusDirection.Right else FocusDirection.Left)) {
-                            // Move across the current content row first. With the rail hidden,
-                            // Left opens the menu only after there is no in-content target.
-                            true
-                        } else {
-                            pendingSidebarFocusRequest = true
-                            drawerState.setValue(DrawerValue.Open)
-                            true
-                        }
-                    } else {
-                        false
-                    }
-                }
-        ) {
-            CompositionLocalProvider(
-                LocalSidebarExpanded provides (drawerState.currentValue == DrawerValue.Open),
-                LocalRootContentInset provides rootContentInset,
-                LocalForkPageInset provides forkPageInset,
-                LocalContentFocusRequester provides contentFocusRequester,
-                LocalRequestAppExit provides onExitApp,
-                LocalOpenSidebar provides {
-                    pendingSidebarFocusRequest = true
-                    drawerState.setValue(DrawerValue.Open)
-                }
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    NuvioNavHost(
-                        navController = navController,
-                        startDestination = startDestination,
-                        hideBuiltInHeaders = hideBuiltInHeaders,
-                        discoverIsRoot = Screen.Discover.route in rootRoutes
-                    )
-                    GlobalStatsOverlay()
-                    com.nuvio.tv.livetv.ui.LiveWindowHost(navController)
-                    com.nuvio.tv.ui.screens.settings.PhoneTypeHint()
-                    com.nuvio.tv.ui.screens.settings.PhoneHub()
-                    com.nuvio.tv.ui.seerr.SeerrWatch()
-                    CurioRatingPromptHost()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LegacySidebarButton(
-    label: String,
-    iconRes: Int?,
-    icon: ImageVector?,
-    selected: Boolean,
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-    badge: Boolean = false,
-    trailingIcon: ImageVector? = null,
-    onClick: () -> Unit
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    val itemShape = NuvioTheme.shapes.navItem
-    val backgroundColor by animateColorAsState(
-        targetValue = when {
-            isFocused -> NuvioTheme.colors.FocusBackground
-            expanded && selected -> NuvioTheme.colors.Secondary
-            else -> Color.Transparent
-        },
-        label = "legacySidebarItemBackground"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = when {
-            isFocused -> NuvioTheme.colors.TextPrimary
-            expanded && selected -> NuvioTheme.colors.OnSecondary
-            else -> NuvioTheme.colors.TextSecondary
-        },
-        label = "legacySidebarItemContent"
-    )
-    val iconTint by animateColorAsState(
-        targetValue = when {
-            isFocused -> NuvioTheme.colors.TextPrimary
-            expanded && selected -> NuvioTheme.colors.OnSecondary
-            selected -> NuvioTheme.colors.Secondary
-            !expanded -> NuvioTheme.colors.TextTertiary
-            else -> NuvioTheme.colors.TextSecondary
-        },
-        label = "legacySidebarItemIconTint"
-    )
-    val selectedCollapsedIconBrush = if (selected && !expanded) {
-        NuvioTheme.palette.accentBrush()
-    } else {
-        null
-    }
-    val itemScale by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast, easing = NuvioMotion.tokens.easings.standard),
-        label = "legacySidebarItemScale"
-    )
-
-    Card(
-        onClick = onClick,
-        onLongClick = { com.nuvio.tv.ui.screens.settings.SideMenuEditor.open = true },
-        modifier = modifier
-            // Live TV fork: slimmer items, so every page fits in the one menu.
-            .height(42.dp)
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-                transformOrigin = TransformOrigin.Center
-            }
-            .focusProperties { canFocus = expanded }
-            .onFocusChanged { isFocused = it.hasFocus },
-        colors = CardDefaults.colors(
-            containerColor = backgroundColor,
-            focusedContainerColor = backgroundColor,
-        ),
-        border = CardDefaults.border(
-            border = androidx.tv.material3.Border.None,
-            focusedBorder = androidx.tv.material3.Border(
-                border = androidx.compose.foundation.BorderStroke(NuvioStrokes.tokens.thin, Color.Transparent),
-                shape = itemShape
-            )
-        ),
-        shape = CardDefaults.shape(shape = itemShape),
-        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .semantics {
-                    contentDescription = label
-                    role = Role.Tab
-                    this.selected = selected
-                }
-        ) {
-        DrawerItemIcon(
-            iconRes = iconRes,
-            icon = icon,
-            tint = iconTint,
-            brush = selectedCollapsedIconBrush,
-            modifier = Modifier
-                .size(NuvioComponents.tokens.sidebar.iconSize)
-                .align(Alignment.CenterStart)
-                .offset(x = 13.dp)
-        )
-        // Live TV fork: something is recording: a small red dot on the icon, like a badge.
-        if (badge) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = 13.dp + NuvioComponents.tokens.sidebar.iconSize - 6.dp, y = (-9).dp)
-                    .size(9.dp)
-                    .background(Color(0xFFE53935), CircleShape)
-            )
-        }
-        if (expanded) {
-            // Live TV fork: every label the same size, small enough for all of them to fit (see
-            // SidebarLabel).
-            SidebarLabel(
-                text = label,
-                color = contentColor,
-                textAlign = TextAlign.Start,
-                key = label + if (trailingIcon != null) "|arrow" else "",
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 54.dp, end = if (trailingIcon != null) 44.dp else 14.dp)
-            )
-            // Live TV fork: the arrow on an entry that opens its own list.
-            if (trailingIcon != null) {
-                Icon(
-                    imageVector = trailingIcon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 14.dp)
-                        .size(22.dp)
-                )
-            }
-        }
-    }
-}
-}
-
 @Composable
 private fun ModernSidebarScaffold(
     /** A bar at the top instead of the list on the left. */
@@ -2886,9 +2239,6 @@ private fun ModernSidebarScaffold(
         targetState = isSidebarExpanded,
         label = "sidebarTransition"
     )
-    // Labels and icons are always at full size — the panel is rendered
-    // complete and the open/close animation is purely graphicsLayer.
-    val sidebarLabelAlpha = 1f
     val sidebarExpandProgress by sidebarTransition.animateFloat(
         transitionSpec = {
             if (targetState) {
@@ -2906,8 +2256,6 @@ private fun ModernSidebarScaffold(
     val sidebarBlocksContentKeys by remember { derivedStateOf { sidebarExpandProgress > 0.2f } }
     val sidebarShowExpandedPanel by remember { derivedStateOf { sidebarExpandProgress > 0.01f } }
     val sidebarShowCollapsedPill by remember { derivedStateOf { sidebarExpandProgress < 0.2f } }
-
-    val sidebarIconScale = 1f
 
     // Live TV fork: back from the sidebar to Home, the Live TV row gets the highlight back only if
     // it had it when the sidebar opened (otherwise Nuvio returns to the row you were on).
@@ -3287,13 +2635,13 @@ private fun ModernSidebarScaffold(
                     }
             ) {
                 if (showExpandedPanel) {
+                    // While it fades out it stays as it was: a page more or less gave every row another size for a moment.
+                    val last = remember { mutableStateOf(drawerItems to selectedDrawerRoute) }
+                    val (items, chosen) = if (isSidebarExpanded) (drawerItems to selectedDrawerRoute).also { now -> SideEffect { last.value = now } } else last.value
                     ModernSidebarBlurPanel(
-                        drawerItems = drawerItems,
-                        selectedDrawerRoute = selectedDrawerRoute,
+                        drawerItems = items,
+                        selectedDrawerRoute = chosen,
                         keepSidebarFocusDuringCollapse = keepSidebarFocusDuringCollapse,
-                        sidebarLabelAlpha = sidebarLabelAlpha,
-                        sidebarIconScale = sidebarIconScale,
-                        sidebarExpandProgress = sidebarExpandProgress,
                         drawerItemFocusRequesters = drawerItemFocusRequesters,
                         onDrawerItemFocused = { focusedDrawerIndex = it },
                         onDrawerItemClick = clickItem,

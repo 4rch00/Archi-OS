@@ -53,7 +53,7 @@ val LocalNuvioFocusRingStyle = staticCompositionLocalOf {
 @Composable
 fun NuvioTheme(
     appTheme: AppTheme = AppTheme.WHITE,
-    appFont: AppFont = AppFont.INTER,
+    appFont: AppFont = AppFont.OUTFIT,
     amoledMode: Boolean = false,
     amoledSurfacesMode: Boolean = false,
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,

@@ -305,7 +305,7 @@ private fun SliderStepButton(
             containerColor = NuvioTheme.colors.Background,
             focusedContainerColor = settingsFocusFillColor()
         ),
-        border = settingsRowBorder(),
+        border = settingsRowBorder(CircleShape),
         shape = CardDefaults.shape(shape = CircleShape),
         scale = CardDefaults.scale(focusedScale = 1.1f)
     ) {

@@ -1,12 +1,12 @@
 package com.nuvio.tv
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
-import com.nuvio.tv.livetv.ui.shrinkToFit
-import com.nuvio.tv.livetv.ui.shrinkWithMenu
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -41,7 +39,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -50,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +72,12 @@ import com.nuvio.tv.ui.util.rememberRawSvgPainter
 
 private val SidebarLeadingVisualSize = NuvioComponents.tokens.sidebar.leadingVisual
 private val SidebarContentGap = NuvioComponents.tokens.sidebar.contentGap
+private val SidebarRow = 46.dp
+private val SidebarGap = 4.dp
+private val SidebarLine = 11.dp
+private val SidebarInset = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs
+/** Below this it scrolls, so everything stays readable from the sofa. */
+private const val MIN_SIDEBAR_SCALE = 0.7f
 private val SidebarProfileContentGap = NuvioComponents.tokens.sidebar.contentGap + NuvioTheme.spacing.xs
 
 @Composable
@@ -81,9 +85,6 @@ internal fun ModernSidebarBlurPanel(
     drawerItems: List<DrawerItem>,
     selectedDrawerRoute: String?,
     keepSidebarFocusDuringCollapse: Boolean,
-    sidebarLabelAlpha: Float,
-    sidebarIconScale: Float,
-    sidebarExpandProgress: Float,
     drawerItemFocusRequesters: Map<String, FocusRequester>,
     onDrawerItemFocused: (Int) -> Unit,
     onDrawerItemClick: (String) -> Unit,
@@ -96,7 +97,6 @@ internal fun ModernSidebarBlurPanel(
     Column(
         modifier = Modifier
             .fillMaxHeight()
-            .graphicsLayer { alpha = sidebarExpandProgress }
             .padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs)
     ) {
         if (showProfileSelector && activeProfileName.isNotEmpty()) {
@@ -111,7 +111,6 @@ internal fun ModernSidebarBlurPanel(
                     profileColorHex = activeProfileColorHex,
                     profileAvatarImageUrl = activeProfileAvatarImageUrl,
                     focusEnabled = keepSidebarFocusDuringCollapse,
-                    labelAlpha = sidebarLabelAlpha,
                     onFocusChanged = { focused ->
                         if (focused) onDrawerItemFocused(drawerItems.size)
                     },
@@ -130,90 +129,54 @@ internal fun ModernSidebarBlurPanel(
                     contentDescription = stringResource(R.string.app_name),
                     modifier = Modifier
                         .fillMaxWidth(0.72f)
-                        .height(36.dp),
-                    alpha = sidebarLabelAlpha
+                        .height(36.dp)
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
 
-        // Live TV fork: every page in one menu. Slimmer items, a thin line between Nuvio's pages
-        // and the Live TV pages, Settings kept at the bottom, and the list starts under the logo
-        // (scrolling if it ever doesn't fit) instead of being centred, which grew up into the
-        // logo as pages were added.
-        val renderItem: @Composable (Int, DrawerItem) -> Unit = { index, item ->
-            key(item.route) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (item.sectionStart) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(0.8f)
-                                .padding(vertical = 5.dp)
-                                .height(1.dp)
-                                .graphicsLayer { alpha = sidebarLabelAlpha }
-                                .background(Color.White.copy(alpha = 0.14f))
-                        )
+        // Every page in one menu, a thin line between the groups, Settings at the bottom. How big a row
+        // is gets worked out before anything is drawn: measuring first and shrinking afterwards looked as
+        // if the menu grew for a moment every time it opened.
+        val fitMenu = com.nuvio.tv.livetv.ui.LocalSideMenuFit.current
+        val style = androidx.tv.material3.MaterialTheme.typography.titleMedium
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val rows = SidebarRow * drawerItems.size + SidebarGap * drawerItems.size + SidebarLine * drawerItems.count { it.sectionStart }
+            val scale = if (fitMenu) ((maxHeight - 8.dp) / rows).coerceIn(MIN_SIDEBAR_SCALE, 1f) else 1f
+            val label = rememberSidebarLabelStyle(drawerItems.map { it.label }, style.copy(fontSize = style.fontSize * scale), maxWidth * 0.92f - (SidebarInset * 2 + SidebarLeadingVisualSize) * scale - SidebarContentGap)
+            val renderItem: @Composable (Int, DrawerItem) -> Unit = { index, item ->
+                key(item.route) {
+                    if (item.sectionStart) Box(Modifier.height(SidebarLine * scale).fillMaxWidth(0.8f), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
                     }
                     SidebarNavigationItem(
                         label = item.label,
+                        labelStyle = label,
+                        scale = scale,
                         iconRes = item.iconRes,
                         icon = item.icon,
                         selected = selectedDrawerRoute == item.route,
                         focusEnabled = keepSidebarFocusDuringCollapse,
-                        labelAlpha = sidebarLabelAlpha,
-                        iconScale = sidebarIconScale,
-                        onFocusChanged = {
-                            if (it) {
-                                onDrawerItemFocused(index)
-                            }
-                        },
+                        onFocusChanged = { if (it) onDrawerItemFocused(index) },
                         onClick = { onDrawerItemClick(item.route) },
-                        // Live TV fork: recording dot.
                         badge = item.badge,
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .focusRequester(drawerItemFocusRequesters.getValue(item.route))
+                        modifier = Modifier.fillMaxWidth(0.92f).focusRequester(drawerItemFocusRequesters[item.route] ?: remember { FocusRequester() })
                     )
                 }
             }
-        }
-        // Shrinks a little to fit when the pages don't (Settings → Menu & Features).
-        val fitMenu = com.nuvio.tv.livetv.ui.LocalSideMenuFit.current
-                        val menuScale = com.nuvio.tv.livetv.ui.rememberSideMenuScale()
-        androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val room = maxHeight - 8.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    // Room for the highlighted item, which grows a little.
-                    .padding(vertical = 4.dp)
-            ) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shrinkToFit(fitMenu, room, 0.5f, menuScale),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(SidebarGap * scale),
                     horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    drawerItems.forEachIndexed { index, item -> if (!item.pinnedBottom) renderItem(index, item) }
-                }
+                ) { drawerItems.forEachIndexed { index, item -> if (!item.pinnedBottom) renderItem(index, item) } }
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(SidebarGap * scale),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) { drawerItems.forEachIndexed { index, item -> if (item.pinnedBottom) renderItem(index, item) } }
             }
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).shrinkWithMenu(fitMenu, 0.5f, menuScale),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            drawerItems.forEachIndexed { index, item -> if (item.pinnedBottom) renderItem(index, item) }
         }
     }
 }
@@ -221,16 +184,15 @@ internal fun ModernSidebarBlurPanel(
 @Composable
 private fun SidebarNavigationItem(
     label: String,
+    labelStyle: TextStyle,
+    scale: Float,
     iconRes: Int?,
     icon: ImageVector?,
     selected: Boolean,
     focusEnabled: Boolean,
-    labelAlpha: Float,
-    iconScale: Float,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     badge: Boolean = false,
-    trailingIcon: ImageVector? = null,
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -275,21 +237,11 @@ private fun SidebarNavigationItem(
         label = "sidebarItemIconTint"
     )
     val iconTint = if (selected && !isFocused) iconTintTarget else animatedIconTint
-    val itemScale by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast, easing = NuvioMotion.tokens.easings.standard),
-        label = "sidebarItemScale"
-    )
-
     Card(
         onClick = onClick,
         onLongClick = { com.nuvio.tv.ui.screens.settings.SideMenuEditor.open = true },
         modifier = modifier
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-                transformOrigin = TransformOrigin.Center
-            }
+            .height(SidebarRow * scale)
             .onFocusChanged {
                 isFocused = it.hasFocus
                 onFocusChanged(it.hasFocus)
@@ -316,22 +268,18 @@ private fun SidebarNavigationItem(
                     role = Role.Tab
                     this.selected = selected
                 }
-                .fillMaxWidth()
-                .padding(horizontal = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs, vertical = 7.dp), // Live TV fork: slimmer items, so every page fits in the one menu
+                .fillMaxSize()
+                .padding(horizontal = SidebarInset * scale),
             verticalAlignment = Alignment.CenterVertically
         ) {
         Box(
             modifier = Modifier
-                .size(SidebarLeadingVisualSize)
-                .graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
+                .size(SidebarLeadingVisualSize * scale),
             contentAlignment = Alignment.Center
         ) {
             val iconModifier = if (iconBrush != null) {
                 Modifier
-                    .size(NuvioComponents.tokens.sidebar.iconSize)
+                    .size(NuvioComponents.tokens.sidebar.iconSize * scale)
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithCache {
                         onDrawWithContent {
@@ -340,7 +288,7 @@ private fun SidebarNavigationItem(
                         }
                     }
             } else {
-                Modifier.size(NuvioComponents.tokens.sidebar.iconSize)
+                Modifier.size(NuvioComponents.tokens.sidebar.iconSize * scale)
             }
             when {
                 icon != null -> Icon(
@@ -368,27 +316,7 @@ private fun SidebarNavigationItem(
         }
         Spacer(modifier = Modifier.width(SidebarContentGap))
 
-        // Live TV fork: every label the same size, small enough for all of them to fit (see
-        // SidebarLabel).
-        SidebarLabel(
-            text = label,
-            color = contentColor,
-            key = label + if (trailingIcon != null) "|arrow" else "",
-            modifier = Modifier
-                .weight(1f)
-                .graphicsLayer { alpha = labelAlpha }
-        )
-        if (trailingIcon != null) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                imageVector = trailingIcon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer { alpha = labelAlpha }
-            )
-        }
+        Text(text = label, color = contentColor, style = labelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -399,7 +327,6 @@ private fun SidebarProfileItem(
     profileColorHex: String,
     profileAvatarImageUrl: String?,
     focusEnabled: Boolean,
-    labelAlpha: Float,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -456,9 +383,7 @@ private fun SidebarProfileItem(
         AutoResizeText(
             text = profileName,
             color = colors.text.onOverlay,
-            modifier = Modifier
-                .weight(1f)
-                .graphicsLayer { alpha = labelAlpha },
+            modifier = Modifier.weight(1f),
             style = androidx.tv.material3.MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.SemiBold,
                 textDirection = profileName.contentTextDirection()

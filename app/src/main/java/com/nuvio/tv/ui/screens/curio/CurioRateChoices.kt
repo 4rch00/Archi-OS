@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -61,13 +60,8 @@ private const val DRAWER_CLOSE_PAUSE_MS = 150L
 /** The rounded shape of the long drawer, and of the options inside it. */
 private val DrawerShape = RoundedCornerShape(8.dp)
 
-/** The font for the Curio buttons: Sora, the one koianime.lol uses for its buttons. */
-internal val CurioButtonFont = FontFamily(
-    Font(R.font.sora_regular, FontWeight.Normal),
-    Font(R.font.sora_medium, FontWeight.Medium),
-    Font(R.font.sora_semibold, FontWeight.SemiBold),
-    Font(R.font.sora_bold, FontWeight.Bold),
-)
+/** The font for the Curio buttons: the same as everywhere. */
+internal val CurioButtonFont = com.nuvio.tv.ui.theme.OutfitFamily
 
 /**
  * The Rate control. Clicking Rate opens one long glass drawer to its right, holding the three ratings. The drawer

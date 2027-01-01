@@ -291,7 +291,7 @@ class QuizTest {
     @Test
     fun theMusicIsThereAndQuiet() {
         QuizMusic.entries.forEach { music ->
-            val loudest = music.samples.maxOf { kotlin.math.abs(it.toInt()) }
+            val loudest = QuizTune(music, 0).samples.maxOf { kotlin.math.abs(it.toInt()) }
             assertTrue(loudest in 3_000..8_000)
         }
     }
@@ -441,15 +441,20 @@ class QuizTest {
             assertFalse(game.hot(first.holder, again.turn, again.task.right), "a wrong answer costs a moment")
             time += QuizGame.LOCKED_MS
             assertTrue(game.hot(first.holder, again.turn, again.task.right))
+            val aims = game.view.hot!!
+            assertTrue(aims.aim && aims.holder == first.holder, "first somebody has to be chosen")
+            val target = aims.targets(game.view.players).last()
+            assertFalse(game.hot(first.holder, aims.turn, 7), "there is nobody like that")
+            assertTrue(game.hot(first.holder, aims.turn, aims.targets(game.view.players).lastIndex))
             val thrown = game.view.hot!!
-            assertTrue(first.holder != thrown.holder, "it flies on by itself")
+            assertEquals(target.id, thrown.holder, "it flies to whoever was chosen")
             assertTrue(thrown.targets(game.view.players).none { it.id == first.holder }, "it does not go straight back")
             val before = game.view.players.associate { it.id to it.score }
             game.next()
             assertEquals(HotStage.BOOM, game.view.hot!!.stage)
             game.view.players.forEach { p ->
                 val old = before.getValue(p.id)
-                assertEquals(if (p.id == thrown.holder) old - minOf(old, QuizGame.BOMB) else old + QuizGame.SURVIVED, p.score)
+                assertEquals(if (p.id == thrown.holder) old - minOf(old, QuizGame.BOMB * thrown.mood.cost) else old + QuizGame.SURVIVED, p.score)
             }
             booms++
             // The other bombs of the round follow at once, then the questions go on.
@@ -725,7 +730,7 @@ class QuizTest {
             game.start()
             while (game.view.phase != QuizPhase.END) {
                 val view = game.view
-                if (view.phase == QuizPhase.QUESTION && view.estimate == null && view.special != QuizSpecial.POLL && view.special != QuizSpecial.DUEL) {
+                if (view.phase == QuizPhase.QUESTION && view.estimate == null && view.special != QuizSpecial.POLL) {
                     time += 100
                     ids.reversed().forEach { game.answer(it, view.round, game.rightNow()); time += 100 }
                 } else if (view.phase == QuizPhase.STEAL && view.theft!!.victim == null) {
@@ -752,7 +757,7 @@ class QuizTest {
             game.start()
             while (game.view.phase != QuizPhase.END) {
                 if (game.view.phase == QuizPhase.QUESTION && game.view.special == kind) return game to ids
-                if (game.view.phase == QuizPhase.QUESTION && game.view.estimate == null && game.view.special != QuizSpecial.POLL && game.view.special != QuizSpecial.DUEL) ids.forEach { game.answer(it, game.view.round, game.rightNow()) }
+                if (game.view.phase == QuizPhase.QUESTION && game.view.estimate == null && game.view.special != QuizSpecial.POLL) ids.forEach { game.answer(it, game.view.round, game.rightNow()) }
                 else game.next()
             }
         }
@@ -917,6 +922,119 @@ class QuizTest {
             kinds.filter { it != "plain" }.toSet().size
         }
         assertTrue(many.average() > 2.5, many.toString())
+    }
+
+    @Test
+    fun theTournamentTakesEverybodyAlong() {
+        for (people in 2..7) for (seed in 1..12) {
+            val game = QuizGame({ time }, Random(seed), QuizQuestions.all)
+            val server = QuizServer(game, now = { time })
+            val names = listOf("Anna", "Ben", "Cem", "Dora", "Emil", "Fee", "Gus").take(people)
+            val ids = names.map { assertNotNull(game.join(it)) }
+            game.change(QuizSettings(rounds = 1))
+            val rules = ShowdownRules(Random(seed)) { QuizQuestions.all.random(Random(seed + people)) }
+            var view = rules.start(game.view, FinaleKind.CUP, time)
+            val random = Random(seed * 7)
+            var bets = 0
+            var steps = 0
+            while (view.showdown != null) {
+                assertTrue(steps++ < 60, "it goes on for ever")
+                val show = view.showdown!!
+                val cup = show.cup!!
+                if (show.stage == ShowStage.BET) {
+                    bets++
+                    assertEquals(2, cup.finalists.size)
+                    assertEquals(null, rules.pick(view, cup.finalists[0], show.step, 0, time), "nobody bets on a final of their own")
+                }
+                if (show.stage == ShowStage.BET || show.stage == ShowStage.PLAY) {
+                    ids.forEach { id -> time += 50; rules.pick(view, id, show.step, if (show.stage == ShowStage.BET) 0 else if (random.nextBoolean()) show.right else (show.right + 1) % 4, time)?.let { view = it } }
+                    assertTrue(rules.complete(view), "everybody has tapped")
+                }
+                if (show.stage == ShowStage.SHOW && cup.winner != null) {
+                    assertTrue(cup.winner in cup.finalists)
+                    assertTrue(view.showdown!!.marks.getValue(cup.winner!!) >= ShowdownRules.CUP_WON)
+                }
+                view = rules.step(view, time)
+                assertTrue(view.players.all { it.score >= 0 })
+            }
+            assertEquals(if (people > 3) 1 else 0, bets)
+            server.stop()
+        }
+    }
+
+    @Test
+    fun thePinOnTheMapKnowsHowFarItIs() {
+        QuizMap.entries.forEach { map ->
+            assertTrue(map.spots.size > 25, map.name)
+            map.spots.forEach { spot ->
+                val (x, y) = map.place(spot)
+                assertTrue(x in 0.0..1.0 && y in 0.0..1.0, "${spot.name} is not on ${map.name}")
+                assertTrue(map.kilometres(QuizMap.pin(x, y), spot) <= 6, "${spot.name}: the way there and back is not the same")
+            }
+            assertTrue(map.land.size > 20)
+        }
+        val wien = QuizMap.EUROPE.spots.first { it.name == "Wien" }
+        val rom = QuizMap.EUROPE.spots.first { it.name == "Rom" }
+        assertTrue(QuizMap.EUROPE.place(rom).let { (x, y) -> QuizMap.EUROPE.kilometres(QuizMap.pin(x, y), wien) } in 740..790)
+        val game = game()
+        val ids = listOf("Anna", "Ben").map { assertNotNull(game.join(it)) }
+        val rules = ShowdownRules(Random(4)) { null }
+        var view = rules.step(rules.start(game.view, FinaleKind.MAP, time), time)
+        var rounds = 0
+        while (view.showdown != null) {
+            val show = view.showdown!!
+            val (x, y) = show.map!!.place(show.spot!!)
+            view = assertNotNull(rules.pick(view, ids[0], show.step, QuizMap.pin(x, y), time))
+            view = assertNotNull(rules.pick(view, ids[1], show.step, QuizMap.pin(0.01, 0.01), time))
+            view = rules.step(view, time)
+            assertEquals(1_000 + ShowdownRules.NEAREST, view.showdown!!.marks.getValue(ids[0]) / 100 * 100 + if (view.showdown!!.marks.getValue(ids[0]) % 100 > 0) 100 else 0)
+            assertTrue(view.showdown!!.marks.getValue(ids[1]) < view.showdown!!.marks.getValue(ids[0]))
+            view = rules.step(view, time)
+            rounds++
+        }
+        assertEquals(ShowdownRules.MAP_STEPS, rounds)
+    }
+
+    @Test
+    fun heRemembersWhatEverybodyDidAllEvening() {
+        val game = game()
+        val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+        game.change(QuizSettings(rounds = 10, finale = false, tone = QuizTone.SAVAGE))
+        game.start()
+        while (game.view.phase != QuizPhase.END) {
+            if (game.view.phase == QuizPhase.QUESTION) {
+                val right = game.view.choices.indexOf(game.learn!!.second)
+                time += 900
+                game.answer(ids[0], game.view.round, right)
+                time += 3_000
+                game.answer(ids[1], game.view.round, (right + 1) % 4)
+            }
+            game.next()
+        }
+        val stats = game.view.stats
+        val all = stats.getValue(ids[0]).asked
+        assertTrue(all >= 6)
+        assertEquals(all, stats.getValue(ids[0]).right)
+        assertEquals(all, stats.getValue(ids[0]).run)
+        assertEquals(900L, stats.getValue(ids[0]).fastest)
+        assertEquals(all, stats.getValue(ids[1]).cold)
+        assertEquals(all, stats.getValue(ids[2]).silent)
+        assertTrue(QuizRecord.awards(game.view).any { "Anna" in it })
+        QuizTone.entries.forEach { tone ->
+            val line = assertNotNull(QuizRecord.remark(game.view.copy(rightChoice = 0, players = game.view.players.map { it.copy(choice = 1, took = 900) }), tone, Random(1), ids[1]))
+            assertTrue("Ben" in line && '{' !in line, line)
+        }
+        assertTrue("$all von $all" in QuizRecord.line(game.view, ids[0]))
+    }
+
+    @Test
+    fun onlyWhatBelongsToTheQuestionIsWorthKnowing() {
+        val words = QuizInfo.stems("Welches ist die Hauptstadt von Australien?", "Canberra")
+        val text = "Canberra [ˈkænb(ə)ɹə] ist die Hauptstadt und achtgrößte Stadt Australiens (Stand 2023). Sie liegt zwischen Sydney und Melbourne."
+        assertEquals("Canberra ist die Hauptstadt und achtgrößte Stadt Australiens. Sie liegt zwischen Sydney und Melbourne.", QuizInfo.checked("Canberra", text, "Canberra", words))
+        assertEquals(null, QuizInfo.checked("Canberra (Schiff)", "Canberra war ein Kreuzer der Marine und sank im Jahr 1942 vor einer Insel im Pazifik nach einem langen Gefecht.", "Canberra", QuizInfo.stems("Welche Stadt ist Sitz der Regierung?", "Canberra")))
+        assertEquals(null, QuizInfo.checked("Sydney", text, "Canberra", words))
+        assertEquals("Merkur \"hier\" ä", QuizInfo.field("""{"title":"Merkur \"hier\" \u00e4"}""", "title"))
     }
 
     @Test
