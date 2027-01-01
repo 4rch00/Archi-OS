@@ -684,8 +684,8 @@
 <string name="settings_appearance_app_icon_change_failed">לא ניתן היה לשנות את הסמל. יש לנסות שוב.</string>
 <string name="settings_appearance_app_icon_copper">נחושת</string>
 <string name="settings_appearance_app_icon_emerald">Alucard</string>
-<string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-<string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+<string name="settings_appearance_app_icon_graphite">4R0S</string>
+<string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
 <string name="settings_appearance_app_icon_rose_gold">זהב ורוד</string>
 <string name="settings_appearance_app_icon_sheet_title">בחירת סמל אפליקציה</string>
 <string name="settings_appearance_app_language">שפת האפליקציה</string>
@@ -1779,7 +1779,7 @@
 <string name="addon_already_installed">התוסף הזה כבר מותקן.</string>
 <string name="addon_invalid_url">יש להזין כתובת תוסף תקינה</string>
 <string name="addon_load_manifest_failed">לא ניתן לטעון את ה-manifest</string>
-<string name="app_brand_name">Archi OS</string>
+<string name="app_brand_name">4R0S</string>
 <string name="auth_account_deletion_failed">מחיקת החשבון נכשלה</string>
 <string name="auth_sign_in_failed">ההתחברות נכשלה</string>
 <string name="auth_sign_out_failed">ההתנתקות נכשלה</string>
@@ -3042,11 +3042,11 @@
 <string name="youtube_settings_signed_in_as">מחובר בתור %1$s</string>
 <string name="youtube_settings_your_account">החשבון שלך</string>
 <string name="youtube_settings_switch_or_sign_out">החלף או צא</string>
-<string name="youtube_settings_linked_to">מקושר ל-Archi OS · %1$s</string>
+<string name="youtube_settings_linked_to">מקושר ל-4R0S · %1$s</string>
 <string name="youtube_settings_this_profile">הפרופיל הזה</string>
-<string name="youtube_settings_link_to_nuvio">קישור אל Archi OS</string>
+<string name="youtube_settings_link_to_nuvio">קישור אל 4R0S</string>
 <string name="youtube_settings_sign_in_description">ראה את המינויים וההיסטוריה שלך</string>
-<string name="youtube_settings_linked_elsewhere">מקושר ל-Archi OS · %1$s בתור %2$s. היכנס במכשיר הזה כדי להשתמש בו.</string>
+<string name="youtube_settings_linked_elsewhere">מקושר ל-4R0S · %1$s בתור %2$s. היכנס במכשיר הזה כדי להשתמש בו.</string>
 <string name="youtube_settings_autoplay">הפעל אוטומטית את הסרטון הבא</string>
 <string name="youtube_settings_autoplay_description">כשמסתיים סרטון, הפעל את הסרטון הבא</string>
 <string name="youtube_settings_start_at">התחל ב</string>
@@ -3498,7 +3498,7 @@
 <string name="youtube_ui_newest">הכי חדש</string>
 <string name="youtube_ui_captions">כתוביות</string>
 <string name="youtube_ui_search_languages">חיפוש שפות</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">קשר את YouTube ל-Archi OS</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">קשר את YouTube ל-4R0S</string>
 <string name="youtube_ui_waiting_for_chat">ממתין לצ'אט...</string>
 <string name="music_ui_liked_songs">אהב שירים</string>
 <string name="music_ui_sign_in_to_youtube_music">היכנס ל-YouTube Music</string>
@@ -3764,9 +3764,9 @@
 <string name="live_tv_ui_win_chance">סיכוי לזכות:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">פתחנו את YouTube בדפדפן שלך. הזן את הקוד הזה כדי להיכנס.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">מחכה שתאשר את זה...</string>
-<string name="music_ui_not_linked_to_nuvio_one">לא מקושר ל-Archi OS</string>
+<string name="music_ui_not_linked_to_nuvio_one">לא מקושר ל-4R0S</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">הלייקים, הפלייליסטים והבית המותאם אישית שלך עוקבים אחר חשבון Google שאתה</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">להשתמש עבור YouTube ו-OneTube. כניסה מקשרת אותו לפרופיל Archi OS שלך,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">להשתמש עבור YouTube ו-OneTube. כניסה מקשרת אותו לפרופיל 4R0S שלך,</string>
 <string name="music_ui_preparing">עֲרִיכָה…</string>
 <string name="music_ui_resume_all">המשך הכל</string>
 <string name="music_ui_pause_all">השהה הכל</string>

@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -88,21 +91,25 @@ private class RoadCard(val franchise: Franchise, val stops: List<RoadStop>) { va
 /** The road maps on the start page: the ones begun come first, then one's own. */
 @Composable
 internal fun FranchiseRow(profileId: Int, padding: Dp, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    LaunchedEffect(profileId) { FranchiseRepository.load() }
+    LaunchedEffect(profileId) { FranchiseRepository.load(profileId) }
     val choices by FranchiseRepository.choices.collectAsState()
     val packs by FranchiseRepository.packs.collectAsState()
     val seen = rememberSeen()
     if (!choices.shown || packs.isEmpty()) return
     val cards = remember(choices, packs, seen) {
-        FranchiseRepository.all(choices, packs).filter { it.id !in choices.hidden }.map { f -> RoadCard(f, f.stops(f.route(choices.routes[f.id])).map(seen::stop)) }.filter { it.stops.isNotEmpty() }
+        val auto = FranchiseRepository.all(choices, packs).filter { it.id !in choices.hidden }.map { f -> RoadCard(f, f.stops(f.route(choices.routes[f.id])).map(seen::stop)) }.filter { it.stops.isNotEmpty() }
             .sortedByDescending { c -> if (c.done < c.stops.size && c.stops.any { it.state != StopState.NEW }) 2 else if (c.franchise.own) 1 else 0 }
+        FranchiseRepository.sorted(auto, choices.order) { it.franchise.id }
     }
+    var sorting by remember { mutableStateOf(false) }
+    if (sorting) FranchiseOrderDialog { sorting = false }
     var creating by remember { mutableStateOf(false) }
     if (creating) OwnFranchiseDialog(onDismiss = { creating = false })
     val list = rememberLazyListState()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = padding), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Franchises in the right order"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { sorting = true }) { Icon(Icons.Rounded.SwapVert, contentDescription = tr("Order and selection"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             TextButton(onClick = { creating = true }) { Text(tr("Own franchise")) }
         }
         CompositionLocalProvider(LocalUnit provides (if (isDesktop) 168.dp else 132.dp) / 188f) {
@@ -164,6 +171,43 @@ private fun Cover(c: RoadCard, onClick: () -> Unit) {
             DisplayText(if (c.done > 0) tr("{0} of {1} watched", c.done, c.stops.size) else if (c.stops.size == 1) tr("1 title") else tr("{0} titles", c.stops.size), 17, color = Color(0xFFC4C9C6), spacing = .07f, align = TextAlign.Center)
         }
     }
+}
+
+/** Which franchises stand on the start page, and in which order. */
+@Composable
+internal fun FranchiseOrderDialog(onDismiss: () -> Unit) {
+    val choices by FranchiseRepository.choices.collectAsState()
+    val packs by FranchiseRepository.packs.collectAsState()
+    val list = FranchiseRepository.sorted(FranchiseRepository.all(choices, packs), choices.order) { it.id }
+    val state = rememberLazyListState()
+    fun move(from: Int, to: Int) {
+        if (to in list.indices) FranchiseRepository.sort(list.map { it.id }.toMutableList().apply { add(to, removeAt(from)) })
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Order and selection")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (choices.order.isEmpty()) tr("The ones you have begun come first. As soon as you move one, your own order counts.") else tr("Your own order counts, on all your devices."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), state) {
+                    itemsIndexed(list, key = { _, f -> f.id }) { at, f ->
+                        Row(Modifier.fillMaxWidth().animateItem(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(f.id !in choices.hidden, { on -> FranchiseRepository.setHidden(f.id, !on) })
+                            Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { move(at, 0) }, enabled = at > 0) { Icon(Icons.Rounded.VerticalAlignTop, contentDescription = tr("To the front")) }
+                            IconButton(onClick = { move(at, at - 1) }, enabled = at > 0) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = tr("Up")) }
+                            IconButton(onClick = { move(at, at + 1) }, enabled = at < list.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = tr("Down")) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } },
+        dismissButton = if (choices.order.isEmpty()) null else ({ TextButton(onClick = { FranchiseRepository.sort(emptyList()) }) { Text(tr("Sort on its own")) } })
+    )
 }
 
 /** A name is enough: what belongs to it is looked up, in the order of its story. */

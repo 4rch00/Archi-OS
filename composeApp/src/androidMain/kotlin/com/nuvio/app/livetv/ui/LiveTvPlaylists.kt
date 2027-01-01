@@ -44,6 +44,7 @@ import com.nuvio.app.livetv.model.PlaylistSource
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
+import com.nuvio.app.livetv.data.answering
 import com.nuvio.app.livetv.data.readPastedSource
 import com.nuvio.app.livetv.data.PastedSource
 
@@ -209,13 +210,29 @@ fun AddPlaylistDialog(
     var pasted by remember { mutableStateOf("") }
     var byHand by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<StringResource?>(null) }
+    // What the text left open is asked for right below it.
+    var open by remember { mutableStateOf(false) }
+    // Several servers for one login: the one that answers is taken.
+    var choosing by remember { mutableStateOf<PastedSource.Login?>(null) }
+    androidx.compose.runtime.LaunchedEffect(choosing) {
+        val login = choosing ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(400)
+        val best = login.answering { place ->
+            kotlinx.coroutines.withTimeoutOrNull(6_000) { runCatching { com.nuvio.app.features.addons.httpGetText(place) }.getOrNull() }
+        }
+        if (server == login.server) server = best.server
+        choosing = null
+    }
     fun take(text: String) {
         pasted = text
         note = null
+        open = false
+        choosing = null
         when (val source = readPastedSource(text)) {
             is PastedSource.Playlist -> { mode = 0; url = source.url }
-            is PastedSource.Link -> { mode = 0; url = source.url }
-            is PastedSource.Login -> { mode = 1; server = source.server; user = source.user; pass = source.password }
+            // A server alone is never a playlist: its name and password are still missing.
+            is PastedSource.Link -> if (source.onlyServer) { mode = 1; server = source.url; url = source.url; open = true } else { mode = 0; url = source.url; server = source.url; portal = source.url }
+            is PastedSource.Login -> { mode = 1; server = source.server; user = source.user; pass = source.password; if (source.others.isNotEmpty()) choosing = source }
             is PastedSource.Portal -> { mode = 2; portal = source.url; mac = source.mac }
             is PastedSource.Guide -> note = Res.string.add_source_only_guide
             is PastedSource.Manifest -> note = Res.string.add_source_is_addon
@@ -223,8 +240,8 @@ fun AddPlaylistDialog(
         }
     }
     val found = pasted.isNotBlank() && note == null
-    val ready = (byHand || found) && when (mode) {
-        1 -> server.isNotBlank()
+    val ready = choosing == null && (byHand || found) && when (mode) {
+        1 -> server.isNotBlank() && (!open || user.isNotBlank() && pass.isNotBlank())
         2 -> portal.isNotBlank() && com.nuvio.app.livetv.data.StalkerClient.isValidMac(mac)
         else -> url.isNotBlank()
     }
@@ -242,14 +259,15 @@ fun AddPlaylistDialog(
                     )
                     val kind = when (mode) { 1 -> Res.string.add_source_kind_xtream; 2 -> Res.string.add_source_kind_stalker; else -> Res.string.add_source_kind_m3u }
                     if (pasted.isNotBlank()) Text(note?.let { stringResource(it) } ?: ("✓  " + stringResource(kind)), style = MaterialTheme.typography.titleSmall)
-                    if (!found) TextButton(onClick = { byHand = true }) { Text(stringResource(Res.string.add_source_by_hand)) }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text(stringResource(Res.string.live_tv_ui_m3u_link)) })
-                    FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("Xtream") })
-                    FilterChip(selected = mode == 2, onClick = { mode = 2 }, label = { Text("Stalker", maxLines = 1) })
+                    TextButton(onClick = { byHand = true }) { Text(stringResource(Res.string.add_source_by_hand)) }
+                }
+                if (byHand || found) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = mode == 0, onClick = { mode = 0; open = false }, label = { Text(stringResource(Res.string.live_tv_ui_m3u_link)) })
+                    FilterChip(selected = mode == 1, onClick = { if (mode != 1) { mode = 1; open = true } }, label = { Text("Xtream") })
+                    FilterChip(selected = mode == 2, onClick = { if (mode != 2) { mode = 2; open = true } }, label = { Text("Stalker", maxLines = 1) })
                 }
                 if (byHand || found) OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(Res.string.live_tv_ui_name_optional)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
-                if (byHand && stalker) {
+                if ((byHand || found && open) && stalker) {
                     OutlinedTextField(
                         portal, { portal = it }, singleLine = true, label = { Text(stringResource(Res.string.live_tv_ui_portal_address)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors(),
                         placeholder = { Text(stringResource(Res.string.live_tv_ui_http_host_c), color = Color(0xFF808080)) },
@@ -281,7 +299,7 @@ fun AddPlaylistDialog(
                             url = PlaylistSource.stripPlaylistAddressScheme(url)
                         },
                     )
-                } else if (byHand) {
+                } else if (byHand || found && open) {
                     OutlinedTextField(
                         server, { text ->
                             server = text

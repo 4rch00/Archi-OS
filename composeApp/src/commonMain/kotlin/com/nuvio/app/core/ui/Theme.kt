@@ -19,7 +19,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.michroma_head
 import nuvio.composeapp.generated.resources.outfit_black
 import nuvio.composeapp.generated.resources.outfit_bold
 import nuvio.composeapp.generated.resources.outfit_medium
@@ -73,25 +75,33 @@ private val NuvioSans: FontFamily
         Font(Res.font.outfit_black, FontWeight.Black, FontStyle.Normal),
     )
 
+/** The letters of the logo, for headings, menus and buttons. The file is set a little smaller, because they are wide. */
+private val Heading: FontFamily
+    @Composable
+    get() = FontFamily(Font(Res.font.michroma_head, FontWeight.Normal, FontStyle.Normal))
+
+/** For headings written without one of the styles. */
+internal val headingFont: FontFamily @Composable get() = Heading
+
 private val NuvioTypography: Typography
     @Composable
     get() = Typography(
         displayLarge = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.pageDisplay,
             lineHeight = NuvioTokens.LineHeight.pageDisplay,
             fontWeight = FontWeight.Bold,
             letterSpacing = NuvioTokens.LetterSpacing.pageDisplay,
         ),
         headlineLarge = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.headline,
             lineHeight = NuvioTokens.LineHeight.headline,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = NuvioTokens.LetterSpacing.headline,
         ),
         titleLarge = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.titleSm,
             lineHeight = NuvioTokens.LineHeight.materialTitleLarge,
             fontWeight = FontWeight.SemiBold,
@@ -102,6 +112,8 @@ private val NuvioTypography: Typography
             lineHeight = NuvioTokens.LineHeight.bodyMd,
             fontWeight = FontWeight.SemiBold,
         ),
+        headlineMedium = TextStyle(fontFamily = Heading, fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+        headlineSmall = TextStyle(fontFamily = Heading, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
         bodyLarge = TextStyle(
             fontFamily = NuvioSans,
             fontSize = NuvioTokens.Type.bodyApp,
@@ -115,7 +127,7 @@ private val NuvioTypography: Typography
             fontWeight = FontWeight.Normal,
         ),
         labelLarge = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.bodyMd,
             lineHeight = NuvioTokens.LineHeight.bodySm,
             fontWeight = FontWeight.SemiBold,
@@ -163,31 +175,31 @@ private val NuvioTypeTokens: NuvioTypeScale
             fontWeight = FontWeight.Normal,
         ),
         titleSm = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.titleSm,
             lineHeight = NuvioTokens.LineHeight.titleSm,
             fontWeight = FontWeight.SemiBold,
         ),
         titleMd = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.titleMd,
             lineHeight = NuvioTokens.LineHeight.titleMd,
             fontWeight = FontWeight.SemiBold,
         ),
         titleLg = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.titleLg,
             lineHeight = NuvioTokens.LineHeight.titleLg,
             fontWeight = FontWeight.SemiBold,
         ),
         displaySm = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.displaySm,
             lineHeight = NuvioTokens.LineHeight.displaySm,
             fontWeight = FontWeight.Bold,
         ),
         displayMd = TextStyle(
-            fontFamily = NuvioSans,
+            fontFamily = Heading,
             fontSize = NuvioTokens.Type.displayMd,
             lineHeight = NuvioTokens.LineHeight.displayMd,
             fontWeight = FontWeight.Bold,

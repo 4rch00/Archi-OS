@@ -12,7 +12,7 @@
     <string name="settings_anilist_connected_description">Gleicht Anime-Listen, Folgenstand, Bewertungen und „Weiterschauen“ mit AniList ab.</string>
     <string name="settings_anilist_sign_in_description">Verbinde AniList, um Anime-Listen, Folgenstand, Bewertungen und „Weiterschauen“ abzugleichen.</string>
     <string name="settings_anilist_finish_sign_in">Anmeldung abschließen</string>
-    <string name="settings_anilist_approval_description">Erlaube Archi OS im Browser. Danach geht es von selbst zurück in die App.</string>
+    <string name="settings_anilist_approval_description">Erlaube 4R0S im Browser. Danach geht es von selbst zurück in die App.</string>
     <string name="settings_anilist_open_login">Anmeldeseite öffnen</string>
     <string name="settings_anilist_disconnect">AniList trennen</string>
     <string name="settings_anilist_missing_credentials">Die AniList-Verbindung ist in diesem Build nicht verfügbar.</string>

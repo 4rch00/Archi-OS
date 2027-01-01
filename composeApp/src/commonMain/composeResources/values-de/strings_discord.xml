@@ -2,7 +2,7 @@
     <string name="compose_settings_page_discord_rpc">Discord</string>
     <string name="settings_integrations_discord_description">Zeigt in deinem Discord-Profil, was du gerade schaust.</string>
     <string name="discord_rpc_section_account">Discord-Konto</string>
-    <string name="discord_rpc_login_description">Melde dich bei Discord an, um in deinem Profil zu zeigen, was du in Archi OS schaust.</string>
+    <string name="discord_rpc_login_description">Melde dich bei Discord an, um in deinem Profil zu zeigen, was du in 4R0S schaust.</string>
     <string name="discord_rpc_login_button">Mit Discord anmelden</string>
     <string name="discord_rpc_login_title">Bei Discord anmelden</string>
     <string name="discord_rpc_logging_in">Anmelden…</string>
@@ -33,7 +33,7 @@
     <string name="discord_rpc_status_invisible">Unsichtbar</string>
     <string name="discord_rpc_section_display">Anzeige</string>
     <string name="discord_rpc_show_title_as_name_title">Titel als Aktivitätsnamen anzeigen</string>
-    <string name="discord_rpc_show_title_as_name_description">Zeigt den Namen des Films oder der Serie statt Archi OS.</string>
+    <string name="discord_rpc_show_title_as_name_description">Zeigt den Namen des Films oder der Serie statt 4R0S.</string>
     <string name="discord_rpc_show_poster_title">Plakat zeigen</string>
     <string name="discord_rpc_show_poster_description">Zeigt das Poster als großes Bild.</string>
     <string name="discord_rpc_show_playback_state_title">Wiedergabestatus anzeigen</string>

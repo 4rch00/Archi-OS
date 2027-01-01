@@ -30,7 +30,7 @@ import com.google.zxing.MultiFormatWriter
 import kotlin.concurrent.thread
 
 /** What differs from the PC and the TV; the show itself is the same file in all three apps. */
-internal const val QuizWifiHint = "Geht die Seite nicht auf? Alle Handys müssen im selben WLAN sein, nicht im Gäste-WLAN. Lass Archi OS hier offen, solange ihr spielt."
+internal const val QuizWifiHint = "Geht die Seite nicht auf? Alle Handys müssen im selben WLAN sein, nicht im Gäste-WLAN. Lass 4R0S hier offen, solange ihr spielt."
 internal const val QuizTeamHint = "Tipp auf das Team unter einem Namen, um es zu wechseln."
 
 @Composable
@@ -43,7 +43,7 @@ internal fun ShowText(
     align: TextAlign = TextAlign.Start,
     lines: Int = Int.MAX_VALUE,
 ) {
-    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, fontFamily = if (size >= 24 && weight >= FontWeight.Bold) com.nuvio.app.core.ui.headingFont else null, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
 /** A click chooses, a second one or the button starts. Choosing by hovering made the row slide under the pointer and choose again. */

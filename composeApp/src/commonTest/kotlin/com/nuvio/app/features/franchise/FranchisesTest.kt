@@ -26,4 +26,13 @@ class FranchisesTest {
         assertEquals(listOf("B", "A"), own.stops(own.route(null)).map { it.title })
         assertEquals(listOf("A", "B"), own.stops(own.route("release")).map { it.title })
     }
+
+    @Test
+    fun ownOrderCountsAndNewOnesFollow() {
+        val all = listOf("a", "b", "c", "d")
+        assertEquals(all, FranchiseRepository.sorted(all, emptyList()) { it })
+        assertEquals(listOf("c", "a", "b", "d"), FranchiseRepository.sorted(all, listOf("c", "gone", "a")) { it })
+        assertEquals(listOf("c", "a"), FranchiseRepository.orderOf(FranchiseRepository.textOf(listOf("c", "a"))))
+        assertEquals(emptyList(), FranchiseRepository.orderOf(FranchiseRepository.textOf(emptyList())))
+    }
 }

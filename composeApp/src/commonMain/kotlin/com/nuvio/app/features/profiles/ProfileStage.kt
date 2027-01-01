@@ -207,7 +207,7 @@ internal fun AlucardAtTheDoor(modifier: Modifier = Modifier) {
         AlucardAwake(height = 54.dp)
         Column {
             Text(stringResource(line), color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
-            Text("4RCHI0S by Archi", color = Color.White.copy(alpha = 0.42f), fontSize = 11.sp, letterSpacing = 1.2.sp)
+            Text("4R0S by Archi", color = Color.White.copy(alpha = 0.42f), fontSize = 11.sp, letterSpacing = 1.2.sp)
         }
     }
 }

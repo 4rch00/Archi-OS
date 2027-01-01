@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(756).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(768).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -68,6 +68,12 @@ private fun german1() = mapOf(
         "TV series" to "Serien",
         "{0} episodes left" to "noch {0} Folgen",
         "Last episode" to "letzte Folge",
+        "Order and selection" to "Reihenfolge und Auswahl",
+        "The ones you have begun come first. As soon as you move one, your own order counts." to "Was du angefangen hast, steht vorne. Sobald du etwas verschiebst, zählt deine eigene Reihenfolge.",
+        "Your own order counts, on all your devices." to "Deine eigene Reihenfolge zählt, auf allen deinen Geräten.",
+        "To the front" to "Ganz nach vorne",
+        "Sort on its own" to "Automatisch sortieren",
+        "Which franchises are shown, and where they stand." to "Welche Filmreihen zu sehen sind und wo sie stehen.",
         "New group" to "Neue Gruppe",
         "Edit channel" to "Sender bearbeiten",
         "Add this film to a 24/7 channel" to "Film zu einem 24/7-Sender hinzufügen",
@@ -147,7 +153,7 @@ private fun german1() = mapOf(
         "Which channel is showing it?" to "Welcher Sender zeigt es?",
         "Download rest" to "Rest laden",
         "Download all" to "Alles laden",
-        "Nuvio One Music" to "Archi OS Musik",
+        "Nuvio One Music" to "4R0S Musik",
         "Couldn't read the library." to "Die Bibliothek konnte nicht gelesen werden.",
         "this Nuvio One profile" to "dieses Profil",
         "this profile" to "dieses Profil",
@@ -257,15 +263,15 @@ private fun german1() = mapOf(
         "Hourglass" to "Sanduhr",
         "Alucard" to "Alucard",
         "Vampire teeth" to "Vampirzähne",
+)
+
+private fun german2() = mapOf(
         "Movie" to "Film",
         "Comic" to "Comic",
         "Anime" to "Anime",
         "Cockpit" to "Cockpit",
         "Planet" to "Planet",
         "Declined" to "Abgelehnt",
-)
-
-private fun german2() = mapOf(
         "about {0} days left" to "noch etwa {0} Tage",
         "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
         "about {0} min left" to "noch etwa {0} Min.",

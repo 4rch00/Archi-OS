@@ -304,7 +304,7 @@ internal fun CatalogTitlePickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text(tr("Add a title"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Add a title"), fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = query,
@@ -354,7 +354,7 @@ internal fun EditCustomChannelDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text(tr("Edit channel"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Edit channel"), fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = com.nuvio.app.core.ui.headingFont)
                 Spacer(Modifier.height(12.dp))
                 CheckRow(
                     text = "Shuffle: ${if (shuffle) "On" else "Off"}",

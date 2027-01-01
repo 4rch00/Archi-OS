@@ -681,8 +681,8 @@
     <string name="settings_appearance_app_icon_change_failed">无法更换图标，请重试。</string>
     <string name="settings_appearance_app_icon_copper">铜色</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">玫瑰金</string>
     <string name="settings_appearance_app_icon_sheet_title">选择应用图标</string>
     <string name="settings_appearance_app_language">应用语言</string>
@@ -1767,7 +1767,7 @@
     <string name="addon_already_installed">该扩展已经安装。</string>
     <string name="addon_invalid_url">请输入有效的扩展链接</string>
     <string name="addon_load_manifest_failed">无法加载清单文件</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">账号注销失败</string>
     <string name="auth_sign_in_failed">登录失败</string>
     <string name="auth_sign_out_failed">退出登录失败</string>

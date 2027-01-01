@@ -684,8 +684,8 @@
     <string name="settings_appearance_app_icon_change_failed">Не вдалося змінити іконку. Спробуйте ще раз.</string>
     <string name="settings_appearance_app_icon_copper">Мідний</string>
     <string name="settings_appearance_app_icon_emerald">Alucard</string>
-    <string name="settings_appearance_app_icon_graphite">4RCHI0S</string>
-    <string name="settings_appearance_app_icon_original">Alucard &amp; 4RCHI0S</string>
+    <string name="settings_appearance_app_icon_graphite">4R0S</string>
+    <string name="settings_appearance_app_icon_original">Alucard &amp; 4R0S</string>
     <string name="settings_appearance_app_icon_rose_gold">Рожеве золото</string>
     <string name="settings_appearance_app_icon_sheet_title">Виберіть іконку додатка</string>
     <string name="settings_appearance_app_language">Мова додатка</string>
@@ -1795,7 +1795,7 @@
     <string name="addon_already_installed">Цей аддон уже встановлено.</string>
     <string name="addon_invalid_url">Введіть дійсний URL аддона</string>
     <string name="addon_load_manifest_failed">Не вдалося завантажити маніфест</string>
-    <string name="app_brand_name">Archi OS</string>
+    <string name="app_brand_name">4R0S</string>
     <string name="auth_account_deletion_failed">Не вдалося видалити обліковий запис</string>
     <string name="auth_sign_in_failed">Помилка входу</string>
     <string name="auth_sign_out_failed">Помилка виходу</string>
