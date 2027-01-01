@@ -46,44 +46,56 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
     addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
         addon to manifest
-    }.flatMap { (addon, manifest) ->
-        manifest.catalogs
+    }.let { active ->
+        if (active.isEmpty()) return@let emptyList()
+        // Some add-ons bring hundreds of catalogs, and this runs on every change of any add-on: the words
+        // are looked up once, and an add-on that is still the same one is not gone through again.
+        val words = TitleWords(runBlocking { getString(Res.string.home_catalog_default_title, NAME, LABEL) }, localizedMediaTypeLabel("movie"))
+        val before = built
+        val now = active.associate { (addon, manifest) ->
+            val known = before[addon.manifestUrl]?.takeIf { it.words == words && it.manifest === manifest && it.name == addon.userSetName && it.title == addon.displayTitle }
+            addon.manifestUrl to (known ?: BuiltCatalogs(words, manifest, addon.userSetName, addon.displayTitle, catalogDefinitions(addon, manifest, words)))
+        }
+        built = now
+        active.flatMap { (addon, _) -> now.getValue(addon.manifestUrl).definitions }
+    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions()
+
+private const val NAME = "\u0001"
+private const val LABEL = "\u0002"
+
+/** [pattern]: how a title is put together in this language; [probe] changes with the language too. */
+private data class TitleWords(val pattern: String, val probe: String)
+
+private class BuiltCatalogs(val words: TitleWords, val manifest: AddonManifest, val name: String?, val title: String, val definitions: List<HomeCatalogDefinition>)
+
+private var built: Map<String, BuiltCatalogs> = emptyMap()
+
+private fun catalogDefinitions(addon: ManagedAddon, manifest: AddonManifest, words: TitleWords): List<HomeCatalogDefinition> {
+    val labels = HashMap<String, String>()
+    val start = CatalogDescriptorSignature().apply {
+        addAddon(addon)
+        addManifest(manifest)
+    }
+    return manifest.catalogs
             .filter { catalog -> catalog.extra.none { it.isRequired } }
             .map { catalog ->
                 HomeCatalogDefinition(
                     key = homeRowKey(manifest.id, catalog),
-                    defaultTitle = runBlocking {
-                        getString(
-                            Res.string.home_catalog_default_title,
-                            catalog.name,
-                            localizedMediaTypeLabel(catalog.type),
-                        )
-                    },
+                    defaultTitle = words.pattern.replace(LABEL, labels.getOrPut(catalog.type) { localizedMediaTypeLabel(catalog.type) }).replace(NAME, catalog.name),
                     catalogName = catalog.name,
                     addonName = addon.displayTitle,
                     manifestUrl = addon.manifestUrl,
                     type = catalog.type,
                     catalogId = catalog.id,
                     supportsPagination = catalog.supportsPagination(),
-                    descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
+                    descriptorSignature = start.with(catalog),
                 )
             }
-    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions()
-
-private fun buildHomeCatalogDescriptorSignature(
-    addon: ManagedAddon,
-    manifest: AddonManifest,
-    catalog: AddonCatalog,
-): String {
-    val signature = CatalogDescriptorSignature()
-    signature.addAddon(addon)
-    signature.addManifest(manifest)
-    signature.addCatalog(catalog)
-    return signature.value()
 }
 
-private class CatalogDescriptorSignature {
-    private var hash = -3750763034362895579L
+private class CatalogDescriptorSignature(private var hash: Long = -3750763034362895579L) {
+    /** What follows [catalog] is not added here. */
+    fun with(catalog: AddonCatalog): String = CatalogDescriptorSignature(hash).apply { addCatalog(catalog) }.value()
 
     fun add(value: String?) {
         val text = value.orEmpty()
