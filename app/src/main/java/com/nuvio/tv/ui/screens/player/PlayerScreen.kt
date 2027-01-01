@@ -387,6 +387,13 @@ fun PlayerScreen(
             delay(1_000L)
         }
     }
+    // A weak stick needs its memory for the film now: the posters of the page behind come back from the disk later.
+    val posterContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier) return@LaunchedEffect
+        kotlinx.coroutines.delay(1_500)
+        runCatching { coil3.SingletonImageLoader.get(posterContext).memoryCache?.clear() }
+    }
     DisposableEffect(Unit) {
         onDispose { GlobalPlaybackStats.clear() }
     }
