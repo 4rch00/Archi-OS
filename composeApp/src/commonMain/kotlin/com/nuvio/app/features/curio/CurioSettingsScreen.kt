@@ -85,7 +85,7 @@ internal fun LazyListScope.curioSettingsContent(
     }
 
     item(key = "curio_settings_trailers") {
-        SettingsSection(title = "Trailers", isTablet = isTablet) {
+        SettingsSection(title = tr("Trailers"), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = tr("Trailers on Curio"),

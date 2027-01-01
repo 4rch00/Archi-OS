@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(536).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(540).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -246,6 +246,8 @@ private fun german1() = mapOf(
         "All" to "Alle",
         "Search for a group" to "Gruppe suchen",
         "+ {0} more sources" to "+ {0} weitere Quellen",
+        "Trailers" to "Trailer",
+        "More predictable whites and blacks on SDR-style output." to "Gleichmäßiges Weiß und Schwarz auf normalen Bildschirmen.",
         "{0} min left" to "noch {0} Min.",
         "{0} channels" to "{0} Sender",
         "‹ The film before" to "‹ Der Film davor",
@@ -261,11 +263,11 @@ private fun german1() = mapOf(
         "The same row from two add-ons is shown only once on the start page. Both add-ons stay on." to "Dieselbe Reihe von zwei Addons erscheint auf der Startseite nur einmal. Beide Addons bleiben an.",
         "Genre" to "Genre",
         "All genres" to "Alle Genres",
-        "Search in" to "Suchen in",
-        "All catalogs" to "Alle Kataloge",
 )
 
 private fun german2() = mapOf(
+        "Search in" to "Suchen in",
+        "All catalogs" to "Alle Kataloge",
         "{0}s" to "{0}er",
         "Please only request it when you really start this series now, not to store it for later." to "Bitte nur anfragen, wenn du die Serie auch wirklich jetzt anfängst, und nicht auf Vorrat.",
         "Please only request it when there is no other source at all and you really want to watch this film." to "Bitte nur anfragen, wenn gar keine andere Quelle da ist und du den Film wirklich schauen möchtest.",

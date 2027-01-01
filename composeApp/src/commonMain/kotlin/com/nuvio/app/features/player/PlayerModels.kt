@@ -194,7 +194,7 @@ enum class IosVideoOutputPreset(
     ),
     SdrToneMapped(
         label = "SDR tone mapped",
-        description = "More predictable whites and blacks on SDR-style output.",
+        description = tr("More predictable whites and blacks on SDR-style output."),
     ),
     Compatibility(
         label = tr("Compatibility"),
