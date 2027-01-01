@@ -53,7 +53,6 @@ object LiveTvSleep {
 /** The start page and "open the last channel", which are read before Live TV itself is up. */
 object LiveTvStart {
     private const val FILE = "livetv_start"
-    @Volatile var autoPlayedThisRun = false
 
     fun startOnLiveTv(context: Context): Boolean =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("page", "HOME") == "LIVE_TV"

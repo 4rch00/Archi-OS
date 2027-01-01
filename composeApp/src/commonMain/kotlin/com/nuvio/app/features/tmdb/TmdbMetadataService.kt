@@ -1021,7 +1021,7 @@ object TmdbMetadataService {
                     fetchTrailers(
                         tmdbId = numericId,
                         mediaType = mediaType,
-                        language = normalizedLanguage,
+                        language = trailerLanguage(normalizedLanguage),
                     )
                 } else {
                     emptyList()
@@ -1377,10 +1377,13 @@ object TmdbMetadataService {
 
         val allVideos = mutableListOf<MetaTrailer>()
 
-        val primaryVideos = fetchTmdbVideos(
+        val own = fetchTmdbVideos(
             endpoint = "$mediaType/$tmdbId/videos",
             language = language,
         )
+        // Without a trailer in that language the English one is better than none.
+        val primaryVideos = if (language.startsWith("en") || own.any { it.type.equals("Trailer", ignoreCase = true) }) own
+        else own + fetchTmdbVideos(endpoint = "$mediaType/$tmdbId/videos", language = "en-US")
         allVideos += primaryVideos.map { video ->
             video.toMetaTrailer(
                 seasonNumber = null,
@@ -1490,6 +1493,10 @@ object TmdbMetadataService {
         return response?.results.orEmpty()
     }
 }
+
+/** Trailers speak the viewer's language: the one chosen for film data, and while that is still the English it starts with, the device's. */
+internal fun trailerLanguage(chosen: String, device: String = androidx.compose.ui.text.intl.Locale.current.toLanguageTag()): String =
+    if (chosen.isBlank() || chosen.startsWith("en", ignoreCase = true)) device.ifBlank { chosen } else chosen
 
 internal data class TmdbEnrichment(
     val originalTitle: String? = null,

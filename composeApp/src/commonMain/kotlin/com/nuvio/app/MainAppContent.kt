@@ -451,6 +451,7 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
+        if (tab == AppScreenTab.LiveTv && selectedTab != tab) com.nuvio.app.livetv.model.LiveTvOpened.played = false
         val destination = if (
             (tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) ||
             (tab == AppScreenTab.Music && !showMusicInNavigation) ||

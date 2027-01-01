@@ -129,6 +129,7 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
             path[1] == "face" -> path.getOrNull(2)?.toIntOrNull()?.let(QuizFaces::bytes)?.let { Reply("image/webp", it) }
             path[1] == "font" -> font?.let { Reply("font/woff2", it) }
             path[1] == "karte" -> QuizMap.of(path.getOrNull(2))?.bytes?.let { Reply("text/plain", it) }
+            path[1] == "song" -> QuizSongs.onAir?.sound?.let { Reply("audio/mpeg", it) }
             path[1] == "logo" -> logo.bytes?.let { Reply("image/webp", it) }
             path[1] == "remote" -> if (post && !handheld && leads(form(body)["id"].orEmpty())) json("{\"at\":\"${GameRemote.open?.invoke().orEmpty()}\"}") else null
             else -> handle(post, path[1], form(if (post) body else target.substringAfter('?', "")))

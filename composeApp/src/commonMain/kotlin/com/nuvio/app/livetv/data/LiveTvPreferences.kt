@@ -196,7 +196,7 @@ class LiveTvPreferences(
         val epgOffset = intKey("epg_offset_minutes")
         val reverseZap = booleanKey("reverse_zap")
         val zapMode = stringKey("zap_mode")
-        val autoPlayLast = booleanKey("auto_play_last")
+        val autoPlayLast = booleanKey("auto_play_last_2")
         val rememberGroup = booleanKey("remember_group")
         val fullscreenOnSelect = booleanKey("fullscreen_on_select")
         val bannerSeconds = intKey("banner_seconds")

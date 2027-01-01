@@ -181,6 +181,23 @@ object ProfileSettingsSync {
         }
     }
 
+    /** The settings of this profile become those of [profileId]. Sign-ins are not among them. */
+    suspend fun copyTo(profileId: Int): Boolean {
+        val authState = AuthRepository.state.value
+        if (authState !is AuthState.Authenticated || authState.isAnonymous || profileId == ProfileRepository.activeProfileId) return false
+        return syncMutex.withLock {
+            try {
+                pushToRemoteLocked(profileId, exportSettingsBlob())
+                true
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.e(error) { "copyTo($profileId) — FAILED" }
+                false
+            }
+        }
+    }
+
     @OptIn(FlowPreview::class)
     private fun observeLocalChangesAndPush() {
         val signatureFlows = listOf(

@@ -390,7 +390,7 @@ data class LiveTvSettings(
     val epgOffsetMinutes: Int = 0,
     val reverseZap: Boolean = false,
     val zapMode: ZapMode = ZapMode.GROUP,
-    val autoPlayLastChannel: Boolean = false,
+    val autoPlayLastChannel: Boolean = true,
     val rememberLastGroup: Boolean = true,
     val openFullscreenOnSelect: Boolean = false,
     val infoBannerSeconds: Int = 5,
@@ -1067,3 +1067,9 @@ val LiveTvSettings.effectiveGuideSize: String
 
 /** Match Frame Rate is on (either way). */
 val LiveTvSettings.matchFrameRate: Boolean get() = frameRateMode != "OFF"
+
+/** Whether the last channel has already started since Live TV was chosen in the bar; coming back from the picture starts nothing. */
+object LiveTvOpened {
+    @kotlin.concurrent.Volatile
+    var played = false
+}

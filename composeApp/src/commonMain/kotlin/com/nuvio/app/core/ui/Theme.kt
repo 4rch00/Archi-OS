@@ -61,7 +61,7 @@ private fun buildColorScheme(palette: ThemeColorPalette, amoled: Boolean = false
     onError = Color(0xFFFCE5EC),
 )
 
-/** Outfit, for every page alike. */
+/** Outfit, for every page alike. The files are drawn slimmer than their names say. */
 private val NuvioSans: FontFamily
     @Composable
     get() = FontFamily(
@@ -69,6 +69,7 @@ private val NuvioSans: FontFamily
         Font(Res.font.outfit_medium, FontWeight.Medium, FontStyle.Normal),
         Font(Res.font.outfit_semibold, FontWeight.SemiBold, FontStyle.Normal),
         Font(Res.font.outfit_bold, FontWeight.Bold, FontStyle.Normal),
+        Font(Res.font.outfit_bold, FontWeight.ExtraBold, FontStyle.Normal),
         Font(Res.font.outfit_black, FontWeight.Black, FontStyle.Normal),
     )
 

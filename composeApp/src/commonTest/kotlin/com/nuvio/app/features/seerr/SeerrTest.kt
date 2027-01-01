@@ -48,6 +48,8 @@ class SeerrTest {
         assertEquals(SeerrProgress(SeerrStage.LOADING, 75, 73), progressOf(loading, 2))
         assertEquals(SeerrProgress(SeerrStage.LOOKING), progressOf(SeerrMedia(status = 3), 2))
         assertEquals(SeerrProgress(SeerrStage.READY), progressOf(SeerrMedia(status = 5), 2))
+        assertEquals(SeerrProgress(SeerrStage.GONE), progressOf(SeerrMedia(status = 6), 2))
+        assertEquals(SeerrProgress(SeerrStage.GONE), progressOf(SeerrMedia(status = 1), 5))
         assertEquals(1563, minutesIn("1.02:02:04"))
     }
 }

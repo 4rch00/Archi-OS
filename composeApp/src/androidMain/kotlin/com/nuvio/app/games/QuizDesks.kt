@@ -82,7 +82,7 @@ private fun Desk(player: QuizPlayer, light: DeskLight, width: Dp, height: Dp) {
         }
     }
     val slim = width < 120.dp
-    val face = minOf(width.value * 0.68f, height.value * 0.42f).toInt()
+    val face = minOf(width.value * 0.84f, height.value * 0.50f).toInt()
     Column(Modifier.width(width).fillMaxHeight().padding(horizontal = if (slim) 3.dp else 8.dp).alpha(if (player.away) 0.35f else 1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
         ShowText(light.text, if (slim) 17 else 22, color = if (light.color == Soft) Light else light.color, weight = FontWeight.Black, align = TextAlign.Center, lines = 1)
         Avatar(player, face, light.color)
@@ -107,10 +107,10 @@ private fun Desk(player: QuizPlayer, light: DeskLight, width: Dp, height: Dp) {
 internal fun deskOf(view: QuizView, p: QuizPlayer): DeskLight {
     val answered = p.choice != null || p.guess != null
     if (view.phase != QuizPhase.REVEAL) return DeskLight(if (answered) Gold else Soft, if (answered) "✓" else "")
-    val time = if (p.took > 0) QuizRecord.seconds(p.took) else ""
-    val won = if (p.lastPoints != 0) signed(p.lastPoints) else if (view.voting) "" else if (p.choice == null) "…" else "0"
+    val asked = !view.voting && view.choices.isNotEmpty()
+    val won = if (p.lastPoints != 0) signed(p.lastPoints) else if (!asked) (if (view.voting) "" else if (answered) "0" else "…") else if (p.choice == null) "keine Antwort" else ""
     val right = p.lastPoints > 0 || !view.voting && p.choice == view.rightChoice && p.choice != null
-    return DeskLight(if (right) Go else if (view.voting || p.choice == null) Soft else Red, listOf(time.takeIf { right }.orEmpty(), won).filter { it.isNotEmpty() }.joinToString(" · "), up = right)
+    return DeskLight(if (right) Go else if (view.voting || p.choice == null) Soft else Red, listOf(if (!asked || p.choice == null) "" else if (right) "✓" else "✕ falsch", won).filter { it.isNotEmpty() }.joinToString(" "), up = right)
 }
 
 /** Something worth knowing about the answer. */

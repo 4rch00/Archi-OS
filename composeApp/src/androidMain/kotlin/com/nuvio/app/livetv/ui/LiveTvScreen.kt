@@ -509,12 +509,12 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         }
     }
 
-    // stringResource(Res.string.live_tv_ui_play_the_last_channel): when Live TV first opens in this run of the app, it starts the one you watched last.
+    // Choosing Live TV goes straight to the channel watched last; back leads to the list.
     LaunchedEffect(user.lastChannelKey, allChannels.size, settings.autoPlayLastChannel) {
         val key = user.lastChannelKey
-        if (settings.autoPlayLastChannel && !LiveTvStart.autoPlayedThisRun && key != null && allChannels.isNotEmpty()) {
+        if (settings.autoPlayLastChannel && !com.nuvio.app.livetv.model.LiveTvOpened.played && key != null && allChannels.isNotEmpty()) {
             allChannels.firstOrNull { it.key == key }?.let { c ->
-                LiveTvStart.autoPlayedThisRun = true
+                com.nuvio.app.livetv.model.LiveTvOpened.played = true
                 playLive(onPlay, c.toRequest(programs[c.key], now))
             }
         }
