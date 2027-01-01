@@ -38,24 +38,25 @@ internal actual object AppIconPlatform {
         }
         return true
     }
+}
 
-    private fun restartWindowsApp() {
-        Thread({
-            runCatching {
-                Thread.sleep(900)
-                val appHome = System.getProperty("compose.application.home")?.let { Paths.get(it) }
-                val installedLauncher = appHome?.parent?.resolve("Nuvio.exe")
-                val parentLauncher = ProcessHandle.current().parent().orElse(null)?.info()?.command()?.orElse(null)?.let { Paths.get(it) }
-                val currentLauncher = ProcessHandle.current().info().command().orElse(null)?.let { Paths.get(it) }
-                val launcher = sequenceOf(installedLauncher, parentLauncher, currentLauncher).filterNotNull().firstOrNull(Files::isRegularFile)
-                    ?: return@runCatching
-                com.nuvio.app.OneWindow.leaving = true
-                ProcessBuilder(launcher.toString()).start()
-                com.nuvio.app.OneWindow.quit()
-            }
-        }, "Nuvio Windows app restart").apply {
-            isDaemon = false
-            start()
+/** Opens the app anew and closes this one. */
+internal fun restartWindowsApp() {
+    Thread({
+        runCatching {
+            Thread.sleep(900)
+            val appHome = System.getProperty("compose.application.home")?.let { Paths.get(it) }
+            val installedLauncher = appHome?.parent?.resolve("Nuvio.exe")
+            val parentLauncher = ProcessHandle.current().parent().orElse(null)?.info()?.command()?.orElse(null)?.let { Paths.get(it) }
+            val currentLauncher = ProcessHandle.current().info().command().orElse(null)?.let { Paths.get(it) }
+            val launcher = sequenceOf(installedLauncher, parentLauncher, currentLauncher).filterNotNull().firstOrNull(Files::isRegularFile)
+                ?: return@runCatching
+            com.nuvio.app.OneWindow.leaving = true
+            ProcessBuilder(launcher.toString()).start()
+            com.nuvio.app.OneWindow.quit()
         }
+    }, "Nuvio Windows app restart").apply {
+        isDaemon = false
+        start()
     }
 }

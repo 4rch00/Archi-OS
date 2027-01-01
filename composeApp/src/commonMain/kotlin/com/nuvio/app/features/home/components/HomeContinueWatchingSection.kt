@@ -775,7 +775,7 @@ private fun ContinueWatchingCard(
         ) {
             if (episodeCode != null) {
                 Text(
-                    text = episodeCode,
+                    text = listOfNotNull(episodeCode, episodesLeftText(item)).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontSize = cardMetrics.metaTextSize,
                         fontWeight = FontWeight.SemiBold,
@@ -995,7 +995,7 @@ private fun ContinueWatchingWideCard(
                     }
                 }
                 Text(
-                    text = wideMetaLine,
+                    text = listOfNotNull(wideMetaLine, episodesLeftText(item)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = layout.wideMetaSize,
                         fontWeight = FontWeight.Medium,
@@ -1180,6 +1180,15 @@ private fun ContinueWatchingPosterCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        episodesLeftText(item)?.let { left ->
+            Text(
+                text = left,
+                modifier = Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = layout.posterMetaSize),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                maxLines = 1,
+            )
         }
     }
 }

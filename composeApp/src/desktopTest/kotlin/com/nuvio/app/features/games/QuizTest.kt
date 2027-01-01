@@ -1384,6 +1384,22 @@ class QuizTest {
     }
 
     @Test
+    fun theHostsSeeWhatHappensAndTheEveningHasItsNumbers() {
+        HostTalk.Moment.entries.forEach { m -> QuizTone.entries.forEach { t -> assertTrue(HostTalk.lines(m, t).isNotEmpty(), "$m $t") } }
+        val master = QuizMaster(Random(3))
+        val people = listOf("Ada", "Bo", "Cy").mapIndexed { i, n -> QuizPlayer("$i", n, 0, score = 3_000 - i * 100, choice = if (i < 2) 1 else null) }
+        val asking = QuizView(phase = QuizPhase.QUESTION, players = people, choices = listOf("a", "b", "c", "d"))
+        assertEquals(HostTalk.Moment.WAITING to "Cy", HostTalk.during(asking, 10_000, Random(1))!!.let { it.first to it.second["a"] })
+        assertEquals(null, HostTalk.during(asking.copy(players = people.map { it.copy(choice = 1) }), 10_000, Random(1)))
+        assertEquals(HostTalk.Moment.TIGHT, HostTalk.standing(asking.copy(round = 3), 10)?.first)
+        repeat(60) { val line = master.live(HostTalk.during(asking, 10_000, Random(it)), QuizTone.BRUTAL)!!; assertTrue('{' !in line, line) }
+        val record = QuizRecord(asked = 4, right = 3, time = 8_000, timed = 4, fastest = 1_250, run = 2, themes = mapOf("Musik" to (2 to 2), "Sport" to (1 to 2)))
+        assertEquals(listOf("3000", "3 von 4 · 75 %", "2,00 s", "1,25 s", "2", "Musik 2/2", "Sport 1/2"), QuizRecord.cells(asking.copy(stats = mapOf("0" to record)), "0"))
+        assertEquals(QuizRecord.columns.size - 1, QuizRecord.cells(asking, "1").size)
+        assertTrue(HostTalk.afterwards(asking.copy(stats = mapOf("0" to record))).none { it.second["a"] != "Ada" })
+    }
+
+    @Test
     fun goingOnTakesMoreThanHalf() {
         var time = 1_000L
         val game = QuizGame({ time }, Random(4), QuizQuestions.all)

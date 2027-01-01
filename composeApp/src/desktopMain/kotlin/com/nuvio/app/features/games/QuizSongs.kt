@@ -27,14 +27,16 @@ internal data class SongClip(val source: String, val id: String, val from: Int, 
 
 /** Where the songs come from; every app brings its own. */
 internal interface QuizSongSource {
-    suspend fun songs(): List<QuizSong>
-    suspend fun films(): List<QuizFilm>
+    /** [progress]: how far it is, in percent. [some]: whatever was found, as soon as it is there. [known]: artists nobody has to look for again. */
+    suspend fun songs(known: Set<String>, progress: (Int) -> Unit, some: suspend (List<QuizSong>) -> Unit)
+    suspend fun films(progress: (Int) -> Unit): List<QuizFilm>
     /** The whole piece, or null when the server does not deliver it. Everything is there before the question stands on the screen. */
     suspend fun fetch(clip: SongClip): ByteArray?
     fun play(sound: ByteArray, clip: SongClip)
     fun stop()
     /** Why there is nothing to play, for people to read. */
-    val trouble: String? get() = null
+    val noSongs: String? get() = null
+    val noFilms: String? get() = null
 }
 
 /**
@@ -49,6 +51,10 @@ internal object QuizSongs {
     /** More than are ever waiting to be asked. */
     private const val KEPT = 12
     private const val ENOUGH_SONGS = 15
+    /** From here on it can be played, the rest comes in meanwhile. */
+    private const val START = 30
+    /** So many are remembered; then the collection is exchanged bit by bit. */
+    private const val FULL = 600
 
     @Volatile var source: QuizSongSource? = null
     private var songs by mutableStateOf<List<QuizQuestion>>(emptyList())
@@ -98,6 +104,8 @@ internal object QuizSongs {
         at = 0
         missing = null
         missingFilms = null
+        // Not only after the pause between two tries.
+        synchronized(this) { work?.cancel(); work = null }
         scope.launch { load(memory) }
     }
 
@@ -106,6 +114,11 @@ internal object QuizSongs {
         private set
     /** The same for the films. */
     var missingFilms by mutableStateOf<String?>(null)
+        private set
+    /** How far the songs and the films are, in percent; null: nothing is being loaded right now. */
+    var songsAt by mutableStateOf<Int?>(null)
+        private set
+    var filmsAt by mutableStateOf<Int?>(null)
         private set
     private var at = 0L
 
@@ -126,8 +139,8 @@ internal object QuizSongs {
                 for (wait in waits) {
                     kotlinx.coroutines.delay(wait)
                     kotlinx.coroutines.coroutineScope {
-                        launch { findSongs(from, memory) }
-                        launch { findFilms(from, memory) }
+                        launch { try { findSongs(from, memory) } finally { songsAt = null } }
+                        launch { try { findFilms(from, memory) } finally { filmsAt = null } }
                     }
                     if (modes.size == 2) break
                 }
@@ -139,12 +152,13 @@ internal object QuizSongs {
     /** The films of the last time are there at once; the server is asked for others at most twice a day. */
     private suspend fun findFilms(from: QuizSongSource, memory: QuizMemory?) {
         if (films.isNotEmpty()) return
+        filmsAt = 0
         val store = memory?.folder?.resolve("quiz-filme.json")
         val before = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Json.decodeFromString(Films, store!!.readText()) }.getOrDefault(emptyList()) }
-        suspend fun round(some: List<QuizFilm>) = askFilms(some, kotlin.random.Random.Default, java.time.Year.now().value).delivered()
+        suspend fun round(some: List<QuizFilm>) = askFilms(some, kotlin.random.Random.Default, java.time.Year.now().value).delivered { filmsAt = maxOf(filmsAt ?: 0, 80 + it / 5) }
         if (before.size >= ENOUGH) films = round(before)
         if (films.isNotEmpty() && fresh(memory, "filmsAt")) return
-        val found = runCatching { from.films() }.getOrNull().orEmpty().let { some -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QuizTitles.german(some) } }
+        val found = runCatching { from.films { filmsAt = 5 + it * 65 / 100 } }.getOrNull().orEmpty().let { some -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QuizTitles.german(some) } }
         val all = (found + before).distinctBy { it.source + it.id }.take(400)
         if (found.size >= ENOUGH && store != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { store.parentFile?.mkdirs(); store.writeText(Json.encodeToString(Films, all)) }.onSuccess { memory.put("filmsAt", "${System.currentTimeMillis()}") }
@@ -152,7 +166,7 @@ internal object QuizSongs {
         if (films.isEmpty()) films = round(all)
         missingFilms = when {
             films.isNotEmpty() -> null
-            all.size < ENOUGH -> from.trouble ?: "Auf deinem Server sind zu wenige Filme mit Bild."
+            all.size < ENOUGH -> from.noFilms ?: "Auf deinem Server sind zu wenige Filme mit Bild."
             else -> "Dein Server liefert die Bilder gerade zu langsam. Die App versucht es weiter."
         }
     }
@@ -163,25 +177,45 @@ internal object QuizSongs {
 
     private suspend fun findSongs(from: QuizSongSource, memory: QuizMemory?) {
         if (songs.isNotEmpty()) return
+        songsAt = 0
         val random = kotlin.random.Random.Default
         val before = memory?.get("hits").orEmpty().lines().mapNotNull(::unpack)
-        if (before.size >= ENOUGH_SONGS) songs = ask(before, random).delivered()
-        if (songs.isNotEmpty() && fresh(memory, "hitsAt")) { missing = null; return }
-        val all = runCatching { from.songs() }.getOrNull().orEmpty()
-        val found = QuizHits.known(all).let { hits -> if (hits.size >= ENOUGH_SONGS) hits else (hits + favourites(all)).distinctBy { it.source + it.id } }
+        if (before.size >= ENOUGH_SONGS) songs = ask(before, random).delivered { songsAt = it }
+        if (songs.isNotEmpty()) { songsAt = null; missing = null }
+        if (songs.isNotEmpty() && fresh(memory, "hitsAt")) return
+        val all = ArrayList<QuizSong>()
+        // Every time a few other artists: the collection of the quiz grows, and the server never has much to do.
+        val artists = if (before.size >= FULL) emptySet() else before.map { it.artist }.toSet()
+        runCatching {
+            from.songs(artists, { if (songs.isEmpty()) songsAt = it * 80 / 100 }) { some ->
+                all += some
+                val found = QuizHits.known(all)
+                // Kept as it comes in: whoever leaves early has less to wait for the next time.
+                if (memory != null && found.isNotEmpty()) memory.put("hits", (found + before).distinctBy { it.source + it.id }.take(FULL).joinToString("\n", transform = ::pack))
+                // Nothing is exchanged while it may already be played.
+                if (songs.isEmpty() && (found + before).size >= START && found.size / 15 > tried) {
+                    tried = found.size / 15
+                    songs = ask((found + before).distinctBy { it.source + it.id }, random).delivered { }
+                    if (songs.isNotEmpty()) { songsAt = null; missing = null }
+                }
+            }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        val known = QuizHits.known(all)
+        val found = ((if (known.size >= ENOUGH_SONGS) known else known + favourites(all)) + before).distinctBy { it.source + it.id }
         if (found.size >= ENOUGH_SONGS && memory != null) {
-            memory.put("hits", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
+            memory.put("hits", found.take(FULL).joinToString("\n", transform = ::pack))
             memory.put("hitsAt", "${System.currentTimeMillis()}")
         }
-        // Nothing is exchanged while it may already be played.
-        if (songs.isEmpty()) songs = ask((found + before).distinctBy { it.source + it.id }, random).delivered()
+        tried = 0
+        if (songs.isEmpty()) songs = ask(found, random).delivered { songsAt = 80 + it / 5 }
         missing = when {
             songs.isNotEmpty() -> null
-            from.trouble != null -> from.trouble
-            (found + before).size < ENOUGH_SONGS -> "Auf deinem Server sind zu wenige Songs mit ordentlichem Namen und Interpreten."
+            from.noSongs != null -> from.noSongs
+            found.size < ENOUGH_SONGS -> "Auf deinem Server sind zu wenige Songs mit ordentlichem Namen und Interpreten."
             else -> "Dein Server liefert die Songs gerade zu langsam. Die App versucht es weiter."
         }
     }
+    private var tried = 0
 
     /** A collection without the big hits: whoever is in it with several songs is known in this household. */
     internal fun favourites(all: List<QuizSong>): List<QuizSong> = all.filter { it.artist.isNotBlank() && it.title.length in 2..60 && readable(it.title) && readable(it.artist) }
@@ -192,10 +226,11 @@ internal object QuizSongs {
     private fun unpack(line: String): QuizSong? = line.split('\t').takeIf { it.size == 7 }?.let { p -> p[6].toIntOrNull()?.let { QuizSong(p[0], p[1], p[2], p[3], p[4], p[5].toIntOrNull(), it) } }
 
     /** Two out of nine really have to arrive, or there is no such round at all. Three at a time: one slow answer holds up nobody. */
-    private suspend fun List<QuizQuestion>.delivered(): List<QuizQuestion> {
+    private suspend fun List<QuizQuestion>.delivered(progress: (Int) -> Unit): List<QuizQuestion> {
         var arrived = 0
         for (some in mapNotNull { it.clip }.take(9).chunked(3)) {
             arrived += kotlinx.coroutines.coroutineScope { some.map { clip -> async { bytes(clip) != null } }.awaitAll() }.count { it }
+            progress((arrived * 50).coerceAtMost(99))
             if (arrived >= 2) return this
         }
         return emptyList()

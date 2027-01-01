@@ -281,3 +281,9 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
 - Verzögerung von Soundbar/Bluetooth einmal messen, je Ausgabegerät merken
 - Untertitel nach dem gesprochenen Ton ausrichten auch auf PC und Handy (am TV da, ab Werk aus)
 - 26 neue Änderungen des Originals (zoga2o3-ops) ansehen und Brauchbares übernehmen
+- Gleiche Daten, gleiches Ergebnis: ein Test, der PC, Handy und TV bei Filmreihen und Quiz automatisch vergleicht (Idee aus rust-anything)
+
+## 0.7.0 (begonnen 1. Jänner, 18:26)
+- Aussehen „Graphit“ als Standard auf allen Geräten: dunkle Kacheln, alle Zeichen einfarbig hellgrau, auch die Streaming-Dienste (durchsichtige Logos von TMDB networks/{id}/images einfärben). Fertige Designs zum Durchblättern mit Vorschau (Graphit, Glut, Lagune, Wald, Orchidee, „Mein Design“). Uhr und Wetter klein oben rechts. Vorbild: Bilder einer TV-Oberfläche mit einfarbigen Symbolen, nichts davon 1:1. Erst ein Bild zeigen, dann bauen. Kein Glas am Handy.
+- 18:46 Fire TV: Kachel zeigt noch Name und Zeichen vom 25./26.12. („Archi OS“, Λ), also aus dem Zwischenspeicher von Fire OS. Nach Neuinstallation ansehen: wird das breite Zeichen (android:icon = Banner) gezeigt oder gequetscht? Gequetscht -> quadratisches Zeichen für Fire OS. Großes Bild oben nur mit Eintrag im Amazon Appstore.
+- 18:46 TV: Anmeldung ging verloren. Gebaut (noch nicht geprüft/veröffentlicht): eine Ablehnung versucht zuerst zu erneuern, und beim Verlust bleibt alles am Gerät (bisher wurde alles gelöscht).

@@ -90,10 +90,7 @@ private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 private fun keepLastError() {
     val before = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-        runCatching {
-            val folder = if (System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) "C:/ProgramData/4RCHI0S" else System.getProperty("java.io.tmpdir")
-            java.io.File(folder, "letzter-fehler.txt").writeText("${java.time.LocalDateTime.now()} ${thread.name}\n${error.stackTraceToString().take(20_000)}")
-        }
+        AfterCrash.note(thread.name, error)
         before?.uncaughtException(thread, error) ?: error.printStackTrace()
     }
 }
@@ -230,6 +227,7 @@ fun main(args: Array<String>) {
             exitApplication()
         }
 
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides androidx.compose.ui.window.WindowExceptionHandlerFactory { AfterCrash.handler }) {
         SwingWindow(
             onCloseRequest = closeApplication,
             title = if (smokePlayerUrl == null) "4RCHI0S" else "Nuvio Player Smoke",
@@ -535,6 +533,7 @@ fun main(args: Array<String>) {
                     )
                 }
             }
+        }
         }
     }
 }

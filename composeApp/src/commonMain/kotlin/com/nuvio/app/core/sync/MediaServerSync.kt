@@ -43,6 +43,12 @@ object MediaServerSync {
     @OptIn(FlowPreview::class)
     fun startObserving() {
         if (observeJob?.isActive == true) return
+        ServerRepository.askAccount = { profileId ->
+            if (canSync(profileId)) {
+                val own = pull(profileId)?.let { ServerRepository.adoptSignIns(profileId, it, alsoOwn = true) } == true
+                if (!own && profileId != 1) pull(1)?.let { ServerRepository.adoptSignIns(profileId, it, alsoOwn = true) }
+            }
+        }
         observeJob = scope.launch {
             ServerRepository.localChanges
                 .debounce(MEDIA_SERVER_PUSH_DEBOUNCE_MS)
@@ -81,7 +87,10 @@ object MediaServerSync {
         if (!canSync(profileId)) return false
         val local = ServerRepository.syncSnapshot(profileId) ?: return false
         if (local.syncedKeys != null && (pushOnly || local.pendingPush)) {
-            if (local.pendingPush) push(local)
+            if (local.pendingPush) {
+                pull(profileId)?.let { ServerRepository.adoptSignIns(profileId, it) }
+                ServerRepository.syncSnapshot(profileId)?.let { push(it) }
+            }
             return false
         }
         val remote = pull(profileId)

@@ -1,3 +1,18 @@
+## 0.6.10
+
+- Jellyfin: Meldest du dich auf einem Gerät neu an, übernehmen es alle anderen von selbst. Bisher konnte ein Gerät die neue Anmeldung mit seiner alten überschreiben
+- Fernseher: Eine einzelne Ablehnung des Servers meldet dich nicht mehr ab, und falls es doch passiert, bleibt alles am Gerät
+- Streaming-Dienste: alle Zeichen einfarbig und einheitlich
+- Weiterschauen zeigt auf jedem Gerät, wie viele Folgen noch kommen
+- „Nur dieses Gerät bestimmt“ lässt die Startseite in Ruhe: Jedes Profil sortiert seine eigene, auf jedem Gerät
+- Quiz: Musik und Filme zeigen in Prozent, wie weit sie geladen sind, und sagen genau, welcher Server warum nicht antwortet. Die Suche nach Musik ist für den Server viel leichter
+- Live TV am PC: Ein Fehler im Hintergrund reißt die App nicht mehr mit. Und wenn doch etwas Schweres passiert, öffnet sie sich von selbst wieder
+- Musik fürs Quiz wird Künstler für Künstler geholt, auch aus riesigen Sammlungen, und kann nach den ersten Songs losgehen
+- Kommt statt einer Senderliste eine Webseite, sagt die App, welche
+- Live TV am PC öffnet den letzten Sender im kleinen Bild statt im Vollbild, und der Wechsel hält bei großen Listen nicht mehr auf
+- Quiz: viel mehr Witze und Text. Die Showmaster reagieren auf das, was gerade passiert, reden miteinander, und nach der Siegerehrung gibt es eine Statistik
+- Live TV am PC: Eine Quelle, die nicht antwortet, lässt nicht mehr bei jedem Öffnen alle anderen neu laden
+
 ## 0.6.9
 
 **Startseite**

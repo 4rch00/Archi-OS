@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -35,9 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.home.StreamingService
@@ -93,10 +94,11 @@ private fun Tile(service: StreamingService, modifier: Modifier, onClick: () -> U
         contentAlignment = Alignment.Center
     ) {
         if (word != null && written) AsyncImage(word, service.name, Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 17.dp), contentScale = ContentScale.Fit, onError = { written = false })
-        else Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AsyncImage(StreamingServices.iconOf(service), null, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
-            Text(service.name, style = MaterialTheme.typography.labelLarge, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        // Whoever has no lettering at TMDB gets one from us: all of them in one colour, never a coloured sign in between.
+        else Text(
+            service.name, Modifier.padding(horizontal = 10.dp), color = Color(0xFFF0F0F0), fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis,
+            fontSize = StreamingServices.letters(service.name).sp, lineHeight = (StreamingServices.letters(service.name) + 2).sp
+        )
     }
 }
 

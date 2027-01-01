@@ -48,7 +48,7 @@ internal object DesktopPlayerFullscreen {
         active = true
         if (!isDesktopAppFullscreen()) {
             ownsWindowFullscreen = true
-            toggleDesktopAppFullscreen()
+            change(true)
         } else {
             // Already in F11/window fullscreen: leaving player fullscreen must keep it.
             ownsWindowFullscreen = false
@@ -60,9 +60,12 @@ internal object DesktopPlayerFullscreen {
         active = false
         if (ownsWindowFullscreen) {
             ownsWindowFullscreen = false
-            if (isDesktopAppFullscreen()) toggleDesktopAppFullscreen()
+            change(false)
         }
     }
+
+    /** The window changes after whatever is being done right now: changing it in the middle of that has brought the app down. */
+    private fun change(full: Boolean) = javax.swing.SwingUtilities.invokeLater { if (isDesktopAppFullscreen() != full) toggleDesktopAppFullscreen() }
 
     fun toggle() {
         if (active) exit() else enter()

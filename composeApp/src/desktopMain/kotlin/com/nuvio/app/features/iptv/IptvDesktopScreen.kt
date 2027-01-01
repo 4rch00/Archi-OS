@@ -61,7 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import com.nuvio.app.SafeEffect as LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -350,7 +350,7 @@ else {
     liveCaptionsEnabled = true
 }
 }
-androidx.compose.runtime.LaunchedEffect(activeTab, smbConfig) {
+LaunchedEffect(activeTab, smbConfig) {
     if (activeTab == "recordings") scanShare()
 }
 // The TVs' order first (their Favourites group), then this computer's stars in the order starred.
@@ -656,7 +656,7 @@ val groups = if (onDemand) movieGroups else channelGroups
 LaunchedEffect(groups) {
     if (selectedGroup !in groups) selectedGroup = if ("All" in groups) "All" else groups.firstOrNull() ?: "All"
 }
-val filteredChannels = remember(sortedChannels, shiftedPrograms, selectedGroup, search, favorites, favoriteOrder, settings.recentChannelKeys) {
+val filteredChannels = remember(sortedChannels, shiftedPrograms, selectedGroup, search, favorites, favoriteOrder, settings.recentChannelKeys.takeIf { selectedGroup == "Recent" }) {
     val query = search.trim()
     val queryBlank = query.isEmpty()
     val nowMs = System.currentTimeMillis()
@@ -710,7 +710,7 @@ val vodItems = remember(visibleMovies, search) {
     visibleMovies.filter {
         search.isBlank() || it.name.contains(search, ignoreCase = true) }
 }
-val groupCounts = remember(groups, visibleChannels, favorites, visibleMovies, filteredMovies, onDemand, settings.recentChannelKeys) {
+val groupCounts = remember(groups, visibleChannels, favorites, visibleMovies, filteredMovies, onDemand, settings.recentChannelKeys.size) {
     if (onDemand) {
         val movieCounts = filteredMovies.groupingBy {
             it.group }.eachCount()
@@ -793,7 +793,8 @@ fun play(channel: LiveChannel, byItself: Boolean = false, instead: Boolean = fal
         it != channel.key }).take(30)
     if (recent != settings.recentChannelKeys) {
         settings = settings.copy(recentChannelKeys = recent)
-        IptvSettingsStore.save(settings)
+        // Beside it: nothing holds up the next channel.
+        IptvSettingsStore.saveSoon(settings)
     }
 }
 /** The same station from another login or provider takes over, if there is one. */
@@ -853,8 +854,8 @@ LaunchedEffect(activeTab, visibleChannels) {
     val key = settings.recentChannelKeys.firstOrNull() ?: return@LaunchedEffect
     val channel = visibleChannels.firstOrNull { it.key == key } ?: return@LaunchedEffect
     selectedKey = key
+    // In its place on the page: who wants the whole screen takes it, or switches it on in the settings.
     play(channel, byItself = true)
-    DesktopPlayerFullscreen.enter()
 }
 LaunchedEffect(favoriteChannelRequest, IptvSession.loadCount) {
     val key = favoriteChannelRequest ?: return@LaunchedEffect
@@ -1006,7 +1007,7 @@ Surface(Modifier.fillMaxSize().graphiteBackdrop(), color = Color.Transparent, co
         }
     IptvCalendarScheduler.notice?.let {
         message ->
-        androidx.compose.runtime.LaunchedEffect(message) {
+        LaunchedEffect(message) {
             kotlinx.coroutines.delay(8_000)
             IptvCalendarScheduler.dismissNotice()
         }

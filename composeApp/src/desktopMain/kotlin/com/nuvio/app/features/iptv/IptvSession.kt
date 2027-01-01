@@ -114,6 +114,8 @@ internal object IptvSession {
     fun isStale(maxAgeMs: Long = settingsMaxAgeMs()): Boolean =
         !hasData || System.currentTimeMillis() - lastLoadedAt > maxAgeMs
 
+    private var quietUntil = 0L
+
     /** Loads only when there is no data yet or it is older than [maxAgeMs]. */
     fun ensureLoaded(
         allSources: List<IptvSource>,
@@ -128,6 +130,7 @@ internal object IptvSession {
         if (loading) return
         val window = guideWindow()
         if (hasData) {
+            if (System.currentTimeMillis() < quietUntil) return
             if (guideWindowKey != window.key || isStale(maxAgeMs)) refresh(sources, byUser = false)
             return
         }
@@ -259,6 +262,8 @@ internal object IptvSession {
                 // cached list and surface the error instead of replacing it.
                 guide = guide.copy(errors = loaded.errors)
                 carried = null
+                // One source that never answers must not have all the others read again every time the page is opened.
+                quietUntil = System.currentTimeMillis() + 30 * 60_000L
                 if (loadedFrom.isNotEmpty() && lastLoadedAt == 0L) lastLoadedAt = loadedAt
             } else {
                 guide = loaded

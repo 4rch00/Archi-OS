@@ -653,6 +653,15 @@ internal class NativePlayerController(
         lastSentControlsStructureKey = null
         updateControls(controlsState)
         requestKeyboardFocus()
+        // The window takes a moment to get its new size, and a player that is just starting even longer: the bar is put
+        // in its place again then, or it stays outside of what can be seen.
+        for (wait in listOf(350, 1_500)) javax.swing.Timer(wait) {
+            if (!releaseRequested && handle != 0L) {
+                layoutNativeSubviews()
+                lastSentControlsStructureKey = null
+                updateControls(controlsState)
+            }
+        }.apply { isRepeats = false; start() }
     }
 
     fun reparentSurface(host: Component): Boolean {

@@ -174,7 +174,7 @@ object HomeCatalogSettingsSyncService {
             put("p_settings_json", all)
             putSyncOriginClientId()
         }
-        if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
+        SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
         // So the next change of the start page does not take it out again.
         if (cachedSharedSettings?.token == token) cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = all)
         return true
@@ -228,7 +228,8 @@ object HomeCatalogSettingsSyncService {
                 put("p_settings_json", jsonElement)
                 putSyncOriginClientId()
             }
-            if (!com.nuvio.app.core.sync.SetupLeader.blocks()) SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
+            // The start page belongs to its profile: whoever decides about sources, rows are sorted on any device.
+            SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
             if (HomeCatalogSettingsRepository.exportToSyncPayload() == payload) unsavedFor = null
             log.d { "pushToRemote — success" }

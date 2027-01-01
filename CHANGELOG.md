@@ -3,6 +3,24 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.10 Beta (4R0S06.10)</b></summary>
+
+- Jellyfin: sign in again on one device and all others take it over by themselves. Before, a device could replace the new sign-in with its old one
+- TV: a single refusal by the server no longer signs you out, and if it does happen, everything stays on the device
+- Streaming services: all signs in one colour and one style
+- Continue watching shows on every device how many episodes are left
+- "Only this device decides" leaves the start page alone: every profile sorts its own, on any device
+- Quiz: the rounds from your own library show in percent how far they are and name the server that does not answer, and why. Looking for them is much easier on the server
+- Live TV on Windows: a mistake in the background no longer takes the app down, and after a serious one it opens itself again
+- The quiz reads your own library artist by artist, however large it is, and can start with the first ones
+- When a web page comes instead of a channel list, the app says which one
+- Live TV on Windows opens the last channel on the page instead of full screen, and large lists no longer hold up switching
+- Quiz: many more jokes and lines. The hosts react to what is happening, talk to each other, and after the podium there are statistics
+- Live TV on Windows: a source that does not answer no longer makes all others load again every time you open the page
+
+</details>
+
+<details>
 <summary><b>0.6.9 Beta (4R0S06.9)</b></summary>
 
 **Start page**

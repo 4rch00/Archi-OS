@@ -63,6 +63,22 @@ internal data class QuizRecord(
             )
         }
 
+        /** The table of the evening: what stands in it, and how wide it is. */
+        val columns = listOf("Spieler" to 2.3f, "Punkte" to 0.9f, "Richtig" to 1.5f, "Im Schnitt" to 1.1f, "Schnellste" to 1.1f, "Serie" to 0.7f, "Stark in" to 1.8f, "Schwach in" to 1.8f)
+
+        /** One row of it, without the name. */
+        fun cells(view: QuizView, id: String): List<String> {
+            val r = view.stats[id] ?: QuizRecord()
+            val topics = r.themes.entries.filter { it.value.second > 0 }
+            val best = topics.filter { it.value.first > 0 }.maxWithOrNull(compareBy({ it.value.first.toFloat() / it.value.second }, { it.value.first }))
+            val worst = topics.filter { it.value.first < it.value.second && it.key != best?.key }.minWithOrNull(compareBy({ it.value.first.toFloat() / it.value.second }, { -it.value.second }))
+            fun told(t: Map.Entry<String, Pair<Int, Int>>?) = t?.let { "${it.key} ${it.value.first}/${it.value.second}" } ?: "–"
+            return listOf(
+                "${view.players.firstOrNull { it.id == id }?.score ?: 0}", if (r.asked == 0) "–" else "${r.right} von ${r.asked} · ${r.percent} %",
+                if (r.timed == 0) "–" else seconds(r.average), r.fastest?.let(::seconds) ?: "–", if (r.run == 0) "–" else "${r.run}", told(best), told(worst),
+            )
+        }
+
         /** The own numbers in one line, for the phone. */
         fun line(view: QuizView, id: String): String {
             val r = view.stats[id] ?: return ""

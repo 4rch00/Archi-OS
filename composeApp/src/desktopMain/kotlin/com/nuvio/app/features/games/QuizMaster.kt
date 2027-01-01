@@ -68,11 +68,24 @@ internal class QuizMaster(private val random: Random = Random.Default, before: S
 
     /** Just so, about somebody or nobody; every third time a joke. */
     fun chat(view: QuizView, tone: QuizTone): String {
-        if (random.nextInt(3) == 0) return chosen(QuizJokes.all) + QuizJokes.after.random(random)
+        if (random.nextInt(5) < 2) return chosen(QuizJokes.all) + QuizJokes.after.random(random)
         val people = view.players.filter { !it.out && !it.bot }
         val name = people.randomOrNull(random)?.name
         val other = people.filter { it.name != name }.randomOrNull(random)?.name
         return chosen((if (tone == QuizTone.SAVAGE) QuizSavage.chat else QuizLines.chat(tone)).filter { (name != null || "{a}" !in it) && (other != null || "{b}" !in it) }).replace("{a}", name.orEmpty()).replace("{b}", other.orEmpty())
+    }
+
+    /** Something about this very moment; null when it was all said already tonight. */
+    fun live(what: Pair<HostTalk.Moment, Map<String, String>>?, tone: QuizTone): String? {
+        val (moment, words) = what ?: return null
+        return HostTalk.fill(chosen(HostTalk.lines(moment, tone)), words)
+    }
+
+    /** The two talk to each other; null where only one of them is in the show. */
+    fun duet(): Pair<String, String>? {
+        if (ShowVoice.person < 2) return null
+        val starts = chosen(HostTalk.duets.map { it.first })
+        return HostTalk.duets.first { it.first == starts }
     }
 
     /** For the parts of the show that are no quiz. */

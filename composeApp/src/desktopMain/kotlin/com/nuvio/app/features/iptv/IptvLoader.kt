@@ -496,7 +496,11 @@ internal object IptvLoader {
                 // Counted per source. A shared counter made the truncation depend on which
                 // playlist happened to finish first.
                 var vodBudget = MAX_VOD_ITEMS
-                val playlist = open(playlistUrl, agent, onLength = { totalBytes = it }).use { raw ->
+                val beginning = java.io.ByteArrayOutputStream()
+                val playlist = open(playlistUrl, agent, onLength = { totalBytes = it }).use { all ->
+                    val raw = object : FilterInputStream(all) {
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int = super.read(buffer, offset, length).also { n -> if (n > 0 && beginning.size() < 8_192) beginning.write(buffer, offset, n.coerceAtMost(8_192 - beginning.size())) }
+                    }
                     val input = CountingInputStream(raw) { read ->
                         val nowMs = System.currentTimeMillis()
                         val finished = totalBytes > 0 && read >= totalBytes
@@ -562,7 +566,8 @@ internal object IptvLoader {
                 }
                 if (channels.isEmpty() && sourceMovies.isEmpty()) {
                     if (turn < agents.lastIndex) break
-                    errors += "${source.name}: " + tr("The server sends a web page instead of a list. Is the login still valid, and is it the address of the list itself?")
+                    errors += "${source.name}: " + tr("The server sends a web page instead of a list. Is the login still valid, and is it the address of the list itself?") +
+                        pageTitle(beginning.toString(Charsets.UTF_8))?.let { " " + tr("The page is called {0}.", it) }.orEmpty()
                 }
                 if (errors.isEmpty()) worked[serverOf(playlistUrl)] = agent
                 return SourceResult(channels, xtreamVod(source, sourceMovies), playlist.epgUrls.toList(), errors)
@@ -586,6 +591,9 @@ internal object IptvLoader {
             listOf("${source.name}: ${safeError(lastError ?: IOException("Playlist download failed"))}"),
         )
     }
+
+    /** What the page that came instead of a list calls itself: an old blog there says more than any guess. */
+    internal fun pageTitle(text: String): String? = Regex("<title[^>]*>([^<]{1,200})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.replace(Regex("\\s+"), " ")?.trim()?.take(70)?.ifBlank { null }
 
     /** "…/get.php?username=…&password=…" as the login it is; null for any other link. */
     internal fun loginIn(source: IptvSource): IptvSource? {

@@ -46,7 +46,8 @@ internal fun ForEverybodyDialog(onDismiss: () -> Unit) {
     val auth by com.nuvio.app.core.auth.AuthRepository.state.collectAsStateWithLifecycle()
     val signedIn = (auth as? com.nuvio.app.core.auth.AuthState.Authenticated)?.isAnonymous == false
     var left by remember { mutableStateOf(emptySet<Int>()) }
-    var rows by remember { mutableStateOf(true) }
+    // Off at first: everybody sorts the start page himself, so it is never replaced by accident.
+    var rows by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }

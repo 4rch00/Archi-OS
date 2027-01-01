@@ -192,7 +192,18 @@ internal object IptvSettingsStore {
         )
     }
 
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "live-tv-settings").apply { isDaemon = true } }
+    private var waiting: IptvSettings? = null
+
+    /** Written beside everything else; a later [save] wins. */
+    fun saveSoon(settings: IptvSettings) {
+        synchronized(this) { waiting = settings }
+        writer.execute { synchronized(this) { waiting?.let(::save) } }
+    }
+
+    @Synchronized
     fun save(settings: IptvSettings) {
+        waiting = null
         runCatching {
             val file = path()
             Files.createDirectories(file.parent)

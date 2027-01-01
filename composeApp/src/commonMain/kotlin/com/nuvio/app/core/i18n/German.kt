@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2494).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2500).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -75,7 +75,7 @@ private fun german1() = mapOf(
         "TV guide {0} of {1}" to "TV-Programm {0} von {1}",
         "channels are there, the rest follows" to "Sender sind da, der Rest folgt",
         "Only this device decides" to "Nur dieses Gerät bestimmt",
-        "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
+        "On. Add-ons, plugins, the order of sources and Live TV go from here to all your devices. Every profile sorts its start page itself." to "An. Add-ons, Plugins, Quellen-Reihenfolge und Live TV gehen von hier an alle deine Geräte. Die Startseite sortiert jedes Profil selbst.",
         "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
         "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
         "The server sends a web page instead of a list. Is the login still valid, and is it the address of the list itself?" to "Der Server schickt eine Webseite statt einer Liste. Gilt der Zugang noch, und ist es wirklich die Adresse der Liste selbst?",
@@ -103,6 +103,9 @@ private fun german1() = mapOf(
         "Choose the services" to "Dienste auswählen",
         "Up to {0}. The arrows change the order." to "Bis zu {0}. Die Pfeile ändern die Reihenfolge.",
         "TV series" to "Serien",
+        "{0} episodes left" to "noch {0} Folgen",
+        "Last episode" to "letzte Folge",
+        "The page is called {0}." to "Die Seite heißt {0}.",
         "Channel number" to "Sendernummer",
         "Stop recording" to "Aufnahme beenden",
         "Cancel recording" to "Aufnahme abbrechen",
@@ -260,12 +263,12 @@ private fun german1() = mapOf(
         "Cancel all" to "Alle absagen",
         "On the SMB share - scanning {0}" to "Im Netzwerkordner · {0} wird durchsucht",
         "Reading the share..." to "Netzwerkordner wird gelesen …",
-        "No other recordings on the share yet." to "Noch keine weiteren Aufnahmen im Netzwerkordner.",
-        "Combine" to "Zusammenfügen",
-        "Export MP4" to "Als MP4 speichern",
 )
 
 private fun german2() = mapOf(
+        "No other recordings on the share yet." to "Noch keine weiteren Aufnahmen im Netzwerkordner.",
+        "Combine" to "Zusammenfügen",
+        "Export MP4" to "Als MP4 speichern",
         "Delete this recording?" to "Diese Aufnahme löschen?",
         "Combine recording" to "Aufnahme zusammenfügen",
         "Export recording" to "Aufnahme exportieren",
@@ -513,12 +516,12 @@ private fun german2() = mapOf(
         "Could not load {0}." to "{0} lässt sich nicht laden.",
         "YouTube refused the request." to "YouTube hat die Anfrage abgelehnt.",
         "Could not load this album." to "Das Album lässt sich nicht laden.",
-        "Could not load this release." to "Die Veröffentlichung lässt sich nicht laden.",
-        "Could not load playlist." to "Die Playlist lässt sich nicht laden.",
-        "Could not load the album." to "Das Album lässt sich nicht laden.",
 )
 
 private fun german3() = mapOf(
+        "Could not load this release." to "Die Veröffentlichung lässt sich nicht laden.",
+        "Could not load playlist." to "Die Playlist lässt sich nicht laden.",
+        "Could not load the album." to "Das Album lässt sich nicht laden.",
         "Could not load the playlist." to "Die Playlist lässt sich nicht laden.",
         "Made from {0} liked songs" to "Aus {0} Lieblingsliedern gemacht",
         "{0} songs · Playlist mix" to "{0} Lieder · Playlist-Mix",
@@ -766,12 +769,12 @@ private fun german3() = mapOf(
         "Your Spotify library" to "Deine Spotify-Bibliothek",
         "Reading Spotify: {0}/{1}" to "Spotify wird gelesen: {0}/{1}",
         "Matching {0}/{1} · {2} found · {3} to review · {4} missing" to "Abgleich {0}/{1} · {2} gefunden · {3} zu prüfen · {4} fehlen",
-        "No tracks found." to "Keine Lieder gefunden.",
-        "{0} matched · {1} to review · {2} missing" to "{0} passen · {1} zu prüfen · {2} fehlen",
-        "Review {0}" to "{0} prüfen",
 )
 
 private fun german4() = mapOf(
+        "No tracks found." to "Keine Lieder gefunden.",
+        "{0} matched · {1} to review · {2} missing" to "{0} passen · {1} zu prüfen · {2} fehlen",
+        "Review {0}" to "{0} prüfen",
         "Use best guesses" to "Beste Treffer nehmen",
         "Import {0} matched" to "{0} Treffer übernehmen",
         "Resumed from a previous transfer." to "Fortgesetzt, wo du aufgehört hast.",
@@ -1019,12 +1022,12 @@ private fun german4() = mapOf(
         "Any time" to "Jederzeit",
         "Last hour" to "Letzte Stunde",
         "This year" to "Dieses Jahr",
-        "Under 4 min" to "Unter 4 Min.",
-        "4-20 min" to "4 bis 20 Min.",
-        "Over 20 min" to "Über 20 Min.",
 )
 
 private fun german5() = mapOf(
+        "Under 4 min" to "Unter 4 Min.",
+        "4-20 min" to "4 bis 20 Min.",
+        "Over 20 min" to "Über 20 Min.",
         "Share your add-ons" to "Add-ons weitergeben",
         "These profiles use your add-ons. Everyone else has their own." to "Diese Profile nutzen deine Add-ons. Alle anderen haben ihre eigenen.",
         "Nobody uses your add-ons yet" to "Noch nutzt niemand deine Add-ons",
