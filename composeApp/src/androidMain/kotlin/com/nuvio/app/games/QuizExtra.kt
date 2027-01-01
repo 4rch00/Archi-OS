@@ -9,6 +9,16 @@ internal enum class HotStage { INTRO, RUN, BOOM }
 /** A quick little task; only whoever solves it may throw the bomb on. */
 internal data class HotTask(val text: String, val choices: List<String>, val right: Int)
 
+/** No two bombs of a round are the same. */
+internal enum class HotMood(val title: String, val text: String, /** So many times what a bomb costs. */ val cost: Int = 1) {
+    PLAIN("Die Klassische", "Tickt, qualmt, hat schlechte Laune."),
+    FAT("Die Fette", "Sie kostet das Doppelte!", 2),
+    NERVOUS("Die Nervöse", "Sie geht viel früher hoch als sonst."),
+    GOLD("Die Goldene", "Jeder Wurf bringt 150 Punkte.");
+
+    companion object { const val TIP = 150 }
+}
+
 internal data class HotBomb(
     val stage: HotStage = HotStage.INTRO,
     val holder: String,
@@ -23,6 +33,9 @@ internal data class HotBomb(
     val lost: Int = 0,
     /** Which bomb of the round this is, from 1 on. */
     val lap: Int = 1,
+    val mood: HotMood = HotMood.PLAIN,
+    /** Solved: now it only needs somebody to catch it. */
+    val aim: Boolean = false,
 ) {
     fun targets(players: List<QuizPlayer>): List<QuizPlayer> {
         val others = players.filter { it.id != holder && !it.out }

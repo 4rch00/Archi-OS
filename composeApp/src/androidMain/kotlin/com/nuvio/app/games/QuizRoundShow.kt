@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -249,7 +250,13 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                     show.rules.forEachIndexed { i, rule -> ShowText(rule, if (tall) 24 else 34, Modifier.popIn("r$i", i * 5), weight = FontWeight.SemiBold, align = TextAlign.Center) }
                     if (said != null) HostSays(said, if (tall) 180 else 260)
                 }
-                ShowStage.BET -> if (show.kind == FinaleKind.BOXES) {
+                ShowStage.BET -> if (show.cup != null) {
+                    CupTree(view, show.cup, Modifier.fillMaxWidth())
+                    ShowText("Wer gewinnt das Finale?", if (tall) 34 else 56, Modifier.popIn("bet"), weight = FontWeight.Black, align = TextAlign.Center)
+                    ShowText("Alle anderen tippen am Handy. Richtig getippt bringt ${ShowdownRules.CUP_TIP} Punkte.", if (tall) 22 else 30, color = Gold, weight = FontWeight.SemiBold, align = TextAlign.Center)
+                    if (open && self!!.id !in show.cup.finalists) Options(show.options) { onShow(show.step, it) }
+                    TimeLeft(view, ShowdownRules.CUP_BET_MS, Modifier.fillMaxWidth(0.7f))
+                } else if (show.kind == FinaleKind.BOXES) {
                     ShowText("Frage ${show.step} von ${ShowdownRules.BOX_STEPS}: Der Erste mit der richtigen Antwort öffnet eine Kiste!", if (tall) 22 else 28, color = Gold, weight = FontWeight.Bold, align = TextAlign.Center)
                     Asked(show, open, onShow)
                     TimeLeft(view, ShowdownRules.ANSWER_MS, Modifier.fillMaxWidth(0.7f))
@@ -281,6 +288,23 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                         TimeLeft(view, ShowdownRules.HIGHER_MS, Modifier.fillMaxWidth(0.7f))
                         Everyone(view, show)
                     }
+                    FinaleKind.MAP -> {
+                        ShowText("Ort ${show.step} von ${ShowdownRules.MAP_STEPS}  ·  ${show.category}", if (tall) 20 else 26, color = Soft, weight = FontWeight.SemiBold)
+                        ShowText(show.question, if (tall) 34 else 50, Modifier.popIn("m${show.step}"), weight = FontWeight.Black, align = TextAlign.Center)
+                        MapBoard(view, show, if (tall) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth(), if (open) ({ pin -> onShow(show.step, pin) }) else null)
+                        ShowText("Tippt auf die Karte auf eurem Handy!", if (tall) 20 else 26, color = Gold, weight = FontWeight.Bold)
+                        TimeLeft(view, ShowdownRules.MAP_MS, Modifier.fillMaxWidth(0.7f))
+                        if (tall) Everyone(view, show)
+                    }
+                    FinaleKind.CUP -> {
+                        show.cup?.let { cup ->
+                            CupTree(view, cup, Modifier.fillMaxWidth())
+                            ShowText("${cup.title}  ·  Frage ${cup.question}" + if (cup.question > cup.questions) ": Verlängerung!" else " von ${cup.questions}", if (tall) 22 else 30, color = Gold, weight = FontWeight.Bold)
+                        }
+                        Asked(show, open, onShow)
+                        TimeLeft(view, ShowdownRules.LAST_MS, Modifier.fillMaxWidth(0.7f))
+                        Everyone(view, show)
+                    }
                     FinaleKind.BOXES -> {
                         Boxes(view, show)
                         ShowText(show.text, if (tall) 26 else 38, weight = FontWeight.Bold, align = TextAlign.Center)
@@ -299,10 +323,15 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                 }
                 ShowStage.SHOW -> {
                     if (show.kind == FinaleKind.HIDE) Rooms(show)
+                    show.cup?.let { CupTree(view, it, Modifier.fillMaxWidth()) }
+                    if (show.kind == FinaleKind.MAP) {
+                        MapBoard(view, show, if (tall) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth(), null)
+                        show.spot?.let { spot -> QuizInfo.of(show.question, spot.name) }?.let { GoodToKnow(it, Modifier.widthIn(max = 1_000.dp)) }
+                    }
                     if (show.kind == FinaleKind.BOXES && show.inside.isNotEmpty()) Boxes(view, show)
                     if (show.kind == FinaleKind.BET || show.kind == FinaleKind.CROWN || show.kind in FinaleKind.races) ShowText(show.question, if (tall) 24 else 34, color = Soft, weight = FontWeight.Bold, align = TextAlign.Center)
                     ShowText(show.text, if (tall) 32 else 48, Modifier.popIn("t${show.step}", 2), weight = FontWeight.Black, align = TextAlign.Center)
-                    if (said != null) HostSays(said, if (tall) 150 else 190)
+                    if (said != null && show.kind != FinaleKind.MAP) HostSays(said, if (tall) 150 else 190)
                     Everyone(view, show)
                 }
                 ShowStage.DONE -> {
@@ -350,7 +379,9 @@ private fun Everyone(view: QuizView, show: Showdown) {
             val mark = show.marks[player.id] ?: 0
             val lives = show.lives[player.id] ?: 0
             val candles = if (show.kind == FinaleKind.TOWER) "🗼 $lives" else if (show.kind == FinaleKind.CHAIN) (if (lives > 0) "🔥 $lives" else "") else if (show.kind == FinaleKind.HIGHER || show.kind == FinaleKind.LAST) (if (lives > 0) "dabei" else "raus") else if (show.kind != FinaleKind.HIDE) "" else if (lives > 0) "🕯️".repeat(lives) else "👻"
-            val text = if (show.stage == ShowStage.SHOW) listOf(candles, if (mark != 0) signed(mark) else "").filter { it.isNotEmpty() }.joinToString("  ").ifEmpty { "±0" } else candles + if (player.id in show.picks) "  ✓" else if (candles.isEmpty()) "…" else ""
+            val took = show.took[player.id]?.takeIf { show.stage == ShowStage.SHOW && show.kind != FinaleKind.HIDE && mark > 0 }?.let { if (show.kind == FinaleKind.MAP) "" else "⚡ " + QuizRecord.seconds(it) }.orEmpty()
+            val far = show.away[player.id]?.takeIf { show.stage == ShowStage.SHOW }?.let { "$it km" }.orEmpty()
+            val text = if (show.stage == ShowStage.SHOW) listOf(far, took, candles, if (mark != 0) signed(mark) else "").filter { it.isNotEmpty() }.joinToString("  ").ifEmpty { "±0" } else candles + if (player.id in show.picks) "  ✓" else if (candles.isEmpty()) "…" else ""
             Person(player, text, if (show.stage == ShowStage.SHOW && mark < 0) Red else Gold, Modifier.alpha(if (show.alive(player.id)) 1f else 0.6f))
         }
     }

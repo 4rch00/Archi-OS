@@ -155,7 +155,7 @@ internal object QuizBreaks {
         "Sagt gemeinsam: Alucard ist der beste Moderator der Welt. Lauter!", "Jeder macht sein bestes Siegergesicht. Man weiß ja nie, ob man es noch braucht.",
     )
 
-    fun next(people: List<QuizPlayer>, random: Random): Pair<String, List<String>> {
+    fun next(view: QuizView, people: List<QuizPlayer>, random: Random): Pair<String, List<String>> {
         val order = people.sortedByDescending { it.score }
         val first = order.first().name
         val last = order.last().name
@@ -166,6 +166,7 @@ internal object QuizBreaks {
             "🧠 Hirn des Abends bisher: ${best.name} mit ${best.right} richtigen Antworten.", "📉 Zwischen $first und $last liegen ${order.first().score - order.last().score} Punkte und ein ganzes Weltbild.",
             "🕵️ $some schaut verdächtig oft zum Nachbarn. Wir sagen nichts.", "🎭 Bester Gesichtsausdruck bei einer falschen Antwort: $some.", "🍀 $last braucht jetzt Glück, einen Joker oder neue Freunde.",
         ).shuffled(random).take(2)
-        return listOf("🍿 Kurze Pause", "🥂 Durchschnaufen!", "🧛 Alucards Zwischenbericht", "📰 Eilmeldung aus dem Wohnzimmer").random(random) to awards + dares.random(random)
+        val facts = QuizRecord.awards(view).shuffled(random).take(3)
+        return listOf("🍿 Kurze Pause", "🥂 Durchschnaufen!", "🧛 Alucards Zwischenbericht", "📰 Eilmeldung aus dem Wohnzimmer").random(random) to (if (facts.size == 3) facts + awards.take(1) else facts + awards) + dares.random(random)
     }
 }

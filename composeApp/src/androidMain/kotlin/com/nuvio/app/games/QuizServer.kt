@@ -95,7 +95,6 @@ internal class QuizServer(
         val mark = stamp
         val v = game.view
         val me = v.players.firstOrNull { it.id == id && !it.bot }
-        val betting = v.duel != null && id !in v.duel
         return JSONObject().apply {
             put("game", QuizPage.TITLE)
             put("v", mark)
@@ -129,7 +128,7 @@ internal class QuizServer(
             put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.BUZZ) (if (v.buzz?.stage == BuzzStage.ANSWER) QuizGame.BUZZ_ANSWER_MS else QuizGame.BUZZ_OPEN_MS) else if (v.phase == QuizPhase.STEAL) QuizGame.STEAL_MS else if (v.phase == QuizPhase.SPRINT) QuizGame.SPRINT_MS else if (v.showdown != null) (if (v.showdown.stage == ShowStage.PLAY && v.showdown.kind == FinaleKind.BET) ShowdownRules.ANSWER_MS else ShowdownRules.HIDE_MS) else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
-                put("choices", JSONArray((if (betting) v.duelNames else v.choices)))
+                put("choices", JSONArray(v.choices))
             }
             put("estimate", v.estimate != null)
             v.estimate?.let { put("unit", it.unit.ifEmpty { "Jahr" }) }
@@ -166,11 +165,15 @@ internal class QuizServer(
                 put("stage", hot.stage.name)
                 put("turn", hot.turn)
                 put("mine", mine)
+                put("mood", hot.mood.title)
+                put("moodText", hot.mood.text)
+                put("aim", hot.aim)
+                put("passes", hot.passes)
                 put("holder", v.players.firstOrNull { it.id == hot.holder }?.let { it.avatar + " " + it.name }.orEmpty())
                 if (mine && hot.stage == HotStage.RUN && !v.paused) {
                     put("task", hot.task.text)
                     put("wait", (hot.lockedUntil - now()).coerceAtLeast(0))
-                    put("buttons", JSONArray(hot.task.choices))
+                    put("buttons", JSONArray((if (hot.aim) hot.targets(v.players).map { it.avatar + " " + it.name } else hot.task.choices)))
                 }
             }
             v.task?.let { task ->
@@ -223,6 +226,26 @@ internal class QuizServer(
                 put("crown", show.holder == id)
                 put("chooser", v.players.firstOrNull { it.id == show.holder }?.let { it.avatar + " " + it.name }.orEmpty())
                 put("found", show.text)
+                put("took", show.took[id] ?: 0L)
+                show.cup?.let { cup ->
+                    put("leg", cup.title + if (show.stage == ShowStage.BET) "" else " · Frage ${cup.question}" + if (cup.question > cup.questions) " (Verlängerung)" else " von ${cup.questions}")
+                    put("plays", id in cup.playing)
+                    put("rivals", cup.playing.filter { it != id }.mapNotNull { other -> v.players.firstOrNull { it.id == other }?.let { it.avatar + " " + it.name } }.joinToString(", "))
+                    put("champion", cup.winner == id)
+                }
+                show.map?.let { map ->
+                    put("map", map.file)
+                    put("away", show.away[id] ?: -1)
+                    if (show.stage == ShowStage.SHOW) {
+                        val at = show.spot?.let { map.place(it) }
+                        put("spotX", at?.first ?: 0.0)
+                        put("spotY", at?.second ?: 0.0)
+                        put("pin", show.picks[id] ?: -1)
+                        put("spotName", show.spot?.name.orEmpty())
+                        put("info", show.spot?.let { QuizInfo.of(show.question, it.name) }.orEmpty())
+                        put("source", QuizInfo.SOURCE)
+                    }
+                }
                 put("mark", show.marks[id] ?: 0)
                 put("gain", show.gain[id] ?: 0)
                 put("category", show.category)
@@ -259,10 +282,14 @@ internal class QuizServer(
             if (v.phase == QuizPhase.REVEAL) {
                 put("next", game.upNext)
                 v.estimate?.let { put("solution", it.written(it.number)) }
+                v.rightChoice?.let { v.choices.getOrNull(it) }?.let { right -> put("info", QuizInfo.of(v.question, right).orEmpty()) }
+                put("source", QuizInfo.SOURCE)
+                v.players.filter { !it.out && it.choice == v.rightChoice && it.took > 0 }.minByOrNull { it.took }?.let { put("fastest", it.name + " " + QuizRecord.seconds(it.took)) }
+                put("stats", QuizRecord.line(v, id))
                 // With a big screen he says it there, in front of everybody.
                 put("remark", if (handheld) v.remarks[id].orEmpty() else "")
             }
-            if (v.phase == QuizPhase.REVEAL) put("right", if (betting) v.duel?.winner?.let { if (it == v.duel.a) 0 else 1 } ?: -1 else v.rightChoice ?: -1)
+            if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
             if (me != null && v.leader == id) {
                 put("leader", true)
                 if (v.phase == QuizPhase.LOBBY) {
@@ -299,8 +326,8 @@ internal class QuizServer(
                     // Only the spy learns what the others think.
                     if (own?.joker == QuizJoker.SPY) put("spied", JSONArray(v.choices.indices.map { n -> v.players.filter { it.id != id && it.choice == n }.joinToString(", ") { it.name } }))
                 }
-                put("score", me.score)
-                put("choice", me.choice?.let { if (it >= QuizGame.BET) it - QuizGame.BET else it } ?: -1)
+                put("took", if (v.showdown == null) me.took else v.showdown.took[id] ?: 0L)
+                put("choice", me.choice ?: -1)
                 // Whether it was right shows only together with everyone else's.
                 put("gained", if (v.phase == QuizPhase.QUESTION) 0 else me.lastPoints + me.lost)
                 put("lost", me.lost)

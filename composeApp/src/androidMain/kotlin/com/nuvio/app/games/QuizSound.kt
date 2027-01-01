@@ -20,7 +20,14 @@ internal enum class QuizSound(vararg val notes: Note) {
     BOOM(Note(58.0, 0, 1_500, 1.0), Note(41.0, 40, 1_700, 1.0), Note(87.0, 0, 500, 0.6)),
     /** A heavy door. */
     DOOR(Note(98.0, 0, 420, 0.9), Note(147.0, 260, 700, 0.7), Note(185.0, 260, 700, 0.5)),
-    AWAKE(Note(110.0, 0, 1_500, 0.9), Note(116.5, 0, 1_500, 0.9), Note(155.6, 180, 1_300, 0.7), Note(220.0, 360, 1_200, 0.5));
+    AWAKE(Note(110.0, 0, 1_500, 0.9), Note(116.5, 0, 1_500, 0.9), Note(155.6, 180, 1_300, 0.7), Note(220.0, 360, 1_200, 0.5)),
+    /** The whole studio claps. */
+    APPLAUSE(Note(1.0, 0, 3_200, 0.0)),
+    /** Nobody knew it: a trombone that is sorry for everybody. */
+    SAD(Note(311.0, 0, 380, 0.9), Note(293.7, 400, 380, 0.9), Note(277.2, 800, 380, 0.9), Note(261.6, 1_200, 1_300, 1.0)),
+    /** Before something big. */
+    DRUMROLL(Note(1.0, 0, 2_400, 0.0)),
+    WHOOSH(Note(1.0, 0, 650, 0.0));
 
     class Note(val hz: Double, val startMs: Int, val lengthMs: Int, val volume: Double = 0.7)
 
@@ -45,215 +52,43 @@ internal enum class QuizSound(vararg val notes: Note) {
                 out[i] += 3.2 * dull * exp(-4.5 * i / out.size)
             }
         }
+        if (this == APPLAUSE) {
+            val noise = kotlin.random.Random(11)
+            val whole = out.size.toDouble()
+            // Hundreds of single claps, dense at first and thinner towards the end.
+            repeat(900) {
+                val at = (noise.nextDouble() * noise.nextDouble().let { n -> 0.35 + 0.65 * n } * whole * 0.96).toInt()
+                val length = RATE / 90
+                val loud = 0.3 + 0.7 * noise.nextDouble()
+                val ring = 900 + 1_500 * noise.nextDouble()
+                for (i in 0 until minOf(length, out.size - at)) out[at + i] += loud * (noise.nextDouble() * 2 - 1) * sin(2 * PI * ring * i / RATE) * exp(-6.0 * i / length)
+            }
+            for (i in out.indices) out[i] *= minOf(1.0, i / (RATE * 0.12)) * minOf(1.0, (whole - i) / (RATE * 1.6))
+        }
+        if (this == DRUMROLL) {
+            val noise = kotlin.random.Random(5)
+            var at = 0
+            while (at < out.size - RATE / 8) {
+                val done = at.toDouble() / out.size
+                for (i in 0 until RATE / 14) out[at + i] += (0.25 + 0.75 * done) * ((noise.nextDouble() * 2 - 1) * 0.5 + sin(2 * PI * 170 * i / RATE)) * exp(-9.0 * i / (RATE / 14))
+                at += RATE / 24
+            }
+        }
+        if (this == WHOOSH) {
+            val noise = kotlin.random.Random(9)
+            var low = 0.0
+            for (i in out.indices) {
+                val t = i.toDouble() / out.size
+                low += (noise.nextDouble() * 2 - 1 - low) * (0.03 + 0.35 * sin(PI * t))
+                out[i] += low * sin(PI * t)
+            }
+        }
+        if (this == SAD) for (i in out.indices) out[i] *= 1 + 0.25 * sin(2 * PI * 5.5 * i / RATE)
         val peak = out.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1.0)
         ShortArray(out.size) { (out[it] / peak * 0.42 * Short.MAX_VALUE).toInt().toShort() }
     }
 
     companion object {
         const val RATE = 44_100
-    }
-}
-
-/**
- * Background music, played as a loop: strings, bass, brass and kettledrums, like in a big evening show.
- * Composed here for Archi OS, so nobody else's rights are touched.
- */
-internal enum class QuizMusic(private val bpm: Int, private val bars: List<List<Int>>, private val style: Int = -1) {
-    /** A walking bass and short brass chords while people come in. */
-    LOBBY(112, listOf(listOf(36, 55, 60, 64, 69), listOf(33, 55, 60, 64, 67), listOf(38, 53, 57, 60, 65), listOf(31, 53, 59, 62, 65), listOf(40, 55, 59, 62, 67), listOf(33, 55, 61, 64, 67), listOf(38, 53, 57, 60, 65), listOf(31, 53, 57, 59, 65))),
-    /** Quiet tension: low strings over one steady tone. */
-    THINK(92, listOf(listOf(33, 57, 60, 64), listOf(33, 57, 60, 65), listOf(33, 56, 59, 62), listOf(33, 57, 60, 64))),
-    HURRY(126, listOf(listOf(33, 57, 60, 64), listOf(33, 57, 60, 65), listOf(33, 56, 59, 62), listOf(33, 57, 60, 64))),
-    /** The bomb: a clock, and a bass that creeps upwards. */
-    FUSE(138, listOf(listOf(33, 57, 60, 63), listOf(34, 58, 61, 64), listOf(35, 59, 62, 65), listOf(36, 60, 63, 66))),
-    /** The castle: an organ, slow and dark. */
-    CASTLE(66, listOf(listOf(26, 50, 57, 62, 65), listOf(34, 50, 58, 62, 65), listOf(31, 50, 55, 58, 62), listOf(33, 49, 57, 61, 64))),
-    /** The buzzer: a bass that runs, and brass that waits for somebody to jump. */
-    BUZZER(124, listOf(listOf(28, 52, 55, 59), listOf(28, 52, 57, 60), listOf(31, 55, 59, 62), listOf(30, 54, 57, 60)), 1),
-    /** Puzzles and nonsense: oom-pah, like in a cartoon. */
-    COMIC(132, listOf(listOf(36, 64, 67, 72), listOf(31, 65, 67, 71), listOf(36, 64, 67, 72), listOf(38, 66, 69, 72), listOf(31, 65, 67, 71), listOf(36, 64, 67, 72)), 5),
-    /** Sorting and matching: nobody is in a hurry. */
-    CALM(84, listOf(listOf(41, 60, 65, 69), listOf(38, 60, 65, 69), listOf(34, 58, 62, 65), listOf(36, 58, 60, 64)), 6),
-    /** The race. */
-    RACE(148, listOf(listOf(33, 57, 60, 64), listOf(29, 57, 60, 65), listOf(36, 55, 60, 64), listOf(31, 55, 59, 62)), 1),
-    /** Boxes, thieves and other temptations. */
-    SNEAK(104, listOf(listOf(38, 62, 65, 69), listOf(37, 61, 65, 68), listOf(36, 60, 63, 67), listOf(33, 61, 64, 67)), 5),
-    /** The finale: everything the orchestra has. */
-    FINALE(116, listOf(listOf(26, 50, 53, 57, 62), listOf(34, 53, 58, 62, 65), listOf(29, 53, 57, 60, 65), listOf(33, 52, 57, 61, 64), listOf(26, 50, 53, 57, 62), listOf(31, 50, 55, 58, 62), listOf(33, 52, 57, 61, 64), listOf(26, 50, 54, 57, 62)), 7);
-
-    /** Mono, 16 bit. The last tones ring on into the beginning, so the loop has no seam. */
-    private val made = lazy(::compose)
-    val samples: ShortArray get() = made.value
-    /** Making the music takes a moment; until then the last one goes on. */
-    val ready: Boolean get() = made.isInitialized()
-
-    private fun compose(): ShortArray {
-        val beat = QuizSound.RATE * 60 / bpm
-        val out = DoubleArray(beat * 4 * bars.size)
-        val noise = kotlin.random.Random(7)
-
-        /** [parts]: how loud the overtones are; [attack]: how long the tone takes to come, in samples; [hold]: 0 dies away, 1 stays. */
-        fun tone(at: Int, midi: Int, length: Int, volume: Double, parts: DoubleArray, attack: Int, hold: Double) {
-            val hz = 440.0 * Math.pow(2.0, (midi - 69) / 12.0)
-            for (i in 0 until length) {
-                val come = minOf(1.0, i / attack.toDouble())
-                val go = minOf(1.0, (length - i) / (QuizSound.RATE * 0.06))
-                val body = hold + (1 - hold) * exp(-4.0 * i / length)
-                val angle = 2 * PI * hz * i / QuizSound.RATE
-                var wave = 0.0
-                for (n in parts.indices) if (hz * (n + 1) < 7_000) wave += parts[n] * sin(angle * (n + 1))
-                out[(at + i) % out.size] += volume * come * go * body * wave
-            }
-        }
-
-        /** Two players that are never quite in tune with each other: that makes it sound like many. */
-        fun strings(at: Int, midi: Int, length: Int, volume: Double) {
-            val hz = 440.0 * Math.pow(2.0, (midi - 69) / 12.0)
-            for (i in 0 until length) {
-                val edge = minOf(1.0, i / (QuizSound.RATE * 0.35), (length - i) / (QuizSound.RATE * 0.35))
-                val t = i / QuizSound.RATE.toDouble()
-                var wave = 0.0
-                for (off in doubleArrayOf(0.9975, 1.0025)) for (n in 1..5) wave += sin(2 * PI * hz * off * n * t) / (n * n)
-                out[(at + i) % out.size] += volume * edge * wave
-            }
-        }
-
-        fun tick(at: Int, volume: Double) {
-            var before = 0.0
-            val length = QuizSound.RATE / 40
-            for (i in 0 until length) {
-                val raw = noise.nextDouble() * 2 - 1
-                out[(at + i) % out.size] += volume * (raw - before) * exp(-7.0 * i / length)
-                before = raw
-            }
-        }
-
-        /** Its pitch falls a little after the stroke. */
-        fun kettledrum(at: Int, volume: Double) {
-            var angle = 0.0
-            val length = QuizSound.RATE * 7 / 10
-            for (i in 0 until length) {
-                angle += 2 * PI * (62 + 26 * exp(-40.0 * i / length)) / QuizSound.RATE
-                out[(at + i) % out.size] += volume * minOf(1.0, i / 90.0) * exp(-5.0 * i / length) * sin(angle)
-            }
-        }
-
-        val bass = doubleArrayOf(1.0, 0.55, 0.28, 0.12, 0.06)
-        val brass = doubleArrayOf(0.8, 1.0, 0.75, 0.5, 0.3, 0.18, 0.1)
-        val organ = doubleArrayOf(1.0, 0.7, 0.35, 0.4, 0.0, 0.18, 0.0, 0.14)
-        bars.forEachIndexed { bar, chord ->
-            val start = bar * 4 * beat
-            val root = chord[0]
-            val upper = chord.drop(1)
-            when (if (style >= 0) style else ordinal) {
-                // LOBBY
-                0 -> {
-                    val next = bars[(bar + 1) % bars.size][0]
-                    listOf(root, root + 7, root + 12, next + if (next > root) -1 else 1).forEachIndexed { n, midi -> tone(start + n * beat, midi, beat, 0.50, bass, 260, 0.25) }
-                    upper.forEach { strings(start, it, 4 * beat, 0.045) }
-                    // Short chords after the first and before the last beat.
-                    val hits = if (bar % 2 == 0) listOf(1.5) else listOf(0.0, 2.5)
-                    hits.forEach { at -> upper.forEach { tone(start + (at * beat).toInt(), it, beat * 2 / 5, 0.075, brass, 500, 0.35) } }
-                    for (n in 0 until 4) tick(start + n * beat, if (n % 2 == 1) 0.10 else 0.045)
-                    if (bar % 4 == 0) kettledrum(start, 0.55)
-                }
-                // THINK, HURRY and what runs like them
-                1, 2 -> {
-                    val fast = this != THINK
-                    for (n in 0 until 8) tone(start + n * beat / 2, root + if (fast && n % 2 == 1) 12 else 0, beat / 2, if (n % 4 == 0) 0.46 else 0.32, bass, 220, 0.1)
-                    upper.forEach { strings(start, it, 4 * beat, 0.075) }
-                    kettledrum(start, 0.6)
-                    if (fast) kettledrum(start + 2 * beat, 0.5)
-                    for (n in 0 until 4) tick(start + n * beat, if (fast) 0.11 else 0.04)
-                    if (fast && bar % 2 == 1) upper.forEach { tone(start + 3 * beat, it, beat, 0.05, brass, 3_000, 0.7) }
-                }
-                // FUSE
-                3 -> {
-                    for (n in 0 until 8) {
-                        tick(start + n * beat / 2, if (n % 2 == 0) 0.20 else 0.12)
-                        if (n % 2 == 0) tone(start + n * beat / 2, root, beat * 4 / 5, 0.5, bass, 180, 0.15)
-                    }
-                    upper.forEach { strings(start, it, 4 * beat, 0.07) }
-                    kettledrum(start, 0.6)
-                    kettledrum(start + beat * 3 / 2, 0.4)
-                }
-                // COMIC
-                5 -> {
-                    listOf(root, root + 7).forEachIndexed { n, midi -> tone(start + n * 2 * beat, midi, beat * 3 / 4, 0.5, bass, 200, 0.05) }
-                    for (n in listOf(1, 3)) upper.forEach { tone(start + n * beat, it, beat / 3, 0.10, brass, 260, 0.05) }
-                    upper.forEachIndexed { n, midi -> tone(start + (n + (if (bar % 2 == 0) 0 else 1)) * beat + beat / 2, midi + 12, beat / 3, 0.13, organ, 120, 0.0) }
-                    for (n in 0 until 4) tick(start + n * beat, if (n % 2 == 1) 0.09 else 0.03)
-                }
-                // CALM
-                6 -> {
-                    tone(start, root, 4 * beat, 0.34, bass, 900, 0.5)
-                    upper.forEach { strings(start, it, 4 * beat, 0.05) }
-                    for (n in 0 until 8) tone(start + n * beat / 2, upper[n % upper.size] + 12, beat, 0.09, organ, 160, 0.0)
-                }
-                // FINALE
-                7 -> {
-                    for (n in 0 until 8) tone(start + n * beat / 2, root + if (n % 4 == 3) 12 else 0, beat / 2, 0.42, bass, 200, 0.12)
-                    upper.forEach { strings(start, it, 4 * beat, 0.07) }
-                    listOf(0.0, 1.5, 3.0).forEach { at -> upper.forEach { tone(start + (at * beat).toInt(), it, beat, 0.07, brass, 600, 0.4) } }
-                    listOf(0.0, 1.5, 2.0, 3.5).forEach { at -> kettledrum(start + (at * beat).toInt(), 0.5) }
-                    for (n in 0 until 4) tick(start + n * beat, if (n % 2 == 1) 0.12 else 0.05)
-                }
-                // CASTLE
-                else -> {
-                    tone(start, root + 12, 4 * beat, 0.34, organ, 1_800, 1.0)
-                    tone(start, root, 4 * beat, 0.30, organ, 1_800, 1.0)
-                    upper.forEach { tone(start, it, 4 * beat, 0.10, organ, 1_800, 1.0) }
-                    if (bar % 2 == 0) kettledrum(start, 0.5)
-                }
-            }
-        }
-        val peak = out.maxOf { kotlin.math.abs(it) }.coerceAtLeast(0.01)
-        // Well below the show's own sounds and people talking.
-        return ShortArray(out.size) { (out[it] / peak * 0.20 * Short.MAX_VALUE).toInt().toShort() }
-    }
-}
-
-/**
- * The band never stops: it runs as one stream, goes softly from one piece into the next, and gets faster
- * when time runs out. While a new piece is still being written, the old one simply plays on.
- */
-internal class QuizBand {
-    @Volatile var wanted: QuizMusic? = null
-    @Volatile var speed: Double = 1.0
-    private class Part(val music: QuizMusic) { val samples = music.samples; var at = 0.0; var loud = 0.0 }
-    private var parts = emptyList<Part>()
-    private var coming: QuizMusic? = null
-    private var pace = 1.0
-
-    /** Nothing to hear: the device may rest. */
-    val silent: Boolean get() = wanted == null && parts.isEmpty()
-
-    fun fill(out: ShortArray) {
-        val next = wanted
-        if (next != null && parts.none { it.music == next }) {
-            if (next.ready) parts = parts + Part(next)
-            else if (coming != next) {
-                coming = next
-                kotlin.concurrent.thread(isDaemon = true, name = "quiz-composer") { runCatching { next.samples } }
-            }
-        }
-        val there = parts.any { it.music == next }
-        val step = 1.0 / (QuizSound.RATE * 0.6)
-        for (i in out.indices) {
-            pace += (speed - pace) * 0.00002
-            var sum = 0.0
-            for (part in parts) {
-                // The old piece fades only once the new one is really there.
-                part.loud = if (part.music == next) minOf(1.0, part.loud + step) else if (there || next == null) maxOf(0.0, part.loud - step) else part.loud
-                val n = part.at.toInt()
-                val rest = part.at - n
-                val size = part.samples.size
-                sum += part.loud * (part.samples[n % size] * (1 - rest) + part.samples[(n + 1) % size] * rest)
-                part.at += pace
-                if (part.at >= size) part.at -= size
-            }
-            out[i] = sum.toInt().coerceIn(-32_000, 32_000).toShort()
-        }
-        parts = parts.filter { it.loud > 0.0 }
     }
 }

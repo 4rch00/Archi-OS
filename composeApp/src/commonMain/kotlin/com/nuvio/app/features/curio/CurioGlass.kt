@@ -39,10 +39,10 @@ import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.sora_bold
-import nuvio.composeapp.generated.resources.sora_medium
-import nuvio.composeapp.generated.resources.sora_regular
-import nuvio.composeapp.generated.resources.sora_semibold
+import nuvio.composeapp.generated.resources.outfit_bold
+import nuvio.composeapp.generated.resources.outfit_medium
+import nuvio.composeapp.generated.resources.outfit_regular
+import nuvio.composeapp.generated.resources.outfit_semibold
 import androidx.compose.ui.unit.Dp
 
 /** The shape every glass choice shares: a flat rectangle with softly rounded corners. */
@@ -81,13 +81,13 @@ internal fun CurioRatingIcon(reaction: CurioReaction, tint: Color = Color.White)
     }
 }
 
-/** The font for the Curio buttons: Sora, as on TV. */
+/** The font for the Curio buttons: the same as everywhere. */
 @Composable
 internal fun curioButtonFontFamily(): FontFamily = FontFamily(
-    Font(Res.font.sora_regular, FontWeight.Normal, FontStyle.Normal),
-    Font(Res.font.sora_medium, FontWeight.Medium, FontStyle.Normal),
-    Font(Res.font.sora_semibold, FontWeight.SemiBold, FontStyle.Normal),
-    Font(Res.font.sora_bold, FontWeight.Bold, FontStyle.Normal),
+    Font(Res.font.outfit_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(Res.font.outfit_medium, FontWeight.Medium, FontStyle.Normal),
+    Font(Res.font.outfit_semibold, FontWeight.SemiBold, FontStyle.Normal),
+    Font(Res.font.outfit_bold, FontWeight.Bold, FontStyle.Normal),
 )
 
 /**

@@ -126,10 +126,10 @@ internal object MusicPalette {
 
 /** Schibsted Grotesk: the Music section's single sans family, close to the streaming apps. */
 private val MusicSansOwn = FontFamily(
-    Font(R.font.schibsted_grotesk_regular, FontWeight.Normal),
-    Font(R.font.schibsted_grotesk_medium, FontWeight.Medium),
-    Font(R.font.schibsted_grotesk_semibold, FontWeight.SemiBold),
-    Font(R.font.schibsted_grotesk_bold, FontWeight.Bold)
+    Font(R.font.outfit_regular, FontWeight.Normal),
+    Font(R.font.outfit_medium, FontWeight.Medium),
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+    Font(R.font.outfit_bold, FontWeight.Bold)
 )
 
 /** The Music font in use: Schibsted Grotesk, or the font of a look module while one that brings a font is on. */

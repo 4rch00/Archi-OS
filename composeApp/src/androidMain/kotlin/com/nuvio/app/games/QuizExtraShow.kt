@@ -162,7 +162,7 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
     Row(Modifier.fillMaxSize().padding(if (tall) 24.dp else 40.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
     if (!tall && view.settings.tone != null) StandingHost(said, Modifier.width(320.dp).fillMaxHeight())
     Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ShowText(if (hot.stage == HotStage.BOOM) "Bumm!" else "Bombe ${hot.lap} von ${QuizGame.HOT_LAPS}", if (tall) 54 else 72, Modifier.popIn("t${hot.stage == HotStage.BOOM}"), color = if (hot.stage == HotStage.BOOM) Red else Gold, weight = FontWeight.Black)
+        ShowText(if (hot.stage == HotStage.BOOM) "Bumm!" else "Bombe ${hot.lap} von ${QuizGame.HOT_LAPS}: ${hot.mood.title}", if (tall) 38 else 60, Modifier.popIn("t${hot.lap}${hot.stage == HotStage.BOOM}"), color = if (hot.stage == HotStage.BOOM) Red else Gold, weight = FontWeight.Black)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val face = if (people.size > 10) 84 else if (tall) 100 else 116
             val across = (maxWidth.value / 2 - face * 0.8f).coerceAtMost(if (tall) 250f else 480f)
@@ -172,7 +172,7 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
                 val spot = place(i)
                 val has = player.id == hot.holder
                 Column(Modifier.offset(spot.x.dp, spot.y.dp).alpha(if (has || hot.stage != HotStage.RUN) 1f else 0.75f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(player, face, if (has) Red else Gold.copy(alpha = 0.5f))
+                    if (has && hot.stage == HotStage.BOOM) Blown(player, face) else Avatar(player, face, if (has) Red else Gold.copy(alpha = 0.5f))
                     ShowText(player.name, 22, weight = FontWeight.Bold, lines = 1)
                     if (hot.stage == HotStage.BOOM) ShowText(if (has) (if (hot.lost > 0) "−${hot.lost}" else "nichts zu verlieren") else "+${QuizGame.SURVIVED}", 20, color = if (has) Red else Gold, weight = FontWeight.Bold)
                 }
@@ -181,18 +181,19 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
             val spot = place(at)
             val x by animateFloatAsState(spot.x * 0.72f, spring(0.75f, Spring.StiffnessLow), label = "x")
             val y by animateFloatAsState(spot.y * 0.60f, spring(0.55f, Spring.StiffnessLow), label = "y")
-            if (hot.stage != HotStage.BOOM) Bomb(hot.stage == HotStage.RUN, Modifier.offset(x.dp, y.dp).size(if (tall) 110.dp else 140.dp))
+            if (hot.stage != HotStage.BOOM) AngryBomb(hot, Modifier.offset(x.dp, y.dp).size(if (tall) 130.dp else 190.dp))
             else Blast("${view.round}.${hot.lap}", Modifier.fillMaxSize())
             Column(Modifier.width(if (tall) 330.dp else 560.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     own && self != null -> {
-                        ShowText(hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
-                        OwnButtons(hot.task.choices, onHot)
+                        ShowText(if (hot.aim) "Wem wirfst du sie zu?" else hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
+                        OwnButtons(if (hot.aim) hot.targets(view.players).map { it.name } else hot.task.choices, onHot)
                     }
-                    hot.stage == HotStage.INTRO -> ShowText("Wer sie hat, löst am Handy schnell eine kleine Aufgabe und wirft sie jemandem zu. ${holder.name} fängt an!", if (tall) 23 else 30, color = Light, weight = FontWeight.SemiBold, align = TextAlign.Center)
+                    hot.stage == HotStage.INTRO -> ShowText("${hot.mood.text} Löst schnell die Aufgabe am Handy und sucht euch aus, wer sie bekommt. ${holder.name} fängt an!", if (tall) 23 else 30, color = Light, weight = FontWeight.SemiBold, align = TextAlign.Center)
                     hot.stage == HotStage.RUN -> {
                         ShowText("${holder.name} hat sie!", if (tall) 32 else 46, Modifier.popIn("h${hot.passes}"), weight = FontWeight.Black, align = TextAlign.Center)
-                        ShowText(hot.task.text, if (tall) 22 else 28, color = Soft, align = TextAlign.Center)
+                        ShowText(if (hot.aim) "Gelöst! Wer bekommt sie?" else hot.task.text, if (tall) 22 else 28, color = if (hot.aim) Gold else Soft, weight = if (hot.aim) FontWeight.Bold else FontWeight.Normal, align = TextAlign.Center)
+                        Bubble("💣 " + BombTalk[(hot.passes * 7 + hot.lap * 3) % BombTalk.size], if (tall) 19 else 25)
                     }
                     else -> ShowText("${holder.name} hat es erwischt!", if (tall) 32 else 46, Modifier.popIn("boom", 3), color = Light, weight = FontWeight.Black, align = TextAlign.Center)
                 }
@@ -208,25 +209,6 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
 private fun OwnButtons(labels: List<String>, onChoose: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         labels.forEachIndexed { i, label -> Pill(label, strong = true, large = true) { onChoose(i) } }
-    }
-}
-
-@Composable
-private fun Bomb(burning: Boolean, modifier: Modifier) {
-    val beat by rememberInfiniteTransition(label = "bomb").animateFloat(0f, 1f, infiniteRepeatable(tween(260, easing = LinearEasing), RepeatMode.Reverse), label = "beat")
-    Canvas(modifier.graphicsLayer { val s = 0.94f + 0.12f * beat; scaleX = s; scaleY = s }) {
-        val r = size.minDimension * 0.34f
-        val middle = Offset(size.width * 0.46f, size.height * 0.60f)
-        drawCircle(Brush.radialGradient(listOf(Red.copy(alpha = 0.55f * beat), Color.Transparent), middle, r * 1.45f), r * 1.45f, middle)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF6A6A74), Color(0xFF1C1C22)), middle - Offset(r * 0.35f, r * 0.4f), r * 1.5f), r, middle)
-        val neck = middle + Offset(r * 0.62f, -r * 0.82f)
-        drawCircle(Color(0xFF3A3A42), r * 0.26f, neck)
-        val end = neck + Offset(r * 0.45f, -r * 0.55f)
-        drawLine(Color(0xFFD9B98A), neck, end, r * 0.13f)
-        if (burning) {
-            drawCircle(Gold.copy(alpha = 0.45f), r * (0.34f + 0.16f * beat), end)
-            drawCircle(Color.White, r * 0.13f, end)
-        }
     }
 }
 

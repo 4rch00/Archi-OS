@@ -3,16 +3,15 @@ package com.nuvio.app.games
 /** One page on the phones for all small games: it draws whatever blocks the game sends. */
 internal object PartyPage {
     private const val STYLE = """
-.t{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:9px}.t>*{position:relative;aspect-ratio:5/7;border-radius:14px;border:2px solid #ffffff2e;color:#fff;font-weight:900;font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;overflow:hidden}
+.t{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:14px}.t>*{position:relative;aspect-ratio:5/7;border-radius:14px;border:2px solid #ffffff2e;color:#fff;font-weight:900;font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;overflow:hidden}
 .t>:not(.e):not(.c4){background-image:linear-gradient(160deg,#ffffff38,#0000 45%,#00000038);box-shadow:0 5px 12px #0007}.t button:active{transform:scale(.94)}.t small{font-size:12px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}.t .e{background:#ffffff0d;border-style:dashed}.t .c4{background:linear-gradient(135deg,#1c1c20,#4a3a10)}.t button:disabled{opacity:.45}.t .on{border-color:#ffc857;box-shadow:0 0 0 2px #ffc857}
 .t.w{display:flex;flex-wrap:wrap;justify-content:center}.t.w>*{aspect-ratio:auto;font-size:17px;padding:9px 14px}
-.o{display:grid;gap:10px}.o button{background:#2a251b;font-size:18px;overflow-wrap:anywhere}.o button.on{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05}.o button:disabled{opacity:.35}.o button.c0{background:#2f6fd6}.o button.c1{background:#c98a12}.o button.c2{background:#219a63}.o button.c3{background:#cf3f4c}
-.d{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.d>*{width:84px;height:84px;padding:0;border-radius:18px;background:#f7f3e8;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:12px}.d i{width:15px;height:15px;border-radius:50%;background:#241a05;place-self:center}.d .on{background:#ffc857;box-shadow:0 0 0 4px #fff}
+.o{display:grid;gap:16px}.o button{background:var(--glass);border:1px solid var(--line);font-size:19px;padding:20px 12px;overflow-wrap:anywhere}.o button.on{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05}.o button:disabled{opacity:.35}.o button.c0{background:#2f6fd6}.o button.c1{background:#c98a12}.o button.c2{background:#219a63}.o button.c3{background:#cf3f4c}
+.d{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}.d>*{width:84px;height:84px;padding:0;border-radius:18px;background:#f7f3e8;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:12px}.d i{width:15px;height:15px;border-radius:50%;background:#241a05;place-self:center}.d .on{background:#ffc857;box-shadow:0 0 0 4px #fff}
 .PLAIN{color:#f5f5f7}.GOLD{color:#ffc857;font-weight:700}.RED{color:#ff7a7a;font-weight:700}
 canvas{width:100%;touch-action:none;border-radius:16px;display:block}.draw{aspect-ratio:1;background:#f7f3e8}
-.p{display:flex;flex-direction:column;gap:5px}.p div{display:flex;gap:10px;background:#ffffff0d;border-radius:11px;padding:8px 13px;text-align:left}.p b{flex:1;overflow-wrap:anywhere}.p span{color:#c9c9d0;max-width:62%;text-align:right;overflow-wrap:anywhere}.p .on{outline:2px solid #ffc857}.p .off{opacity:.45;text-decoration:line-through}
-.sec{background:#2a251b;width:100%;min-height:130px;font-size:19px;white-space:pre-line;touch-action:none}.sec.open{background:#4a3712}
-main.top h1{text-align:center}main.top p{text-align:center}main.top .rules p{text-align:left}"""
+.p{display:flex;flex-direction:column;gap:9px}.p div{display:flex;gap:12px;background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.p b{flex:1;overflow-wrap:anywhere}.p span{color:#c9c9d0;max-width:62%;text-align:right;overflow-wrap:anywhere}.p .on{outline:2px solid #ffc857}.p .off{opacity:.45;text-decoration:line-through}
+.sec{background:var(--glass);border:1px solid var(--line);width:100%;min-height:130px;font-size:19px;white-space:pre-line;touch-action:none}.sec.open{background:#4a3712}"""
 
     fun of(kind: PartyKind): String = PhonePage.of(
         title = kind.title, icon = kind.icon, style = STYLE,
@@ -74,7 +73,7 @@ function draw(s){
   const y=scrollY,f=document.activeElement,fi=f&&f.tagName==='INPUT'?[...m.querySelectorAll('input')].indexOf(f):-1,my=(s.hand||[]).some(b=>b[0]==='title'&&/^Du bist dran/.test(b[1]));
   if(my&&!turnOn&&navigator.vibrate)navigator.vibrate([60,60,60]);turnOn=my;
   const own=(s.hand||[]).map(b=>b[0]),stage=(s.stage||[]).filter(b=>!own.includes(b[0])||b[0]==='line');
-  show(...(s.watching?[el('p','Du schaust zu und bist beim nächsten Spiel dabei.','tip')]:(s.hand||[]).flatMap(part)),...(stage.length?[el('h3','Am Tisch'),...stage.flatMap(part)]:[]),s.said?el('div','🧛 '+s.said,'say'):'',duo(hold(),s.leader?stop():quit()));m.className='top';
+  show(...(s.watching?[el('p','Du schaust zu und bist beim nächsten Spiel dabei.','tip')]:(s.hand||[]).flatMap(part)),...(stage.length?[el('h3','Am Tisch'),...stage.flatMap(part)]:[]),s.said?el('div','🧛 '+s.said,'say'):'',duo(hold(),''));m.className='top';
   if(fi>=0){const i=m.querySelectorAll('input')[fi];if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}if(same)scrollTo(0,y)}
  else{texts={};show(pic(s.won?'🏆':s.avatar,'big pop'),el('h1',s.won?'Du hast gewonnen!':'Das war’s!'),el('p',s.ending),s.table.length?score(s.table):'',s.said?el('div','🧛 '+s.said,'say'):'',
    ...(s.leader?[btn('Noch ein Spiel',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch ein Spiel.')]))}}""",

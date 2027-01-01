@@ -24,7 +24,9 @@ internal object GameRemote {
  */
 internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
     private val socket: ServerSocket = ports.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
-    private val workers = Executors.newFixedThreadPool(64) { Thread(it, "game").apply { isDaemon = true } }
+    private val workers = Executors.newCachedThreadPool { Thread(it, "game").apply { isDaemon = true } }
+
+    private val clients: MutableSet<Socket> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     val port: Int get() = socket.localPort
     /** Looked up once: asking for the network adapters takes a while on some computers. */
@@ -69,20 +71,24 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
         Thread({
             while (!socket.isClosed) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: continue
-                runCatching { workers.execute { runCatching { client.use(::serve) } } }.onFailure { runCatching { client.close() } }
+                clients += client
+                // More than a full room of phones ever needs is somebody else.
+                if (clients.size > MAX_CLIENTS) { clients -= client; runCatching { client.close() }; continue }
+                runCatching { workers.execute { runCatching { client.use { val input = it.getInputStream().buffered(); while (serve(it, input)) Unit } }; clients -= client } }.onFailure { clients -= client; runCatching { client.close() } }
             }
         }, "game-accept").apply { isDaemon = true }.start()
     }
 
     fun stop() {
         runCatching { socket.close() }
+        clients.forEach { runCatching { it.close() } }
         workers.shutdownNow()
     }
 
-    private fun serve(client: Socket) {
-        client.soTimeout = 5_000
+    /** One question on a line that stays open: a new one for every question costs time and, with a weak Wi-Fi, sometimes a second. False: the phone hung up. */
+    private fun serve(client: Socket, input: java.io.InputStream): Boolean {
+        client.soTimeout = 6_000
         client.tcpNoDelay = true
-        val input = client.getInputStream().buffered()
         fun line(): String {
             val out = StringBuilder()
             while (true) {
@@ -93,14 +99,17 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
             }
             return out.toString()
         }
-        val (method, target) = line().split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "/") }
+        val first = line()
+        if (first.isEmpty()) return false
+        val (method, target) = first.split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "/") }
         var length = 0
         for (i in 0 until 100) {
             val header = line()
             if (header.isEmpty()) break
             if (header.startsWith("content-length:", ignoreCase = true)) length = header.substringAfter(':').trim().toIntOrNull() ?: 0
         }
-        val body = if (length in 1..MAX_BODY) {
+        if (length > MAX_BODY) return false
+        val body = if (length > 0) {
             val bytes = ByteArray(length)
             var at = 0
             while (at < length) {
@@ -116,14 +125,17 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
         val post = method == "POST"
         val answer = when {
             path[0] != code -> null
-            path.size == 1 -> Reply("text/html", page)
+            path.size == 1 -> Reply("text/html", page.replace("%BASE%", "/$code"))
             path[1] == "face" -> path.getOrNull(2)?.toIntOrNull()?.let(QuizFaces::bytes)?.let { Reply("image/webp", it) }
+            path[1] == "font" -> font?.let { Reply("font/woff2", it) }
+            path[1] == "karte" -> QuizMap.of(path.getOrNull(2))?.bytes?.let { Reply("text/plain", it) }
             path[1] == "logo" -> logo.bytes?.let { Reply("image/webp", it) }
             path[1] == "remote" -> if (post && !handheld && leads(form(body)["id"].orEmpty())) json("{\"at\":\"${GameRemote.open?.invoke().orEmpty()}\"}") else null
             else -> handle(post, path[1], form(if (post) body else target.substringAfter('?', "")))
         }
         if (answer != null) reply(client, 200, answer)
         else reply(client, 404, Reply("text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal."))
+        return !client.isClosed
     }
 
     private fun form(text: String): Map<String, String> = text.split('&').filter { '=' in it }.associate {
@@ -132,7 +144,7 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
 
     private fun reply(client: Socket, status: Int, answer: Reply) {
         val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Not Found"}\r\nContent-Type: ${answer.type}\r\nContent-Length: ${answer.bytes.size}\r\n" +
-            "Cache-Control: ${if (answer.type.startsWith("image/")) "private, max-age=86400" else "no-store"}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
+            "Cache-Control: ${if (answer.type.startsWith("image/") || answer.type.startsWith("font/") || answer.type == "text/plain" && status == 200 && answer.bytes.size > 9_000) "private, max-age=86400" else "no-store"}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: keep-alive\r\nKeep-Alive: timeout=5\r\n\r\n"
         client.getOutputStream().apply {
             write(head.toByteArray(Charsets.US_ASCII))
             write(answer.bytes)
@@ -141,9 +153,12 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
     }
 
     companion object {
+        /** Outfit, a free typeface (SIL Open Font License), so every phone looks the same. */
+        private val font: ByteArray? by lazy { GameHttp::class.java.getResourceAsStream("/assets/games/show.woff2")?.use { it.readBytes() } }
         private val PORTS = listOf(8787, 8788, 8789)
         private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
         private const val MAX_BODY = 8_000
+        private const val MAX_CLIENTS = 400
         /** Shorter than a phone may be silent before it counts as gone. */
         private const val WAIT_MS = 1_200L
         fun newCode(): String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
