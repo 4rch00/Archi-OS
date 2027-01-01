@@ -164,6 +164,9 @@ private fun CardLobby(view: CardView, address: String?, room: CardRoom, self: Se
             FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Pill("🧛 Alucard spielt mit", s.bot) { game.change(s.copy(bot = !s.bot)) }
                 Pill("Karten weitergeben", s.stack) { game.change(s.copy(stack = !s.stack)) }
+                Pill("7 tauscht, 1 wandert", s.swap) { game.change(s.copy(swap = !s.swap)) }
+                Pill("Reinwerfen", s.jump) { game.change(s.copy(jump = !s.jump)) }
+                Pill("Ziehen, bis es passt", s.pull) { game.change(s.copy(pull = !s.pull)) }
                 Pill("Sprüche", s.talk) { game.change(s.copy(talk = !s.talk)) }
                 if (s.talk) Pill(if (room.voice) "🔊 spricht" else "🔇 nur Text", onClick = onVoice)
             }

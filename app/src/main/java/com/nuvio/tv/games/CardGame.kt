@@ -34,6 +34,12 @@ internal data class CardSettings(
     val seconds: Int = 30,
     /** A two may be answered with a two, the Archi card with an Archi card. */
     val stack: Boolean = true,
+    /** A seven swaps hands with somebody, a one passes all hands on. */
+    val swap: Boolean = false,
+    /** Exactly the same card may be thrown in at any time. */
+    val jump: Boolean = false,
+    /** Whoever has nothing that fits goes on drawing until something does. */
+    val pull: Boolean = false,
     val bot: Boolean = true,
     val talk: Boolean = true,
 )
@@ -172,7 +178,14 @@ internal class CardGame(
     fun hand(id: String): List<PlayCard> = hands[id].orEmpty().sortedWith(compareBy<PlayCard> { it.color?.ordinal ?: 9 }.thenBy { it.kind.ordinal }.thenBy { it.number })
 
     @Synchronized
-    fun fits(id: String, card: PlayCard): Boolean = mayAct(id) && (drawn == null || drawn == card.id) && fits(card)
+    fun fits(id: String, card: PlayCard): Boolean = mayAct(id) && (drawn == null || drawn == card.id) && fits(card) || throwsIn(id, card)
+
+    /** The very same card as on the table, out of turn. */
+    private fun throwsIn(id: String, card: PlayCard): Boolean = view.settings.jump && view.phase == CardPhase.PLAY && !view.paused && view.turn != id && view.pending == 0 && drawn == null &&
+        card.color != null && view.top.let { it != null && it.color == card.color && it.kind == card.kind && it.number == card.number } && hands[id]?.any { it.id == card.id } == true && seats[id]?.out == false
+
+    /** This card makes its player choose somebody to swap hands with. */
+    fun swaps(card: PlayCard): Boolean = view.settings.swap && card.kind == CardKind.NUMBER && card.number == 7
 
     @Synchronized
     fun hasDrawn(id: String): Boolean = view.turn == id && drawn != null
@@ -251,7 +264,9 @@ internal class CardGame(
     }
 
     @Synchronized
-    fun play(id: String, cardId: Int, wish: CardColor? = null): Boolean {
+    fun play(id: String, cardId: Int, wish: CardColor? = null, target: String? = null): Boolean {
+        val thrown = hands[id]?.firstOrNull { it.id == cardId }?.let { throwsIn(id, it) } == true
+        if (thrown) view = view.copy(turn = id)
         if (!mayAct(id)) return false
         val hand = hands.getValue(id)
         val card = hand.firstOrNull { it.id == cardId } ?: return false
@@ -272,8 +287,28 @@ internal class CardGame(
             return true
         }
         if (card.kind == CardKind.BITE) playing().filter { it.id != id }.forEach { take(it.id, 1) }
+        // Hands change owners: whoever had one card may suddenly have ten.
+        var moved: String? = null
+        if (swaps(card)) {
+            val other = playing().firstOrNull { it.id == target && it.id != id } ?: playing().filter { it.id != id }.minBy { hands.getValue(it.id).size }
+            val mine = hands.getValue(id)
+            hands[id] = hands.getValue(other.id)
+            hands[other.id] = mine
+            moved = "$name tauscht alle Karten mit ${other.name}."
+        } else if (view.settings.swap && card.kind == CardKind.NUMBER && card.number == 1) {
+            val order = playing().map { it.id }.let { if (clockwise) it else it.reversed() }
+            val old = order.associateWith { hands.getValue(it) }
+            order.forEachIndexed { i, who -> hands[order[(i + 1) % order.size]] = old.getValue(who) }
+            moved = "Alle geben ihre Karten weiter!"
+        }
+        if (moved != null) {
+            silentSince.clear()
+            early.clear()
+            view = view.copy(called = emptySet())
+            playing().filter { hands.getValue(it.id).size == 1 }.forEach { silentSince[it.id] = now() }
+        }
         silentSince -= id
-        if (hand.size == 1) {
+        if (hands.getValue(id).size == 1) {
             if (early.remove(id)) view = view.copy(called = view.called + id) else silentSince[id] = now()
         }
         early -= id
@@ -281,7 +316,7 @@ internal class CardGame(
         val next = after(id, if (card.kind == CardKind.SKIP || card.kind == CardKind.TURN && two) 2 else 1)
         val victim = view.name(if (card.kind == CardKind.SKIP) after(id) else next)
         val (news, moment) = when (card.kind) {
-            CardKind.NUMBER -> "$name legt eine ${card.number}." to null
+            CardKind.NUMBER -> (moved ?: if (thrown) "$name wirft dieselbe Karte hinein!" else "$name legt eine ${card.number}.") to null
             CardKind.SKIP -> "$victim muss aussetzen." to CardMoment.SKIP
             CardKind.TURN -> "$name dreht die Runde um." to CardMoment.TURN
             CardKind.TWO -> "$victim soll $pending ziehen." to CardMoment.TWO
@@ -306,14 +341,16 @@ internal class CardGame(
             begin(after(id), "$name zieht $count Karten.", if (count >= 4) talk.line(CardMoment.MANY, name, number = count) else view.said)
             return true
         }
-        val card = take(id, 1).firstOrNull()
+        var card = take(id, 1).firstOrNull()
+        var more = 0
+        while (view.settings.pull && card != null && !fits(card) && ++more < MOST_PULLED) card = take(id, 1).firstOrNull()
         if (card == null || !fits(card)) {
-            begin(after(id), "$name zieht eine Karte.")
+            begin(after(id), if (more > 0) "$name zieht ${more + 1} Karten." else "$name zieht eine Karte.")
             return true
         }
         drawn = card.id
         botAt = now() + 900
-        show { it.copy(news = "$name zieht eine Karte.", moves = it.moves + 1) }
+        show { it.copy(news = if (more > 0) "$name zieht ${more + 1} Karten." else "$name zieht eine Karte.", moves = it.moves + 1) }
         return true
     }
 
@@ -504,11 +541,16 @@ internal class CardGame(
         "Vor deiner vorletzten Karte tippst du auf „Archi!“. Vergisst du es, können dich die anderen erwischen: zwei Karten.",
         "Die Arch-i-Karte: Du wünschst dir eine Farbe, und der Nächste zieht vier.",
         "Alucard 🧛 beißt alle außer dir: Jeder zieht eine.",
-    ) + listOfNotNull("Auf „Zieh zwei“ darfst du „Zieh zwei“ legen, auf die Arch-i-Karte eine Arch-i-Karte. Dann trifft es den Nächsten, und zwar mit allem.".takeIf { view.settings.stack })
+    ) + listOfNotNull("Auf „Zieh zwei“ darfst du „Zieh zwei“ legen, auf die Arch-i-Karte eine Arch-i-Karte. Dann trifft es den Nächsten, und zwar mit allem.".takeIf { view.settings.stack },
+        "Die 7 tauscht alle deine Karten mit jemandem, den du aussuchst. Bei einer 1 geben alle ihre Karten weiter.".takeIf { view.settings.swap },
+        "Hast du genau dieselbe Karte, die gerade liegt, darfst du sie jederzeit hineinwerfen. Dann geht es bei dir weiter.".takeIf { view.settings.jump },
+        "Passt nichts, ziehst du so lange, bis etwas passt.".takeIf { view.settings.pull },
+    )
 
     companion object {
         const val MAX_PLAYERS = 8
         const val HAND = 7
+        private const val MOST_PULLED = 8
         const val ROUND_MS = 9_000L
         const val CATCH_AFTER_MS = 1_800L
         const val BOT_CATCHES_MS = 6_000L

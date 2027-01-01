@@ -12,6 +12,8 @@ internal sealed interface Block {
     data class Title(val text: String) : Block
     data class Line(val text: String, val tone: Tone = Tone.SOFT) : Block
     data class Big(val text: String) : Block
+    /** A letter that is drawn: it rolls for a moment before it stands. [key]: which draw it is. */
+    data class Roll(val text: String, val key: Int) : Block
     /** Buttons. [columns] 0: as many as fit side by side. */
     data class Choices(val act: String, val options: List<Choice>, val columns: Int = 1) : Block
     /** One word or sentence to write. */

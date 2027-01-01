@@ -127,6 +127,7 @@ internal class PartyServer(
         is Block.Title -> listOf("title", b.text)
         is Block.Line -> listOf("line", b.text, b.tone.name)
         is Block.Big -> listOf("big", b.text)
+        is Block.Roll -> listOf("big", b.text)
         is Block.Choices -> listOf("choices", b.act, b.columns, b.options.map { listOf(it.value, it.label, it.on, it.enabled, it.color) })
         is Block.Ask -> listOf("ask", b.act, b.hint, b.button, b.max, b.round)
         is Block.Form -> listOf("form", b.act, b.fields, b.button, b.max, b.round)

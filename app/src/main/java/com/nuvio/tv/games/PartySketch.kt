@@ -17,6 +17,10 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
     private val wrong = ArrayDeque<Pair<String, String>>()
     private val near = HashMap<String, String>()
     private val ready = HashSet<String>()
+    /** What people think of the picture, the latest last. */
+    private val cheers = ArrayDeque<Pair<String, String>>()
+    private val stars = HashMap<String, Int>()
+    private var swapped = false
     private val pictures = PartyPictures.all.shuffled(t.random).toMutableList()
     private var picture: PartyPicture? = null
     /** Two against two: who belongs to whom. Empty: everybody for himself. */
@@ -51,6 +55,9 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
         wrong.clear()
         near.clear()
         ready.clear()
+        cheers.clear()
+        stars.clear()
+        swapped = false
         if (artist == ALUCARD) {
             if (pictures.isEmpty()) pictures += PartyPictures.all.shuffled(t.random)
             val next = pictures.removeAt(0)
@@ -96,6 +103,25 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
                 // Colour, width, and at least one point; nothing else gets through.
                 if (!Stroke.matches(value) || strokes.size >= MOST_STROKES) return false
                 strokes += value
+            }
+            step == Step.CHOOSE && id == artist && what == "more" -> {
+                if (swapped) return false
+                swapped = true
+                if (words.size < 3) words += PartyWords.drawable.shuffled(t.random)
+                offer = List(3) { words.removeAt(0) }
+            }
+            step == Step.DRAW && id == artist && what == "clear" -> if (strokes.isEmpty()) return false else strokes.clear()
+            step == Step.DRAW && id != artist && what == "cheer" -> {
+                if (value !in Cheers || cheers.lastOrNull()?.first == t.name(id) && cheers.count { it.first == t.name(id) } > 2) return false
+                cheers += t.name(id) to value
+                if (cheers.size > 5) cheers.removeFirst()
+            }
+            step == Step.SHOW && id != artist && artist != ALUCARD && what == "star" -> {
+                if (id in stars) return false
+                stars[id] = value.toIntOrNull()?.takeIf { it in 1..3 } ?: return false
+                t.points[artist] = (t.points[artist] ?: 0) + stars.getValue(id) * STAR
+                ready += id
+                if (t.active.all { it in ready }) next()
             }
             step == Step.DRAW && id == artist && what == "undo" -> if (strokes.removeLastOrNull() == null) return false
             step == Step.DRAW && id in guessers() && what == "guess" -> {
@@ -145,9 +171,15 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
         }
     }
 
-    /** How long the words are, and after half the time their first letter. */
-    private fun gaps(): String = word.split(' ').joinToString("   ") { part ->
-        part.mapIndexed { i, c -> if (i == 0 && t.left() * 2 < t.option("seconds") * 1000L) c else if (c.isLetter()) '_' else c }.joinToString(" ")
+    /** How long the words are; after half the time the first letter, and later a second one somewhere. */
+    private fun gaps(): String {
+        val part = 1 - t.left().toDouble() / (t.option("seconds") * 1000L)
+        val letters = word.indices.filter { word[it].isLetter() }
+        val open = buildSet {
+            if (part > 0.5) add(letters.first())
+            if (part > 0.75 && letters.size > 4) add(letters[letters.size * 2 / 3])
+        }
+        return word.mapIndexed { i, c -> if (c == ' ') "  " else if (i in open || !c.isLetter()) "$c" else "_" }.joinToString(" ")
     }
 
     private fun head() = Block.Title(when (step) {
@@ -160,25 +192,30 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
 
     override fun stage(): List<Block> = when (step) {
         Step.CHOOSE -> listOf(head(), Block.Big("🎨"))
-        Step.DRAW -> listOfNotNull(head(), Block.Drawing(number, strokes.toList()), Block.Line(gaps(), Tone.GOLD), if (wrong.isEmpty()) null else Block.Line(wrong.joinToString("  ·  ") { "${it.first}: ${it.second}" }), hits())
-        Step.SHOW -> listOf(head(), Block.Drawing(number, strokes.toList()), hits())
+        Step.DRAW -> listOfNotNull(head(), Block.Drawing(number, strokes.toList()), Block.Line(gaps(), Tone.GOLD), if (wrong.isEmpty()) null else Block.Line(wrong.joinToString("  ·  ") { "${it.first}: ${it.second}" }), if (cheers.isEmpty()) null else Block.Line(cheers.joinToString("   ") { "${it.second} ${it.first}" }, Tone.GOLD), hits())
+        Step.SHOW -> listOfNotNull(head(), Block.Drawing(number, strokes.toList()), if (stars.isEmpty()) null else Block.Line("Für das Bild: " + "⭐".repeat(stars.values.sum()) + "  +${stars.values.sum() * STAR} für ${painter()}", Tone.GOLD), hits())
     }
 
     override fun hand(id: String): List<Block> = when (step) {
-        Step.CHOOSE -> if (id == artist) listOf(Block.Title("Du bist dran! Was zeichnest du?"), Block.Choices("word", offer.map { Choice(it, it) })) else listOf(head(), Block.Line("Halt dich bereit zum Raten."))
+        Step.CHOOSE -> if (id == artist) listOf(Block.Title("Du bist dran! Was zeichnest du?"), Block.Choices("word", offer.map { Choice(it, it) }), if (swapped) Block.Line("Mehr gibt es nicht. Mutig sein!") else Block.Choices("more", listOf(Choice("1", "🔄 Andere Wörter")))) else listOf(head(), Block.Line("Halt dich bereit zum Raten."))
         Step.DRAW -> when (id) {
             artist -> listOf(Block.Line("Zeichne: $word", Tone.GOLD), Block.Drawing(number, null), Block.Line("Keine Buchstaben und keine Zahlen!"))
             !in guessers() -> listOf(head(), Block.Line("Die anderen beiden sind dran. Schau zu und verrate nichts!"))
-            in solved -> listOf(Block.Big("🎉"), Block.Title("Richtig! +${solved[id]}"), Block.Line("Nichts verraten, die anderen raten noch."))
-            else -> listOfNotNull(Block.Title("Was ist das?"), Block.Line(gaps(), Tone.GOLD), near[id]?.let { Block.Line(it, Tone.RED) }, Block.Ask("guess", "Dein Tipp", "Raten", 30, number))
+            in solved -> listOf(Block.Big("🎉"), Block.Title("Richtig! +${solved[id]}"), Block.Line("Nichts verraten, die anderen raten noch."), cheer())
+            else -> listOfNotNull(Block.Title("Was ist das?"), Block.Line(gaps(), Tone.GOLD), near[id]?.let { Block.Line(it, Tone.RED) }, Block.Ask("guess", "Dein Tipp", "Raten", 30, number), cheer())
         }
-        Step.SHOW -> listOf(head(), hits(), if (id in ready) Block.Line("Warte auf die anderen …", Tone.PLAIN) else Block.Choices("ready", listOf(Choice("1", "Weiter", on = true))))
+        Step.SHOW -> if (id != artist && artist != ALUCARD && id !in stars) listOf(head(), Block.Line("Wie gut war das Bild von ${painter()}?", Tone.GOLD), Block.Choices("star", listOf(Choice("1", "⭐"), Choice("2", "⭐⭐"), Choice("3", "⭐⭐⭐")), 3), hits())
+        else listOf(head(), hits(), if (id in ready) Block.Line("Warte auf die anderen …", Tone.PLAIN) else Block.Choices("ready", listOf(Choice("1", "Weiter", on = true))))
     }
 
     companion object {
         const val MOST_STROKES = 400
+        /** What a star for the picture is worth. */
+        const val STAR = 15
+        private val Cheers = listOf("😂", "👏", "🤨", "🔥")
+        private fun cheer() = Block.Choices("cheer", Cheers.map { Choice(it, it) }, 4)
         private const val ALUCARD = "@alucard"
-        val Stroke = Regex("[0-4];\\d{1,2};\\d{1,4}(,\\d{1,4}){1,1100}")
+        val Stroke = Regex("[0-7];\\d{1,2};\\d{1,4}(,\\d{1,4}){1,1100}")
         val kind = PartyKind(
             "sketch", GameLogo.SKETCH, "🎨", 2, 12, false,
             "Einer kritzelt am Handy, die anderen raten. Je schneller, desto mehr Punkte. Zu zweit zeichnet Alucard, zu viert geht auch 2 gegen 2.",
@@ -188,7 +225,8 @@ internal class PartySketch(table: PartyTable) : PartyRules(table), PartyGame.Ret
                 "Wer es schneller errät, bekommt mehr Punkte. Wer zeichnet, bekommt etwas für jeden, der es erkennt.",
                 "Zu zweit zeichnet Alucard, und ihr ratet gegeneinander.",
                 "Bei 2 gegen 2 rät nur dein Partner. Die Punkte bekommt ihr beide.",
-                "Nach der halben Zeit gibt es den ersten Buchstaben.",
+                "Nach der halben Zeit gibt es den ersten Buchstaben, später noch einen. Wer nichts weiß, darf wenigstens lachen: Die Gesichter sieht jeder.",
+                "Am Schluss gibt jeder dem Bild Sterne. Jeder Stern bringt dem Künstler 15 Punkte.",
                 "Buchstaben und Zahlen zu malen ist geschummelt. Alucard sieht alles.",
             ),
             listOf(

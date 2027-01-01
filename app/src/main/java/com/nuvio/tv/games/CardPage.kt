@@ -22,6 +22,7 @@ const paint=(kind,color,number,tag)=>{const c=el(tag||'div',kind==='NUMBER'?numb
 const move=(p,d)=>{const go=()=>post(p,{id,...d});go().catch(go).then(()=>{shown='';tick()}).catch(()=>{});if(navigator.vibrate)navigator.vibrate(20)};
 let asking=null,mineBefore=false;
 const choose=(c)=>{asking=c;show(el('h1','Welche Farbe wünschst du dir?'),(()=>{const w=el('div',null,'wish');COLOR.forEach((n,i)=>w.append(btn(SIGN[i]+' '+n,()=>{asking=null;move('play',{card:c,wish:i})},'k'+i)));return w})(),btn('Doch nicht',()=>{asking=null;shown='';tick()},'link'))};
+const trade=(c,who)=>{asking=c;show(el('h1','Mit wem tauschst du alle Karten?'),(()=>{const w=el('div',null,'wish');who.forEach((n,i)=>w.append(btn(n,()=>{asking=null;move('play',{card:c,target:n})},'k'+i%4)));return w})(),btn('Doch nicht',()=>{asking=null;shown='';tick()},'link'))};
 const rules=s=>{const r=el('div',null,'rules');r.append(el('h3','So geht’s'),...(s.rules||[]).map(t=>el('p',t)));return r};
 function lead(s){
  const pick=(what,list,now,word)=>row(...list.map(n=>btn(word(n),()=>act(what,n),n===now?'on':''))),yes=(what,label,on)=>btn(label,()=>act(what,on?'0':'1'),on?'on':'');
@@ -29,7 +30,7 @@ function lead(s){
  const again=m.classList.contains('top'),y=scrollY,go=btn("Karten geben!",()=>act('start'),'main');if(s.seated<2){go.disabled=true;go.style.opacity=.4}
  show(el('h1','Du bist Spielleiter 👑'),s.record?el('p',s.record,'tip'):'',go,s.seated<2?el('p','Allein geht es nicht: Hol jemanden dazu oder lass Alucard mitspielen.'):'',rules(s),el('h3','Mitspieler'),...people,
   el('h3','Gewonnen hat, wer zuerst'),pick('wins',[1,2,3,5],s.target,n=>n===1?'1 Runde gewinnt':n+' Runden gewinnt'),el('h3','Zeit pro Zug'),pick('seconds',[20,30,60],s.seconds,n=>n+' s'),
-  el('h3','Extras'),row(yes('bot','🧛 Alucard spielt mit',s.bot),yes('stack','Karten weitergeben',s.stack),yes('talk','Sprüche',s.talk)),
+  el('h3','Extras'),row(yes('bot','🧛 Alucard spielt mit',s.bot),yes('stack','Karten weitergeben',s.stack),yes('swap','7 tauscht, 1 wandert',s.swap),yes('jump','Reinwerfen',s.jump),yes('pull','Ziehen, bis es passt',s.pull),yes('talk','Sprüche',s.talk)),
   btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),swap(s),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
 function table(s){
  const y=m.querySelector('.hand')?scrollY:0,over=el('div',null,'table'),side=el('div',null,'side');
@@ -39,7 +40,7 @@ function table(s){
  const acts=el('div',null,'act');
  if(s.turn&&!s.drawn)acts.append(btn(s.pending?s.pending+' ziehen':'Karte ziehen',()=>move('draw'),'plain'));if(s.drawn)acts.append(btn('Behalten',()=>move('keep'),'plain'));
  if(s.call)acts.append(btn('Archi!',()=>move('call'),'call'));if(s.catch.length)acts.append(btn('Erwischt: '+s.catch[0]+'!',()=>move('catch'),'call'));
- const hand=el('div',null,'hand');s.hand.forEach(([n,k,c,z,ok])=>{const b=paint(k,c,z,'button');if(!ok)b.classList.add('no');b.disabled=!ok;b.onclick=()=>(k==='WISH'||k==='ARCHI')&&s.hand.length>1?choose(n):move('play',{card:n});hand.append(b)});
+ const hand=el('div',null,'hand');s.hand.forEach(([n,k,c,z,ok,sw])=>{const b=paint(k,c,z,'button');if(!ok)b.classList.add('no');b.disabled=!ok;b.onclick=()=>(k==='WISH'||k==='ARCHI')&&s.hand.length>1?choose(n):sw&&s.hand.length>1&&s.rivals.length>1?trade(n,s.rivals):move('play',{card:n});hand.append(b)});
  show(who_,over,acts,s.watching?el('p','Du schaust zu und bist in der nächsten Runde dabei.','tip'):hand,duo(hold(),''));m.className='top';scrollTo(0,y)}
 function draw(s){
  if(s.faces)faces=s.faces;if(s.known&&!name)name=s.name;if(s.known&&s.phase!=='LOBBY'&&s.phase!=='END')editing=false;if(editing)return;
@@ -50,7 +51,7 @@ function draw(s){
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
  named(who,s.avatar,s.name);pts.textContent=s.phase==='LOBBY'?'':s.wins+' von '+s.target+' Siegen';
  const mine=s.phase==='PLAY'&&s.turn&&!s.paused;endAt=performance.now()+s.left;total=s.total;hot=mine;bar.style.visibility=mine?'visible':'hidden';
- if(mine&&!mineBefore&&navigator.vibrate)navigator.vibrate([60,60,60]);mineBefore=mine;if(!mine)asking=null;if(asking!=null)return;
+ if(mine&&!mineBefore&&navigator.vibrate)navigator.vibrate([60,60,60]);mineBefore=mine;if(!mine&&!s.hand)asking=null;if(asking!=null)return;
  const {left:l,moves,v,...rest}=s,key=JSON.stringify(rest);if(key===shown)return;shown=key;
  if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
   el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
