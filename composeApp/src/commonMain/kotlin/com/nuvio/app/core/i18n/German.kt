@@ -10,12 +10,14 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(706).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(752).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
+        "Movies" to "Filme",
         "Sports" to "Sport",
         "Next: {0}" to "Als Nächstes: {0}",
+        "In {0} days" to "In {0} Tagen",
         "Next: {0} {1}" to "Danach: {0} {1}",
         "Channels" to "Sender",
         "Done" to "Fertig",
@@ -25,12 +27,12 @@ private fun german1() = mapOf(
         "Close" to "Schließen",
         "Starting in a minute" to "Fängt in einer Minute an",
         "Starting now" to "Fängt jetzt an",
+        "Watch" to "Ansehen",
         "1 channel" to "1 Sender",
         "Starting in {0} minutes" to "Fängt in {0} Minuten an",
         "Remove" to "Entfernen",
         "Score alerts off for this game" to "Tormeldungen für dieses Spiel aus",
         "Signs on posters" to "Zeichen auf den Postern",
-        "The streaming service on the left, the rating on the right. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Links der Streaming-Dienst, rechts die Bewertung. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
         "Show less" to "Weniger zeigen",
         "Show all" to "Alle zeigen",
         "{0} catalogs" to "{0} Kataloge",
@@ -43,6 +45,27 @@ private fun german1() = mapOf(
         "Nothing is kept in step with your other devices at the moment. Everything on this device stays when you sign in with the same account." to "Im Moment wird nichts mit deinen anderen Geräten abgeglichen. Alles auf diesem Gerät bleibt, wenn du dich mit demselben Konto anmeldest.",
         "This device is not signed in. Sign in under Settings, Account, then it works." to "Dieses Gerät ist nicht angemeldet. Melde dich unter Einstellungen → Konto an, dann geht es.",
         "{0} of {1} profiles could not be reached. Is this device online? Please try again in a moment." to "{0} von {1} Profilen waren nicht erreichbar. Ist das Gerät online? Bitte probier es gleich noch einmal.",
+        "The story" to "Die Geschichte",
+        "You have seen it all" to "Du hast alles gesehen",
+        "Up next" to "Als Nächstes",
+        "Continue watching" to "Weiterschauen",
+        "of {0} characters met" to "von {0} Figuren getroffen",
+        "Chapter {0}" to "Kapitel {0}",
+        "1 title" to "1 Titel",
+        "{0} titles" to "{0} Titel",
+        "{0} watched" to "{0} gesehen",
+        "Introducing" to "Neu dabei",
+        "Crossover" to "Crossover",
+        "Out now" to "Jetzt verfügbar",
+        "The road ends here" to "Hier endet der Weg",
+        "Streaming {0}" to "Zum Streamen ab {0}",
+        "In cinemas {0}" to "Im Kino ab {0}",
+        "Streaming services" to "Streaming-Dienste",
+        "A bar under the big picture. Tap a service to see its films and series. Who has what comes from JustWatch by way of TMDB." to "Eine Leiste unter dem großen Bild. Tipp auf einen Dienst und du siehst seine Filme und Serien. Wer was hat, kommt von JustWatch über TMDB.",
+        "Needs your own TMDB key: Settings, Services, TMDB." to "Braucht deinen TMDB-Schlüssel: Einstellungen → Dienste → TMDB.",
+        "Choose the services" to "Dienste auswählen",
+        "Up to {0}. The arrows change the order." to "Bis zu {0}. Die Pfeile ändern die Reihenfolge.",
+        "TV series" to "Serien",
         "New group" to "Neue Gruppe",
         "Edit channel" to "Sender bearbeiten",
         "Add this film to a 24/7 channel" to "Film zu einem 24/7-Sender hinzufügen",
@@ -240,6 +263,9 @@ private fun german1() = mapOf(
         "Declined" to "Abgelehnt",
         "about {0} days left" to "noch etwa {0} Tage",
         "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
+)
+
+private fun german2() = mapOf(
         "about {0} min left" to "noch etwa {0} Min.",
         "My requests" to "Meine Anfragen",
         "How far they are and how long it still takes" to "Wie weit sie sind und wie lange es noch dauert",
@@ -263,9 +289,6 @@ private fun german1() = mapOf(
         "Requested · being looked for" to "Angefragt · wird gesucht",
         "Requested · waiting for approval" to "Angefragt · wartet auf Freigabe",
         "Loading · {0} %" to "Wird geladen · {0} %",
-)
-
-private fun german2() = mapOf(
         "Ready in a moment" to "Gleich fertig",
         "No longer there" to "Nicht mehr da",
         "Use my setup for everybody" to "Mein Setup für alle übernehmen",

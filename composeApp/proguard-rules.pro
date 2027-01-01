@@ -110,3 +110,6 @@
 -keep interface com.wireguard.** { *; }
 -keep class com.nuvio.vpn.** { *; }
 -keep interface com.nuvio.vpn.** { *; }
+
+# The library that speaks for the hosts looks its classes and fields up by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

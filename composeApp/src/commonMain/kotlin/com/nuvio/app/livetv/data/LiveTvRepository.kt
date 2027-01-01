@@ -3928,7 +3928,7 @@ class LiveTvRepository(
             if (hops >= MAX_REDIRECT_HOPS) error("Too many redirects")
             // Drain redirect responses (normally tiny) so the connection can be reused.
             runCatching { response.bodyAsText() }
-            val next = resolveHttpRedirect(current, location)
+            val next = keepLogin(current, resolveHttpRedirect(current, location))
             if (next == current) return response
             if (hops == 0) {
                 LIVE_REPORT.add(

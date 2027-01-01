@@ -157,30 +157,86 @@ internal fun QuizMusicLoop(music: QuizMusic?, speed: () -> Double = { 1.0 }) {
     }
 }
 
-/** Reads the host's lines aloud with the device's German voice; without one the line on the screen is enough. */
+/** Reads the host's lines aloud: with his own voice where it was fetched, else with the German one of the device. */
 @Composable
 internal fun rememberQuizVoice(): (String) -> Unit {
     val context = LocalContext.current.applicationContext
+    val memory = rememberQuizMemory()
+    remember(context) { ShowVoice.start(AndroidVoice(context, memory)) }
     val voice = remember(context) { DeviceVoice(context) }
-    androidx.compose.runtime.DisposableEffect(voice) { onDispose { voice.close() } }
-    return { voice.say(it) }
+    androidx.compose.runtime.DisposableEffect(voice) { onDispose { voice.close(); ShowVoice.close() } }
+    return { if (ShowVoice.say(it)) voice.say("") else voice.say(it) }
 }
 
 /** How Google, Samsung and others mark the voices of men. */
 private val MEN = listOf("-deb-", "-deg-", "SMTm", "#male", "-male")
 
 /** Is he still speaking? */
-internal fun hostTalks(): Boolean = talker?.speaks() == true
+internal fun hostTalks(): Boolean = ShowVoice.talking || talker?.speaks() == true
 
 @Volatile private var talker: DeviceVoice? = null
 
+private class AndroidVoice(context: android.content.Context, override val memory: QuizMemory) : VoiceHome {
+    private val kind = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64") }.orEmpty()
+    override val folder = java.io.File(context.noBackupFilesDir, "showmaster-1")
+    /** Fewer steps than on a PC; the processors here are smaller. */
+    override val steps = 5
+    override val byItself = false
+    override val parts = listOf(
+        VoicePart("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar", "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087", 42_076_452, "sprache.aar", packed = true),
+    ) + listOf(
+        Triple("duration_predictor.int8.onnx", "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db", 3_700_147L),
+        Triple("text_encoder.int8.onnx", "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff", 36_416_150L),
+        Triple("vector_estimator.int8.onnx", "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd", 78_400_833L),
+        Triple("vocoder.int8.onnx", "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152", 25_991_073L),
+        Triple("tts.json", "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09", 8_253L),
+        Triple("unicode_indexer.bin", "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30", 262_144L),
+        Triple("voice.bin", "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8", 517_168L),
+    ).map { (name, sum, size) -> VoicePart("https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/$name", sum, size) }
+
+    /** Of the library only what this device's processor understands is kept. */
+    override fun unpack(file: java.io.File, into: java.io.File) {
+        java.util.zip.ZipFile(file).use { zip ->
+            val entry = zip.getEntry("jni/$kind/libsherpa-onnx-jni.so") ?: error("no library for this device")
+            zip.getInputStream(entry).use { input -> into.resolve("libsherpa-onnx-jni.so").outputStream().use { input.copyTo(it) } }
+        }
+        // Newer systems only open code that nobody can change any more.
+        into.resolve("libsherpa-onnx-jni.so").setReadOnly()
+    }
+
+    @android.annotation.SuppressLint("UnsafeDynamicallyLoadedCode")
+    override fun open(folder: java.io.File) = System.load(folder.resolve("libsherpa-onnx-jni.so").absolutePath)
+
+    override fun play(samples: FloatArray, rate: Int, goesOn: () -> Boolean) {
+        val out = ShortArray(samples.size) { (samples[it] * 32_767).toInt().toShort() }
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(rate).build()
+        try {
+            track.play()
+            var at = 0
+            while (goesOn() && at < out.size) {
+                val n = track.write(out, at, minOf(4_096, out.size - at))
+                if (n <= 0) break
+                at += n
+            }
+            // What is still in the buffer is heard to the end.
+            if (goesOn()) { track.stop(); var last = -1; while (goesOn() && track.playbackHeadPosition.let { it < out.size && it != last.also { _ -> last = it } }) Thread.sleep(40) }
+        } finally {
+            track.release()
+        }
+    }
+}
+
+/** What Android itself offers; the men's or women's voice that fits who leads the show. */
 private class DeviceVoice(context: android.content.Context) {
     private var ready = false
     private var waiting: String? = null
     private var speech: android.speech.tts.TextToSpeech? = null
+    private var voices = emptyList<android.speech.tts.Voice>()
 
     init {
-        HostChoice.memory = context.getSharedPreferences("quiz_host", android.content.Context.MODE_PRIVATE)
         talker = this
         speech = runCatching {
             android.speech.tts.TextToSpeech(context) { status ->
@@ -189,7 +245,7 @@ private class DeviceVoice(context: android.content.Context) {
                     ready = runCatching { engine.setLanguage(java.util.Locale.GERMANY) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE }.getOrDefault(false)
                     runCatching {
                         voices = engine.voices.orEmpty().filter { v -> v.locale.language == "de" && "notInstalled" !in v.features.orEmpty() }
-                            .sortedWith(compareBy({ v -> MEN.none { it in v.name } }, { it.isNetworkConnectionRequired }, { -it.quality }, { it.name })).distinctBy { it.name.substringBefore("-local").substringBefore("-network") }.take(8)
+                            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { -it.quality }, { it.name }))
                     }
                     waiting?.let { say(it) }
                 }
@@ -198,12 +254,9 @@ private class DeviceVoice(context: android.content.Context) {
         }.getOrNull()
     }
 
-    /** Lets a new choice be heard. */
-    fun hello() = HostStyle.at(HostChoice.style).let { say(it.hello, it) }
-
     fun speaks(): Boolean = ready && runCatching { speech?.isSpeaking == true }.getOrDefault(false)
 
-    fun say(text: String, how: HostStyle = HostStyle.at(HostChoice.style)) {
+    fun say(text: String) {
         talker = this
         if (!ready) {
             waiting = text.ifEmpty { null }
@@ -214,16 +267,15 @@ private class DeviceVoice(context: android.content.Context) {
             return
         }
         val engine = speech ?: return
-        val chosen = if (HostChoice.person == 0) voices.randomOrNull() else voices.getOrNull(HostChoice.person - 1) ?: voices.firstOrNull()
+        val who = ShowVoice.who
+        val fitting = voices.firstOrNull { v -> MEN.any { it in v.name } != who.woman }
         runCatching {
-            if (chosen != null) engine.voice = chosen
-            HostChoice.last = chosen?.name
-            // He is a man unless somebody else was chosen: where there is no man's voice, the one there is gets lower.
-            val own = if (HostChoice.person != 1 || chosen != null && MEN.any { it in chosen.name }) 1f else 0.72f
-            engine.setPitch(own * how.pitch)
-            engine.setSpeechRate(how.pace)
+            (fitting ?: voices.firstOrNull())?.let { engine.voice = it }
+            // Where there is no man's voice, the one there is gets lower.
+            engine.setPitch(if (!who.woman && fitting == null) 0.72f else 1f)
+            engine.setSpeechRate(1.06f)
+            engine.speak(who.alive(ShowVoice.clean(text), sounds = false), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "quiz")
         }
-        runCatching { engine.speak(how.says(text), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "quiz") }
     }
 
     fun close() {
@@ -288,39 +340,13 @@ internal fun HandheldPage(address: String, modifier: Modifier) {
 internal fun decodePicture(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap =
     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
 
-/** What there is to say about the host's voice; here the device brings its own. */
-internal fun voiceState(): String? = null
-
-/** Who speaks and as whom, kept on this device. The first of each is chance. */
-private object HostChoice {
-    var memory: android.content.SharedPreferences? = null
-        set(value) {
-            if (field != null || value == null) return
-            field = value
-            style = value.getInt("style", 1).coerceIn(HostStyle.titles.indices)
-            person = value.getInt("who", 1).coerceAtLeast(0)
-        }
-    var style by androidx.compose.runtime.mutableIntStateOf(1)
-    var person by androidx.compose.runtime.mutableIntStateOf(1)
-    var last by androidx.compose.runtime.mutableStateOf<String?>(null)
-}
-
-private var voices by androidx.compose.runtime.mutableStateOf(emptyList<android.speech.tts.Voice>())
-
-internal val VoicePeople: List<String> get() = if (voices.size < 2) emptyList() else listOf("🎲 Zufall") + voices.mapIndexed { i, v -> "Stimme ${i + 1}" + if (MEN.any { it in v.name }) " (Mann)" else "" }
-internal fun voicePerson(): Int = HostChoice.person
-/** A woman's voice belongs to a woman; the first place stays his. */
-internal fun hostIsWoman(): Boolean = (if (HostChoice.person == 0) HostChoice.last else voices.getOrNull(HostChoice.person - 1)?.name)?.let { name -> HostChoice.person != 1 && MEN.none { it in name } } == true
-internal fun chooseVoicePerson(person: Int) {
-    HostChoice.person = person
-    HostChoice.memory?.edit()?.putInt("who", person)?.apply()
-    talker?.hello()
-}
-internal val VoiceStyles: List<String> get() = HostStyle.titles
-internal fun voiceStyle(): Int = HostChoice.style
-internal fun chooseVoiceStyle(style: Int) {
-    HostChoice.style = style
-    HostChoice.memory?.edit()?.putInt("style", style)?.apply()
-    talker?.hello()
-}
+/** What there is to say about the hosts' voices. */
+internal fun voiceState(): String? = ShowVoice.state() + if (ShowVoice.canSpeak) "" else " Bis dahin spricht die Stimme dieses Geräts."
+internal val VoicePeople: List<String> get() = ShowVoice.people
+internal fun voicePerson(): Int = ShowVoice.person
+internal fun hostIsWoman(): Boolean = ShowVoice.who.woman
+internal fun chooseVoicePerson(person: Int) = ShowVoice.choose(person)
+internal val VoiceStyles: List<String> get() = if (ShowVoice.canSpeak) ShowVoice.voices else emptyList()
+internal fun voiceStyle(): Int = ShowVoice.voice
+internal fun chooseVoiceStyle(style: Int) = ShowVoice.chooseVoice(style)
 

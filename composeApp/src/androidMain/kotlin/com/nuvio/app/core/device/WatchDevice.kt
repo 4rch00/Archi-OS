@@ -28,6 +28,7 @@ internal fun watchDevice(activity: Activity) {
             version = AppVersionConfig.VERSION_NAME, saved = SeerrStorage.loadShared(KEY), save = { SeerrStorage.saveShared(KEY, it) },
         )
         com.nuvio.app.core.sync.SetupLeader.start(android.os.Build.MODEL, "mobile")
+        com.nuvio.app.features.home.components.HomeStreamingChoice.start(java.util.Locale.getDefault().country)
         PosterServices.start(java.util.Locale.getDefault().country, runCatching { SeerrStorage.loadShared(SIGNS) }.getOrNull(), System.currentTimeMillis() / 86_400_000) { SeerrStorage.saveShared(SIGNS, it) }
         app.registerComponentCallbacks(object : ComponentCallbacks2 {
             @Suppress("DEPRECATION")

@@ -1217,6 +1217,9 @@ fun HomeScreen(
                     }
 
                     else -> {
+                        item(key = "home_streaming", contentType = "streaming") {
+                            com.nuvio.app.features.home.components.StreamingBar(homeSectionPadding, onOpen = { onFolderClick?.invoke(com.nuvio.app.features.home.StreamingServices.COLLECTION, "$it") }, modifier = Modifier.padding(bottom = 14.dp))
+                        }
                         homeContinueWatchingSections(
                             preferences = continueWatchingPreferences,
                             continueWatchingItems = continueWatchingItems,
