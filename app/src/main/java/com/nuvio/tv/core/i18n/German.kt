@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2232).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2236).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -1141,4 +1141,6 @@ private fun german5() = mapOf(
         "Done. The other device signs in now." to "Erledigt. Das andere Gerät meldet sich jetzt an.",
         "That code was not accepted." to "Dieser Code wurde nicht angenommen.",
         "Let it in" to "Anmelden",
+        "Back to the game" to "Zurück zum Spiel",
+        "{0} keeps hanging. No other channel surely shows this game, so pick one from the list." to "{0} hängt immer wieder. Kein anderer Sender zeigt sicher dieses Spiel, also such dir einen aus der Liste aus.",
 )

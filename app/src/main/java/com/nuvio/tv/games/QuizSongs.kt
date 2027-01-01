@@ -40,7 +40,9 @@ internal object QuizSongs {
     private const val ENOUGH = 20
 
     const val FILMS = "🎬 Eure Filme"
-    private const val KEPT = 6
+    /** More than are ever waiting to be asked. */
+    private const val KEPT = 12
+    private const val ENOUGH_SONGS = 15
 
     @Volatile var source: QuizSongSource? = null
     private var songs by mutableStateOf<List<QuizQuestion>>(emptyList())
@@ -93,26 +95,28 @@ internal object QuizSongs {
 
     private suspend fun findSongs(from: QuizSongSource, memory: QuizMemory?) {
         if (songs.isNotEmpty()) return
-        val year = java.time.Year.now().value
         val random = kotlin.random.Random.Default
-        val before = memory?.get("songs").orEmpty().lines().mapNotNull(::unpack)
-        if (before.size >= ENOUGH) songs = ask(before, random, year).delivered()
-        val found = runCatching { from.songs() }.getOrNull().orEmpty()
-        if (found.size >= ENOUGH) memory?.put("songs", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
+        val before = memory?.get("hits").orEmpty().lines().mapNotNull(::unpack)
+        if (before.size >= ENOUGH_SONGS) songs = ask(before, random).delivered()
+        val found = runCatching { from.songs() }.getOrNull().orEmpty().let(QuizHits::known)
+        if (found.size >= ENOUGH_SONGS) memory?.put("hits", (found + before).distinctBy { it.source + it.id }.take(500).joinToString("\n", transform = ::pack))
         // Nothing is exchanged while it may already be played.
-        if (songs.isEmpty()) songs = ask(found, random, year).delivered()
+        if (songs.isEmpty()) songs = ask((found + before).distinctBy { it.source + it.id }, random).delivered()
     }
 
     private fun pack(song: QuizSong): String = listOf(song.source, song.id, song.title, song.artist, song.album, "${song.year ?: ""}", "${song.seconds}").joinToString("\t") { it.replace(Regex("[\\t\\r\\n]"), " ") }
 
     private fun unpack(line: String): QuizSong? = line.split('\t').takeIf { it.size == 7 }?.let { p -> p[6].toIntOrNull()?.let { QuizSong(p[0], p[1], p[2], p[3], p[4], p[5].toIntOrNull(), it) } }
 
-    /** Two out of eight really have to arrive, or there is no such round at all. */
+    /** Three out of eight really have to arrive, or there is no such round at all. */
     private suspend fun List<QuizQuestion>.delivered(): List<QuizQuestion> {
         var arrived = 0
-        for (clip in mapNotNull { it.clip }.take(8)) if (bytes(clip) != null && ++arrived == 2) return this
+        for (clip in mapNotNull { it.clip }.take(8)) if (bytes(clip) != null && ++arrived == 3) return this
         return emptyList()
     }
+
+    /** Here already, so it can be asked without waiting for anybody. */
+    fun has(clip: SongClip): Boolean = synchronized(kept) { clip in kept }
 
     /** From the memory, or fetched now; null: it does not come. */
     suspend fun bytes(clip: SongClip): ByteArray? {
@@ -210,14 +214,13 @@ internal object QuizSongs {
     private val NoRole = Regex("\\b(self|himself|herself|narrator|various|additional|voices?|man|woman|boy|girl|nurse|guard|cop|officer|waiter|waitress|driver|soldier)\\b", RegexOption.IGNORE_CASE)
 
     /** Every song is asked about once, each time in another way. */
-    internal fun ask(found: List<QuizSong>, random: kotlin.random.Random, thisYear: Int): List<QuizQuestion> {
+    internal fun ask(found: List<QuizSong>, random: kotlin.random.Random): List<QuizQuestion> {
         val songs = found.map { it.copy(title = plain(clean(it.title)), artist = clean(it.artist), album = clean(it.album).takeIf(::readable).orEmpty()) }
             .filter { readable(it.title) && readable(it.artist) }
             .filter { it.title.isNotBlank() && it.artist.isNotBlank() && it.seconds >= 25 }
             .distinctBy { (it.title + it.artist).lowercase() }
         val artists = songs.map { it.artist }.distinctBy(String::lowercase)
-        val albums = songs.map { it.album }.filter(String::isNotBlank).distinctBy(String::lowercase)
-        if (songs.size < ENOUGH || artists.size < 4) return emptyList()
+        if (songs.size < ENOUGH_SONGS || artists.size < 4) return emptyList()
         fun others(all: List<String>, right: String) = all.filter { !it.equals(right, true) }.shuffled(random).distinctBy(String::lowercase).take(3)
         return songs.shuffled(random).map { song ->
             // Not the beginning: that is often quiet. Somewhere in the first half there is singing.
@@ -236,14 +239,6 @@ internal object QuizSongs {
                 }
                 add { title("🐿️ Viel zu schnell! Welcher Song ist das?", 2, LONG, 1.45f) }
                 add { title("🐌 In Zeitlupe! Welcher Song ist das?", 3, LONG, 0.72f) }
-                val year = song.year?.takeIf { it in 1930..thisYear }
-                if (year != null) add {
-                    val wrong = (-12..12).filter { kotlin.math.abs(it) >= 3 && year + it <= thisYear }.shuffled(random).take(3).map { "${year + it}" }
-                    QuizQuestion(TITLE, "Aus welchem Jahr ist diese Aufnahme?", "$year", wrong, 3, "year", clip(LONG))
-                }
-                if (albums.size >= 4 && song.album.isNotBlank() && !song.album.contains(song.title, true)) add {
-                    QuizQuestion(TITLE, "Auf welchem Album ist dieser Song?", song.album, others(albums, song.album), 3, "album", clip(LONG))
-                }
             }
             kinds.random(random)()
         }.filter { it.wrong.size == 3 }
@@ -255,5 +250,5 @@ internal object QuizSongs {
         .replace(Regex("\\s+-\\s+.*(remaster|version|edit|mono|stereo|live).*$", RegexOption.IGNORE_CASE), "")
         .trim()
 
-    private const val LONG = 24
+    private const val LONG = 30
 }

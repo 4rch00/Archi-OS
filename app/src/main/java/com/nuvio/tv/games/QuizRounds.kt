@@ -31,7 +31,7 @@ internal object QuizClaims {
     fun next(count: Int, categories: Set<String>, random: Random): List<Claim> {
         val fitting = QuizFacts.tables.filter { (categories.isEmpty() || it.category in categories) && it.pairs.map { p -> p.second }.distinct().size > 3 }
         val facts = fitting.ifEmpty { QuizFacts.tables }.flatMap { table -> table.pairs.filter { it.first.length + it.second.length < 48 }.map { table to it } }
-        return facts.shuffled(random).take(count).map { (table, pair) ->
+        return QuizWheel(random).deal(facts.shuffled(random), count) { QuizWheel.of(it.first) }.map { (table, pair) ->
             val holds = random.nextBoolean()
             // Never something that is true after all.
             val known = QuizFacts.tables.filter { it.family == table.family }.flatMap { it.pairs }.filter { it.first == pair.first }.map { it.second }
@@ -103,5 +103,9 @@ internal object QuizScales {
         QuizScale("Wie weit ist es von Wien, Luftlinie?", "weiter", "näher", "km", "Bratislava=55; Graz=145; Salzburg=251; Prag=252; Budapest=214; München=355; Zagreb=268; Berlin=524; Rom=765; Paris=1034; London=1236; Madrid=1810; Kairo=2360; New York=6810; Tokio=9130; Sydney=15960"),
         QuizScale("Wie lang ist der Fluss?", "länger", "kürzer", "km", "Nil=6650; Jangtse=6300; Mississippi=3766; Wolga=3530; Donau=2850; Rhein=1233; Elbe=1094; Mur=464; Themse=346; Inn=517; Salzach=225; Wienfluss=34"),
         QuizScale("Wie weit ist der Planet von der Sonne weg?", "weiter", "näher", "Mio. km", "Merkur=58; Venus=108; Erde=150; Mars=228; Jupiter=778; Saturn=1430; Uranus=2870; Neptun=4500"),
+        QuizScale("Wann kam das Spiel heraus?", "später", "früher", "", "Pong=1972; Space Invaders=1978; Pac-Man=1980; Super Mario Bros.=1985; Sonic the Hedgehog=1991; Doom=1993; Tomb Raider=1996; Half-Life=1998; Die Sims=2000; World of Warcraft=2004; Minecraft=2011; GTA V=2013; Fortnite=2017; Elden Ring=2022"),
+        QuizScale("Aus welchem Jahr ist der Song?", "später", "früher", "", "Satisfaction von den Rolling Stones=1965; Imagine von John Lennon=1971; Bohemian Rhapsody=1975; Dancing Queen=1976; Last Christmas=1984; Rock Me Amadeus=1985; Smells Like Teen Spirit=1991; Wonderwall=1995; Lose Yourself=2002; Umbrella=2007; Poker Face=2008; Rolling in the Deep=2010; Gangnam Style=2012; Shape of You=2017; Blinding Lights=2019"),
+        QuizScale("Wie lange ist das Tier ungefähr trächtig?", "länger", "kürzer", "Tage", "Hamster=16; Maus=20; Kaninchen=31; Hund=63; Katze=65; Löwe=110; Schwein=114; Schaf=150; Kuh=283; Pferd=336; Giraffe=450; Elefant=660"),
+        QuizScale("Seit wann gibt es die Marke?", "später", "früher", "", "Nintendo=1889; Ford=1903; BMW=1916; Disney=1923; Ferrari=1947; adidas=1949; Microsoft=1975; Apple=1976; Red Bull=1984; Amazon=1994; Netflix=1997; Tesla=2003; Spotify=2006"),
     )
 }

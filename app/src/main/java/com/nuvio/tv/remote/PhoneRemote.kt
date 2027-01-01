@@ -67,6 +67,12 @@ object PhoneRemote {
     /** A text field opened: the code gets ready without anybody switching something on. It stays on once a phone has come. */
     fun offer(activity: Activity) = open(activity)
 
+    /** Asked for from the phone of whoever leads a game; the address comes a moment later. */
+    fun offer(): String? {
+        if (address == null) main.post { front.get()?.let(::open) }
+        return address
+    }
+
     fun isOn(context: Context): Boolean = store(context).getBoolean("on", false)
 
     fun setOn(activity: Activity, on: Boolean) {
@@ -88,7 +94,7 @@ object PhoneRemote {
         val store = store(activity)
         val code = store.getString("code", null) ?: (GameHttp.newCode() + GameHttp.newCode() + GameHttp.newCode()).also { store.edit().putString("code", it).apply() }
         val words = mapOf(
-            "type" to tr("Type here"), "hint" to tr("Text appears on the TV as you write."), "field" to tr("The TV is waiting for text."),
+            "game" to tr("Back to the game"), "type" to tr("Type here"), "hint" to tr("Text appears on the TV as you write."), "field" to tr("The TV is waiting for text."),
             "back" to tr("Back"), "home" to tr("Home"), "menu" to tr("Options"), "touch" to "",
             "remote" to tr("Remote"), "set" to tr("Set up"), "add" to tr("Paste sources"), "addText" to tr("Add-ons, plugins, Live TV logins, playlists and TV guides: paste anything, even a whole message. It is recognised and checked first."),
             "order" to tr("Arrange the start page"), "orderText" to tr("Sort and hide rows and add-ons, put collections together. Taken over on the TV at once."),

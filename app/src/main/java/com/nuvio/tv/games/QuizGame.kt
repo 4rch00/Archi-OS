@@ -132,8 +132,8 @@ internal data class QuizPlayer(
 )
 
 /** A game nobody has played tonight: what it is about, and who has said that it is clear. */
-/** [pause]: nothing to explain, only something to laugh about before it goes on. */
-internal data class QuizExplain(val title: String, val lines: List<String>, val ready: Set<String> = emptySet(), val pause: Boolean = false)
+/** [pause]: nothing to explain, only something to laugh about before it goes on. [brief]: known already, so only its name, big, and a countdown. */
+internal data class QuizExplain(val title: String, val lines: List<String>, val ready: Set<String> = emptySet(), val pause: Boolean = false, val brief: Boolean = false)
 
 /** The fastest one chooses a victim; afterwards everybody sees who it was. */
 internal data class Theft(val thief: String, val victim: String? = null, val taken: Int = 0)
@@ -166,7 +166,7 @@ internal data class QuizView(
     val pausedBy: String? = null,
     /** Everyone is back: a short countdown, so nobody is caught out. */
     val goesOnAt: Long? = null,
-    /** What the host writes to single phones about this answer, by player. */
+    /** What the host says to single people about this answer, by player. */
     val remarks: Map<String, String> = emptyMap(),
     /** This question asks for a number; there is nothing to choose from. */
     val estimate: QuizEstimate? = null,
@@ -195,6 +195,8 @@ internal data class QuizView(
     /** Who has a price on the head. */
     val hunted: String? = null,
     val duel: Duel? = null,
+    /** Which question of this game it is, and how many it has: "2 of 4"; null outside of one. */
+    val part: Pair<Int, Int>? = null,
 ) {
     private fun nameOf(id: String?) = players.firstOrNull { it.id == id }?.name.orEmpty()
 
@@ -263,7 +265,10 @@ internal data class QuizView(
     /** Several people, and every single one was wrong. */
     val nobodyKnew: Boolean get() = task == null && special != QuizSpecial.POLL && special != QuizSpecial.DUEL && rightChoice != null && players.count { !it.out } > 1 && players.none { !it.out && it.choice == rightChoice }
     /** How long the answer stays; longer when everyone has something to read. */
-    val revealMs: Long get() = if (task != null || nobodyKnew && remarks.isNotEmpty()) QuizGame.REVEAL_LONG_MS else QuizGame.REVEAL_MS
+    val revealMs: Long get() = (if (task != null) QuizGame.REVEAL_LONG_MS else QuizGame.REVEAL_MS).coerceAtLeast(if (remarks.isEmpty()) 0 else 3_500 + remarks.values.sumOf(::spoken))
+
+    /** How long one of his lines stands on the big screen. */
+    fun spoken(line: String): Long = 2_200L + line.length * 45L
 
     /** Jokers are for ordinary questions with four answers. */
     val takesJokers: Boolean get() = task == null && estimate == null && duel == null && choices.size == 4 && (special == null || special == QuizSpecial.DOUBLE || special == QuizSpecial.FAST)
@@ -277,7 +282,7 @@ internal data class QuizView(
 
     val paused: Boolean get() = pausedAt != null
     /** Whose OK is still missing before a new game starts. */
-    val unclear: List<QuizPlayer> get() = explain?.let { e -> players.filter { !it.out && !it.bot && !it.away && it.id !in e.ready } }.orEmpty()
+    val unclear: List<QuizPlayer> get() = explain?.let { e -> players.filter { !e.brief && !it.out && !it.bot && !it.away && it.id !in e.ready } }.orEmpty()
     val playing: Boolean get() = phase == QuizPhase.EXPLAIN || phase == QuizPhase.READY || phase == QuizPhase.QUESTION || phase == QuizPhase.REVEAL || phase == QuizPhase.STEAL || phase == QuizPhase.SPRINT || phase == QuizPhase.SIDE || phase == QuizPhase.BOMB || phase == QuizPhase.BUZZ || phase == QuizPhase.FINALE
     /** There is a finale to come: it takes company. */
     val finaleAhead: Boolean get() = settings.finale && players.count { !it.out } > 1
@@ -327,6 +332,8 @@ internal class QuizGame(
     private val explains: Boolean = false,
     /** The host is in the middle of a sentence: what comes next waits for him, but not for ever. */
     private val talking: () -> Boolean = { false },
+    /** Whether a song or picture is here already: nothing is ever asked that still has to come over the network. */
+    private val ready: (SongClip) -> Boolean = { true },
     private val onChange: (QuizView) -> Unit = {},
 ) {
     var view = QuizView()
@@ -429,7 +436,7 @@ internal class QuizGame(
     private fun goOn() {
         val since = view.pausedAt ?: return
         botAt += now() - since
-        set(view.copy(pausedAt = null, goesOnAt = null, endsAt = view.endsAt + (now() - since), playUntil = view.playUntil + (now() - since), hot = view.hot?.let { it.copy(lockedUntil = it.lockedUntil + (now() - since)) }))
+        set(view.copy(pausedAt = null, goesOnAt = null, endsAt = view.endsAt + (now() - since), playUntil = view.playUntil + (now() - since), hot = view.hot?.let { it.copy(lockedUntil = it.lockedUntil + (now() - since)) }, buzz = view.buzz?.let { it.copy(openedAt = it.openedAt + (now() - since)) }))
         if (view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
     }
 
@@ -558,23 +565,15 @@ internal class QuizGame(
             spare = open.filter { it.clip == null }.ifEmpty { questions.filter { it.clip == null } }.toMutableList()
             set(fresh().copy(players = fresh().players.map { it.copy(score = ONLY_FINALE) }))
             explained.clear()
+            playing = ""
             return enterFinale()
         }
-        deck = varied(open, if (count > 0) count else 5).shuffled(random)
-        // The household's own songs and films come again and again by themselves.
-        fun own(kind: String) = questions.filter { it.category == kind }.let { all -> all.filter { mark(it) !in used }.ifEmpty { all } }.shuffled(random).toMutableList()
-        songs = own(QuizSongs.TITLE)
-        if (wanted.categories.isEmpty()) {
-            val films = own(QuizSongs.FILMS)
-            deck = deck.mapIndexed { i, q ->
-                when (i % SONG_EVERY) {
-                    1 -> films.removeFirstOrNull()
-                    SONG_EVERY - 2 -> songs.removeFirstOrNull()
-                    else -> null
-                } ?: q
-            }
-        } else if (QuizSongs.TITLE !in wanted.categories) songs.clear()
-        failed = 0
+        deck = varied(open, if (count > 0) count else 5)
+        // The household's own songs and films are games of their own; what is here already comes first.
+        fun own(kind: String) = questions.filter { it.category == kind }.let { all -> all.filter { mark(it) !in used }.ifEmpty { all } }.shuffled(random).sortedBy { it.clip?.let(ready) == false }.toMutableList()
+        bad.clear()
+        songs = if (wanted.categories.isEmpty() || QuizSongs.TITLE in wanted.categories) own(QuizSongs.TITLE) else mutableListOf()
+        films = if (wanted.categories.isEmpty()) own(QuizSongs.FILMS) else mutableListOf()
         // Without a clip, or somebody would be asked about a song nobody hears.
         spare = (open - deck.toSet()).filter { it.clip == null }.ifEmpty {
             val near = wanted.categories.flatMap { QuizSongs.related[it].orEmpty() }
@@ -582,11 +581,15 @@ internal class QuizGame(
         }.toMutableList()
         plan(deck.size, wanted)
         val numbers = if (wanted.estimates || wanted.surprises) freshEstimates().iterator() else emptyList<QuizEstimate>().iterator()
-        guesses = deck.indices.filter { wanted.estimates && (it + 1) % ESTIMATE_EVERY == 0 && it !in forms && it !in specials || specials[it] == QuizSpecial.ESTIMATE }
+        guesses = deck.indices.filter { specials[it] == QuizSpecial.ESTIMATE }
             .mapNotNull { index -> if (numbers.hasNext()) index to numbers.next() else null }.toMap()
         set(fresh())
         duelled.clear()
         explained.clear()
+        // Everybody knows how an ordinary question works.
+        explained += ORDINARY
+        playing = ""
+        buzzes.clear()
         bombed = false
         breathed = -1
         sitOut.clear()
@@ -616,23 +619,47 @@ internal class QuizGame(
     /** Questions for the finale. */
     private var spare: MutableList<QuizQuestion> = mutableListOf()
     private var songs: MutableList<QuizQuestion> = mutableListOf()
-    private var failed = 0
+    private var films: MutableList<QuizQuestion> = mutableListOf()
+    /** Songs and pictures the server did not deliver. */
+    private val bad = HashSet<SongClip>()
+    private val wheel = QuizWheel(random)
+
+    private fun here(q: QuizQuestion): Boolean = q.clip.let { it == null || it !in bad && ready(it) }
 
     /** The songs and pictures of the next questions, to be fetched before they are needed. */
-    fun ahead(): List<SongClip> = (deck.drop(view.round + if (view.phase == QuizPhase.LOBBY || view.phase == QuizPhase.READY) 0 else 1).take(4) + songs.take(1)).mapNotNull { it.clip }.take(3)
+    @Synchronized
+    fun ahead(): List<SongClip> = (deck.drop(view.round + if (view.phase == QuizPhase.READY || view.phase == QuizPhase.EXPLAIN) 0 else 1).take(7).mapNotNull { it.clip }.filter { it !in bad }.take(4) + songs.mapNotNull { it.clip }.filter { it !in bad }.take(3)).distinct()
 
-    /** The song or picture does not come: an ordinary question takes its place, and nobody waits. */
+    /** One of the questions nobody has planned; the themes take turns. */
+    private fun another(wanted: (QuizQuestion) -> Boolean = { true }): QuizQuestion? {
+        val open = spare.filter { it.wrong.size == 3 && it.clip == null && wanted(it) }.groupBy(QuizWheel::of)
+        return if (open.isEmpty()) null else open.getValue(wheel.next(open.keys)).random(random).also { spare -= it }
+    }
+
+    /** What is asked instead of a song or picture that is not here yet: another one that is, or an ordinary question. */
+    private fun standIn(index: Int) {
+        val q = deck[index]
+        if (here(q)) return
+        val next = deck.toMutableList()
+        val later = (index + 1..deck.lastIndex).firstOrNull { deck[it].category == q.category && deck[it].clip != null && here(deck[it]) }
+        val more = if (q.category == QuizSongs.TITLE) songs else films
+        if (later != null) {
+            next[index] = deck[later]
+            next[later] = q
+        } else {
+            next[index] = more.firstOrNull { it.clip != null && here(it) }?.also { more -= it } ?: another() ?: q.copy(clip = null)
+        }
+        deck = next
+    }
+
+    /** The song or picture does not come: something else takes its place, and nobody waits. */
     @Synchronized
     fun broken(clip: SongClip) {
-        failed++
-        fun another() = spare.filter { it.wrong.size == 3 }.randomOrNull(random)?.also { spare -= it }
-        // Twice: the server is gone, so the rest goes on without it.
-        deck = deck.mapIndexed { i, q -> if (q.clip != null && (q.clip == clip || failed > 1 && i > view.round)) another() ?: q.copy(clip = null) else q }
-        if (failed > 1) songs.clear()
-        if (view.phase == QuizPhase.BUZZ && view.buzz?.question?.clip == clip) {
-            songs.clear()
-            startBuzz(view.buzz?.step ?: 1)
-        } else if (view.clip == clip && (view.phase == QuizPhase.READY || view.phase == QuizPhase.QUESTION)) ask(view.round)
+        bad += clip
+        songs.removeAll { it.clip == clip }
+        films.removeAll { it.clip == clip }
+        if (view.phase == QuizPhase.BUZZ && view.buzz?.question?.clip == clip) startBuzz(view.buzz?.step ?: 1)
+        else if (view.clip == clip && (view.phase == QuizPhase.READY || view.phase == QuizPhase.QUESTION)) ask(view.round)
     }
 
     /**
@@ -643,9 +670,15 @@ internal class QuizGame(
     private fun plan(count: Int, wanted: QuizSettings) {
         val rounds = HashMap<Int, QuizSpecial>()
         val tasks = HashMap<Int, QuizForm>()
+        val kinds = HashMap<Int, Int>()
+        val blocks = HashMap<Int, Pair<Int, Int>>()
+        val cards = deck.toMutableList()
         val people = view.players.size
         fun kinds(): List<Any> = buildList {
             if (wanted.forms) addAll(QuizForm.entries)
+            if (songs.isNotEmpty() && wanted.categories.isEmpty()) add(QuizSongs.TITLE)
+            if (films.isNotEmpty()) add(QuizSongs.FILMS)
+            if (wanted.estimates) add(QuizSpecial.ESTIMATE)
             if (wanted.surprises) {
                 // These two change the least about the game: one of them is enough.
                 add(if (random.nextBoolean()) QuizSpecial.DOUBLE else QuizSpecial.FAST)
@@ -654,9 +687,11 @@ internal class QuizGame(
                 if (people > 1) addAll(listOf(QuizSpecial.STEAL, QuizSpecial.FIRST, QuizSpecial.POT))
                 if (people > 2) addAll(listOf(QuizSpecial.STAGE, QuizSpecial.MINORITY, QuizSpecial.COMEBACK, QuizSpecial.LAST, QuizSpecial.POLL, QuizSpecial.BOUNTY, QuizSpecial.DUEL))
             }
-        }.shuffled(random)
+        }.distinct().shuffled(random)
         var bag = kinds()
         var before: Any? = null
+        val long = count >= LONG_FROM
+        var riddles = emptyList<Int>()
         var index = if (wanted.surprises) 1 + random.nextInt(2) else 2
         while (index < count - 1 && bag.isNotEmpty()) {
             // Not the same as the last one, where one bag ends and the next begins, and not two tasks in a row if it can be helped.
@@ -664,15 +699,42 @@ internal class QuizGame(
             bag = bag - next
             if (bag.isEmpty()) bag = kinds()
             before = next
-            // A game that has just been explained lasts for more than one question.
-            val row = when { next is QuizForm -> if (count < LONG_FROM) 2 else 4; next == QuizSpecial.RIDDLE -> if (count < LONG_FROM) 2 else 5; next in SERIES -> if (count < LONG_FROM) 2 else 3; else -> 1 }
-            for (n in 0 until row) if (index + n < count - 1) { if (next is QuizForm) tasks[index + n] = next else rounds[index + n] = next as QuizSpecial }
-            index += row - 1
-            index += if (!wanted.surprises) FORM_EVERY else 1 + random.nextInt(2)
+            // A game that is announced lasts for several questions.
+            val most = when (next) {
+                in ALONE -> 1
+                QuizSpecial.RIDDLE, QuizSongs.TITLE -> 5
+                is QuizForm, QuizSongs.FILMS -> 4
+                else -> 3
+            }
+            val row = minOf(most, if (long) 5 else 3, count - 1 - index)
+            if (next == QuizSpecial.RIDDLE && riddles.isEmpty()) riddles = QuizRiddles.kinds.indices.shuffled(random)
+            for (n in 0 until row) {
+                val at = index + n
+                when (next) {
+                    is QuizForm -> tasks[at] = next
+                    is QuizSpecial -> rounds[at] = next
+                    QuizSongs.TITLE -> songs.removeFirstOrNull()?.let { cards[at] = it }
+                    QuizSongs.FILMS -> films.removeFirstOrNull()?.let { cards[at] = it }
+                }
+                if (next == QuizSpecial.RIDDLE) kinds[at] = riddles.first()
+                if (row > 1) blocks[at] = n + 1 to row
+            }
+            if (next == QuizSpecial.RIDDLE) riddles = riddles.drop(1)
+            index += row + if (long) 2 + random.nextInt(2) else 1 + random.nextInt(2)
         }
+        deck = cards
         specials = rounds
         forms = tasks
+        riddleKinds = kinds
+        parts = blocks
     }
+
+    private var riddleKinds: Map<Int, Int> = emptyMap()
+    /** The games that last for several questions: which one of how many it is. */
+    private var parts: Map<Int, Pair<Int, Int>> = emptyMap()
+
+    /** In the middle of a game nothing else comes between. */
+    private fun inside(index: Int): Boolean = (parts[index]?.first ?: 1) > 1
 
     private fun freshEstimates(): List<QuizEstimate> {
         fun mark(e: QuizEstimate) = Integer.toHexString(e.text.hashCode())
@@ -708,13 +770,23 @@ internal class QuizGame(
     /** Just explained: its own introduction can be short. */
     private var isClear = false
 
-    private fun first(key: String, title: String, lines: List<String>, go: () -> Unit) {
-        if (!explains || !explained.add(key)) return go()
+    /** What is being played now. */
+    private var playing = ""
+
+    /**
+     * No game starts all of a sudden: a new one is explained until everybody has understood it, a known one
+     * is announced, big and with a countdown. [kind]: variants of one game that only need explaining once.
+     */
+    private fun first(key: String, title: String, lines: List<String>, kind: String = key, go: () -> Unit) {
+        if (!explains) return go()
+        val fresh = explained.add(kind)
+        if (!fresh && playing == key) return go()
+        playing = key
         goAhead = go
         set(
             view.copy(
-                phase = QuizPhase.EXPLAIN, explain = QuizExplain(title, lines), special = null, estimate = null, task = null, theft = null, sprint = null, rightChoice = null, remarks = emptyMap(),
-                hot = null, buzz = null, duel = null, hunted = null, trap = null, showdown = null, castle = null, endsAt = now() + EXPLAIN_MS, players = view.players.map { it.cleared() },
+                phase = QuizPhase.EXPLAIN, explain = if (fresh) QuizExplain(title, lines) else QuizExplain(title, lines.take(1), brief = true), special = null, estimate = null, task = null, theft = null, sprint = null, rightChoice = null, remarks = emptyMap(),
+                hot = null, buzz = null, duel = null, hunted = null, trap = null, showdown = null, castle = null, part = null, endsAt = now() + if (fresh) EXPLAIN_MS else ANNOUNCE_MS, players = view.players.map { it.cleared() },
             ),
         )
     }
@@ -722,7 +794,7 @@ internal class QuizGame(
     /** Between two questions: who was brave, who was slow, and something silly to do. */
     private fun breather(go: () -> Unit) {
         val people = view.players.filter { !it.out && !it.bot }
-        if (!explains || people.size < 2 || view.round % BREAK_EVERY != BREAK_EVERY - 1 || view.round == breathed) return go()
+        if (!explains || people.size < 2 || view.round - breathed < BREAK_EVERY || inside(view.round + 1)) return go()
         breathed = view.round
         goAhead = go
         val (title, lines) = QuizBreaks.next(people, random)
@@ -738,7 +810,7 @@ internal class QuizGame(
     @Synchronized
     fun okay(id: String): Boolean {
         val explain = view.explain ?: return false
-        if (view.paused || view.phase != QuizPhase.EXPLAIN || view.players.none { it.id == id && !it.out && !it.bot }) return false
+        if (view.paused || view.phase != QuizPhase.EXPLAIN || explain.brief || view.players.none { it.id == id && !it.out && !it.bot }) return false
         set(view.copy(explain = explain.copy(ready = explain.ready + id)))
         if (view.unclear.isEmpty()) clear()
         return true
@@ -789,7 +861,9 @@ internal class QuizGame(
     private fun ask(index: Int) {
         val last = isLast(index)
         val number = if (last) null else guesses[index]
-        val q = (if (!last && number == null && specials[index] == QuizSpecial.RIDDLE) QuizRiddles.next(used, random) else null) ?: deck[index]
+        standIn(index)
+        val riddle = riddleKinds[index].takeIf { !last && number == null }
+        val q = riddle?.let { QuizRiddles.next(it, used, random) } ?: deck[index]
         val task = if (last || number != null) null else forms[index]?.let { QuizTasks.next(it, (view.settings.categories - QuizSongs.TITLE - QuizSongs.FILMS), used, random) }
         if (task == null) used += if (number != null) Integer.toHexString(number.text.hashCode()) else mark(q)
         onSeen(used.toList())
@@ -820,19 +894,22 @@ internal class QuizGame(
             view.copy(
                 played = emptyMap(), phase = QuizPhase.READY, double = last, special = special, round = index, question = task?.text ?: number?.text ?: poll ?: q.text,
                 category = task?.category ?: if (number != null) ESTIMATE_TITLE else if (star != null) "Bühne frei" else if (minority != null) "Gegen den Strom" else if (poll != null) POLL_TITLE else q.category, task = task, theft = null, sprint = null, showdown = null,
-                choices = choices, estimate = number, rightChoice = null, remarks = emptyMap(), hot = null, buzz = null, trap = trap, clip = q.clip.takeIf { q.text == (task?.text ?: number?.text ?: poll ?: q.text) }, pot = pot(), hunted = star?.id ?: hunted, duel = duel,
+                choices = choices, estimate = number, rightChoice = null, remarks = emptyMap(), hot = null, buzz = null, trap = trap, clip = q.clip.takeIf { q.text == (task?.text ?: number?.text ?: poll ?: q.text) }, pot = pot(), hunted = star?.id ?: hunted, duel = duel, part = if (last) null else parts[index],
                 endsAt = now() + READY_MS,
                 players = view.players.map { if (ordinary && sitOut.remove(it.id)) it.cleared().copy(choice = SAT_OUT) else it.cleared() },
             ),
         )
         when {
+            last -> show()
+            q.category == QuizSongs.FILMS && task == null && number == null && poll == null && special == null ->
+                first("FILM", QuizSongs.FILMS, listOf("Filme und Serien aus eurer eigenen Sammlung: Wer erkennt sie?", "Bilder decken sich langsam auf. Je früher du es weißt, desto mehr Punkte."), go = ::show)
             q.clip != null && task == null && number == null && poll == null && special == null ->
-                if (q.clip.picture) first("FILM", QuizSongs.FILMS, listOf("Ein Bild aus eurer eigenen Sammlung deckt sich langsam auf.", "Je früher du es erkennst, desto mehr Punkte."), ::show)
-                else first("SONG", QuizSongs.TITLE, listOf("Hör gut hin: Es läuft ein Stück aus eurer eigenen Sammlung.", "Je schneller du es erkennst, desto mehr Punkte."), ::show)
-            task != null -> first(task.form.name, "🧩 " + task.form.title, listOf(task.form.how, "Es läuft keine Uhr. Erst wenn der Erste fertig ist, haben die anderen noch ${LATE_MS / 1000} Sekunden.", "Auch halb richtig bringt Punkte."), ::show)
-            number != null -> first("ESTIMATE", "🔢 $ESTIMATE_TITLE", listOf("Die Antwort ist eine Zahl. Tipp deine Schätzung ein.", "Du musst nicht genau treffen: Wer am nächsten dran ist, bekommt am meisten."), ::show)
-            special != null -> first(special.name, special.text.substringBefore(": ").trimEnd('!', '?', '.'), special.explained, ::show)
-            else -> show()
+                first("SONG", QuizSongs.TITLE, listOf("Hör gut hin: Es läuft ein Stück aus eurer eigenen Sammlung.", "Je schneller du es erkennst, desto mehr Punkte."), go = ::show)
+            riddle != null -> QuizRiddles.kinds[riddle].let { first("RIDDLE$riddle", it.title, listOf(it.how, "Hier hilft kein Wissen, nur Hirnschmalz. Wer schnell ist, bekommt mehr Punkte."), kind = "RIDDLE", go = ::show) }
+            task != null -> first(task.form.name, "🧩 " + task.form.title, listOf(task.form.how, "Es läuft keine Uhr. Erst wenn der Erste fertig ist, haben die anderen noch ${LATE_MS / 1000} Sekunden.", "Auch halb richtig bringt Punkte."), go = ::show)
+            number != null -> first("ESTIMATE", "🔢 $ESTIMATE_TITLE", listOf("Die Antwort ist eine Zahl. Tipp deine Schätzung ein.", "Du musst nicht genau treffen: Wer am nächsten dran ist, bekommt am meisten."), go = ::show)
+            special != null -> first(special.name, special.text.substringBefore(": ").trimEnd('!', '?', '.'), special.explained, go = ::show)
+            else -> first(ORDINARY, "❓ Quizfragen", listOf("Vier Antworten, eine stimmt. Je schneller, desto mehr Punkte."), go = ::show)
         }
     }
 
@@ -892,21 +969,39 @@ internal class QuizGame(
     /* ---- the buzzer: the first one answers alone */
 
     private fun buzzBefore(index: Int): Boolean =
-        view.settings.buzzer && index % BUZZ_EVERY == 2 && view.players.count { !it.out } > 1 && !isLast(index)
+        view.settings.buzzer && index >= 2 + buzzes.size * BUZZ_EVERY && !inside(index) && view.players.count { !it.out } > 1 && !isLast(index)
+
+    /** The buzzer rounds there have been, by the question they came after. */
+    private val buzzes = HashSet<Int>()
+    /** How often everybody has had the word in this round. */
+    private val spoke = HashMap<String, Int>()
+
+    /** Whoever had the word more often than the others waits for a moment, so they get their turn too. */
+    private fun waits(): Map<String, Long> {
+        val people = view.players.filter { !it.out }
+        if (people.size < 3) return emptyMap()
+        val least = people.minOf { spoke[it.id] ?: 0 }
+        return people.associate { it.id to ((spoke[it.id] ?: 0) - least) * BUZZ_WAIT_MS }.filterValues { it > 0 }.mapValues { it.value.coerceAtMost(BUZZ_WAIT_MS * 3) }
+    }
 
     /** [benched]: were wrong at the last question and have to watch this one. */
     private fun startBuzz(step: Int, benched: Set<String> = emptySet()) {
+        if (step == 1) {
+            buzzes += view.round
+            spoke.clear()
+        }
         // With own songs every second one is a song: hear it, press, answer.
-        val song = if (step % 2 == 1) songs.removeFirstOrNull() else null
-        val q = song ?: spare.filter { it.wrong.size == 3 }.let { all -> all.filter { it.level >= 2 }.ifEmpty { all } }.randomOrNull(random) ?: return ask(view.round + 1)
-        spare -= q
+        val song = if (step % 2 == 1) songs.firstOrNull { here(it) }?.also { songs -= it } else null
+        val q = song ?: another { it.level >= 2 } ?: another() ?: return ask(view.round + 1)
         used += mark(q)
         onSeen(used.toList())
-        botAt = now() + 3_500 + random.nextLong(6_000)
+        // Time to read, or to hear the first notes, before anybody may press.
+        val read = if (song != null) BUZZ_LISTEN_MS else (1_500L + q.text.length * 45L).coerceAtMost(5_500L)
+        botAt = now() + read + 3_500 + random.nextLong(6_000)
         set(
             view.copy(
-                phase = QuizPhase.BUZZ, special = null, estimate = null, task = null, theft = null, sprint = null, rightChoice = null, remarks = emptyMap(), hot = null, duel = null, hunted = null, trap = null, showdown = null,
-                endsAt = now() + BUZZ_OPEN_MS, buzz = Buzz(q, (q.wrong + q.right).shuffled(random), step, locked = benched.takeIf { it.size < view.players.count { p -> !p.out } }.orEmpty()), players = view.players.map { it.cleared() },
+                part = null, phase = QuizPhase.BUZZ, special = null, estimate = null, task = null, theft = null, sprint = null, rightChoice = null, remarks = emptyMap(), hot = null, duel = null, hunted = null, trap = null, showdown = null,
+                endsAt = now() + read, buzz = Buzz(q, (q.wrong + q.right).shuffled(random), step, BuzzStage.READ, waits = waits(), locked = benched.takeIf { it.size < view.players.count { p -> !p.out } }.orEmpty()), players = view.players.map { it.cleared() },
             ),
         )
     }
@@ -915,9 +1010,26 @@ internal class QuizGame(
     @Synchronized
     fun buzz(id: String, step: Int): Boolean {
         val buzz = view.buzz ?: return false
-        if (view.paused || view.phase != QuizPhase.BUZZ || buzz.stage != BuzzStage.OPEN || buzz.step != step || id in buzz.locked || view.players.none { it.id == id && !it.out }) return false
+        if (view.paused || view.phase != QuizPhase.BUZZ || buzz.step != step || id in buzz.locked || view.players.none { it.id == id && !it.out }) return false
+        if (buzz.stage == BuzzStage.READ) return tooEarly(buzz, id)
+        if (buzz.stage != BuzzStage.OPEN || now() < buzz.openedAt + (buzz.waits[id] ?: 0)) return false
+        spoke.merge(id, 1, Int::plus)
         botAt = now() + 1_800 + random.nextLong(1_500)
         set(view.copy(endsAt = now() + BUZZ_ANSWER_MS, buzz = buzz.copy(stage = BuzzStage.ANSWER, holder = id, turn = buzz.turn + 1)))
+        return true
+    }
+
+    /** Pressing before the light is green: out for this question, and it costs something. */
+    private fun tooEarly(buzz: Buzz, id: String): Boolean {
+        val locked = buzz.locked + id
+        val open = view.players.any { !it.out && it.id !in locked }
+        set(
+            view.copy(
+                endsAt = if (open) view.endsAt else now() + BUZZ_SHOW_MS,
+                buzz = buzz.copy(locked = locked, early = buzz.early + id, stage = if (open) BuzzStage.READ else BuzzStage.SHOW, turn = if (open) buzz.turn else buzz.turn + 1),
+                players = view.players.map { if (it.id == id) minOf(BUZZ_EARLY, it.score).let { lost -> it.copy(score = it.score - lost, lastPoints = it.lastPoints - lost) } else it },
+            ),
+        )
         return true
     }
 
@@ -940,7 +1052,7 @@ internal class QuizGame(
         set(
             view.copy(
                 endsAt = now() + if (open) BUZZ_AGAIN_MS else BUZZ_SHOW_MS,
-                buzz = buzz.copy(wrong = if (right) buzz.wrong else buzz.wrong + holder.id, stage = if (open) BuzzStage.OPEN else BuzzStage.SHOW, locked = locked, picked = choice, gained = points, turn = buzz.turn + 1),
+                buzz = buzz.copy(wrong = if (right) buzz.wrong else buzz.wrong + holder.id, openedAt = now(), waits = emptyMap(), stage = if (open) BuzzStage.OPEN else BuzzStage.SHOW, locked = locked, picked = choice, gained = points, turn = buzz.turn + 1),
                 players = view.players.map { if (it.id == holder.id) it.copy(score = it.score + points, lastPoints = it.lastPoints + points, right = it.right + if (right) 1 else 0) else it },
             ),
         )
@@ -949,6 +1061,7 @@ internal class QuizGame(
     private fun buzzStep() {
         val buzz = view.buzz ?: return
         when (buzz.stage) {
+            BuzzStage.READ -> set(view.copy(endsAt = now() + BUZZ_OPEN_MS, buzz = buzz.copy(stage = BuzzStage.OPEN, openedAt = now(), turn = buzz.turn + 1)))
             // Nobody knows it, or nobody dares.
             BuzzStage.OPEN -> set(view.copy(endsAt = now() + BUZZ_SHOW_MS, buzz = buzz.copy(stage = BuzzStage.SHOW, holder = null, gained = 0, turn = buzz.turn + 1)))
             BuzzStage.ANSWER -> judge(buzz, -1)
@@ -959,18 +1072,18 @@ internal class QuizGame(
     private fun buzzTick() {
         val buzz = view.buzz ?: return
         // Whoever had the word is gone: it is open again.
-        if (buzz.stage == BuzzStage.ANSWER && view.players.none { it.id == buzz.holder && !it.out }) return set(view.copy(endsAt = now() + BUZZ_AGAIN_MS, buzz = buzz.copy(stage = BuzzStage.OPEN, holder = null, turn = buzz.turn + 1)))
+        if (buzz.stage == BuzzStage.ANSWER && view.players.none { it.id == buzz.holder && !it.out }) return set(view.copy(endsAt = now() + BUZZ_AGAIN_MS, buzz = buzz.copy(stage = BuzzStage.OPEN, openedAt = now(), waits = emptyMap(), holder = null, turn = buzz.turn + 1)))
         val bot = view.players.firstOrNull { it.bot && !it.out } ?: return
         if (now() < botAt) return
-        if (buzz.stage == BuzzStage.OPEN && bot.id !in buzz.locked) buzz(bot.id, buzz.step)
+        if (buzz.stage == BuzzStage.OPEN && bot.id !in buzz.locked && now() >= buzz.openedAt + (buzz.waits[bot.id] ?: 0)) buzz(bot.id, buzz.step)
         else if (buzz.stage == BuzzStage.ANSWER && buzz.holder == bot.id) buzzed(bot.id, buzz.turn, if (random.nextInt(100) < 65) buzz.right else random.nextInt(4))
     }
 
     /* ---- the bomb: whoever has it solves a quick task and throws it to somebody else, until it blows up */
 
     private fun bombBefore(index: Int): Boolean =
-        !bombed && (view.settings.bomb || view.settings.surprises) && view.players.count { !it.out } > 1 && !isLast(index) &&
-            if (view.settings.minutes > 0) now() >= view.playUntil - view.settings.minutes * 30_000L else index == (deck.size + 1) / 2
+        !bombed && !inside(index) && (view.settings.bomb || view.settings.surprises) && view.players.count { !it.out } > 1 && !isLast(index) &&
+            if (view.settings.minutes > 0) now() >= view.playUntil - view.settings.minutes * 30_000L else index >= (deck.size + 1) / 2
 
     /** The bomb has its one round, halfway through. */
     private var bombed = false
@@ -1073,8 +1186,7 @@ internal class QuizGame(
     private var lastFinale: FinaleKind? = null
     private var finales: List<FinaleKind> = emptyList()
     private val showdowns = ShowdownRules(random) {
-        spare.filter { q -> q.wrong.size == 3 }.randomOrNull(random)?.also { q ->
-            spare -= q
+        another()?.also { q ->
             used += mark(q)
             onSeen(used.toList())
         }
@@ -1240,7 +1352,7 @@ internal class QuizGame(
             val family = q.family.ifEmpty { return@map 0 to q }
             val turn = times.merge(q.category + family, 1, Int::plus)!! - 1
             turn to q
-        }.sortedBy { it.first }.map { it.second }.take(count)
+        }.sortedBy { it.first }.map { it.second }.let { wheel.deal(it, count, QuizWheel::of) }
     }
 
     /** Short, so that many fit into the app's memory. */
@@ -1506,7 +1618,7 @@ internal class QuizGame(
             rightChoice = rightNow,
         ).withFirst().withPot().withBounty().withDuel().withThieves()
         val over = counted.copy(phase = QuizPhase.REVEAL)
-        val told = over.copy(remarks = over.settings.tone?.let { writer.remarks(over, it) }.orEmpty())
+        val told = over.copy(remarks = over.settings.tone?.let { writer.remarks(over, it, handheld) }.orEmpty())
         set(told.copy(endsAt = now() + told.revealMs))
     }
 
@@ -1538,7 +1650,7 @@ internal class QuizGame(
         }
         if (view.phase == QuizPhase.BUZZ) buzzTick()
         // Whoever has left is not waited for.
-        if (view.phase == QuizPhase.EXPLAIN && view.unclear.isEmpty()) return clear()
+        if (view.phase == QuizPhase.EXPLAIN && view.explain?.brief == false && view.unclear.isEmpty()) return clear()
         if (view.phase == QuizPhase.BOMB) hotTick()
         if (view.phase == QuizPhase.SPRINT) sprintTick()
         if (view.phase == QuizPhase.FINALE || view.phase == QuizPhase.SIDE) finaleTick()
@@ -1601,6 +1713,7 @@ internal class QuizGame(
                 "$BUZZ_QUESTIONS Fragen. Am Handy hast du einen großen Buzzer. Wer zuerst drückt, darf antworten, und zwar ganz allein.",
                 "Danach hast du ${BUZZ_ANSWER_MS / 1000} Sekunden für die richtige Antwort. Sie bringt $BUZZ_WON Punkte.",
                 "Falsch oder zu langsam kostet $BUZZ_LOST Punkte, und bei der nächsten Buzzer-Frage schaust du auch noch zu. Raten lohnt sich also nicht!",
+                "Erst lesen, dann drücken: Wer vor dem grünen Licht drückt, ist gesperrt und verliert $BUZZ_EARLY. Wer schon oft dran war, muss kurz warten.",
             ),
         ) { startBuzz(1) }
         specials[view.round + 1] == QuizSpecial.SPRINT && !isLast(view.round + 1) -> first(
@@ -1640,7 +1753,10 @@ internal class QuizGame(
         const val TALK_MS = 9_000L
         const val REVEAL_MS = 13_000L
         const val REVEAL_LONG_MS = 18_000L
-        const val READY_MS = 5_000L
+        const val READY_MS = 4_000L
+        /** The name of the next game, big, then three, two, one. */
+        const val ANNOUNCE_MS = 6_000L
+        private const val ORDINARY = "QUESTIONS"
         val AVATARS = QuizFaces.all
         const val ESTIMATE_TITLE = "Schätzfrage"
         /** Everyone's points when only the finale is played. */
@@ -1648,7 +1764,6 @@ internal class QuizGame(
         /** At the longest; the others get this much once the first one has finished. */
         const val THINK_MS = 180_000L
         const val LATE_MS = 40_000L
-        private const val FORM_EVERY = 3
         private const val TASK_POINTS = 1_000
         private const val PERFECT = 250
         const val POLL_TITLE = "Wer von euch?"
@@ -1681,10 +1796,15 @@ internal class QuizGame(
         const val SAT_OUT = 8
         /** Shorter games keep to one of a kind. */
         private const val LONG_FROM = 15
-        private val SERIES = setOf(QuizSpecial.FOG, QuizSpecial.TRAP, QuizSpecial.ALLIN, QuizSpecial.POLL, QuizSpecial.STAGE, QuizSpecial.MINORITY, QuizSpecial.FIRST)
+        /** Games with several rounds of their own. */
+        private val ALONE = setOf(QuizSpecial.SPRINT, QuizSpecial.HIGHER, QuizSpecial.BOXES, QuizSpecial.LAST)
         private const val BREAK_EVERY = 4
         const val BREAK_MS = 25_000L
-        private const val BUZZ_EVERY = 6
+        private const val BUZZ_EVERY = 8
+        const val BUZZ_EARLY = 300
+        private const val BUZZ_LISTEN_MS = 2_500L
+        /** For every time somebody had the word more often than the others. */
+        private const val BUZZ_WAIT_MS = 1_500L
         const val BUZZ_QUESTIONS = 7
         const val BUZZ_WON = 800
         const val BUZZ_LOST = 800
@@ -1708,9 +1828,7 @@ internal class QuizGame(
         const val DONE_MS = 9_000L
         private const val MIRROR_FROM = 3
         /** More questions than anyone gets through in a minute. */
-        private const val SONG_EVERY = 5
         private const val PER_MINUTE = 6
-        private const val ESTIMATE_EVERY = 5
         private const val ESTIMATES_WANTED = 8
         const val MAX_GUESS = 999_999_999L
         private val GUESS_POINTS = listOf(1_000, 700, 500, 350, 200, 100)

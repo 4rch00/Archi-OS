@@ -43,7 +43,7 @@ internal object QuizRiddles {
         return QuizQuestion(TITLE, "Schnell im Kopf: $a × $b − $c", "$right", listOf(right + 10, right - 2, right + b).distinct().filter { it != right }.let { it + (right + 1) }.distinct().take(3).map(Int::toString), 2)
     }
 
-    val all: List<QuizQuestion> = listOf(
+    private val tables: List<List<QuizQuestion>> = listOf(
         table(
             "Film, schlecht erklärt: %",
             "Ein großes Schiff fährt, bis es nicht mehr fährt=Titanic; Eltern zählen beim Packen schlecht, Einbrecher leiden=Kevin – Allein zu Haus; Kleiner Mann wandert drei Filme lang, um Schmuck wegzuwerfen=Der Herr der Ringe; " +
@@ -87,15 +87,28 @@ internal object QuizRiddles {
             "Es trägt Frack und watschelt=Pinguin; Es schläft bis zu 20 Stunden und frisst Eukalyptus=Koala; Es hat drei Herzen und acht Arme=Oktopus; Es hängt zum Schlafen kopfüber=Fledermaus; Es wechselt die Farbe und schielt in zwei Richtungen=Chamäleon; " +
                 "Es legt Eier, hat einen Schnabel und trotzdem Fell=Schnabeltier; Es schläft im Stehen und hat Streifen=Zebra; Es ist das langsamste Säugetier=Faultier; Es hat Rüssel und vergisst angeblich nichts=Elefant; Es spuckt, wenn es beleidigt ist=Lama",
         ),
-    ).flatten()
+    )
 
-    fun next(used: MutableSet<String>, random: Random): QuizQuestion = when (random.nextInt(8)) {
-        0, 1 -> words(random)
-        2 -> sums(random)
-        // The pictures are what people like best.
-        3, 4, 5 -> fresh(all.filter { "in den Bildern" in it.text }, used, random) { it.text }
-        else -> fresh(all, used, random) { it.text }
-    }
+    val all: List<QuizQuestion> = tables.flatten()
+
+    /** One kind of riddle; a round stays with one, so everybody gets into it. */
+    class Kind(val title: String, val how: String, val next: (MutableSet<String>, Random) -> QuizQuestion)
+
+    private fun kind(title: String, how: String, table: Int) = Kind(title, how) { used, random -> fresh(tables[table], used, random) { it.text } }
+
+    val kinds: List<Kind> = listOf(
+        kind("🎬 Filme in Emojis", "Ein Film, nur mit kleinen Bildern erzählt. Welcher ist es?", 1),
+        kind("🙈 Filme, schlecht erklärt", "Ein berühmter Film, ganz mies nacherzählt. Welcher ist es?", 0),
+        kind("🧩 Wörter in Emojis", "Zwei Bilder ergeben zusammen ein Wort. Welches?", 2),
+        kind("🗣️ Sprichwörter", "Der Anfang steht da. Wie geht es weiter?", 3),
+        kind("🎓 Kompliziert gesagt", "Ein Sprichwort, unnötig schlau formuliert. Welches steckt dahinter?", 4),
+        kind("🇦🇹 Österreichisch für Fortgeschrittene", "Ein Wort von hier. Was ist gemeint?", 5),
+        kind("🐾 Welches Tier?", "Eine Beschreibung, ein Tier. Welches?", 6),
+        Kind("🔤 Buchstabensalat", "Ein Wort, durcheinander oder rückwärts. Welches ist es?") { _, random -> words(random) },
+        Kind("🧮 Schnell im Kopf", "Kleine Rechnungen, große Panik.") { _, random -> sums(random) },
+    )
+
+    fun next(kind: Int, used: MutableSet<String>, random: Random): QuizQuestion = kinds[kind].next(used, random)
 }
 
 /** What somebody has to do in front of everyone. Harmless, short, and done sitting or standing. */

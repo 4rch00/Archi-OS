@@ -437,9 +437,9 @@ internal fun SideRanking(view: QuizView, revealed: Boolean) {
 
 /** Always there during a round: whoever was thrown out scans it and is back in with all points. */
 @Composable
-internal fun WayBack(address: String, text: Boolean, modifier: Modifier) {
+internal fun WayBack(address: String, text: Boolean, size: Int, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(140.dp).background(GoldBrush, RoundedCornerShape(16.dp)).padding(6.dp)) { QuizCode(address, Modifier) }
+        Box(Modifier.size(size.dp).background(GoldBrush, RoundedCornerShape(if (size > 100) 16.dp else 12.dp)).padding(if (size > 100) 6.dp else 4.dp)) { QuizCode(address, Modifier) }
         if (text) Column(Modifier.weight(1f)) {
             ShowText("Rausgeflogen?", 21, weight = FontWeight.Bold)
             ShowText("Code scannen, Platz und Punkte bleiben.", 17, color = Soft)

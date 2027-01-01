@@ -10,6 +10,15 @@ import java.net.URLDecoder
 import java.util.concurrent.Executors
 
 /**
+ * From the game to the remote control and back, on the phone of whoever leads: nobody has to get up to
+ * switch something in the app. The app sets it up; without it there is no such button.
+ */
+internal object GameRemote {
+    /** Switches the remote control on if it is off, and tells where it is once that is known. */
+    @Volatile var open: (() -> String?)? = null
+}
+
+/**
  * The phones' side of every game: one page and a few small questions to it, only in the home network
  * and only while the game is open. The room's code is part of the address.
  */
@@ -44,6 +53,9 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
     protected abstract val logo: GameLogo
 
     protected abstract val page: String
+
+    /** Only the phone of whoever leads the game may also control the app. */
+    protected open fun leads(id: String): Boolean = false
 
     /** Null: there is no such thing. */
     protected abstract fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply?
@@ -107,6 +119,7 @@ internal abstract class GameHttp(val code: String, ports: List<Int> = PORTS) {
             path.size == 1 -> Reply("text/html", page)
             path[1] == "face" -> path.getOrNull(2)?.toIntOrNull()?.let(QuizFaces::bytes)?.let { Reply("image/webp", it) }
             path[1] == "logo" -> logo.bytes?.let { Reply("image/webp", it) }
+            path[1] == "remote" -> if (post && !handheld && leads(form(body)["id"].orEmpty())) json("{\"at\":\"${GameRemote.open?.invoke().orEmpty()}\"}") else null
             else -> handle(post, path[1], form(if (post) body else target.substringAfter('?', "")))
         }
         if (answer != null) reply(client, 200, answer)

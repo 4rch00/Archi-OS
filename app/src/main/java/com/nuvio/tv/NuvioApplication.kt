@@ -139,6 +139,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.liskovsoft.sharedutils.okhttp.OkHttpManager.setSocketFactory(
             com.nuvio.vpn.android.VpnBypassSockets.factory(javax.net.SocketFactory.getDefault())
         )
+        com.nuvio.tv.games.GameRemote.open = { com.nuvio.tv.remote.PhoneRemote.offer() }
         com.nuvio.tv.games.QuizSongs.source = com.nuvio.tv.games.ServerQuiz(this) {
             dagger.hilt.android.EntryPointAccessors.fromApplication(this, com.nuvio.tv.games.ServerQuizEntryPoint::class.java).serverRepository()
         }
