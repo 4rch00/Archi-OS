@@ -42,7 +42,7 @@ internal fun LeaderRow() {
             Text(
                 when {
                     !signedIn -> tr("This device is not signed in. Sign in under Settings, Account, then it works.")
-                    mine -> tr("On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it.")
+                    mine -> tr("On. Add-ons, plugins, the order of sources and Live TV go from here to all your devices. Every profile sorts its start page itself.")
                     leader != null -> tr("\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead.", leader.name)
                     else -> tr("Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere.")
                 },

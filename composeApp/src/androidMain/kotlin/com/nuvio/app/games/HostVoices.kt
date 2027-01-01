@@ -102,6 +102,8 @@ internal object ShowVoice {
         private set
     /** Why this device cannot do it, for people to read. */
     private var blocked by mutableStateOf<String?>(null)
+    /** Who says the next line, where that matters. */
+    @Volatile var next: Showmaster? = null
     @Volatile var talking = false
         private set
 
@@ -217,7 +219,8 @@ internal object ShowVoice {
         talking = false
         if (!canSpeak) return false
         if (text.isBlank()) return true
-        if (person > 1) who = Showmaster.entries.filter { it != who }.random()
+        if (person > 1) who = next ?: Showmaster.entries.filter { it != who }.random()
+        next = null
         val now = who
         talking = true
         worker.execute {

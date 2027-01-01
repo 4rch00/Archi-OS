@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(752).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(756).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
@@ -39,7 +39,7 @@ private fun german1() = mapOf(
         "Recently watched" to "Zuletzt gesehen",
         "{0} channels" to "{0} Sender",
         "Only this device decides" to "Nur dieses Gerät bestimmt",
-        "On. Sources, order, start page, plugins and Live TV go from here to all your devices. None of them can change it." to "An. Quellen, Reihenfolge, Startseite, Plugins und Live TV gehen von hier auf alle deine Geräte. Keines davon kann etwas ändern.",
+        "On. Add-ons, plugins, the order of sources and Live TV go from here to all your devices. Every profile sorts its start page itself." to "An. Add-ons, Plugins, Quellen-Reihenfolge und Live TV gehen von hier an alle deine Geräte. Die Startseite sortiert jedes Profil selbst.",
         "\"{0}\" decides at the moment. What you change here is replaced again. Switch this on to decide here instead." to "Gerade bestimmt „{0}“. Was du hier änderst, wird wieder ersetzt. Schalte das ein, wenn stattdessen dieses Gerät bestimmen soll.",
         "Off: every device can change everything, the last change counts. On: only what is set here counts, everywhere." to "Aus: Jedes Gerät darf alles ändern, die letzte Änderung zählt. An: Nur was hier eingestellt ist zählt, und zwar überall.",
         "Nothing is kept in step with your other devices at the moment. Everything on this device stays when you sign in with the same account." to "Im Moment wird nichts mit deinen anderen Geräten abgeglichen. Alles auf diesem Gerät bleibt, wenn du dich mit demselben Konto anmeldest.",
@@ -66,6 +66,8 @@ private fun german1() = mapOf(
         "Choose the services" to "Dienste auswählen",
         "Up to {0}. The arrows change the order." to "Bis zu {0}. Die Pfeile ändern die Reihenfolge.",
         "TV series" to "Serien",
+        "{0} episodes left" to "noch {0} Folgen",
+        "Last episode" to "letzte Folge",
         "New group" to "Neue Gruppe",
         "Edit channel" to "Sender bearbeiten",
         "Add this film to a 24/7 channel" to "Film zu einem 24/7-Sender hinzufügen",
@@ -261,11 +263,11 @@ private fun german1() = mapOf(
         "Cockpit" to "Cockpit",
         "Planet" to "Planet",
         "Declined" to "Abgelehnt",
-        "about {0} days left" to "noch etwa {0} Tage",
-        "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
 )
 
 private fun german2() = mapOf(
+        "about {0} days left" to "noch etwa {0} Tage",
+        "about {0} h {1} min left" to "noch etwa {0} Std. {1} Min.",
         "about {0} min left" to "noch etwa {0} Min.",
         "My requests" to "Meine Anfragen",
         "How far they are and how long it still takes" to "Wie weit sie sind und wie lange es noch dauert",

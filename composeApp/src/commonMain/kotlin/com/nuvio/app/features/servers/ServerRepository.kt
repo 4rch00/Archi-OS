@@ -51,6 +51,11 @@ object ServerRepository {
     private var generation = 0L
     private val tokens = mutableMapOf<String, String>()
     private var syncState = ServerSyncState()
+
+    /** Set by the sync: reads what the account has now and hands it to [adoptSignIns]. */
+    @Volatile
+    var askAccount: suspend (profileId: Int) -> Unit = {}
+    private val asked = mutableMapOf<String, kotlin.time.TimeSource.Monotonic.ValueTimeMark>()
     private var localVersion = 0L
     private val renewals = mutableMapOf<String, Mutex>()
     private val _localChanges = MutableSharedFlow<Int>(extraBufferCapacity = 8)
@@ -147,7 +152,7 @@ object ServerRepository {
                 block(provider, current)
             } catch (error: ServerException) {
                 if (error.failure != ServerFailure.AUTH_REQUIRED) throw error
-                val renewed = renewed(provider, current, error) ?: throw error
+                val renewed = renewed(provider, current, error) ?: fromAccount(current) ?: throw error
                 block(provider, renewed)
             }.also {
                 // The answer still counts when the list was only read again meanwhile; before, the source vanished without a word.
@@ -256,6 +261,7 @@ object ServerRepository {
             throw CancellationException("Server scope changed")
         }
         val connection = draft.copy(libraries = mergeLibraries(existing?.libraries.orEmpty(), libraries))
+        syncState = syncState.copy(signedInHere = (syncState.signedInHere + serverKey(connection.providerId, connection.remoteServerId, connection.remoteUserId)).distinct())
         store(connection, signIn.token)
         existing?.let { deleteCredential(it.credentialRef) }
         return connection
@@ -304,9 +310,8 @@ object ServerRepository {
         saveConnections(_uiState.value.connections.filterNot { it.id == connectionId }, invalidate = true)
         deleteCredential(connection.credentialRef)
         setFailure(connectionId, null)
-        // Other profiles may use the same sign-in: signing out on the server would throw them out too.
-        val shared = sharesSignIn(connection.providerId) && ProfileRepository.state.value.profiles.size > 1
-        if (session != null && !shared) {
+        // Other devices and profiles use the same sign-in: signing out on the server would throw them out too.
+        if (session != null && !sharesSignIn(connection.providerId)) {
             scope.launch {
                 withContext(NonCancellable) {
                     withTimeoutOrNull(5_000L) {
@@ -337,6 +342,39 @@ object ServerRepository {
         val known = readTaken(profileId) + main.filter { sharesSignIn(it.providerId) }.map { it.key }
         runCatching { ServerStorage.write(takenKey(profileId), known.joinToString("\n")) }.onFailure { log.w(it) { "Unable to save taken servers" } }
         return fresh.isNotEmpty() || expired.isNotEmpty()
+    }
+
+    /**
+     * The account's sign-ins replace the ones here, unless somebody signed in on this very device since. A device that
+     * only changed a library would otherwise hand its old sign-in to everybody else. [alsoOwn]: the one here is refused anyway.
+     */
+    fun adoptSignIns(profileId: Int, account: List<SyncedServer>, alsoOwn: Boolean = false): Boolean {
+        ensureLoaded()
+        if (loadedProfileId != profileId) return false
+        val theirs = account.filter { sharesSignIn(it.providerId) && it.token.isNotBlank() }.associateBy { it.key }
+        val renewed = _uiState.value.connections.filter { c ->
+            val key = serverKey(c.providerId, c.remoteServerId, c.remoteUserId)
+            val token = theirs[key]?.token ?: return@filter false
+            if (token == token(c.credentialRef) || (!alsoOwn && key in syncState.signedInHere)) return@filter false
+            writeCredential(c.credentialRef, token)
+            true
+        }
+        renewed.forEach { setFailure(it.id, null) }
+        return renewed.isNotEmpty()
+    }
+
+    /** The server refused this sign-in. Somebody may have signed in again on another device: then nobody has to do it here. */
+    private suspend fun fromAccount(refused: ServerSession): ServerSession? {
+        val connection = refused.connection
+        if (!sharesSignIn(connection.providerId)) return null
+        session(connection.id)?.takeIf { it.token != refused.token }?.let { return it }
+        val profileId = loadedProfileId ?: return null
+        synchronized(lock) {
+            if (asked[connection.id]?.let { it.elapsedNow().inWholeSeconds < 60 } == true) return null
+            asked[connection.id] = kotlin.time.TimeSource.Monotonic.markNow()
+        }
+        try { askAccount(profileId) } catch (error: CancellationException) { throw error } catch (error: Throwable) { log.w { "The account could not be asked for a newer sign-in" } }
+        return session(connection.id)?.takeIf { it.token != refused.token }
     }
 
     fun syncSnapshot(profileId: Int): ServerSyncSnapshot? {
@@ -397,6 +435,7 @@ object ServerRepository {
         syncState = ServerSyncState(
             pendingPush = syncState.pendingPush && localVersion != snapshot.version,
             syncedKeys = snapshot.servers.map { it.key },
+            signedInHere = if (localVersion != snapshot.version) syncState.signedInHere else emptyList(),
         )
         persistSyncState()
     }

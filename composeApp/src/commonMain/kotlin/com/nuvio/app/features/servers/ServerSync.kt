@@ -42,6 +42,8 @@ data class SyncedLibrary(
 internal data class ServerSyncState(
     val pendingPush: Boolean = false,
     val syncedKeys: List<String>? = null,
+    /** Signed in on this device and not yet with the account: only these may replace what the account has. */
+    val signedInHere: List<String> = emptyList(),
 )
 
 class ServerSyncSnapshot(

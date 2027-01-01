@@ -28,11 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.home.StreamingServices
 import com.nuvio.app.features.home.components.LoadStreamingServices
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+
+private val grey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /** The bar of streaming services on the start page: whether it is there, and who stands in it. */
 @Composable
@@ -65,7 +69,7 @@ private fun ServicesDialog(onDismiss: () -> Unit) {
                     val on = s in chosen
                     Row(Modifier.fillMaxWidth().clickable { StreamingServices.toggle(s.id) }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(on, { StreamingServices.toggle(s.id) })
-                        AsyncImage(StreamingServices.iconOf(s), null, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
+                        AsyncImage(StreamingServices.iconOf(s), null, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)), colorFilter = grey)
                         Text(s.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         if (on) {
                             IconButton(onClick = { StreamingServices.move(s.id, -1) }) { Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = tr("Up")) }
