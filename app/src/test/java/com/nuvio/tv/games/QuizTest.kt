@@ -964,8 +964,6 @@ class QuizTest {
 
     @Test
     fun thePinOnTheMapKnowsHowFarItIs() {
-        // The maps are in the package of the app, which a test on the PC does not have. The PC app checks them.
-        if (QuizMap.EUROPE.bytes == null) return
         QuizMap.entries.forEach { map ->
             assertTrue(map.spots.size > 25, map.name)
             map.spots.forEach { spot ->
