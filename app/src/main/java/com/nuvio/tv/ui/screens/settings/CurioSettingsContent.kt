@@ -229,7 +229,7 @@ private fun CurioKindSection(
     val onCount = CurioMood.entries.count { curioRowHomeKey(section, it) in homeRowKeys }
     SettingsCollapsibleSection(
         title = section.homeRowTitle(),
-        description = if (onCount == 0) tr("No rows on") else "$onCount row${if (onCount == 1) "" else "s"} on",
+        description = if (onCount == 0) tr("No rows on") else tr("{0} rows on", onCount),
         expanded = open,
         onToggle = { open = !open },
         focusRequester = focusRequester,
