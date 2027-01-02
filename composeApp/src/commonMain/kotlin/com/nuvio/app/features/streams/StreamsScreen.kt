@@ -234,6 +234,8 @@ fun StreamsScreen(
 
     if (showLoadingScreen) return
 
+    val facts = rememberTitleFacts(parentMetaType, parentMetaId, seasonNumber, episodeNumber, spoilers = !metaScreenSettings.blurUnwatchedEpisodes || isEpisodeWatched)
+    CompositionLocalProvider(LocalTitleFacts provides facts) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -407,6 +409,7 @@ fun StreamsScreen(
             },
         )
     }
+    }
 }
 
 @Composable
@@ -459,6 +462,7 @@ private fun MobileStreamsLayout(
                         logo = logo,
                     )
                 }
+                TitleFactsBlock(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 if ((resumePositionMs != null && resumePositionMs > 0L) || (resumeProgressFraction != null && resumeProgressFraction > 0f)) {
                     ResumeBanner(
                         positionMs = resumePositionMs,
