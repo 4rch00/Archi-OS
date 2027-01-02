@@ -87,7 +87,7 @@ internal abstract class MediaBrowserProvider(
         val user = result.user ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val token = result.accessToken?.takeIf { it.isNotBlank() } ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val serverId = result.serverId ?: info.id ?: throw ServerException(ServerFailure.FAILED)
-        client.keepName(baseUrl, device)
+        client.keepName(baseUrl, device, token)
         return ServerSignIn(
             address = baseUrl,
             serverName = info.serverName?.takeIf { it.isNotBlank() } ?: Url(baseUrl).host,
@@ -494,7 +494,7 @@ internal abstract class MediaBrowserProvider(
             body = client.json.encodeToString(PlaybackInfoRequest.serializer(), body),
         )
         val info = client.json.decodeFromString(PlaybackInfoResult.serializer(), response.body)
-        return playbackSession(session, request, info, client.deviceId(session.apiRoot))
+        return playbackSession(session, request, info, client.deviceId(session.apiRoot, session.token))
     }
 
     internal fun playbackSession(
@@ -596,7 +596,7 @@ internal abstract class MediaBrowserProvider(
             baseUrl = session.apiRoot,
             path = if (done) "/Videos/ActiveEncodings" else "/Sessions/Playing/Ping",
             token = session.token,
-            query = mapOf("playSessionId" to playback.playSessionId, "deviceId" to client.deviceId(session.apiRoot).takeIf { done }),
+            query = mapOf("playSessionId" to playback.playSessionId, "deviceId" to client.deviceId(session.apiRoot, session.token).takeIf { done }),
         )
     }
 
@@ -670,7 +670,7 @@ internal abstract class MediaBrowserProvider(
 
     /** Address and sign-in of one file; the sign-in stays out of the address. */
     internal fun quizFile(session: ServerSession, path: String, query: Map<String, String?>): Pair<String, Pair<String, String>> =
-        buildUrl(session.apiRoot, path, query) to (authorizationHeader to client.authorizationValue(session.token, client.deviceId(session.apiRoot)))
+        buildUrl(session.apiRoot, path, query) to (authorizationHeader to client.authorizationValue(session.token, client.deviceId(session.apiRoot, session.token)))
 
     private fun mapper(session: ServerSession) = MediaBrowserMapper(session.apiRoot, session.connection.id)
 
