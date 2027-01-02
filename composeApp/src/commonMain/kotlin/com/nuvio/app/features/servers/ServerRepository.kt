@@ -409,9 +409,27 @@ object ServerRepository {
             true
         }
         renewed.forEach { setFailure(it.id, null) }
+        if (alsoOwn && renewed.isNotEmpty()) _uiState.update { it.copy(revision = it.revision + 1) }
         // This profile's own place in the account still holds the old one.
         if (fromMain && renewed.isNotEmpty()) sendToAccount(profileId)
         return renewed.isNotEmpty()
+    }
+
+    /** Set by the sync: writes this device's sign-ins into every profile of the account. */
+    @Volatile
+    var giveToAccount: suspend (profileId: Int) -> Boolean = { false }
+
+    /** One press and every device of the account uses this sign-in. First the server is asked whether it still is a good one. */
+    suspend fun shareSignIn(connectionId: String): Boolean {
+        call(connectionId) { provider, session -> provider.libraries(session) }
+        val session = session(connectionId) ?: return false
+        val profileId = loadedProfileId ?: return false
+        val key = session.connection.let { serverKey(it.providerId, it.remoteServerId, it.remoteUserId) }
+        synchronized(lock) { fresh[key] = session.token }
+        syncState = syncState.copy(pendingPush = true, signedInHere = (syncState.signedInHere + key).distinct())
+        persistSyncState()
+        localVersion++
+        return giveToAccount(profileId)
     }
 
     private fun sendToAccount(profileId: Int) {
