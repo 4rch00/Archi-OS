@@ -94,9 +94,31 @@ object StreamsRepository {
     private var partly = emptySet<String>()
     private var again: (() -> Unit)? = null
 
+    /** What stood there before more was asked for; [folded] shows only that again. */
+    private var before: Set<String>? = null
+    val folded = MutableStateFlow(false)
+
+    fun canFold(): Boolean = before != null && !folded.value
+
+    fun fold() {
+        folded.value = true
+        if (_uiState.value.selectedFilter?.let { it !in before.orEmpty() } == true) selectFilter(null)
+    }
+
+    internal fun shown(state: StreamsUiState, folded: Boolean): StreamsUiState {
+        val first = before?.takeIf { folded } ?: return state
+        val groups = state.groups.filter { it.addonId in first }
+        return state.copy(groups = groups, moreSources = state.groups.size - groups.size)
+    }
+
     /** The sources that were left out at first. */
     fun loadMore() {
         val (type, videoId) = asked ?: return
+        if (before != null) {
+            folded.value = false
+            return
+        }
+        before = _uiState.value.groups.map { it.addonId }.toSet()
         SourceSteps.widen(type, videoId)
         again?.invoke()
     }
@@ -108,6 +130,10 @@ object StreamsRepository {
             PluginRepository.uiState.value
         } else {
             PluginsUiState(pluginsEnabled = false)
+        }
+        if (asked != type to videoId) {
+            before = null
+            folded.value = false
         }
         asked = type to videoId
         val requestToken = requestToken(

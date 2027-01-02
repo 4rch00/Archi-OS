@@ -73,6 +73,9 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    /** Two cards beside each other: the source stands in the card, the text takes two lines at most. */
+    wide: Boolean = false,
+    showPicture: Boolean = wide,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
@@ -124,6 +127,13 @@ internal fun StreamCard(
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val picture = if (showPicture) remember(stream) { stream.picture } else null
+        if (picture != null) {
+            Box(
+                Modifier.padding(end = 14.dp).size(width = 58.dp, height = 32.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center,
+            ) { Text(picture, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) }
+        }
         Column(modifier = Modifier.weight(1f)) {
             if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
                 StreamCardBadgeRow(
@@ -156,11 +166,16 @@ internal fun StreamCard(
                 }
             }
 
-            val subtitle = stream.streamSubtitle
+            val subtitle = if (!wide) stream.streamSubtitle else remember(stream) {
+                val lines = stream.streamSubtitle.orEmpty().lines().map(String::trim).filter(String::isNotEmpty)
+                (listOfNotNull(stream.addonName, stream.sourceName?.takeIf { it.isNotBlank() && it != stream.addonName }) + lines).joinToString("  ·  ")
+            }
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
+                    maxLines = if (wide) 2 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -178,6 +193,12 @@ internal fun StreamCard(
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                 )
+            }
+        }
+
+        if (wide && !showFileSizeBadges) {
+            remember(stream) { stream.size }?.let {
+                Text(it, Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
 

@@ -131,7 +131,9 @@ fun StreamsScreen(
     modifier: Modifier = Modifier,
 ) {
     val useNativeNavigation = LocalUseNativeNavigation.current
-    val uiState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+    val allSourcesState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+    val folded by StreamsRepository.folded.collectAsStateWithLifecycle()
+    val uiState = remember(allSourcesState, folded) { StreamsRepository.shown(allSourcesState, folded) }
     val streamDisplaySettings by remember {
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
@@ -232,6 +234,8 @@ fun StreamsScreen(
 
     if (showLoadingScreen) return
 
+    val facts = rememberTitleFacts(parentMetaType, parentMetaId, seasonNumber, episodeNumber, spoilers = !metaScreenSettings.blurUnwatchedEpisodes || isEpisodeWatched)
+    CompositionLocalProvider(LocalTitleFacts provides facts) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -405,6 +409,7 @@ fun StreamsScreen(
             },
         )
     }
+    }
 }
 
 @Composable
@@ -457,6 +462,7 @@ private fun MobileStreamsLayout(
                         logo = logo,
                     )
                 }
+                TitleFactsBlock(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 if ((resumePositionMs != null && resumePositionMs > 0L) || (resumeProgressFraction != null && resumeProgressFraction > 0f)) {
                     ResumeBanner(
                         positionMs = resumePositionMs,
@@ -857,7 +863,8 @@ private fun LazyListScope.streamSection(
         }
 
         itemsIndexed(
-            items = sourceStreams,
+            // What is nothing to watch comes last.
+            items = sourceStreams.sortedBy { it.isNotice },
             key = { index, stream ->
                 streamCardRenderKey(
                     sectionKey = sectionKey,
@@ -879,6 +886,7 @@ private fun LazyListScope.streamSection(
                 showFileSizeBadges = showFileSizeBadges,
                 showAddonLogo = showAddonLogo,
                 badgePlacement = badgePlacement,
+                showPicture = true,
                 onClick = {
                     if (isSelectable) {
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)

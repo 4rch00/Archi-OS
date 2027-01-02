@@ -42,8 +42,6 @@ data class SyncedLibrary(
 internal data class ServerSyncState(
     val pendingPush: Boolean = false,
     val syncedKeys: List<String>? = null,
-    /** Signed in on this device and not yet with the account: only these may replace what the account has. */
-    val signedInHere: List<String> = emptyList(),
 )
 
 class ServerSyncSnapshot(
@@ -167,11 +165,17 @@ internal fun SyncedServer.toConnection(id: String, credentialRef: String) = Serv
     importWatchState = importWatchState ?: false,
 )
 
-/** Whose sign-in works for several profiles at once; the others renew theirs, which would throw the rest out. */
+/** Whose sign-in lives under a name of the device: each device has its own, and the account only knows the server. */
 private val sharedServerTypes = setOf("jellyfin", "emby")
 
 internal fun sharesSignIn(providerId: String): Boolean = providerId in sharedServerTypes
 
 /** What a profile takes over from the main one: every server once, so a removed one does not come back. */
 internal fun serversToTake(main: List<SyncedServer>, ownKeys: Set<String>, taken: Set<String>): List<SyncedServer> =
-    main.filter { sharesSignIn(it.providerId) && it.enabled && it.token.isNotBlank() && it.key !in ownKeys && it.key !in taken }
+    main.filter { sharesSignIn(it.providerId) && it.enabled && it.key !in ownKeys && it.key !in taken }
+
+/** What the account says about a server, without a sign-in of some other device. */
+internal fun List<SyncedServer>.withoutSignIns(): List<SyncedServer> = map { if (sharesSignIn(it.providerId)) it.copy(token = "") else it }
+
+/** For an account that insists on something in that place. */
+internal fun List<SyncedServer>.withPlaceholder(): List<SyncedServer> = map { if (it.token.isBlank()) it.copy(token = "-") else it }
