@@ -2,6 +2,10 @@
 
 package com.nuvio.tv.ui.screens.stream
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -65,11 +69,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -121,10 +125,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import android.util.Log
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
 
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -189,9 +189,6 @@ fun StreamScreen(
         initialValue = StreamBadgeSettings()
     )
     val scope = rememberCoroutineScope()
-    val streamHazeState = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) HazeState() else null
-    }
 
     LaunchedEffect(restoreSourceSelection) {
         if (restoreSourceSelection) {
@@ -474,12 +471,7 @@ fun StreamScreen(
         // Full screen backdrop
         StreamBackdrop(
             backdrop = uiState.backdrop ?: uiState.poster,
-            isLoading = uiState.isLoading,
-            modifier = if (streamHazeState != null && uiState.autoPlayDecided && !showOverlay) {
-                Modifier.hazeSource(state = streamHazeState)
-            } else {
-                Modifier
-            }
+            isLoading = uiState.isLoading
         )
 
         if (!uiState.autoPlayDecided) {
@@ -506,9 +498,10 @@ fun StreamScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+            val shownNow = remember { mutableStateOf<List<com.nuvio.tv.domain.model.Stream>>(emptyList()) }
             // Starts a stream: the same path the list's cards and Play best use.
             val playStream: (com.nuvio.tv.domain.model.Stream) -> Unit = { stream ->
-                val currentIndex = uiState.filteredStreams.indexOfFirst {
+                val currentIndex = shownNow.value.indexOfFirst {
                     it.url == stream.url &&
                         it.infoHash == stream.infoHash &&
                         it.ytId == stream.ytId &&
@@ -551,39 +544,59 @@ fun StreamScreen(
                 }
             }
 
-            // Content overlay
-            Row(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Left side - Title/Logo (centered vertically)
-                LeftContentSection(
-                    title = uiState.title,
-                    logo = uiState.logo,
-                    isEpisode = uiState.isEpisode,
-                    season = uiState.season,
-                    episode = uiState.episode,
-                    episodeName = uiState.episodeName,
-                    runtime = uiState.runtime,
-                    genres = uiState.genres,
-                    year = uiState.year,
-                    modifier = Modifier
-                        .weight(0.4f)
-                        .fillMaxHeight()
-                )
+            // "More sources" and back: what stood there before is shown again, nothing is asked twice.
+            var sourcesBefore by remember { mutableStateOf<Set<String>?>(null) }
+            var fewer by remember { mutableStateOf(false) }
+            val first = sourcesBefore?.takeIf { fewer }
+            val order = com.nuvio.tv.core.streams.SourceOrder.current()
+            // What is nothing to watch comes last.
+            val shownStreams = remember(uiState.filteredStreams, first) {
+                uiState.filteredStreams.filter { first == null || it.addonName in first }.sortedBy { it.isNotice }
+            }
+            shownNow.value = shownStreams
 
-                // Right side - Streams container
-                RightStreamSection(
+                StreamSection(
+                    header = {
+                        StreamHeader(
+                            title = uiState.title,
+                            logo = uiState.logo,
+                            isEpisode = uiState.isEpisode,
+                            season = uiState.season,
+                            episode = uiState.episode,
+                            episodeName = uiState.episodeName,
+                            genres = uiState.genres,
+                            year = uiState.year,
+                            modifier = Modifier.weight(1f)
+                        )
+                    },
                     sourceCounts = remember(uiState.allStreams) { uiState.allStreams.groupingBy { it.addonName }.eachCount() },
-                    moreSources = uiState.moreSources,
-                    onMoreSources = { viewModel.onEvent(StreamScreenEvent.OnMoreSources) },
+                    moreLabel = when {
+                        first != null -> tr("+ {0} more sources", (uiState.availableAddons + uiState.sourceChips.map { it.name }).toSet().minus(first).size)
+                        uiState.moreSources > 0 -> tr("+ {0} more sources", uiState.moreSources)
+                        sourcesBefore != null -> tr(if (order.always.isEmpty()) "− Fewer sources" else "− Pinned only")
+                        else -> null
+                    },
+                    onMoreSources = {
+                        when {
+                            first != null -> fewer = false
+                            uiState.moreSources > 0 -> {
+                                sourcesBefore = (uiState.availableAddons + uiState.sourceChips.map { it.name }).toSet()
+                                viewModel.onEvent(StreamScreenEvent.OnMoreSources)
+                            }
+                            else -> {
+                                fewer = true
+                                if (uiState.selectedAddonFilter?.let { it !in sourcesBefore.orEmpty() } == true) viewModel.onEvent(StreamScreenEvent.OnAddonFilterSelected(null))
+                            }
+                        }
+                    },
                     isLoading = uiState.isLoading,
                     request = { com.nuvio.tv.ui.seerr.SeerrRequestButton(uiState.contentType, uiState.videoId) },
                     resumeText = resumeText,
                     lastPlayed = lastPlayedLink,
                     error = uiState.error,
-                    streams = uiState.filteredStreams,
-                    availableAddons = uiState.availableAddons,
-                    sourceChips = uiState.sourceChips,
+                    streams = shownStreams,
+                    availableAddons = if (first == null) uiState.availableAddons else uiState.availableAddons.filter { it in first },
+                    sourceChips = if (first == null) uiState.sourceChips else uiState.sourceChips.filter { it.name in first },
                     selectedAddonFilter = uiState.selectedAddonFilter,
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
@@ -644,12 +657,8 @@ fun StreamScreen(
                     },
                     onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
                     onExpandStreams = { viewModel.expandFilteredStreamsIfNeeded() },
-                    hazeState = streamHazeState,
-                    modifier = Modifier
-                        .weight(0.6f)
-                        .fillMaxHeight()
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
         }
 
         // Player choice dialog for "Ask every time" preference
@@ -797,111 +806,68 @@ private fun StreamGradientLayer(
 }
 
 @Composable
-private fun LeftContentSection(
+private fun StreamHeader(
     title: String,
     logo: String?,
     isEpisode: Boolean,
     season: Int?,
     episode: Int?,
     episodeName: String?,
-    runtime: Int?,
     genres: String?,
     year: String?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var logoLoadFailed by remember(logo) { mutableStateOf(false) }
-    val density = LocalDensity.current
-    val logoModel = remember(context, logo) {
-        logo?.let { image ->
-            ImageRequest.Builder(context)
-                .data(image)
-                .crossfade(false)
-                .build()
-        }
-    }
-    val infoText = remember(genres, year) {
-        listOfNotNull(genres, year).joinToString(" • ")
-    }
-    Box(
-        modifier = modifier.padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xl),
-        contentAlignment = Alignment.CenterStart
+    var logoFailed by remember(logo) { mutableStateOf(false) }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl)
     ) {
-        Column(
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(0.8f)
-        ) {
-            if (logoModel != null && !logoLoadFailed) {
-                AsyncImage(
-                    model = logoModel,
-                    contentDescription = title,
-                    onError = { logoLoadFailed = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.Center
-                )
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = NuvioTheme.colors.TextPrimary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Show episode info or movie info
+        if (logo != null && !logoFailed) {
+            AsyncImage(
+                model = remember(context, logo) { ImageRequest.Builder(context).data(logo).crossfade(false).build() },
+                contentDescription = title,
+                onError = { logoFailed = true },
+                modifier = Modifier.height(64.dp).widthIn(max = 260.dp),
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.BottomStart
+            )
+        } else {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.headlineMedium,
+                color = NuvioTheme.colors.TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Column {
             if (isEpisode && season != null && episode != null) {
-                // Episode info
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
                 Text(
                     text = stringResource(R.string.stream_episode_label, season, episode),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = NuvioTheme.extendedColors.textSecondary,
-                    textAlign = TextAlign.Center
+                    style = MaterialTheme.typography.titleMedium,
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 1
                 )
-                if (episodeName != null) {
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                episodeName?.let {
                     Text(
-                        text = episodeName.localizeEpisodeTitle(LocalContext.current),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = NuvioTheme.colors.TextPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
-                }
-                if (runtime != null) {
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-                    val runtimeText = if (runtime >= 60) {
-                        val hours = runtime / 60
-                        val mins = runtime % 60
-                        if (mins > 0) "${hours}h ${mins}m" else "${hours}h"
-                    } else {
-                        "${runtime}m"
-                    }
-                    Text(
-                        text = runtimeText,
+                        text = it.localizeEpisodeTitle(context),
                         style = MaterialTheme.typography.bodyMedium,
                         color = NuvioTheme.extendedColors.textSecondary,
-                        textAlign = TextAlign.Center
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             } else {
-                // Movie info - genres and year
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
-                if (infoText.isNotEmpty()) {
-                    Text(
-                        text = infoText,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = NuvioTheme.extendedColors.textSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                Text(
+                    text = listOfNotNull(genres, year).joinToString(" • "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NuvioTheme.extendedColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -909,9 +875,11 @@ private fun LeftContentSection(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun RightStreamSection(
+private fun StreamSection(
+    header: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
     sourceCounts: Map<String, Int>,
-    moreSources: Int,
+    /** The last chip: more sources, or back to those shown first. */
+    moreLabel: String?,
     onMoreSources: () -> Unit,
     isLoading: Boolean,
     request: @Composable () -> Unit,
@@ -953,7 +921,6 @@ private fun RightStreamSection(
     onRestoreFocusedStreamHandled: () -> Unit,
     onRetry: () -> Unit,
     onExpandStreams: () -> Unit = {},
-    hazeState: HazeState?,
     modifier: Modifier = Modifier
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
@@ -965,8 +932,6 @@ private fun RightStreamSection(
     var firstResultFocusAssigned by remember { mutableStateOf(shouldRestoreFocusedStream) }
     val scope = rememberCoroutineScope()
     var focusJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    // The last chip fetches the sources that were left out at first.
-    val moreLabel = if (moreSources > 0) tr("+ {0} more sources", moreSources) else null
     val orderedAddonNames = remember(availableAddons, sourceChips, moreLabel) {
         val choice = com.nuvio.tv.core.streams.SourceOrder.current()
         val pinned = choice.always.flatMapTo(HashSet()) { listOf(it, choice.nameOf(it)) }
@@ -1049,8 +1014,15 @@ private fun RightStreamSection(
 
     Column(
         modifier = modifier
-            // Near the top, right and bottom edges of the TV, with a small margin.
-            .padding(top = 12.dp, end = 12.dp, bottom = 12.dp)
+            // The picture shows behind the title and fades out under the sources.
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.3f to NuvioTheme.colors.Background.copy(alpha = 0.85f),
+                    0.45f to NuvioTheme.colors.Background
+                )
+            )
+            .padding(start = 40.dp, end = 40.dp, top = 24.dp)
     ) {
         androidx.compose.animation.AnimatedVisibility(
             visible = enter,
@@ -1065,36 +1037,18 @@ private fun RightStreamSection(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-                    .then(
-                        if (hazeState != null) {
-                            Modifier.hazeEffect(state = hazeState) {
-                                blurRadius = NuvioTheme.effects.blurPanel
-                                noiseFactor = 0.04f
-                                inputScale = HazeInputScale.Fixed(0.66f)
-                            }
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .background(
-                        if (hazeState != null) {
-                            Color(0xFF1C1C1E).copy(alpha = 0.65f)
-                        } else {
-                            NuvioTheme.colors.BackgroundCard.copy(alpha = 0.5f)
-                        }
-                    )
-                    .padding(NuvioTheme.spacing.lg)
             ) {
-                // Resume pill on the left; Sort and Filters icons on the right, in the same line
+                // The title on the left; the resume pill, Sort and Filters on the right, in the same line
                 val showListIcons = sharedStream == null && totalStreamCount > 0
-                if (resumeText != null || showListIcons) {
+                run {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = NuvioTheme.spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                     ) {
+                        header()
                         resumeText?.let { text ->
                             Box(
                                 modifier = Modifier
@@ -1112,7 +1066,6 @@ private fun RightStreamSection(
                                 )
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         if (showListIcons) {
                             StreamListIconRow(
                                 listSort = listSort,
@@ -1132,9 +1085,9 @@ private fun RightStreamSection(
                 }
 
                 // Addon filter chips
-                Box(modifier = Modifier.height(NuvioTheme.spacing.huge)) {
+                Box(modifier = Modifier.fillMaxWidth().height(NuvioTheme.spacing.huge), contentAlignment = Alignment.Center) {
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = moreSources > 0 || sourceChips.isNotEmpty() || (!isLoading && availableAddons.isNotEmpty()),
+                        visible = moreLabel != null || sourceChips.isNotEmpty() || (!isLoading && availableAddons.isNotEmpty()),
                         enter = fadeIn(animationSpec = tween(300)),
                         exit = fadeOut(animationSpec = tween(300))
                     ) {
@@ -1366,7 +1319,7 @@ private fun StreamsList(
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val lastKeyRepeatDispatchRef = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val restoreFocusRequester = remember { FocusRequester() }
-    val streamListState = rememberLazyListState()
+    val streamListState = rememberLazyGridState()
     val streamKeys = remember(streams) {
         val seen = mutableMapOf<String, Int>()
         streams.map { stream ->
@@ -1469,7 +1422,8 @@ private fun StreamsList(
         }
     }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(STREAM_COLUMNS),
         state = streamListState,
         modifier = Modifier
             .fillMaxSize()
@@ -1483,8 +1437,17 @@ private fun StreamsList(
                     if (now - lastKeyRepeatDispatchRef.get() < 112L) return@onKeyEvent true
                     lastKeyRepeatDispatchRef.set(now)
                 }
-                if (event.key == Key.DirectionDown) {
+                if (event.key == Key.DirectionDown || event.key == Key.DirectionRight) {
                     onUserNavigatedFromFirstResult()
+                }
+                // Left and Right go to the card beside this one first; at the edge they change the source.
+                val at = focusedStreamKey?.let(streamKeys::indexOf) ?: -1
+                if (at >= 0 && !sharedCardHasFocus) {
+                    val column = at % STREAM_COLUMNS
+                    val before = if (isRtl) Key.DirectionRight else Key.DirectionLeft
+                    val after = if (isRtl) Key.DirectionLeft else Key.DirectionRight
+                    if (event.key == before && column > 0) return@onKeyEvent false
+                    if (event.key == after && column < STREAM_COLUMNS - 1 && at < streamKeys.lastIndex) return@onKeyEvent false
                 }
                 // Scrolled down the list: Left goes back up to the addon filter chips (the selected one).
                 if (event.key == Key.DirectionLeft && streamListState.firstVisibleItemIndex > 0) {
@@ -1518,10 +1481,11 @@ private fun StreamsList(
                 }
             },
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
-        contentPadding = PaddingValues(start = NuvioTheme.spacing.sm, end = NuvioTheme.spacing.sm, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxl)
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
+        contentPadding = PaddingValues(start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxl)
     ) {
         sharedStream?.let { shared ->
-            item(key = "party_shared_stream") {
+            item(key = "party_shared_stream", span = { GridItemSpan(maxLineSpan) }) {
                 Column(
                     modifier = Modifier.padding(vertical = NuvioTheme.spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
@@ -1554,11 +1518,7 @@ private fun StreamsList(
         itemsIndexed(streams, key = { index, _ ->
             streamKeys[index]
         }) { index, stream ->
-            Column(
-                modifier = Modifier.padding(vertical = NuvioTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-            ) {
-                StreamProviderHeader(streamProviderHeader(stream, streams.getOrNull(index - 1)))
+            run {
                 val isPartySource = partySource?.matches(stream) == true
                 StreamCard(
                     stream = stream,
@@ -1584,7 +1544,7 @@ private fun StreamsList(
                             firstCardHasFocus = focused
                         }
                     },
-                    onUpKey = if (index == 0 && sharedStream == null) {{
+                    onUpKey = if (index < STREAM_COLUMNS && sharedStream == null) {{
                         val idx = if (selectedAddonFilter == null) 1
                                   else orderedAddonNames.indexOf(selectedAddonFilter) + 2
                         onRequestChipFocus(idx)
@@ -1594,6 +1554,8 @@ private fun StreamsList(
         }
     }
 }
+
+private const val STREAM_COLUMNS = 2
 
 @Composable
 private fun StreamProviderHeader(sourceName: String?) {
@@ -1646,9 +1608,12 @@ private fun StreamCard(
     val unknownStreamLabel = stringResource(R.string.stream_unknown)
     val streamName = remember(stream, unknownStreamLabel) { stream.getDisplayNameOrNull() ?: unknownStreamLabel }
     // Add-ons write a small table of lines; side by side it stays two quiet ones.
-    val streamDescription = remember(stream) {
-        stream.getDisplayDescription()?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString("  ·  ")
+    val source = com.nuvio.tv.ui.screens.addon.sourceLabel(stream.addonName)
+    val streamDescription = remember(stream, source) {
+        (listOfNotNull(source, stream.pluginSourceName?.takeIf { it.isNotBlank() && it != stream.addonName }) +
+            stream.getDisplayDescription()?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()).joinToString("  ·  ")
     }
+    val picture = remember(stream) { stream.picture }
     val hasBadges = stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null) || reserveBadgeSpace
     val cardShape = RoundedCornerShape(NuvioTheme.radii.md)
     val hasGradientFocusRing = NuvioTheme.palette.focusRingGradient.size > 1
@@ -1732,6 +1697,22 @@ private fun StreamCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
         ) {
+            if (picture != null) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 52.dp, height = 28.dp)
+                        .clip(RoundedCornerShape(NuvioTheme.radii.sm))
+                        .background(Color.White.copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = picture,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = NuvioTheme.colors.TextPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
@@ -1806,7 +1787,7 @@ private fun StreamCard(
                     }
                 }
 
-                streamDescription?.let { description ->
+                streamDescription.let { description ->
                     if (description.isNotBlank() && description != streamName) {
                         Text(
                             text = description,
@@ -1815,7 +1796,7 @@ private fun StreamCard(
                                 textDirection = description.contentTextDirection()
                             ),
                             color = NuvioTheme.extendedColors.textSecondary,
-                            maxLines = 3,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1834,6 +1815,12 @@ private fun StreamCard(
                     } else {
                         Spacer(modifier = Modifier.height(22.dp))
                     }
+                }
+            }
+
+            if (!showFileSizeBadges) {
+                remember(stream) { stream.writtenSize }?.let { size ->
+                    Text(text = size, style = MaterialTheme.typography.labelMedium, color = NuvioTheme.extendedColors.textSecondary, maxLines = 1)
                 }
             }
 

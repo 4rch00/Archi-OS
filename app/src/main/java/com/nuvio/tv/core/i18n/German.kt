@@ -1137,6 +1137,8 @@ private fun german5() = mapOf(
         "Keep watching in a small window?" to "Im kleinen Fenster weiterschauen?",
         "Open Live TV again and it is back in full." to "Öffne wieder Live TV, dann ist es wieder groß.",
         "Small window" to "Kleines Fenster",
+        "− Fewer sources" to "− Weniger Quellen",
+        "− Pinned only" to "− Nur angepinnte",
         "+ {0} more sources" to "+ {0} weitere Quellen",
         " · streaming" to " · Streaming",
         "Shows only that region's channels for every game (handy for commentary in your language). Reminders and Watch now use them first too. The others are one click away." to "Zeigt bei jedem Spiel nur Sender aus dieser Region (praktisch für Kommentar in deiner Sprache). Auch Erinnerungen und „Jetzt ansehen“ nehmen sie zuerst. Die anderen sind einen Klick entfernt.",
