@@ -14,7 +14,7 @@
     <string name="action_edit">Bearbeiten</string>
     <string name="action_import">Importieren</string>
     <string name="action_next">Weiter</string>
-    <string name="action_ok">"OK"</string>
+    <string name="action_ok">OK</string>
     <string name="action_play">Abspielen</string>
     <string name="action_previous">Zurück</string>
     <string name="action_remove">Entfernen</string>
@@ -1978,7 +1978,7 @@
     <string name="settings_playback_libmpv_yuv420p">Falsche Farben beheben (MPV)</string>
     <string name="settings_playback_libmpv_yuv420p_description">Nur einschalten, wenn das Bild grün, rosa oder gestört ist (YUV420P)</string>
     <string name="settings_playback_pause_overlay">Infos bei Pause</string>
-    <string name="settings_playback_pause_overlay_description">Erscheinen nach fünf Sekunden</string>
+    <string name="settings_playback_pause_overlay_description">Logo, Titel und Folge links oben</string>
     <string name="settings_playback_parental_guide">Warnhinweise</string>
     <string name="settings_playback_parental_guide_description">Zeigt am Anfang, ob es zum Beispiel Gewalt gibt</string>
     <string name="settings_playback_subtitle_background_color">Hintergrund</string>
@@ -2857,7 +2857,7 @@
     <string name="player_engine_switching_automatic_message">Die Wiedergabe ist fehlgeschlagen. – wechselt zu %1$s...</string>
     <string name="player_engine_switch_title">Auf %1$s umstellen?</string>
     <string name="player_engine_switch_message">Das Video wird an der aktuellen Position neu geladen.</string>
-    <string name="stream_info_server">"Server"</string>
+    <string name="stream_info_server">Server</string>
     <string name="player_cast">Gießen</string>
     <string name="player_cast_casting_to">Wirken auf %1$s</string>
     <string name="player_cast_stream_unsupported">Dieser Stream kann nicht übertragen werden und wird daher weiterhin auf diesem Gerät abgespielt.</string>
@@ -3020,7 +3020,7 @@
     <string name="youtube_settings_preferred_codec">Bevorzugter Codec</string>
     <string name="youtube_settings_remember_tab">Auf der letzten Registerkarte öffnen</string>
     <string name="youtube_settings_remember_tab_description">Ansonsten startet die Seite immer auf der Startseite</string>
-    <string name="youtube_settings_section_sponsorblock">"SponsorBlock"</string>
+    <string name="youtube_settings_section_sponsorblock">SponsorBlock</string>
     <string name="youtube_settings_skip_marked">Markierte Teile überspringen</string>
     <string name="youtube_settings_skip_marked_description">Sponsoren, Intros und andere Teile, die die Community markiert hat</string>
     <string name="youtube_settings_ask_before_skipping">Vor dem Überspringen fragen</string>
@@ -3110,8 +3110,8 @@
     <string name="music_settings_sleep_timer_detail">Pausiert die Wiedergabe nach der gewählten Zeit.</string>
     <string name="music_settings_minutes">%1$d Min.</string>
     <string name="music_settings_close">Einstellungen schließen</string>
-    <string name="youtube_settings_auto">"Auto"</string>
-    <string name="youtube_settings_codec_auto">"Auto"</string>
+    <string name="youtube_settings_auto">Auto</string>
+    <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (am kompatibelsten)</string>
     <string name="youtube_empty_signed_out_home">Die Startseite wird für dich zusammengestellt. OneTube füllt sie erst, wenn du angemeldet bist. Probiere oben Live, Musik oder Gaming, oder melde dich an.</string>
     <string name="youtube_empty_nothing">Hier ist noch nichts.</string>
@@ -3129,7 +3129,7 @@
     <string name="live_tv_ui_add_a_guide">Guide hinzufügen</string>
     <string name="live_tv_ui_channels_using_it_lose_their_programme_listings">Kanäle, die es nutzen, verlieren ihre Programmauflistungen.</string>
     <string name="live_tv_ui_its_channels_leave_your_list_you_can_add_it_again_later">Die Sender verschwinden aus deiner Liste. Du kannst sie später wieder hinzufügen.</string>
-    <string name="live_tv_ui_name_optional">"Name (optional)"</string>
+    <string name="live_tv_ui_name_optional">Name (optional)</string>
     <string name="live_tv_ui_xmltv_link">XMLTV-Link</string>
     <string name="live_tv_ui_m3u_link">M3U-Link</string>
     <string name="live_tv_ui_portal_address">Portaladresse</string>
@@ -3594,7 +3594,7 @@
     <string name="live_tv_ui_channel_wont_play">%1$s läuft nicht. Versuche eine andere Fassung.</string>
     <string name="live_tv_ui_no_channel_found_for_this_game_yet">Für dieses Spiel wurde noch kein Kanal gefunden.</string>
     <string name="live_tv_ui_follow_teams_in_sports_to_see_their_games_here">Folge Teams im Bereich Sport, dann stehen ihre Spiele hier.</string>
-    <string name="live_tv_ui_live">"LIVE"</string>
+    <string name="live_tv_ui_live">LIVE</string>
     <string name="live_tv_ui_final">Finale</string>
     <string name="live_tv_ui_else">anders</string>
     <string name="live_tv_ui_compact">KOMPAKT</string>
@@ -4064,7 +4064,7 @@
     <string name="live_tv_ui_smb_mirror_description">Neue Aufnahmen während der Erstellung auf eine Netzwerkfreigabe spiegeln.</string>
     <string name="live_tv_ui_smb_share">SMB-Freigabe</string>
     <string name="live_tv_ui_smb_not_set">Nicht festgelegt</string>
-    <string name="live_tv_ui_smb_host">"Server"</string>
+    <string name="live_tv_ui_smb_host">Server</string>
     <string name="live_tv_ui_smb_port">Port</string>
     <string name="live_tv_ui_smb_share_name">Freigabe</string>
     <string name="live_tv_ui_smb_folder">Ordner (optional)</string>
@@ -4354,9 +4354,9 @@
     <string name="settings_meta_detail_action_download">Herunterladen</string>
     <string name="settings_meta_detail_action_calendar">Kalender</string>
     <string name="settings_meta_hide_more_button">„Mehr“ ausblenden</string>
-    <string name="addons_tracking_consent_title">"Tracking-Addon"</string>
+    <string name="addons_tracking_consent_title">Tracking-Addon</string>
     <string name="addons_tracking_consent_body">%1$s ist ein Add-on zum Mitschreiben. 4R0S schickt ihm, was du tust: was du abspielst, anhältst und stoppst, wo du gerade bist, was du zur Bibliothek hinzufügst oder entfernst und was du als gesehen markierst. Diese Daten verlassen 4R0S und liegen dann beim Entwickler des Add-ons und dem Dienst dahinter.</string>
-    <string name="addons_tracking_consent_checkbox">"Ich bin damit einverstanden, meine Watch-Aktivitäten und meine Bibliothek mit diesem Add-on zu teilen"</string>
+    <string name="addons_tracking_consent_checkbox">Ich bin damit einverstanden, meine Watch-Aktivitäten und meine Bibliothek mit diesem Add-on zu teilen</string>
     <string name="compose_player_audio_delay">Tonversatz</string>
     <string name="compose_player_audio_amplification">Verstärkung</string>
     <string name="compose_player_audio_amplification_keep">Für die nächsten Videos behalten</string>
@@ -4375,7 +4375,7 @@
     <string name="nav_new_edit_bar">Leiste bearbeiten</string>
     <string name="nav_new_tap_a_tab">Tippe auf einen Bereich</string>
     <string name="nav_new_removed">%1$s entfernt</string>
-    <string name="nav_new_undo">"Rückgängig"</string>
+    <string name="nav_new_undo">Rückgängig</string>
     <string name="nav_new_undo_description">Rückgängig. %1$s wieder in die Leiste</string>
     <string name="nav_new_move_left">Links</string>
     <string name="nav_new_move_right">Rechts</string>
@@ -4471,7 +4471,7 @@
     <string name="curio_stats_ladder_title">Titel, die du beim Levelaufstieg freischaltest</string>
     <string name="curio_stats_watch_time">Sehzeit</string>
     <string name="curio_stats_titles">Angesehene Titel</string>
-    <string name="curio_stats_episodes">"Gesehene Episoden"</string>
+    <string name="curio_stats_episodes">Gesehene Episoden</string>
     <string name="curio_stats_duration_hm">%1$d Std. %2$d Min.</string>
     <string name="curio_stats_duration_m">%1$d Min.</string>
     <string name="curio_stats_taste_title">Geschmacks-DNA</string>
@@ -4561,7 +4561,7 @@
     <string name="music_settings_crossmix">Crossmix</string>
     <string name="music_settings_crossmix_style">Länge des Crossmix</string>
     <string name="music_settings_crossmix_style_detail">„Automatisch“ wählt die Länge danach, wie ruhig die beiden Lieder sind.</string>
-    <string name="music_crossmix_style_auto">"Auto"</string>
+    <string name="music_crossmix_style_auto">Auto</string>
     <string name="music_crossmix_style_short">Kurzfilm</string>
     <string name="music_crossmix_style_long">Lang</string>
     <string name="music_custom_head_preview">Vorschau</string>
@@ -4754,7 +4754,7 @@
     <string name="music_homex_sub_recommended">Lieder für dich, passend zu dem, was du hörst</string>
     <string name="music_imported_running_label">Wird gerade übernommen</string>
     <string name="music_imported_running_title">%1$s, von %2$s</string>
-    <string name="music_imported_unnamed">"Playlist"</string>
+    <string name="music_imported_unnamed">Playlist</string>
     <string name="music_imported_reading">Playlist wird gelesen</string>
     <string name="music_imported_matching_progress">Lieder werden gesucht, %1$d von %2$d</string>
     <string name="music_imported_progress_desc">%1$d Prozent gefunden</string>
@@ -4772,13 +4772,13 @@
     <string name="music_int_librefm_subtitle_on">Schreibt mit als %1$s.</string>
     <string name="music_int_librefm_subtitle_paused">Angemeldet als %1$s. Mitschreiben ist aus.</string>
     <string name="music_int_librefm_subtitle_expired">Angemeldet als %1$s. Libre.fm möchte, dass du dich neu anmeldest.</string>
-    <string name="music_int_librefm_username">"Benutzername"</string>
+    <string name="music_int_librefm_username">Benutzername</string>
     <string name="music_int_librefm_password">Passwort</string>
     <string name="music_int_librefm_username_hint">Benutzername bei Libre.fm</string>
     <string name="music_int_librefm_password_hint">Passwort bei Libre.fm</string>
     <string name="music_int_librefm_privacy">Dein Passwort geht einmal an Libre.fm und wird nie gespeichert. Auf diesem Gerät bleibt nur ein Sitzungsschlüssel.</string>
     <string name="music_int_librefm_sign_in">Anmelden</string>
-    <string name="music_int_librefm_signing_in">"Anmeldung…"</string>
+    <string name="music_int_librefm_signing_in">Anmeldung…</string>
     <string name="music_int_librefm_sign_out">Abmelden</string>
     <string name="music_int_librefm_turn_on">Mitschreiben einschalten</string>
     <string name="music_int_librefm_turn_off">Mitschreiben ausschalten</string>
@@ -4792,7 +4792,7 @@
     <string name="music_int_apple_title">Playlists von Apple Music</string>
     <string name="music_int_tidal_title">Playlists von Tidal</string>
     <string name="music_int_link_subtitle">Übernimm eine öffentliche Playlist per Link. Die Lieder werden im Musikkatalog gesucht.</string>
-    <string name="music_int_link_label">"Playlist-Link"</string>
+    <string name="music_int_link_label">Playlist-Link</string>
     <string name="music_int_public_note">Es gehen nur öffentliche Playlists. Ein Konto bei %1$s brauchst du nicht.</string>
     <string name="music_int_import">Playlist importieren</string>
     <string name="music_int_importing">Importiere…</string>
@@ -4835,12 +4835,12 @@
     <string name="music_likes_review_mismatch_detail">Gesucht war ein anderer Künstler</string>
     <string name="music_likes_review_asked">Gesucht: %1$s von %2$s</string>
     <string name="music_likes_review_from">Aus dieser Playlist hinzugefügt</string>
-    <string name="music_likes_review_select">"Alles auswählen"</string>
+    <string name="music_likes_review_select">Alles auswählen</string>
     <string name="music_likes_review_clear">Löschen</string>
     <string name="music_likes_review_remove">%1$d entfernen</string>
     <string name="music_likes_review_keep">%1$d behalten</string>
     <string name="music_likes_review_removed">%1$d aus den Lieblingsliedern entfernt</string>
-    <string name="music_likes_review_undo">"Rückgängig"</string>
+    <string name="music_likes_review_undo">Rückgängig</string>
     <string name="music_likes_review_play">Abspielen</string>
     <string name="music_likes_review_loading">Lieblingslieder werden durchgesehen …</string>
     <string name="music_likes_review_empty">Nichts zu prüfen</string>
@@ -4864,7 +4864,7 @@
     <string name="music_looks_field_font">Schriftart</string>
     <string name="music_lyrics_offset_label">Zeitpunkt des Liedtexts</string>
     <string name="music_lyrics_offset_reset">Zurücksetzen</string>
-    <string name="music_lyrics_offset_auto">"Auto"</string>
+    <string name="music_lyrics_offset_auto">Auto</string>
     <string name="music_lyrics_offset_auto_listening">Das Lied wird angehört, %1$d Prozent</string>
     <string name="music_lyrics_offset_auto_synced">An den Gesang angepasst</string>
     <string name="music_lyrics_offset_auto_unsure">Geschätzt, hör am besten kurz nach</string>
@@ -4964,7 +4964,7 @@
     <string name="music_mixit_effect_lofi_melt">Lo-Fi</string>
     <string name="music_mixit_effect_orbit">Kreist um dich</string>
     <string name="music_mixit_effect_dampen">Weit weg</string>
-    <string name="music_mixit_beatmatch_auto">"Auto"</string>
+    <string name="music_mixit_beatmatch_auto">Auto</string>
     <string name="music_mixit_beatmatch_match_out">An das laufende anpassen</string>
     <string name="music_mixit_beatmatch_match_in">An das nächste anpassen</string>
     <string name="music_mixit_beatmatch_off">Aus</string>
@@ -5253,7 +5253,7 @@
     <string name="music_pg_dl_export_failed">%1$s konnte nicht exportiert werden. %2$s</string>
     <string name="music_pg_vid_quality">Videoqualität</string>
     <string name="music_pg_vid_quality_hint">Niedrigere Qualität braucht weniger Daten. „Automatisch“ nimmt die beste, die deine Verbindung schafft.</string>
-    <string name="music_pg_vid_quality_auto">"Auto"</string>
+    <string name="music_pg_vid_quality_auto">Auto</string>
     <string name="music_pg_vid_quality_auto_sub">Bis 1080p, für dich gewählt</string>
     <string name="music_pg_vid_quality_button">Qualität, jetzt %1$s</string>
     <string name="music_pg_vid_loading">Video wird vorbereitet</string>
@@ -5343,7 +5343,7 @@
     <string name="music_storage_free_unknown">Der freie Platz ist nicht abrufbar</string>
     <string name="music_storage_bar_description">Platz für Musik, insgesamt %1$s: %2$s</string>
     <string name="music_storage_bar_empty_description">Musik belegt keinen Platz</string>
-    <string name="music_storage_legend_item">"%1$s %2$s"</string>
+    <string name="music_storage_legend_item">%1$s %2$s</string>
     <string name="music_storage_section_files">Was Platz braucht</string>
     <string name="music_storage_kind_downloads">Heruntergeladene Lieder</string>
     <string name="music_storage_kind_downloads_hint">Für unterwegs gespeichert. Bleiben, bis du sie entfernst.</string>
@@ -5473,7 +5473,7 @@
     <string name="music_svc_session_note">Die Anmeldung bleibt verschlüsselt auf diesem Gerät. Die Lieder werden bei YouTube Music gesucht, ein paar können fehlen.</string>
     <string name="music_svc_choose">Wähle, was übernommen wird</string>
     <string name="music_svc_choose_title">Wähle, was übernommen wird</string>
-    <string name="music_svc_select_all">"Alles auswählen"</string>
+    <string name="music_svc_select_all">Alles auswählen</string>
     <string name="music_svc_select_none">Nichts auswählen</string>
     <string name="music_svc_import_n">%1$d gewählte übernehmen</string>
     <string name="music_svc_loading">Deine Playlists bei %1$s werden gelesen …</string>
@@ -5497,10 +5497,10 @@
     <string name="music_svc_page_none">Es läuft keine Übernahme</string>
     <string name="music_svc_page_background">Du kannst diese Seite verlassen, es läuft weiter.</string>
     <string name="music_svc_page_found">Bei YouTube Music gefunden</string>
-    <string name="music_svc_page_fraction">"%1$d von %2$d"</string>
+    <string name="music_svc_page_fraction">%1$d von %2$d</string>
     <string name="music_svc_page_playlists">Neue Playlists</string>
     <string name="music_svc_page_liked">Lieblingslieder</string>
-    <string name="music_svc_page_not_found">"Nicht gefunden"</string>
+    <string name="music_svc_page_not_found">Nicht gefunden</string>
     <string name="music_svc_page_stop">Übernahme stoppen</string>
     <string name="music_svc_page_done_button">Fertig</string>
     <string name="music_svc_page_copy">Nicht gefundene Lieder kopieren</string>
@@ -5743,7 +5743,7 @@
     <string name="music_more_share_detail">Einen Link zum Lied senden</string>
     <string name="music_more_video_detail">Das Musikvideo ansehen</string>
     <string name="music_more_dnr_detail">Dieses Lied nicht mehr vorschlagen. Du kannst es rückgängig machen.</string>
-    <string name="music_undo">"Rückgängig"</string>
+    <string name="music_undo">Rückgängig</string>
     <string name="music_more_lyrics_detail">Beim Hören mitlesen</string>
     <string name="music_lib_imported">Übernommen</string>
     <string name="music_lib_imported_count">%1$d Playlists</string>
@@ -5799,7 +5799,7 @@
     <string name="music_src_hide_password">Passwort verbergen</string>
     <string name="music_src_loading">Deine Quellen werden geladen …</string>
     <string name="music_src_loading_short">Wird geladen…</string>
-    <string name="music_src_connected_to">"Verbunden mit %1$s"</string>
+    <string name="music_src_connected_to">Verbunden mit %1$s</string>
     <string name="music_src_server_settings">Server-Einstellungen</string>
     <string name="music_src_server_address">Serveradresse</string>
     <string name="music_src_remove_server">Diesen Server entfernen</string>
@@ -6053,11 +6053,11 @@
     <string name="music_stats_part_afternoon">Nachmittag</string>
     <string name="music_stats_part_evening">Abend</string>
     <string name="music_stats_part_night">Nacht</string>
-    <string name="music_stats_part_share">"%1$s %2$s"</string>
+    <string name="music_stats_part_share">%1$s %2$s</string>
     <string name="music_stats_parts_description">Hörzeit nach Tageszeit. %1$s</string>
     <string name="music_stats_habits_parts_empty">Die Tageszeit erscheint ab dem nächsten Lied.</string>
     <string name="music_stats_habit_active_days">Tage mit Musik</string>
-    <string name="music_stats_habit_active_days_value">"%1$d von %2$d"</string>
+    <string name="music_stats_habit_active_days_value">%1$d von %2$d</string>
     <string name="music_stats_habit_streak">Längste Serie</string>
     <string name="music_stats_habit_day_one">1 Tag</string>
     <string name="music_stats_habit_day_many">%1$d Tage</string>
@@ -6139,7 +6139,7 @@
     <string name="music_tapsync_tap">Tippen</string>
     <string name="music_tapsync_line_of">Zeile %1$d von %2$d</string>
     <string name="music_tapsync_all_done">Alle %1$d Zeilen getippt. Speichere sie, um sie zu nutzen.</string>
-    <string name="music_tapsync_undo">"Rückgängig"</string>
+    <string name="music_tapsync_undo">Rückgängig</string>
     <string name="music_tapsync_restart">Neu beginnen</string>
     <string name="music_tapsync_play">Abspielen</string>
     <string name="music_tapsync_pause">Pausieren</string>
@@ -6166,7 +6166,7 @@
     <string name="music_trans_length_detail_crossmix">Wie lange gemischt wird</string>
     <string name="music_trans_length_a11y">Länge des Übergangs</string>
     <string name="music_trans_seconds_long">%1$d Sekunden</string>
-    <string name="music_trans_length_auto">"Auto"</string>
+    <string name="music_trans_length_auto">Auto</string>
     <string name="music_trans_length_auto_long">Automatisch, passend zu den beiden Liedern</string>
     <string name="music_trans_head_blending">Mischen</string>
     <string name="music_trans_head_pause">Pause und Überspringen</string>
@@ -6229,8 +6229,8 @@
     <string name="music_videomode_fit">Ganzes Bild zeigen</string>
     <string name="music_videomode_fit_detail">Passt das Bild ein, statt den Bildschirm zu füllen</string>
     <string name="music_videomode_quality">Bild</string>
-    <string name="music_videomode_quality_auto">"Auto"</string>
-    <string name="music_videomode_quality_in_use">"In Verwendung"</string>
+    <string name="music_videomode_quality_auto">Auto</string>
+    <string name="music_videomode_quality_in_use">In Verwendung</string>
     <string name="music_wide_library_sections">Bereiche der Bibliothek</string>
     <string name="music_ytsync_row_title">Mit YouTube Music abgleichen</string>
     <string name="music_ytsync_row_detail">Lieblingslieder, Playlists und Verlauf</string>
@@ -6290,7 +6290,7 @@
     <string name="music_artist_follow">Folgen</string>
     <string name="music_artist_following">Gefolgt</string>
     <string name="music_album_save">Album speichern</string>
-    <string name="music_album_saved">"Gespeichert"</string>
+    <string name="music_album_saved">Gespeichert</string>
     <string name="music_np_full_video">Video im Vollbild</string>
     <string name="music_np_full_video_detail">Das Musikvideo im Vollbild ansehen</string>
     <string name="music_hero_view">%1$s ansehen</string>
@@ -6354,7 +6354,7 @@
     <string name="servers_pin_title">PIN für %1$s</string>
     <string name="servers_pin_hint">PIN</string>
     <string name="servers_pin_wrong">Falsche PIN. Versuche es erneut.</string>
-    <string name="servers_signing_in">"Anmeldung…"</string>
+    <string name="servers_signing_in">Anmeldung…</string>
     <string name="silo_add_description">Melde dich mit deinem Silo-Konto an.</string>
     <string name="silo_address_subtitle">Gib die Adresse ein, unter der du Silo im Browser öffnest.</string>
     <string name="silo_finding">Silo wird gesucht…</string>
@@ -6413,7 +6413,7 @@
     <string name="usenet_provider_host">Server-Host (z. B. news.example.com)</string>
     <string name="usenet_provider_port">Port</string>
     <string name="usenet_provider_tls">TLS verwenden</string>
-    <string name="usenet_provider_username">"Benutzername"</string>
+    <string name="usenet_provider_username">Benutzername</string>
     <string name="usenet_provider_password">Passwort</string>
     <string name="usenet_provider_connections">Verbindungskontingent</string>
     <string name="usenet_provider_summary">%1$s · %2$d Verbindungen</string>
@@ -6707,7 +6707,7 @@
     <string name="usenet_diag_nzb_expired">Kein Treffer — abgelaufen</string>
     <string name="usenet_diag_nzb_invalid">Kein Treffer — ungültige Cache-Datei</string>
     <string name="usenet_diag_nzb_write">NZB-Cache-Schreibvorgang</string>
-    <string name="usenet_diag_nzb_saved">"Gespeichert"</string>
+    <string name="usenet_diag_nzb_saved">Gespeichert</string>
     <string name="usenet_diag_nzb_oversized">Übersprungen — überschreitet 64 MiB</string>
     <string name="usenet_diag_nzb_cancelled">Nicht gespeichert — abgebrochen</string>
     <string name="usenet_diag_nzb_not_saved">Nicht gespeichert — ungültige NZB</string>

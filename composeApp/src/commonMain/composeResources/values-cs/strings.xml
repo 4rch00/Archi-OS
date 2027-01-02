@@ -3978,7 +3978,7 @@
 <string name="live_tv_settings_update_all_description">Stáhněte si nejnovější kanály a programy.</string>
 <string name="live_tv_ui_filter_by_group_tag">Filtrovat kanály podle značky skupiny</string>
 <string name="live_tv_ui_filter_by_group_tag_description">Projdi si své skupiny a vyber štítky, které chceš skrýt.</string>
-<string name="live_tv_ui_group_tags_selected">"Vybráno: %1$d"</string>
+<string name="live_tv_ui_group_tags_selected">Vybráno: %1$d</string>
 <string name="live_tv_ui_group_tags_scan">Naskenovat štítky</string>
 <string name="live_tv_ui_group_tags_scanning">Skenování...</string>
 <string name="live_tv_ui_group_tags_scan_countries">Naskenovat země</string>

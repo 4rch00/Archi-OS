@@ -242,6 +242,7 @@ private fun MediaServerSettingsBody(
             )
         }
 
+        if (com.nuvio.app.features.servers.sharesSignIn(connection.providerId)) SignInEverywhere(connection, isTablet)
         if (provider?.signsInByCode == true) LetDeviceIn(connection, isTablet)
 
         Button(
@@ -284,6 +285,36 @@ private fun MediaServerSettingsBody(
             },
             onDismiss = { signIn = null },
         )
+    }
+}
+
+/** One press and every device of the account uses the sign-in of this one. */
+@Composable
+private fun SignInEverywhere(connection: ServerConnection, isTablet: Boolean) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(connection.id) { mutableStateOf(false) }
+    SettingsGroup(isTablet = isTablet) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10)) {
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = connection.enabled && !busy,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val done = runCatching { ServerRepository.shareSignIn(connection.id) }
+                            .onFailure { if (it is CancellationException) throw it }
+                            .getOrDefault(false)
+                        busy = false
+                        NuvioToastController.show(com.nuvio.app.core.i18n.tr(if (done) tr("Done. Your other devices are signed in within a few seconds, or as soon as they are opened.") else tr("That did not work. Are you signed in to your account?")))
+                    }
+                },
+            ) { Text(com.nuvio.app.core.i18n.tr("Sign in all devices")) }
+            Text(
+                text = com.nuvio.app.core.i18n.tr("Only for this server. Devices that are not signed in get this sign-in, without a password. The others keep theirs."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.nuvio.colors.textMuted,
+            )
+        }
     }
 }
 

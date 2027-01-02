@@ -1318,14 +1318,16 @@ object WatchedRepository {
         trackerHistorySync: WatchedTrackerHistorySync,
         source: WatchProgressSource,
     ): WatchedPushOutcome {
+        // The account gets all of them, so every device knows; trackers do not know the titles of a server.
+        val all = items
         val (serverItems, items) = items.partition(ServerWatched::isServerItem)
         if (trackerHistorySync == WatchedTrackerHistorySync.Mirror) ServerWatched.apply(serverItems, played = true)
-        if (items.isEmpty()) return WatchedPushOutcome(nuvioSyncSucceeded = true)
+        if (all.isEmpty()) return WatchedPushOutcome(nuvioSyncSucceeded = true)
         var nuvioSyncSucceeded = false
         val succeededTrackerProviderIds = linkedSetOf<TrackingProviderId>()
         if (source.providerId == null) {
             try {
-                syncAdapter.push(profileId = profileId, items = items)
+                syncAdapter.push(profileId = profileId, items = all)
                 nuvioSyncSucceeded = true
             } catch (error: CancellationException) {
                 throw error
@@ -1334,7 +1336,7 @@ object WatchedRepository {
             }
         }
 
-        if (trackerHistorySync == WatchedTrackerHistorySync.Mirror) {
+        if (trackerHistorySync == WatchedTrackerHistorySync.Mirror && items.isNotEmpty()) {
             TrackingProviderRegistry.connectedWatchedProviders().forEach { provider ->
                 try {
                     provider.push(profileId = profileId, items = items)
@@ -1357,12 +1359,14 @@ object WatchedRepository {
         items: Collection<WatchedItem>,
         source: WatchProgressSource,
     ) {
+        // The account gets all of them, so every device knows; trackers do not know the titles of a server.
+        val all = items
         val (serverItems, items) = items.partition(ServerWatched::isServerItem)
         ServerWatched.apply(serverItems, played = false)
-        if (items.isEmpty()) return
+        if (all.isEmpty()) return
         if (source.providerId == null) {
             try {
-                syncAdapter.delete(profileId = profileId, items = items)
+                syncAdapter.delete(profileId = profileId, items = all)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -1370,7 +1374,7 @@ object WatchedRepository {
             }
         }
 
-        TrackingProviderRegistry.connectedWatchedProviders().forEach { provider ->
+        if (items.isNotEmpty()) TrackingProviderRegistry.connectedWatchedProviders().forEach { provider ->
             try {
                 provider.delete(profileId = profileId, items = items)
             } catch (error: CancellationException) {
