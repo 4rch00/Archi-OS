@@ -28,7 +28,6 @@ data class ServerSignInState(
     /** This server does not let anybody in with a code. */
     val noCode: Boolean = false,
     /** The account has no sign-in for it that still works. */
-    val notInAccount: Boolean = false
 )
 
 @HiltViewModel
@@ -85,40 +84,6 @@ class MediaServersViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 mutableSignIn.value = ServerSignInState(error = (error as? ServerException)?.failure ?: ServerFailure.FAILED)
-            }
-        }
-    }
-
-    /** Without a password: another device of this account is signed in. */
-    fun signInFromAccount(connection: ServerConnection, onConnected: (ServerConnection) -> Unit) {
-        if (mutableSignIn.value.connecting) return
-        mutableSignIn.value = ServerSignInState(connecting = true)
-        viewModelScope.launch {
-            try {
-                val found = repository.signInFromAccount(connection.id)
-                mutableSignIn.value = ServerSignInState(notInAccount = !found)
-                if (found) onConnected(connection)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                mutableSignIn.value = ServerSignInState(error = (error as? ServerException)?.failure ?: ServerFailure.FAILED)
-            }
-        }
-    }
-
-    /** Every device of the account gets the sign-in of this one. [onDone]: null when it worked. */
-    fun signInEverywhere(connectionId: String, onDone: (ServerFailure?) -> Unit) {
-        if (mutableRefreshing.value != null) return
-        mutableRefreshing.value = connectionId
-        viewModelScope.launch {
-            try {
-                onDone(if (repository.shareSignIn(connectionId)) null else ServerFailure.FAILED)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                onDone(error.serverFailure())
-            } finally {
-                mutableRefreshing.value = null
             }
         }
     }

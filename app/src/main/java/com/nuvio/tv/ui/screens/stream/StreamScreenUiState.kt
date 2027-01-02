@@ -27,6 +27,10 @@ data class StreamScreenUiState(
     // Movie-specific fields
     val genres: String? = null,
     val year: String? = null,
+    val rating: String? = null,
+    val ageRating: String? = null,
+    /** What the episode or the film is about. */
+    val about: String? = null,
     val addonStreams: List<AddonStreams> = emptyList(),
     val allStreams: List<Stream> = emptyList(),
     val selectedAddonFilter: String? = null, // null means "All"

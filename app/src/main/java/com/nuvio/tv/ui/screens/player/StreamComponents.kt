@@ -410,7 +410,7 @@ internal fun AddonFilterChips(
 
     LazyRow(
         state = chipListState,
-        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md, Alignment.CenterHorizontally),
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.xs),
         modifier = Modifier
             .onFocusChanged { focusState ->

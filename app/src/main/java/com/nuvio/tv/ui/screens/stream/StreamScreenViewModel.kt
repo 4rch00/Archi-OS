@@ -1617,6 +1617,14 @@ class StreamScreenViewModel @Inject constructor(
 
             val meta = result.data
             playbackMetaVideos = meta.videos
+            val part = meta.videos.firstOrNull { season != null && it.season == season && it.episode == episode }
+            _uiState.update { state ->
+                state.copy(
+                    rating = (part?.rating ?: meta.imdbRating?.toDouble())?.takeIf { it > 0 }?.let { "★ " + (it * 10).toInt() / 10.0 },
+                    ageRating = meta.ageRating,
+                    about = (part?.overview?.takeIf(String::isNotBlank) ?: meta.description)?.trim()
+                )
+            }
             if (!requiresMetadataLookup) return@launch
             val metaGenres = meta.genres.takeIf { it.isNotEmpty() }
                 ?.joinToString(" • ") { localizedGenreLabel(context, it) }
