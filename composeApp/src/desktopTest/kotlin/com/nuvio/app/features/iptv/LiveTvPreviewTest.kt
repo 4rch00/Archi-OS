@@ -175,6 +175,34 @@ class LiveTvPreviewTest {
     fun gamesHome() = com.nuvio.app.features.games.GameLogo.entries.forEach { it.load() }.let { draw("games-home") { com.nuvio.app.features.games.GamesHome(SomePlayers, {}, {}, {}) } }
 
     @Test
+    fun sourcesOfATitle() {
+        val group = { name: String, count: Int, loading: Boolean ->
+            com.nuvio.app.features.streams.AddonStreamGroup(
+                addonName = name, addonId = name, isLoading = loading,
+                streams = (1..count).map {
+                    com.nuvio.app.features.streams.StreamItem(
+                        name = "Episode $it", description = listOf("2160p HDR\n18.4 GB\nGerman, English", "1080p\n4,2 GB", "720p\n980 MB", "SD")[it % 4],
+                        url = "https://example.invalid/$name/$it", addonName = name, addonId = name,
+                    )
+                },
+            )
+        }
+        draw("sources-page", height = 900) {
+            CompositionLocalProvider(
+                com.nuvio.app.features.streams.LocalTitleFacts provides com.nuvio.app.features.streams.TitleFacts(
+                    "★ 7.8  ·  2025  ·  48 min  ·  16  ·  Drama, Crime", "A bookseller looks into the affairs of a family everybody in town would rather not talk about, and soon finds out why.",
+                ),
+            ) { com.nuvio.app.features.streams.TabletStreamsLayout(
+                isEpisode = true, title = "An example series", logo = null, poster = null, background = null, episodeThumbnail = null,
+                seasonNumber = 1, episodeNumber = 1, episodeTitle = "Pilot",
+                uiState = com.nuvio.app.features.streams.StreamsUiState(groups = listOf(group("My server", 3, false), group("Source A", 6, false), group("Source B", 2, true)), moreSources = 11),
+                debridEnabled = false, appendInstantServiceToDefaultName = false, resumePositionMs = 600_000L, resumeProgressFraction = null,
+                onStreamSelected = { _, _, _ -> }, onStreamLongPress = {}, onStreamSecondaryClick = { _, _ -> }, onRefresh = {},
+            ) }
+        }
+    }
+
+    @Test
     fun postersWithServiceAndRating() {
         com.nuvio.app.features.home.PosterServices.start("AT", "on\nAT\nmovie:1|/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg|10", 10) {}
         draw("posters", height = 500) {

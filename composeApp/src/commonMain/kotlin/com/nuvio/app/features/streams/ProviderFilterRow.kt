@@ -72,6 +72,7 @@ internal fun ProviderFilterRow(
         FilterChip(
             label = group?.let { if (it.streams.isEmpty()) it.addonName else "${it.addonName}  ${it.streams.size}" } ?: stringResource(Res.string.collections_tab_all),
             isSelected = isSelected,
+            isLoading = group?.isLoading == true,
             icon = if (group != null && group.addonId in SourceOrder.current().always) Icons.Rounded.PushPin else null,
             onClick = onClick,
         )
@@ -96,12 +97,15 @@ internal fun ProviderFilterRow(
             filterChip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
         }
         if (more > 0) FilterChip(label = com.nuvio.app.core.i18n.tr("+ {0} more sources", more), isSelected = false, onClick = StreamsRepository::loadMore)
+        else if (orderable && StreamsRepository.canFold()) FilterChip(
+            label = com.nuvio.app.core.i18n.tr(if (SourceOrder.current().always.isEmpty()) "− Fewer sources" else "− Pinned only"), isSelected = false, onClick = StreamsRepository::fold,
+        )
     }
     if (orderable) {
         // All sources at one glance: what doesn't fit goes on in the next line.
         androidx.compose.foundation.layout.FlowRow(
             modifier = modifier.fillMaxWidth().padding(contentPadding),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
+            horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) { chips() }
         return
@@ -113,7 +117,7 @@ internal fun ProviderFilterRow(
             .nuvioDesktopDragScroll(scrollState)
             .horizontalScroll(scrollState)
             .padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(spacing),
+        horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
     ) { chips() }
 }
 
@@ -183,6 +187,7 @@ private fun FilterChip(
     icon: ImageVector? = null,
     contentDescription: String? = null,
     iconModifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -252,6 +257,7 @@ private fun FilterChip(
                     maxLines = 1,
                 )
             }
+            if (isLoading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(12.dp), color = contentColor, strokeWidth = 2.dp)
         }
     }
 }

@@ -50,8 +50,15 @@ import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** One source as it stands in the list: [own] is what it calls itself. */
-internal class OrderedSource(val id: String, val own: String, val kind: StringResource)
+/** One source as it stands in the list: [own] is what it calls itself, [origin] tells two of the same name apart. */
+internal class OrderedSource(val id: String, val own: String, val kind: StringResource, val origin: String = "")
+
+/** Where a source comes from, in short: the project on GitHub, otherwise the site. */
+internal fun sourceOrigin(address: String): String {
+    val parts = address.substringAfter("://").split('/').filter(String::isNotBlank)
+    val host = parts.firstOrNull()?.substringAfter('@').orEmpty()
+    return if (host in setOf("raw.githubusercontent.com", "github.com") && parts.size > 2) "${parts[1]}/${parts[2]}" else host
+}
 
 /** Sources for sports or channels only have no place among those of films and series. */
 private fun isFilmOrSeries(type: String) = type.lowercase() in setOf("movie", "series", "anime")
@@ -67,8 +74,8 @@ internal fun allSources(): List<OrderedSource> {
     val plugins = PluginRepository.uiState.value.takeIf { AppFeaturePolicy.pluginsEnabled && it.pluginsEnabled }?.let { state ->
         val names = pluginNames()
         val scrapers = state.scrapers.filter { it.enabled }
-        if (state.groupStreamsByRepository) scrapers.map { it.repositoryUrl }.distinct().map { OrderedSource("plugin-repo:${it.lowercase()}", names["plugin-repo:${it.lowercase()}"] ?: it, Res.string.source_kind_plugins) }
-        else scrapers.map { OrderedSource("plugin:${it.id}", names["plugin:${it.id}"] ?: it.name, Res.string.source_kind_plugin) }
+        if (state.groupStreamsByRepository) scrapers.map { it.repositoryUrl }.distinct().map { OrderedSource("plugin-repo:${it.lowercase()}", names["plugin-repo:${it.lowercase()}"] ?: it, Res.string.source_kind_plugins, sourceOrigin(it)) }
+        else scrapers.map { OrderedSource("plugin:${it.id}", names["plugin:${it.id}"] ?: it.name, Res.string.source_kind_plugin, names["plugin-repo:${it.repositoryUrl.lowercase()}"] ?: sourceOrigin(it.repositoryUrl)) }
     }.orEmpty()
     val servers = ServerRepository.enabledConnections().map { OrderedSource(ServerStreams.groupId(it.id), ServerRepository.sourceLabel(it), Res.string.source_kind_server) }
     return addons + plugins + servers
@@ -119,7 +126,7 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit) {
                                     Text(choice.nameOf(source.id, source.own), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val kind = stringResource(source.kind)
                                     // A renamed one still says what it is.
-                                    Text(if (source.id in choice.names) "$kind · ${source.own}" else kind, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(listOf(kind, if (source.id in choice.names) source.own else "", source.origin).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 val always = source.id in choice.always
                                 IconButton(onClick = { SourceOrder.setAlways(source.id, !always) }) {

@@ -315,3 +315,11 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
 - Aus dem ysosrs-Fork (GPL-3.0): kleinerer Puffer beim Start, wenn das Gerät zuletzt an Speichermangel gestorben ist; Pause bleibt Pause, wenn HDMI kurz weg ist.
 - SkipDB: offene Zeiten für Intro, Rückblick und Abspann, als weitere Quelle prüfen.
 - Im Wochencheck dazu: Nuvio-KE, NuvioTV-Fork (ysosrs), velvet, Lumora, notflix, nuviofy, StreamVault-IPTV, tortuga, OpalPlayer.
+
+## Nach 0.6.13 zuerst: 4K und Geräte
+- Jedes Gerät kennt seine Grenze (Decoder und Bildschirm). Passende Fassung zuerst, nichts ausblenden
+- Jellyfin/Emby: Grenze im Geräteprofil mitschicken (CodecProfiles Width/Height), damit der Server umrechnet, falls erlaubt
+- Kein Bild beim Start: nächste passende Quelle, gleiche Stelle. Langes Ruckeln: „Auf 1080p wechseln?“
+- Knopf „Alle Geräte anmelden“ über Quick Connect
+- Spiele: eigene Grafik je Spiel (Ansage am Bildschirm über dem Titel, klein in der Handy-Liste: Symbol links, Schalter rechts) statt Emojis; roter Kreis der Buzzer-Ansage ist oben und rechts abgeschnitten. Entwürfe zuerst zeigen
+- Quiz: Auswahlfragen immer mit vier Antworten, nie drei (ergänzen oder weglassen); Ausnahme Wahr/Falsch und ähnliche Formen
