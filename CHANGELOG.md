@@ -3,6 +3,18 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.13 Beta (4R0S06.13)</b></summary>
+
+**The page with the sources, on all devices**
+- Rebuilt on Windows and TV: the title on top, the sources below over the whole width, two beside each other. The picture quality stands on the left, the size on the right
+- One line with all sources, centred. On Windows and the phone a small circle shows which are still looking
+- "More sources" folds away again with one press
+- Notes without a video come last
+- When you put the sources in order, each one says where it is from, also when two share a name
+
+</details>
+
+<details>
 <summary><b>0.6.12 Beta (4R0S06.12)</b></summary>
 
 **Jellyfin and Emby**
