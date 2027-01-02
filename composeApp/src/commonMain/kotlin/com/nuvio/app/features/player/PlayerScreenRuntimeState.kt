@@ -80,7 +80,8 @@ internal class PlayerScreenRuntime(
     val initialProgressFraction: Float? get() = args.initialProgressFraction
     var externalSubtitles by mutableStateOf(args.externalSubtitles)
     val isSeries: Boolean
-        get() = parentMetaType == "series" || args.providerNextEpisode != null
+        get() = parentMetaType.equals("series", ignoreCase = true) || args.providerNextEpisode != null ||
+            (activeSeasonNumber != null && activeEpisodeNumber != null)
     val isLiveTvPlayback: Boolean get() = contentType?.startsWith("livetv", ignoreCase = true) == true
     /**
      * A real channel from the guide. Provider movies and episodes also arrive with a livetv*

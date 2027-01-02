@@ -1978,7 +1978,7 @@
     <string name="settings_playback_libmpv_yuv420p">Falsche Farben beheben (MPV)</string>
     <string name="settings_playback_libmpv_yuv420p_description">Nur einschalten, wenn das Bild grün, rosa oder gestört ist (YUV420P)</string>
     <string name="settings_playback_pause_overlay">Infos bei Pause</string>
-    <string name="settings_playback_pause_overlay_description">Erscheinen nach fünf Sekunden</string>
+    <string name="settings_playback_pause_overlay_description">Logo, Titel und Folge links oben</string>
     <string name="settings_playback_parental_guide">Warnhinweise</string>
     <string name="settings_playback_parental_guide_description">Zeigt am Anfang, ob es zum Beispiel Gewalt gibt</string>
     <string name="settings_playback_subtitle_background_color">Hintergrund</string>
