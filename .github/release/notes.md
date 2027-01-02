@@ -5,6 +5,7 @@
 - One line with all sources, centred. On Windows and the phone a small circle shows which are still looking
 - "More sources" folds away again with one press
 - Notes without a video come last
+- Order, names and pins now reach every device also when a collection has changed its name or two share one
 - When you put the sources in order, each one says where it is from, also when two share a name
 
 ## 0.6.12 Beta (4R0S06.12)

@@ -5,6 +5,7 @@
 - Eine Zeile mit allen Quellen, in der Mitte. Ein kleiner Kreis zeigt am PC und Handy, wer noch sucht
 - „Weitere Quellen“ lässt sich mit einem Druck wieder einklappen
 - Hinweise ohne Video stehen am Ende
+- Reihenfolge, Namen und Nadeln kommen jetzt auch dann auf jedem Gerät an, wenn eine Sammlung sich umbenannt hat oder zwei gleich heißen
 - Beim Sortieren steht bei jeder Quelle, woher sie kommt, auch wenn zwei gleich heißen
 
 ## 0.6.12
