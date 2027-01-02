@@ -38,12 +38,6 @@ expect object LiveTvPlatform {
     /** Moves [fromPath] over [toPath] (replacing an existing file); true on success. */
     fun replaceFile(fromPath: String, toPath: String): Boolean
 
-    /**
-     * True when downloads should be streamed straight to their file instead of being buffered in
-     * memory (iOS). Android keeps the in-memory gzip path so big guides stay compressed on disk.
-     */
-    val streamsDownloadsToDisk: Boolean
-
     /** The first [maxBytes] bytes of a file, or null when it is missing or unreadable. */
     fun readFilePrefix(path: String, maxBytes: Int): ByteArray?
 

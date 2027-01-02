@@ -150,7 +150,7 @@ internal object CurioTmdb {
         id = "tmdb:$id",
         type = if (movie) "movie" else "series",
         name = (if (movie) title else name) ?: originalTitle ?: originalName ?: "",
-        poster = posterPath?.let { "https://image.tmdb.org/t/p/w342$it" },
+        poster = posterPath?.let { "https://image.tmdb.org/t/p/w500$it" },
         posterShape = PosterShape.Poster,
         // Landscape cards are 256dp wide, so w780 is enough and loads far faster than w1280.
         banner = backdropPath?.let { "https://image.tmdb.org/t/p/w780$it" },

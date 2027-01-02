@@ -239,7 +239,7 @@ internal fun RatingsRow(
                         else -> 16.dp
                     }
                     Image(
-                        painter = painterResource(visuals.logoFor(rating)),
+                        painter = com.nuvio.app.core.ui.sharpPainter(visuals.logoFor(rating)),
                         contentDescription = visuals.displayName,
                         modifier = Modifier.size(width = maxOf(visuals.logoWidth, logoHeight), height = logoHeight),
                     )
@@ -259,7 +259,7 @@ internal fun RatingsRow(
 internal fun ImdbRatingSourceLabel(storeTextStyle: TextStyle) {
     if (AppFeaturePolicy.imdbRatingLogoEnabled) {
         Image(
-            painter = painterResource(Res.drawable.rating_imdb),
+            painter = com.nuvio.app.core.ui.sharpPainter(Res.drawable.rating_imdb),
             contentDescription = stringResource(Res.string.source_imdb),
             modifier = Modifier.size(width = 30.dp, height = 16.dp),
         )

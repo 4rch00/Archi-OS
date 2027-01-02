@@ -301,6 +301,23 @@ object MusicNavidrome {
         )
     }
 
+    /** For the quiz: some songs of the collection, whichever come. */
+    internal fun randomSongs(context: Context): List<com.nuvio.app.games.QuizSong> {
+        if (!_config.value.configured) init(context)
+        val config = _config.value.takeIf { it.configured } ?: return emptyList()
+        val list = request(config, "getRandomSongs", mapOf("size" to "500")).getOrNull()?.optJSONObject("randomSongs")?.optJSONArray("song") ?: return emptyList()
+        return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.filter { it.optString("id").isNotBlank() }.map {
+            com.nuvio.app.games.QuizSong("", it.optString("id"), it.optString("title"), it.optString("artist"), it.optString("album"), it.optInt("year").takeIf { y -> y > 0 }, it.optInt("duration"))
+        }
+    }
+
+    /** A piece of a song from second [from] on, as an MP3. */
+    internal fun pieceUrl(context: Context, id: String, from: Int): String? {
+        if (!_config.value.configured) init(context)
+        val config = _config.value.takeIf { it.configured } ?: return null
+        return apiUrl(config, "stream", mapOf("id" to id, "format" to "mp3", "maxBitRate" to "128", "timeOffset" to "$from"))
+    }
+
     private fun request(
         config: NavidromeConfig,
         endpoint: String,

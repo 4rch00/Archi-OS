@@ -708,7 +708,8 @@ object MusicScrobbler {
 
     /** Lets one service's [ListenTracker] look at the player and act on what it says. */
     private fun drive(target: ScrobbleTarget, song: Song, isPlaying: Boolean, positionMs: Long, durationMs: Long) {
-        if (!target.active) return
+        // A radio station is not a song.
+        if (!target.active || song.videoId.startsWith("radio:")) return
         target.tracker.update(song.videoId, isPlaying, positionMs, durationMs).forEach { signal ->
             target.handle(
                 when (signal) {

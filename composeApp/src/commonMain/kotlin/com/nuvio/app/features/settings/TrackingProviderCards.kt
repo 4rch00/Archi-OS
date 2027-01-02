@@ -830,7 +830,7 @@ internal fun TrackingBrandGlyph(
             contentScale = ContentScale.Fit,
         )
         TrackingBrand.WETRAKR -> Image(
-            painter = painterResource(Res.drawable.wetrakr_logo),
+            painter = com.nuvio.app.core.ui.sharpPainter(Res.drawable.wetrakr_logo),
             contentDescription = contentDescription,
             modifier = modifier,
             contentScale = ContentScale.Fit,
@@ -860,7 +860,7 @@ private fun TrackingBrandWordmark(
         TrackingBrand.SIMKL -> simklBrandPainter(SimklBrandAsset.Wordmark)
         TrackingBrand.MDBLIST -> integrationLogoPainter(IntegrationLogo.MdbList)
         TrackingBrand.ANILIST -> painterResource(Res.drawable.anilist_logo)
-        TrackingBrand.WETRAKR -> painterResource(Res.drawable.wetrakr_logo)
+        TrackingBrand.WETRAKR -> com.nuvio.app.core.ui.sharpPainter(Res.drawable.wetrakr_logo)
         TrackingBrand.PUBLICMETADB -> painterResource(Res.drawable.publicmetadb_logo)
         TrackingBrand.NUVIO,
         TrackingBrand.TMDB,

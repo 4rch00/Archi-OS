@@ -158,9 +158,9 @@ private fun PosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
-            PosterSigns(item, isWatched)
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
+        PosterSigns(item)
         if (!hideLabels) {
             Text(
                 text = item.name,

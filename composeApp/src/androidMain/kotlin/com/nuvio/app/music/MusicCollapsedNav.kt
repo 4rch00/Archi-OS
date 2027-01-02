@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -84,6 +85,7 @@ private fun sectionIcon(tab: MusicTab): ImageVector = when (tab) {
     MusicTab.SEARCH -> Icons.Default.Search
     MusicTab.LIBRARY -> Icons.Default.LibraryMusic
     MusicTab.LOCAL -> Icons.Default.FolderOpen
+    MusicTab.RADIO -> Icons.Default.Radio
     else -> Icons.Default.Home
 }
 
@@ -93,6 +95,7 @@ private fun sectionLabel(tab: MusicTab): String = when (tab) {
     MusicTab.SEARCH -> stringResource(Res.string.compose_nav_search)
     MusicTab.LIBRARY -> stringResource(Res.string.compose_nav_library)
     MusicTab.LOCAL -> stringResource(Res.string.music_section_files)
+    MusicTab.RADIO -> "Radio"
     else -> stringResource(Res.string.compose_nav_home)
 }
 

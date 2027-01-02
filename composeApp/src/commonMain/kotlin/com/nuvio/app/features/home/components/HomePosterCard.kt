@@ -45,7 +45,7 @@ fun HomePosterCard(
         isWatched = isWatched,
         onClick = onClick,
         onLongClick = onLongClick,
-        signs = { PosterSigns(item, isWatched) },
+        signs = { PosterSigns(item) },
     )
 }
 

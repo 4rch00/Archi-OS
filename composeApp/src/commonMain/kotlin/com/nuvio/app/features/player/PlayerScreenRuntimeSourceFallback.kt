@@ -10,6 +10,7 @@ import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.features.usenet.UsenetPlayback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -60,6 +61,16 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     currentStreamInfoHash = stream.infoHash
     showSourcesPanel = false
     controlsVisible = true
+}
+
+/**
+ * Some sources answer with a short clip that only says "no such file" instead of with an error. A film
+ * or an episode of an add-on that turns out to be that short is taken for one.
+ */
+internal fun PlayerScreenRuntime.isErrorClip(durationMs: Long): Boolean {
+    if (initialLoadCompleted || durationMs <= 0L || judgedSourceUrl == activeSourceUrl) return false
+    judgedSourceUrl = activeSourceUrl
+    return !activeProviderAddonId.isNullOrBlank() && (contentType ?: parentMetaType) in setOf("movie", "series") && isShortPlaceholderDuration(durationMs)
 }
 
 /** Shows [message] as the playback error unless the next matching source is tried instead. */

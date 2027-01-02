@@ -10,11 +10,10 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(768).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(804).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Hidden" to "Ausgeblendet",
-        "Movies" to "Filme",
         "Sports" to "Sport",
         "Next: {0}" to "Als Nächstes: {0}",
         "In {0} days" to "In {0} Tagen",
@@ -65,7 +64,6 @@ private fun german1() = mapOf(
         "Needs your own TMDB key: Settings, Services, TMDB." to "Braucht deinen TMDB-Schlüssel: Einstellungen → Dienste → TMDB.",
         "Choose the services" to "Dienste auswählen",
         "Up to {0}. The arrows change the order." to "Bis zu {0}. Die Pfeile ändern die Reihenfolge.",
-        "TV series" to "Serien",
         "{0} episodes left" to "noch {0} Folgen",
         "Last episode" to "letzte Folge",
         "Order and selection" to "Reihenfolge und Auswahl",
@@ -74,6 +72,27 @@ private fun german1() = mapOf(
         "To the front" to "Ganz nach vorne",
         "Sort on its own" to "Automatisch sortieren",
         "Which franchises are shown, and where they stand." to "Welche Filmreihen zu sehen sind und wo sie stehen.",
+        "Only in {0}" to "Nur in {0}",
+        "All channels" to "Alle Sender",
+        "Trending movies" to "Angesagte Filme",
+        "Trending series" to "Angesagte Serien",
+        "New movies" to "Neue Filme",
+        "New series" to "Neue Serien",
+        "Most popular movies" to "Beliebteste Filme",
+        "Most popular series" to "Beliebteste Serien",
+        "The streaming service and the rating under each poster. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Streaming-Dienst und Bewertung unter jedem Poster. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "80s" to "80er",
+        "90s" to "90er",
+        "Classical" to "Klassik",
+        "Loading …" to "Wird geladen …",
+        "Search for a station" to "Sender suchen",
+        "My stations" to "Meine Sender",
+        "Worldwide" to "Weltweit",
+        "The list of stations could not be reached." to "Die Senderliste ist gerade nicht erreichbar.",
+        "Nothing here yet. Mark a station with the star and it stays here, on every device of your account." to "Noch nichts hier. Merk dir einen Sender mit dem Stern, dann bleibt er hier, auf jedem Gerät deines Kontos.",
+        "No station found." to "Kein Sender gefunden.",
+        "News" to "Nachrichten",
+        "Try again" to "Noch einmal",
         "New group" to "Neue Gruppe",
         "Edit channel" to "Sender bearbeiten",
         "Add this film to a 24/7 channel" to "Film zu einem 24/7-Sender hinzufügen",
@@ -93,7 +112,6 @@ private fun german1() = mapOf(
         "Searching…" to "Suche läuft …",
         "Sleep timer" to "Einschlaf-Timer",
         "Previous channel" to "Vorheriger Sender",
-        "All channels" to "Alle Sender",
         "Remove lock" to "Sperre aufheben",
         "Remind me" to "Erinnern",
         "On your Calendar" to "In deinem Kalender",
@@ -245,6 +263,9 @@ private fun german1() = mapOf(
         "Mark several" to "Mehrere auswählen",
         "To the top" to "Nach oben",
         "To the end" to "Ans Ende",
+)
+
+private fun german2() = mapOf(
         "Hide" to "Ausblenden",
         "Hidden rows only leave the home page. Removed ones are gone from the search and the categories too." to "Ausgeblendete Reihen fehlen nur auf der Startseite. Entfernte sind auch aus der Suche und den Kategorien weg.",
         "Removed catalogs" to "Entfernte Kataloge",
@@ -263,9 +284,6 @@ private fun german1() = mapOf(
         "Hourglass" to "Sanduhr",
         "Alucard" to "Alucard",
         "Vampire teeth" to "Vampirzähne",
-)
-
-private fun german2() = mapOf(
         "Movie" to "Film",
         "Comic" to "Comic",
         "Anime" to "Anime",

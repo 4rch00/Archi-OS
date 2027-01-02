@@ -22,7 +22,29 @@ class LiveTvPlatformStreamTest {
             assertTrue(LiveTvPlatform.replaceFile(path, out))
             assertFalse(File(path).exists())
             assertEquals((first + second).decodeToString(), File(out).readText())
-            assertFalse(LiveTvPlatform.streamsDownloadsToDisk)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a download is zipped as it comes in, and one that is zipped already stays as it is`() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "nuvio-livetv-download-" + System.nanoTime())
+        dir.mkdirs()
+        try {
+            val text = ("#EXTM3U\n" + "#EXTINF:-1,A\nhttp://a/1.ts\n".repeat(9_000)).encodeToByteArray()
+            fun save(name: String, bytes: ByteArray, part: Int): String {
+                val path = File(dir, name).absolutePath
+                openDownloadFile(path).use { to -> bytes.asList().chunked(part).forEach { to.write(it.toByteArray(), it.size) } }
+                return path
+            }
+            val once = save("a", text, 1_000)
+            assertTrue(File(once).length() < text.size / 5)
+            val again = save("b", File(once).readBytes(), 1)
+            assertEquals(File(once).length(), File(again).length())
+            assertTrue(sameUnzipped(once, again))
+            assertFalse(sameUnzipped(once, save("c", text.copyOf(text.size - 1), 4_096)))
+            assertEquals("#EXTM3U", unzippedPrefix(again, 7)?.decodeToString())
         } finally {
             dir.deleteRecursively()
         }

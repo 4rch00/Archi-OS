@@ -41,7 +41,7 @@ object VodPosterFix {
         val results = json.jsonArray("results") ?: return@withContext null
         for (element in results) {
             val p = (element as? JsonObject)?.jsonString("poster_path")?.takeIf { it.startsWith("/") } ?: continue
-            return@withContext "https://image.tmdb.org/t/p/w342$p"
+            return@withContext "https://image.tmdb.org/t/p/w500$p"
         }
         null
     }

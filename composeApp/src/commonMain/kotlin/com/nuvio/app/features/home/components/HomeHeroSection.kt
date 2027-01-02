@@ -94,6 +94,7 @@ import com.nuvio.app.features.details.youtubePlaybackUrl
 import com.nuvio.app.features.home.HomeHeroArtworkSource
 import com.nuvio.app.features.home.HomeHeroStyle
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.sharpArt
 import com.nuvio.app.features.player.MiniPlayerController
 import com.nuvio.app.features.trailer.TrailerPlaybackResolver
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
@@ -713,8 +714,8 @@ private data class HeroPageLayer(
 )
 
 private fun heroArtworkUrl(item: MetaPreview, source: HomeHeroArtworkSource): String? = when (source) {
-    HomeHeroArtworkSource.POSTER -> item.poster ?: item.banner
-    HomeHeroArtworkSource.BACKDROP -> item.banner ?: item.poster
+    HomeHeroArtworkSource.POSTER -> sharpArt(item.poster, "w780") ?: sharpArt(item.banner, "w1280")
+    HomeHeroArtworkSource.BACKDROP -> sharpArt(item.banner ?: item.poster, "w1280")
 }
 
 private fun heroPageOffset(

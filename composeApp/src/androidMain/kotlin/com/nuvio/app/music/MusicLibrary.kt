@@ -391,7 +391,8 @@ object MusicLibrary {
     /** Moves [song] to the front of Recently Played, keeping one entry per video. */
     @Synchronized
     fun recordPlayed(song: Song) {
-        if (song.videoId.isBlank()) return
+        // The radio keeps its own list of what was heard.
+        if (song.videoId.isBlank() || song.videoId.startsWith("radio:")) return
         MusicYtSync.reportPlay(song)
         // For a recent song, addedAt is the time it was last played; Recently played groups by day with it.
         val next = (listOf(song.toStored().copy(addedAt = System.currentTimeMillis())) + _recents.value.filterNot { it.videoId == song.videoId })

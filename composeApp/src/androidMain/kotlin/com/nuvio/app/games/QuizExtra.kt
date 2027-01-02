@@ -130,7 +130,7 @@ internal object HotTasks {
 
 /** Two of these are dealt to everybody at the start; each works once, on an ordinary question, before the own answer. */
 internal enum class QuizJoker(val icon: String, val title: String, val text: String, val needsTarget: Boolean = false, /** Only there to get on somebody's nerves: what it does, it does to the phone of the victim, and only for a few seconds. */ val prank: Boolean = false) {
-    HALF("⚖️", "50:50", "Zwei falsche Antworten verschwinden bei dir."),
+    HALF("⚖️", "50:50", "Bei dir bleiben nur zwei Antworten übrig."),
     KICK("🚫", "Rauswurf", "Ein Gegner darf diese Frage nicht beantworten. Aber liegst du selbst falsch, setzt du die nächste aus.", true),
     DOUBLE("✌️", "Verdoppeln", "Liegst du richtig, zählen deine Punkte doppelt."),
     CHANCE("🍀", "Zweite Chance", "Ist deine erste Antwort falsch, darfst du noch einmal."),

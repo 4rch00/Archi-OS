@@ -90,8 +90,6 @@ actual object LiveTvPlatform {
         true
     }.getOrDefault(false)
 
-    actual val streamsDownloadsToDisk: Boolean = false
-
     actual fun readFilePrefix(path: String, maxBytes: Int): ByteArray? = runCatching {
         val file = File(path)
         if (!file.isFile) return@runCatching null

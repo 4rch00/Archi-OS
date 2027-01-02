@@ -25,6 +25,9 @@ internal object LastCrashStore {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            // Android closes an app when one of its own clean-up steps takes longer than 10 seconds, as on
+            // a phone short of memory. Nothing in the app has failed then: it stays open.
+            if (thread.name == "FinalizerWatchdogDaemon" && error is java.util.concurrent.TimeoutException) return@setDefaultUncaughtExceptionHandler
             runCatching {
                 val text = buildString {
                     appendLine("Time: ${formatTimestamp(System.currentTimeMillis())}")

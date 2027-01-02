@@ -251,7 +251,7 @@ internal data class QuizView(
     val voting: Boolean get() = special == QuizSpecial.POLL || special == QuizSpecial.STAGE || special == QuizSpecial.MINORITY
     val mayPass: Boolean get() = special == QuizSpecial.RISK || special == QuizSpecial.ALLIN
     /** How long this question may take. */
-    val millis: Long get() = if (task != null) QuizGame.LATE_MS else if (special == QuizSpecial.STAGE) QuizGame.STAGE_MS else settings.seconds * 1000L / if (special == QuizSpecial.FAST) 2 else 1
+    val millis: Long get() = if (task != null) QuizGame.LATE_MS else if (special == QuizSpecial.STAGE) QuizGame.STAGE_MS else (if (clip != null && !clip.picture) settings.seconds.coerceAtLeast(QuizGame.SONG_SECONDS) else settings.seconds) * 1000L / if (special == QuizSpecial.FAST) 2 else 1
     /** How often the points of this question count. */
     val times: Int get() = if (double || special == QuizSpecial.DOUBLE) 2 else 1
 
@@ -267,7 +267,7 @@ internal data class QuizView(
     fun spoken(line: String): Long = 2_200L + line.length * 55L
 
     /** Jokers are for ordinary questions with four answers. */
-    val takesJokers: Boolean get() = task == null && estimate == null && choices.size == 4 && (special == null || special == QuizSpecial.DOUBLE || special == QuizSpecial.FAST)
+    val takesJokers: Boolean get() = task == null && estimate == null && choices.size in 3..4 && (special == null || special == QuizSpecial.DOUBLE || special == QuizSpecial.FAST)
 
     /** For the big screen: who did what to whom. */
     val jokerNews: String? get() = played.entries.lastOrNull()?.let { (id, p) ->
@@ -837,7 +837,7 @@ internal class QuizGame(
         val victim = v.players.firstOrNull { it.name == target && it.id != id && !it.out }
         // Whoever has answered already cannot be thrown out any more.
         if (joker.needsTarget && (victim == null || (joker == QuizJoker.KICK || joker.prank) && (victim.choice != null || victim.bot))) return false
-        val hidden = if (joker == QuizJoker.HALF) v.choices.indices.filter { it != rightNow }.shuffled(random).take(2).toSet() else emptySet()
+        val hidden = if (joker == QuizJoker.HALF) v.choices.indices.filter { it != rightNow }.shuffled(random).take(v.choices.size - 2).toSet() else emptySet()
         set(
             v.copy(
                 played = v.played + (id to PlayedJoker(joker, victim?.id.takeIf { joker.needsTarget }, hidden)),
@@ -891,7 +891,7 @@ internal class QuizGame(
         if (rightNow == -2) rightNow = choices.indexOf(q.right)
         val trap = if (special == QuizSpecial.TRAP) choices.indices.filter { it != rightNow }.random(random) else null
         fun pot() = if (special == QuizSpecial.POT) view.pot + POT_EACH * view.players.count { !it.out } else view.pot
-        val ordinary = number == null && task == null && choices.size == 4 && poll == null && (special == null || special == QuizSpecial.DOUBLE || special == QuizSpecial.FAST)
+        val ordinary = number == null && task == null && choices.size in 3..4 && poll == null && (special == null || special == QuizSpecial.DOUBLE || special == QuizSpecial.FAST)
         // Every second ordinary question somebody is set against somebody, or simply has bad luck.
         val fate = if (ordinary && !last && index > 0 && view.settings.surprises && view.players.count { !it.out } > 1 && random.nextInt(100) < 50) Fate.next(view, random, lastFate) else null
         if (fate != null) lastFate = fate.kind
@@ -1048,7 +1048,8 @@ internal class QuizGame(
     }
 
     private fun judge(buzz: Buzz, choice: Int) {
-        val holder = view.players.first { it.id == buzz.holder }
+        // Taken out of the game in this very moment: the next tick opens the question again.
+        val holder = view.players.firstOrNull { it.id == buzz.holder } ?: return set(view.copy(endsAt = now() + BUZZ_AGAIN_MS, buzz = buzz.copy(stage = BuzzStage.OPEN, openedAt = now(), waits = emptyMap(), holder = null, turn = buzz.turn + 1)))
         val right = choice == buzz.right
         val points = if (right) BUZZ_WON else -minOf(BUZZ_LOST, holder.score)
         val locked = if (right) buzz.locked else buzz.locked + holder.id
@@ -1115,7 +1116,7 @@ internal class QuizGame(
                 set(view.copy(endsAt = now() + fuse(hot.mood), hot = hot.copy(stage = HotStage.RUN)))
             }
             HotStage.RUN -> {
-                val lost = minOf(BOMB * hot.mood.cost, view.players.first { it.id == hot.holder }.score)
+                val lost = minOf(BOMB * hot.mood.cost, view.players.firstOrNull { it.id == hot.holder }?.score ?: 0)
                 set(
                     view.copy(
                         endsAt = now() + BOOM_MS, hot = hot.copy(stage = HotStage.BOOM, lost = lost),
@@ -1809,6 +1810,8 @@ internal class QuizGame(
         private const val BUZZ_EVERY = 8
         const val BUZZ_EARLY = 200
         private const val BUZZ_LISTEN_MS = 2_500L
+        /** A song needs a moment until somebody knows it, whatever time the other questions have. */
+        const val SONG_SECONDS = 20
         /** For every time somebody had the word more often than the others. */
         private const val BUZZ_WAIT_MS = 1_500L
         const val BUZZ_QUESTIONS = 7

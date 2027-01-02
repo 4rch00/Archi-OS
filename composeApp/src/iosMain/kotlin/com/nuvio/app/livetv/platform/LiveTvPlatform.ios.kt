@@ -120,10 +120,6 @@ actual object LiveTvPlatform {
         rename(fromPath, toPath) == 0
     }.getOrDefault(false)
 
-    // Stream playlist/guide downloads straight to disk on iOS: avoids holding the whole file
-    // (and its growing copies) in memory while downloading big playlists or guides.
-    actual val streamsDownloadsToDisk: Boolean = true
-
     actual fun writeBytesFile(path: String, bytes: ByteArray): Boolean = runCatching {
         val parent = path.substringBeforeLast('/', "")
         val fileManager = NSFileManager.defaultManager

@@ -50,7 +50,7 @@ object MediaServerSync {
         ServerRepository.askAccount = { profileId ->
             if (canSync(profileId)) {
                 val own = pull(profileId)?.let { ServerRepository.adoptSignIns(profileId, it, alsoOwn = true) } == true
-                if (!own && profileId != 1) pull(1)?.let { ServerRepository.adoptSignIns(profileId, it, alsoOwn = true) }
+                if (!own && profileId != 1) pull(1)?.let { ServerRepository.adoptSignIns(profileId, it, alsoOwn = true, fromMain = true) }
             }
         }
         observeJob = scope.launch {
@@ -58,7 +58,7 @@ object MediaServerSync {
                 .debounce(MEDIA_SERVER_PUSH_DEBOUNCE_MS)
                 .collect { profileId ->
                     try {
-                        syncMutex.withLock { sync(profileId, pushOnly = true) }
+                        syncMutex.withLock { sync(profileId, pushOnly = true); spread(profileId) }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Throwable) {
@@ -77,7 +77,7 @@ object MediaServerSync {
     suspend fun syncFromRemote(profileId: Int): Boolean = syncMutex.withLock {
         try {
             val changed = sync(profileId, pushOnly = false)
-            takeFromMain(profileId) || changed
+            (takeFromMain(profileId) || changed).also { spread(profileId) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -125,6 +125,40 @@ object MediaServerSync {
             null
         } ?: return false
         return canSync(profileId) && ServerRepository.takeFromMain(profileId, main)
+    }
+
+    /** A new sign-in belongs to every profile that has this server: nobody signs in twice, and no old one stays behind. */
+    private suspend fun spread(profileId: Int) {
+        if (!canSync(profileId)) return
+        val mine = ServerRepository.signInsForAll(SetupLeader.isMe)
+        for (other in ProfileRepository.state.value.profiles.map { it.profileIndex }) {
+            if (other == profileId) continue
+            val open = mine.filter { (key, token) -> "$other|$key|${token.hashCode()}" !in spread }
+            if (open.isEmpty()) continue
+            try {
+                val theirs = pull(other).orEmpty()
+                val renewed = theirs.map { server -> open[server.key]?.takeIf { it != server.token }?.let { server.copy(token = it) } ?: server }
+                if (renewed != theirs) upload(other, renewed)
+                open.forEach { (key, token) -> spread += "$other|$key|${token.hashCode()}" }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                log.w(error) { "The sign-in did not reach profile $other" }
+            }
+        }
+    }
+
+    private val spread = mutableSetOf<String>()
+
+    private suspend fun upload(profileId: Int, servers: List<SyncedServer>) {
+        SupabaseProvider.client.postgrest.rpc(
+            function = "sync_push_media_servers",
+            parameters = buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_servers", servers.toSyncPayload())
+                putSyncOriginClientId()
+            },
+        )
     }
 
     private suspend fun pull(profileId: Int): List<SyncedServer>? {

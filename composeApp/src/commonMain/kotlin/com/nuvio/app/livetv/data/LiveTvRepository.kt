@@ -35,7 +35,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -3319,57 +3318,56 @@ class LiveTvRepository(
         val (etag, lastModified) = if (!full && LiveTvFiles.exists(target) && LiveTvFiles.exists(meta)) {
             (LiveTvFiles.read(meta)?.lines() ?: emptyList()).let { it.getOrNull(0).orEmpty() to it.getOrNull(1).orEmpty() }
         } else "" to ""
-        val response = httpGetFollowingRedirects(url) {
+        httpGetFollowingRedirects(url, {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
             if (etag.isNotBlank()) header("If-None-Match", etag)
             if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
-        }
-        downloadLabel?.let {
-            val size = response.contentLength()?.takeIf { len -> len > 0 }?.let { len -> sizeLabel(len) } ?: "size unknown"
-            LIVE_REPORT.add("$it download: HTTP ${response.status.value}, $size, headers in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
-        }
-        if (response.status.value == 304 && LiveTvFiles.exists(target)) {
-            LiveTvFiles.setLastModified(target, nowMs()) // checked again after the usual interval
-            reportAs?.let { LIVE_REPORT.add("Guide \"$it\": server said not changed since last time; kept the copy we have") }
-            return@withContext false
-        }
-        if (!response.status.isSuccess()) {
-            val code = response.status.value
-            // A playlist link that blocks this agent often answers 403/406/428; let the caller
-            // retry as a media player when no explicit user agent was set.
-            if (checkPlaylist && code in setOf(403, 406, 428)) {
-                throw NotAPlaylistException("an error (${httpError(code)})")
+        }) { response ->
+            downloadLabel?.let {
+                val size = response.contentLength()?.takeIf { len -> len > 0 }?.let { len -> sizeLabel(len) } ?: "size unknown"
+                LIVE_REPORT.add("$it download: HTTP ${response.status.value}, $size, headers in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
             }
-            throw HttpStatusException(code, httpError(code))
-        }
-        // With a label: how much has come in so far, so a big download doesn't look frozen.
-        val total = response.contentLength()?.takeIf { it > 0 }
-        val channel = response.bodyAsChannel()
-        val buf = ByteArray(64 * 1024)
-        var read = 0L
-        var shownAt = 0L
-        suspend fun showProgress() {
-            if (progressLabel == null) return
-            val now = nowMs()
-            if (now - shownAt <= 750) return
-            shownAt = now
-            setStatus(
-                loading = true,
-                message = getString(Res.string.live_tv_ui_status_progress, progressLabel) +
-                    sizeLabel(read) +
-                    (total?.let { getString(Res.string.live_tv_ui_status_of, sizeLabel(it)) } ?: "")
-            )
-        }
+            if (response.status.value == 304 && LiveTvFiles.exists(target)) {
+                LiveTvFiles.setLastModified(target, nowMs()) // checked again after the usual interval
+                reportAs?.let { LIVE_REPORT.add("Guide \"$it\": server said not changed since last time; kept the copy we have") }
+                return@httpGetFollowingRedirects false
+            }
+            if (!response.status.isSuccess()) {
+                val code = response.status.value
+                // A playlist link that blocks this agent often answers 403/406/428; let the caller
+                // retry as a media player when no explicit user agent was set.
+                if (checkPlaylist && code in setOf(403, 406, 428)) {
+                    throw NotAPlaylistException("an error (${httpError(code)})")
+                }
+                throw HttpStatusException(code, httpError(code))
+            }
+            // With a label: how much has come in so far, so a big download doesn't look frozen.
+            val total = response.contentLength()?.takeIf { it > 0 }
+            val channel = response.bodyAsChannel()
+            val buf = ByteArray(64 * 1024)
+            var read = 0L
+            var shownAt = 0L
+            suspend fun showProgress() {
+                if (progressLabel == null) return
+                val now = nowMs()
+                if (now - shownAt <= 750) return
+                shownAt = now
+                setStatus(
+                    loading = true,
+                    message = getString(Res.string.live_tv_ui_status_progress, progressLabel) +
+                        sizeLabel(read) +
+                        (total?.let { getString(Res.string.live_tv_ui_status_of, sizeLabel(it)) } ?: "")
+                )
+            }
 
-        // iOS streams the download straight to its file (plain bytes): no multi-copy memory
-        // build-up for large playlists/guides (the old in-memory buffer grew by doubling).
-        if (LiveTvPlatform.streamsDownloadsToDisk) {
-            downloadLabel?.let { LIVE_REPORT.add("$it download: streaming body to disk") }
+            // Written to its file as it comes in. Guides of 80 MB and more used to be held in memory
+            // whole, and then copied and zipped there, which filled up the app's memory.
+            // Saved zipped: guide files (XMLTV) and big playlists shrink to about a tenth. Ones that
+            // already arrive zipped (.xml.gz) are kept as they are.
             val tempName = "$target.download"
-            LiveTvFiles.delete(tempName)
-            val prefix = ByteArray(16 * 1024)
-            var prefixLen = 0
+            val temp = LiveTvFiles.path(tempName) ?: error("Couldn't save the download")
+            val file = openDownloadFile(temp)
             try {
                 while (true) {
                     val n = channel.readAvailable(buf, 0, buf.size)
@@ -3378,102 +3376,41 @@ class LiveTvRepository(
                         if (!channel.awaitContent()) break
                         continue
                     }
-                    if (prefixLen < prefix.size) {
-                        val copy = minOf(n, prefix.size - prefixLen)
-                        buf.copyInto(prefix, prefixLen, 0, copy)
-                        prefixLen += copy
-                    }
-                    if (!LiveTvFiles.appendBytes(tempName, buf, 0, n)) error("Couldn't save the download")
+                    file.write(buf, n)
                     read += n
                     showProgress()
                 }
+                file.close()
                 downloadLabel?.let {
                     LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
                 }
+                // An empty answer would replace the good copy.
                 if (read <= 0L) error("Empty response")
-                val head = prefix.copyOf(prefixLen)
-                if (checkPlaylist) {
-                    if (isGzipBytes(head)) {
-                        // Decode before checking; if decompression itself fails let the normal
-                        // read path report that instead of mistaking gzip data for media.
-                        val all = LiveTvFiles.readBytes(tempName) ?: error("Couldn't read the download")
-                        LiveTvPlatform.gunzipBytes(all)?.let { decoded ->
-                            notAPlaylistReason(decoded)?.let { throw NotAPlaylistException(it) }
-                        }
-                    } else {
-                        notAPlaylistReason(head)?.let { throw NotAPlaylistException(it) }
+                // When it can't be unzipped, the normal read path reports that instead.
+                if (checkPlaylist) unzippedPrefix(temp, 16 * 1024)?.let(::notAPlaylistReason)?.let { throw NotAPlaylistException(it) }
+                val serverDate = response.headers["Last-Modified"]?.let { " (server's date: $it)" }.orEmpty()
+                fun rememberVersion() {
+                    runCatching {
+                        LiveTvFiles.write(meta, response.headers["ETag"].orEmpty() + "\n" + response.headers["Last-Modified"].orEmpty())
                     }
                 }
-                runCatching {
-                    LiveTvFiles.write(meta, response.headers["ETag"].orEmpty() + "\n" + response.headers["Last-Modified"].orEmpty())
-                }
-                val same = LiveTvFiles.exists(target) &&
-                    LiveTvFiles.length(target) == read &&
-                    sameDecoded(target, tempName)
-                val serverDate = response.headers["Last-Modified"]?.let { " (server's date: $it)" }.orEmpty()
-                if (same) {
+                if (LiveTvFiles.exists(target) && sameDecoded(target, tempName)) {
+                    rememberVersion()
                     LiveTvFiles.setLastModified(target, nowMs())
                     reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded ${sizeLabel(read)}, same as the copy we had$serverDate") }
-                    return@withContext false
+                    return@httpGetFollowingRedirects false
                 }
-                reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded, new copy ${sizeLabel(read)}$serverDate") }
                 if (!LiveTvFiles.replace(tempName, target)) error("Couldn't save the download")
+                // Only once it's saved: the server is asked for changes since this version from now on.
+                rememberVersion()
                 markChanged(target)
-                return@withContext true
+                reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded ${sizeLabel(read)}, new copy saved as ${sizeLabel(LiveTvFiles.length(target))}$serverDate") }
+                true
             } finally {
+                runCatching { file.close() }
                 LiveTvFiles.delete(tempName)
             }
         }
-        downloadLabel?.let { LIVE_REPORT.add("$it download: buffering body in memory") }
-        val raw = LiveTvDataWriter(64 * 1024)
-        while (true) {
-            val n = channel.readAvailable(buf, 0, buf.size)
-            if (n == -1) break
-            if (n == 0) {
-                if (!channel.awaitContent()) break
-                continue
-            }
-            raw.write(buf, 0, n)
-            read += n
-            showProgress()
-        }
-        downloadLabel?.let {
-            LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
-        }
-        val bodyBytes = raw.toByteArray()
-        if (checkPlaylist) {
-            if (isGzipBytes(bodyBytes)) {
-                // Decode before checking; if decompression itself fails let the normal read path
-                // report that instead of mistaking the compressed body for media.
-                LiveTvPlatform.gunzipBytes(bodyBytes)?.let { decoded ->
-                    notAPlaylistReason(decoded)?.let { throw NotAPlaylistException(it) }
-                }
-            } else {
-                notAPlaylistReason(bodyBytes)?.let { throw NotAPlaylistException(it) }
-            }
-        }
-        // Saved zipped: guide files (XMLTV) and big playlists shrink to about a tenth,
-        // and plain guides of several hundred MB made the app take up close to 1 GB.
-        // Ones that already arrive zipped (.xml.gz) are kept as they are.
-        val stored = if (isGzipBytes(bodyBytes)) bodyBytes else (LiveTvPlatform.gzipBytes(bodyBytes, bestSpeed = true) ?: error("Couldn't compress the download"))
-        if (stored.isEmpty()) error("Empty response")
-        runCatching {
-            LiveTvFiles.write(meta, response.headers["ETag"].orEmpty() + "\n" + response.headers["Last-Modified"].orEmpty())
-        }
-        val same = LiveTvFiles.exists(target) && (
-            if (isGzipFile(target) == isGzipBytes(stored)) LiveTvFiles.length(target) == stored.size.toLong() && sameContent(target, stored)
-            else sameDecoded(target, stored)
-        )
-        val serverDate = response.headers["Last-Modified"]?.let { " (server's date: $it)" }.orEmpty()
-        if (same) {
-            LiveTvFiles.setLastModified(target, nowMs())
-            reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded ${sizeLabel(LiveTvFiles.length(target))} zipped, same as the copy we had$serverDate") }
-            return@withContext false
-        }
-        reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded, new copy ${sizeLabel(stored.size.toLong())} zipped$serverDate") }
-        if (!LiveTvFiles.writeBytes(target, stored)) error("Couldn't save the download")
-        markChanged(target)
-        true
     }
 
     /**
@@ -3508,23 +3445,14 @@ class LiveTvRepository(
      * fresh plain download never matched it byte for byte: a playlist that hadn't changed at all
      * was reported as "new content" at every start, redoing every guide and the Sports search.
      */
-    private fun sameDecoded(a: String, b: String): Boolean {
-        val other = LiveTvFiles.readBytes(b) ?: return false
-        return sameDecoded(a, other)
-    }
+    private fun sameDecoded(a: String, b: String): Boolean =
+        sameUnzipped(LiveTvFiles.path(a) ?: return false, LiveTvFiles.path(b) ?: return false)
 
     private fun sameDecoded(a: String, b: ByteArray): Boolean {
         return runCatching {
             val left = maybeGunzip(LiveTvFiles.readBytes(a) ?: return false)
             val right = maybeGunzip(b)
             platformMd5Hex(left) == platformMd5Hex(right)
-        }.getOrDefault(false)
-    }
-
-    private fun sameContent(a: String, b: ByteArray): Boolean {
-        return runCatching {
-            val left = LiveTvFiles.readBytes(a) ?: return false
-            platformMd5Hex(left) == platformMd5Hex(b)
         }.getOrDefault(false)
     }
 
@@ -3738,12 +3666,7 @@ class LiveTvRepository(
         val user = urlEncode(pl.xtreamUsername.trim())
         val pass = urlEncode(pl.xtreamPassword.trim())
         var count = 0
-        val response = httpGetFollowingRedirects(url) {
-            header("User-Agent", pl.effectiveUserAgent.ifBlank { DEFAULT_UA })
-            header("Accept", "*/*")
-        }
-        if (!response.status.isSuccess()) error(httpError(response.status.value))
-        val body = response.bodyAsText()
+        val body = getText(url, pl.effectiveUserAgent)
         val root = liveTvJson.parseToJsonElement(body)
         // Most panels send a list; some send the channels keyed by number instead
         // ({"0": {...}, "1": {...}}), which failed with "Expected BEGIN_ARRAY but was
@@ -3892,14 +3815,14 @@ class LiveTvRepository(
         "$scheme://$authority/player_api.php?username=$user&password=$pass"
     }.getOrNull()
 
-    private suspend fun getText(url: String, userAgent: String): String {
-        val response = httpGetFollowingRedirects(url) {
+    private suspend fun getText(url: String, userAgent: String): String =
+        httpGetFollowingRedirects(url, {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
+        }) { response ->
+            if (!response.status.isSuccess()) error(httpError(response.status.value))
+            response.bodyAsText()
         }
-        if (!response.status.isSuccess()) error(httpError(response.status.value))
-        return response.bodyAsText()
-    }
 
     /**
      * GET with explicit 301/302/303/307/308 handling. The Live TV client has Ktor's own redirect
@@ -3908,37 +3831,15 @@ class LiveTvRepository(
      * `<...>` or space-containing Location headers all work, and cookies from redirect responses
      * are kept by the HttpCookies plugin for the next hop.
      */
-    private suspend fun httpGetFollowingRedirects(
+    private suspend fun <T> httpGetFollowingRedirects(
         url: String,
-        configure: HttpRequestBuilder.() -> Unit
-    ): HttpResponse {
-        var current = url
-        var hops = 0
-        while (true) {
-            val (address, login) = splitLogin(current)
-            // The login goes to the server it was written for and to nobody it sends us on to.
-            val response = http.get(address) {
-                configure()
-                if (login != null) header("Authorization", login)
-            }
-            val code = response.status.value
-            if (code !in REDIRECT_CODES) return response
-            val location = response.headers["Location"]
-            if (location.isNullOrBlank()) return response
-            if (hops >= MAX_REDIRECT_HOPS) error("Too many redirects")
-            // Drain redirect responses (normally tiny) so the connection can be reused.
-            runCatching { response.bodyAsText() }
-            val next = keepLogin(current, resolveHttpRedirect(current, location))
-            if (next == current) return response
-            if (hops == 0) {
-                LIVE_REPORT.add(
-                    "Redirect: HTTP $code from ${safeHost(current)} to ${safeHost(next)}"
-                )
-            }
-            current = next
-            hops++
-        }
-    }
+        configure: HttpRequestBuilder.() -> Unit,
+        use: suspend (HttpResponse) -> T
+    ): T = http.getFollowingRedirects(
+        url, configure,
+        onRedirect = { code, from, to -> LIVE_REPORT.add("Redirect: HTTP $code from ${safeHost(from)} to ${safeHost(to)}") },
+        use = use
+    )
 
     /** Host-only label for reports (never the path or query, which often carry a login). */
     private fun safeHost(url: String): String =
@@ -3946,30 +3847,28 @@ class LiveTvRepository(
 
     /** The first [maxBytes] of [url], for a quick look at a big guide without downloading it all. */
     private suspend fun probeText(url: String, userAgent: String, maxBytes: Int = 16 * 1024): String? = runCatching {
-        val response = httpGetFollowingRedirects(url) {
+        httpGetFollowingRedirects(url, {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
             header("Range", "bytes=0-${maxBytes - 1}")
-        }
-        if (!response.status.isSuccess()) {
-            runCatching { response.bodyAsText() }
-            return@runCatching null
-        }
-        val channel = response.bodyAsChannel()
-        val buf = ByteArray(maxBytes)
-        var n = 0
-        while (n < maxBytes) {
-            val k = channel.readAvailable(buf, n, maxBytes - n)
-            if (k == -1) break
-            if (k == 0) {
-                if (!channel.awaitContent()) break
-                continue
+        }) { response ->
+            if (!response.status.isSuccess()) return@httpGetFollowingRedirects null
+            val channel = response.bodyAsChannel()
+            val buf = ByteArray(maxBytes)
+            var n = 0
+            while (n < maxBytes) {
+                val k = channel.readAvailable(buf, n, maxBytes - n)
+                if (k == -1) break
+                if (k == 0) {
+                    if (!channel.awaitContent()) break
+                    continue
+                }
+                n += k
             }
-            n += k
+            // The response may carry much more than the probe window: stop it instead of leaving it open.
+            runCatching { channel.cancel(null) }
+            buf.decodeToString(0, n)
         }
-        // The response may carry much more than the probe window: stop it instead of leaving it open.
-        runCatching { channel.cancel(null) }
-        buf.decodeToString(0, n)
     }.getOrNull()
 
     /** Plain-English reasons for the HTTP errors people actually hit. */
@@ -4100,8 +3999,6 @@ class LiveTvRepository(
     companion object {
         private const val TAG = "LiveTvRepository"
         private const val HOUR = 60L * 60L * 1000L
-        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
-        private const val MAX_REDIRECT_HOPS = 8
         /** How often to look for playlists and guides past their update time while the app is open. */
         private const val STALE_CHECK_MS = 30L * 60L * 1000L
         /** Extra guide hours read ahead, so the window moves along a few times a day, not constantly. */

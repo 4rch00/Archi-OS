@@ -39,6 +39,7 @@ enum class MusicTab(val title: String) {
     EXPLORE("Explore"),
     LIBRARY("Library"),
     LOCAL("Local"),
+    RADIO("Radio"),
     SEARCH("Search")
 }
 
@@ -321,7 +322,7 @@ class MusicViewModel(
                 loadExplore()
             }
             MusicTab.LIBRARY -> loadAccountLibrary()
-            MusicTab.LOCAL -> Unit
+            MusicTab.LOCAL, MusicTab.RADIO -> Unit
         }
     }
 

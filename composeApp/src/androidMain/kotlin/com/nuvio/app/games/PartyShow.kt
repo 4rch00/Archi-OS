@@ -120,7 +120,7 @@ internal fun PartyHost(room: PartyRoom, onClose: () -> Unit) {
             view.paused -> PartyPause(view, address, game::resume, game::lobby)
             view.phase == PartyPhase.LOBBY -> PartyLobby(room, view, address, onClose)
             view.phase == PartyPhase.PLAY -> PartyStage(view, onPause = { game.pause() }, onFinish = game::finish)
-            else -> PartyResult(view, onAgain = game::start, onLobby = game::lobby, onClose = onClose)
+            else -> PartyResult(view, room.players, room.kind, onAgain = game::start, onLobby = game::lobby, onClose = onClose)
         }
     }
 }
@@ -398,9 +398,10 @@ private fun PartyPause(view: PartyView, address: String?, onResume: () -> Unit, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PartyResult(view: PartyView, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
+internal fun PartyResult(view: PartyView, book: PlayerBook? = null, kind: PartyKind? = null, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
     val tall = LocalTallStage.current
     val winners = view.seats.filter { it.id in view.winners }
+    var fame by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (tall) 28.dp else 56.dp, vertical = 44.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
@@ -415,11 +416,14 @@ internal fun PartyResult(view: PartyView, onAgain: () -> Unit, onLobby: () -> Un
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             view.ranking.forEach { seat -> FaceText(seat.avatar, "${seat.name}  ${view.points[seat.id] ?: 0}", 22, Modifier.background(Raised, CircleShape).padding(start = 8.dp, end = 20.dp, top = 6.dp, bottom = 6.dp)) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Behind the list nothing can be chosen.
+        if (!fame) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Noch ein Spiel", strong = true, large = true, start = true, onClick = onAgain)
+            if (book != null && kind != null && remember(book.changes) { book.top(kind.key, 1) }.isNotEmpty()) Pill("Bestenliste", large = true) { fame = true }
             Pill("Einstellungen", large = true, onClick = onLobby)
             Pill("Schließen", large = true, onClick = onClose)
         }
     }
     if (winners.isNotEmpty()) Confetti("party${view.moves}")
+    if (fame && book != null && kind != null) HallOfFame(book, kind.key, kind.logo) { fame = false }
 }

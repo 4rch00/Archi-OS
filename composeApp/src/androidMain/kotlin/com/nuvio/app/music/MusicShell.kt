@@ -57,10 +57,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Pieces of the Music section's phone shell. Nuvio's own navigation bar owns the bottom of the
- * screen, so the four Music sections live in a segmented control at the top and the mini player
+ * screen, so the Music sections live in a segmented control at the top and the mini player
  * floats just above Nuvio's bar.
  */
-internal val MusicSectionTabs = listOf(MusicTab.HOME, MusicTab.SEARCH, MusicTab.LIBRARY, MusicTab.LOCAL)
+internal val MusicSectionTabs = listOf(MusicTab.HOME, MusicTab.SEARCH, MusicTab.LIBRARY, MusicTab.LOCAL, MusicTab.RADIO)
 
 /** On a tablet the section control stops growing here and sits centred in the room it is given. */
 internal val MusicSectionControlMaxWidth: Dp = 520.dp
@@ -69,7 +69,7 @@ internal val MusicSectionControlMaxWidth: Dp = 520.dp
 internal val MusicMiniPlayerMaxWidth: Dp = 720.dp
 
 /**
- * Four labelled sections with a highlight that slides to the selected one. On a wide window the
+ * The labelled sections with a highlight that slides to the selected one. On a wide window the
  * control stays at most [MusicSectionControlMaxWidth] wide and sits centred in its space; each
  * section takes focus and shows a ring, so a remote or keyboard can walk along it.
  */
@@ -84,6 +84,7 @@ internal fun MusicSectionControl(
         MusicTab.SEARCH to stringResource(Res.string.compose_nav_search),
         MusicTab.LIBRARY to stringResource(Res.string.compose_nav_library),
         MusicTab.LOCAL to stringResource(Res.string.music_section_files),
+        MusicTab.RADIO to "Radio",
     )
     val sectionsDescription = stringResource(Res.string.music_shell_sections)
     val index = MusicSectionTabs.indexOf(selected)

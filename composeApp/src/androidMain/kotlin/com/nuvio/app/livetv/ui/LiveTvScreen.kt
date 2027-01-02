@@ -174,6 +174,10 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     var showPlaylistPicker by remember { mutableStateOf(false) }
     var showGroupPicker by remember { mutableStateOf(false) }
     var sourceFilter by remember { mutableStateOf<String?>(null) }
+    // In an open group the search stays there; null: nobody chose something else.
+    var everywhere by remember(group) { mutableStateOf<Boolean?>(null) }
+    val oneList = group != ChannelGroup.ALL && group != ChannelGroup.FAVORITES && group != ChannelGroup.RECENT
+    val searchAll = everywhere ?: !oneList
     var showMultiviewPicker by remember { mutableStateOf(false) }
     var multiviewChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
     var showAdd by remember { mutableStateOf(false) }
@@ -338,7 +342,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     val favorites = remember(user) { user.favorites.toSet() }
     val shown by produceState(
         initialValue = emptyList<LiveChannel>(),
-        index, group, query, favorites, sourceFilter,
+        index, group, query, favorites, sourceFilter, searchAll,
         settings.channelSort, settings.sequentialNumbers,
         user.favorites, user.recent, user.customGroups, user.channelCopies, user.channelOrder,
     ) {
@@ -372,10 +376,10 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                 else -> scoped
             }
             val q = query.trim()
-            // A search looks everywhere, not only in the group that happens to be open: by name, and by what is on now.
+            // By name, and by what is on now; everywhere, or only in the list that is open.
             val found = if (q.isEmpty()) sorted else {
                 val time = System.currentTimeMillis()
-                index.channels.mapNotNull { c ->
+                (if (searchAll) index.channels else sorted).mapNotNull { c ->
                     val place = when {
                         c.name.startsWith(q, ignoreCase = true) -> 0
                         c.name.contains(q, ignoreCase = true) -> 1
@@ -605,6 +609,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                             groupName = chips.firstOrNull { it.id == group }?.title,
                             onGroup = { query = ""; group = it; vm.setLastGroup(it) },
                             onGroups = { query = ""; showGroupPicker = true },
+                            here = if (!oneList) null else chips.firstOrNull { it.id == group }?.title ?: tr("Groups"),
+                            searchAll = searchAll, onSearchAll = { everywhere = it },
                         )
                     }
                     // The inline player stays pinned above the scrolling lists.
@@ -1226,7 +1232,11 @@ private fun GroupChip(label: String, selected: Boolean, onLongClick: (() -> Unit
 
 /** Search and the ways into the channels, one line each, always there. */
 @Composable
-private fun ChannelFinder(query: String, onQuery: (String) -> Unit, group: String, groupName: String?, onGroup: (String) -> Unit, onGroups: () -> Unit) {
+private fun ChannelFinder(
+    query: String, onQuery: (String) -> Unit, group: String, groupName: String?, onGroup: (String) -> Unit, onGroups: () -> Unit,
+    /** The open list's name when a search can stay in it. */
+    here: String?, searchAll: Boolean, onSearchAll: (Boolean) -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = query, onValueChange = onQuery, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -1237,6 +1247,11 @@ private fun ChannelFinder(query: String, onQuery: (String) -> Unit, group: Strin
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val searching = query.isNotBlank()
+            if (searching && here != null) {
+                WayChip(tr("Only in {0}", here), !searchAll) { onSearchAll(false) }
+                WayChip(tr("All channels"), searchAll) { onSearchAll(true) }
+                return@Row
+            }
             val special = group == ChannelGroup.ALL || group == ChannelGroup.FAVORITES || group == ChannelGroup.RECENT
             WayChip("\u2605 " + tr("Favorites"), !searching && group == ChannelGroup.FAVORITES) { onGroup(ChannelGroup.FAVORITES) }
             WayChip(tr("All"), !searching && group == ChannelGroup.ALL) { onGroup(ChannelGroup.ALL) }

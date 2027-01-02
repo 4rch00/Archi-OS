@@ -965,6 +965,10 @@ private fun MusicScreenContent() {
                     state.tab == MusicTab.LOCAL -> MusicLocalScreen(
                         onPlay = { songs, index -> play(songs, index) }
                     )
+                    state.tab == MusicTab.RADIO -> {
+                        remember { RadioPlatform.start(context) }
+                        RadioScreen(18.dp, 12.dp + LocalMusicListBottomInset.current, playing = playback.song?.videoId?.removePrefix("radio:")) { play(listOf(it.asSong()), 0) }
+                    }
                     else -> MusicSearchScreen(
                         state = state.search,
                         explore = state.explore,
