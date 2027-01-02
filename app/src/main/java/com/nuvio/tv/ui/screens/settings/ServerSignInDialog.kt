@@ -79,13 +79,6 @@ internal fun ServerSignInDialog(
                     onClick = { readable = !readable },
                     enabled = !state.connecting
                 )
-                request.connection?.let { known ->
-                    SettingsDialogActionButton(
-                        text = com.nuvio.tv.core.i18n.tr("From my account"),
-                        onClick = { viewModel.signInFromAccount(known, onConnected) },
-                        enabled = !state.connecting
-                    )
-                }
                 if (provider.signsInByCode) SettingsDialogActionButton(
                     text = com.nuvio.tv.core.i18n.tr("With a code"),
                     onClick = { viewModel.connectByCode(provider, address, onConnected) },
@@ -146,11 +139,6 @@ internal fun ServerSignInDialog(
             text = com.nuvio.tv.core.i18n.tr("There is a space before or after the password."),
             style = MaterialTheme.typography.bodySmall,
             color = NuvioTheme.colors.TextSecondary
-        )
-        if (state.notInAccount) Text(
-            text = com.nuvio.tv.core.i18n.tr("No sign-in in your account works for this server any more. Sign in to it once on the phone or PC, then press this again."),
-            style = MaterialTheme.typography.bodySmall,
-            color = NuvioTheme.colors.Error
         )
         state.code?.let { code ->
             Text(text = code, style = MaterialTheme.typography.displaySmall, color = NuvioTheme.colors.TextPrimary)

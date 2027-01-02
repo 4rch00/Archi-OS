@@ -10,6 +10,8 @@ import com.nuvio.tv.data.mediaserver.ServerSyncSnapshot
 import com.nuvio.tv.data.mediaserver.SyncedServer
 import com.nuvio.tv.data.mediaserver.mergeSyncedServers
 import com.nuvio.tv.data.mediaserver.toSyncPayload
+import com.nuvio.tv.data.mediaserver.withPlaceholder
+import com.nuvio.tv.data.mediaserver.withoutSignIns
 import com.nuvio.tv.data.remote.supabase.SupabaseMediaServers
 import com.nuvio.tv.domain.model.AuthState
 import io.github.jan.supabase.postgrest.Postgrest
@@ -27,10 +29,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.collectLatest
-import com.nuvio.tv.data.mediaserver.sharesSignIn
-import com.nuvio.tv.data.mediaserver.ServerFailure
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -52,43 +50,15 @@ class MediaServerSyncService @Inject constructor(
     private val refusedTypes = RefusedServerTypes(SystemClock::elapsedRealtime)
 
     init {
-        repository.askAccount = { profileId ->
-            if (canSync(profileId)) {
-                val own = pull(profileId)?.let { repository.adoptSignIns(profileId, it, alsoOwn = true) } == true
-                if (!own && profileId != 1) pull(1)?.let { repository.adoptSignIns(profileId, it, alsoOwn = true, fromMain = true) }
-            }
-        }
-        repository.giveToAccount = { profileId ->
-            syncMutex.withLock {
-                spread.clear()
-                runSync(profileId, pushOnly = true).isSuccess && canSync(profileId).also { if (it) spread(profileId) }
-            }
-        }
         observeLocalChanges()
         observeAccountAndProfile()
-        waitForSignIn()
-    }
-
-    /** A server refuses this device: as soon as another one signs in and hands it on, this one is in again, without anybody doing anything here. */
-    private fun waitForSignIn() {
-        scope.launch {
-            repository.uiState.map { state -> state.connections.any { sharesSignIn(it.providerId) && it.enabled && state.failures[it.id] == ServerFailure.AUTH_REQUIRED } }
-                .distinctUntilChanged()
-                .collectLatest { waiting ->
-                    var round = 0
-                    while (waiting) {
-                        delay(if (round++ < 30) 15_000L else 300_000L)
-                        try { repository.askAccount(profileManager.activeProfileId.value) } catch (error: CancellationException) { throw error } catch (_: Exception) { }
-                    }
-                }
-        }
     }
 
     suspend fun syncFromRemote(
         profileId: Int = profileManager.activeProfileId.value
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         syncMutex.withLock {
-            runSync(profileId, pushOnly = false).map { changed -> (takeFromMain(profileId) || changed).also { spread(profileId) } }
+            runSync(profileId, pushOnly = false).map { changed -> takeFromMain(profileId) || changed }
         }
     }
 
@@ -122,7 +92,7 @@ class MediaServerSyncService @Inject constructor(
             repository.localChanges
                 .debounce(PUSH_DEBOUNCE_MS)
                 .collect { profileId ->
-                    syncMutex.withLock { runSync(profileId, pushOnly = true); spread(profileId) }
+                    syncMutex.withLock { runSync(profileId, pushOnly = true) }
                 }
         }
     }
@@ -143,7 +113,6 @@ class MediaServerSyncService @Inject constructor(
         val local = repository.syncSnapshot(profileId) ?: return false
         if (local.syncedKeys != null && (pushOnly || local.pendingPush)) {
             if (local.pendingPush) {
-                pull(profileId)?.let { repository.adoptSignIns(profileId, it) }
                 repository.syncSnapshot(profileId)?.let { push(it) }
             }
             return false
@@ -179,36 +148,24 @@ class MediaServerSyncService @Inject constructor(
         return canSync(profileId) && repository.takeFromMain(profileId, main)
     }
 
-    /** A new sign-in belongs to every profile that has this server: nobody signs in twice, and no old one stays behind. */
-    private suspend fun spread(profileId: Int) {
-        if (!canSync(profileId)) return
-        val mine = repository.signInsForAll(com.nuvio.tv.livetv.sync.SetupLeader.isMe)
-        for (other in profileManager.profiles.value.map { it.id }) {
-            if (other == profileId) continue
-            val open = mine.filter { (key, token) -> "$other|$key|${token.hashCode()}" !in spread }
-            if (open.isEmpty()) continue
-            try {
-                val theirs = pull(other).orEmpty()
-                val renewed = theirs.map { server -> open[server.key]?.takeIf { it != server.token }?.let { server.copy(token = it) } ?: server }
-                if (renewed != theirs) upload(other, renewed)
-                open.forEach { (key, token) -> spread += "$other|$key|${token.hashCode()}" }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.w(TAG, "The sign-in did not reach profile $other: ${sanitizeSyncError(error)}")
-            }
-        }
-    }
-
-    private val spread = mutableSetOf<String>()
-
+    /** The list of servers goes to the account, the sign-ins of this device do not. */
     private suspend fun upload(profileId: Int, servers: List<SyncedServer>) {
-        val params = buildJsonObject {
-            put("p_profile_id", profileId)
-            put("p_servers", servers.toSyncPayload())
-            putSyncOriginClientId(syncClientIdentity)
+        suspend fun send(list: List<SyncedServer>) {
+            val params = buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_servers", list.toSyncPayload())
+                putSyncOriginClientId(syncClientIdentity)
+            }
+            withJwtRefreshRetry { postgrest.rpc("sync_push_media_servers", params) }
         }
-        withJwtRefreshRetry { postgrest.rpc("sync_push_media_servers", params) }
+        try {
+            send(servers)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (servers.none { it.token.isBlank() }) throw error
+            send(servers.withPlaceholder())
+        }
     }
 
     private suspend fun pull(profileId: Int): List<SyncedServer>? {
@@ -216,20 +173,11 @@ class MediaServerSyncService @Inject constructor(
         val response = withJwtRefreshRetry {
             postgrest.rpc("sync_pull_media_servers", params)
         }
-        return response.decodeList<SupabaseMediaServers>().firstOrNull()?.servers
+        return response.decodeList<SupabaseMediaServers>().firstOrNull()?.servers?.withoutSignIns()
     }
 
     private suspend fun push(snapshot: ServerSyncSnapshot) {
-        val uploaded = refusedTypes.upload(snapshot) { allowed ->
-            val params = buildJsonObject {
-                put("p_profile_id", allowed.profileId)
-                put("p_servers", allowed.servers.toSyncPayload())
-                putSyncOriginClientId(syncClientIdentity)
-            }
-            withJwtRefreshRetry {
-                postgrest.rpc("sync_push_media_servers", params)
-            }
-        }
+        val uploaded = refusedTypes.upload(snapshot) { allowed -> upload(allowed.profileId, allowed.servers) }
         repository.markPushed(uploaded)
         if (uploaded.servers.size < snapshot.servers.size) {
             Log.i(TAG, "Backend refused ${snapshot.servers.size - uploaded.servers.size} media servers; keeping them on this device")
