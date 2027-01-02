@@ -14,7 +14,9 @@ data class SourceChoice(
     val order: List<String> = emptyList(),
     val names: Map<String, String> = emptyMap(),
     /** These are asked and shown every time, however far down they stand. */
-    val always: Set<String> = emptySet()
+    val always: Set<String> = emptySet(),
+    /** Collections of plugins by the name they are shared under, each with the sign of its address. */
+    val addresses: Map<String, String> = emptyMap()
 ) {
     fun nameOf(own: String): String = (names[own] ?: names.entries.firstOrNull { it.key.trim().equals(own.trim(), ignoreCase = true) }?.value)?.takeIf(String::isNotBlank) ?: own
 
@@ -38,6 +40,20 @@ object SourceOrder {
     private val state = MutableStateFlow(SourceChoice())
     private var preferences: SharedPreferences? = null
     private var loaded = false
+    /** The collections of plugins here: what each is called, with the sign of its address. */
+    private var collections: Map<String, String> = emptyMap()
+
+    /** [found]: what every collection is called here, with its address. */
+    @Synchronized
+    fun know(found: Map<String, String>) {
+        val signs = found.mapValues { addressSign(it.value) }
+        if (signs == collections) return
+        collections = signs
+        loaded = false
+        current()
+    }
+
+    private fun here(shared: SourceChoice): SourceChoice = shared.onThisDevice(collections.entries.associate { it.value to it.key }) { it }
 
     /** Call once at app start, before any stream is listed. */
     fun init(context: Context, activeProfile: () -> Int) {
@@ -62,7 +78,7 @@ object SourceOrder {
     fun current(): SourceChoice {
         val saved = preferences ?: return state.value
         if (!loaded) {
-            state.value = read(saved.getString(ALL, null))
+            state.value = here(read(saved.getString(ALL, null)))
             loaded = true
         }
         return state.value
@@ -76,7 +92,7 @@ object SourceOrder {
     fun take(raw: String) {
         if (raw == shared() || runCatching { json.decodeFromString(SourceChoice.serializer(), raw) }.isFailure) return
         preferences?.edit()?.putString(ALL, raw)?.apply()
-        state.value = read(raw)
+        state.value = here(read(raw))
         loaded = true
     }
 
@@ -103,10 +119,44 @@ object SourceOrder {
     private fun save(choice: SourceChoice) {
         state.value = choice
         val saved = preferences ?: return
-        saved.edit().putString(ALL, json.encodeToString(SourceChoice.serializer(), choice)).apply()
+        saved.edit().putString(ALL, json.encodeToString(SourceChoice.serializer(), choice.forAllDevices(read(saved.getString(ALL, null)), collections::get) { it })).apply()
         com.nuvio.tv.livetv.sync.SharedAccounts.changes.value++
     }
 }
+
+/** A short sign for an address, the same on every device; the address itself is not passed on. */
+internal fun addressSign(address: String): String {
+    var hash = -3750763034362895579L
+    address.trim().lowercase().removeSuffix("/manifest.json").trimEnd('/').forEach { hash = (hash xor it.code.toLong()) * 1099511628211L }
+    return hash.toULong().toString(16)
+}
+
+/**
+ * The choice as it is shared, with the names replaced by what the sources are called on this device. A collection is
+ * found by its address ([signs]: sign to what it is called here) and only then by its name: a collection that renamed
+ * itself is known by the old name on a device that read it earlier.
+ */
+internal fun SourceChoice.onThisDevice(signs: Map<String, String>, byName: (String) -> String): SourceChoice {
+    val taken = addresses.values.mapNotNullTo(HashSet()) { signs[it] }
+    fun here(name: String): String = addresses[name]?.let(signs::get) ?: byName(name).let { if (it in taken) "$ELSEWHERE$name" else it }
+    return SourceChoice(order.map(::here).distinct(), names.mapKeys { here(it.key) }, always.mapTo(LinkedHashSet(), ::here))
+}
+
+/** The way back: every source under the name it is shared by. [signOf] and [nameOf] take what it is called here. */
+internal fun SourceChoice.forAllDevices(before: SourceChoice, signOf: (String) -> String?, nameOf: (String) -> String): SourceChoice {
+    val shared = before.addresses.entries.associate { it.value to it.key }
+    val signs = LinkedHashMap(before.addresses)
+    fun out(own: String): String {
+        if (own.startsWith(ELSEWHERE)) return own.removePrefix(ELSEWHERE)
+        val sign = signOf(own) ?: return nameOf(own)
+        val name = shared[sign] ?: nameOf(own).let { if (signs[it] == null || signs[it] == sign) it else "$it ${sign.take(4)}" }
+        signs[name] = sign
+        return name
+    }
+    return SourceChoice(order.map(::out).distinct(), names.mapKeys { out(it.key) }, always.mapTo(LinkedHashSet(), ::out), signs)
+}
+
+private const val ELSEWHERE = "\u0000"
 
 /**
  * Two plugins can call themselves the same. The second one then gets a number, counted by their addresses, so that

@@ -240,7 +240,7 @@ class PluginManager @Inject constructor(
     // Flow of all repositories
     val repositories: Flow<List<PluginRepository>> = dataStore.repositories.map { all ->
         val names = numbered(all, { it.name }, { it.url }).associate { (it, own) -> it.id to own }
-        all.map { it.copy(name = names[it.id] ?: it.name) }
+        all.map { it.copy(name = names[it.id] ?: it.name) }.also { named -> com.nuvio.tv.core.streams.SourceOrder.know(named.associate { it.name to it.url }) }
     }
     
     // Flow of all scrapers
