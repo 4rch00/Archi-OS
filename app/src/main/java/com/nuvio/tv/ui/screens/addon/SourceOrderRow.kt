@@ -47,7 +47,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
-class SourceEntry(val name: String, @StringRes val kind: Int)
+/** [origin] tells two apart that were given the same name. */
+class SourceEntry(val name: String, @StringRes val kind: Int, val origin: String = "")
+
+/** Where a source comes from, in short: the project on GitHub, otherwise the site. */
+internal fun sourceOrigin(address: String): String {
+    val parts = address.substringAfter("://").split('/').filter(String::isNotBlank)
+    val host = parts.firstOrNull()?.substringAfter('@').orEmpty()
+    return if (host in setOf("raw.githubusercontent.com", "github.com") && parts.size > 2) "${parts[1]}/${parts[2]}" else host
+}
 
 @HiltViewModel
 class SourceOrderViewModel @Inject constructor(
@@ -64,14 +72,14 @@ class SourceOrderViewModel @Inject constructor(
             .forEach { add(SourceEntry(it.displayName, R.string.source_kind_addon)) }
         if (plugins.pluginsEnabled.first()) {
             val scrapers = plugins.enabledScrapers.first()
+            val collections = plugins.repositories.first().associateBy { it.id }
             if (plugins.groupStreamsByRepository.first()) {
-                val collections = plugins.repositories.first().associateBy { it.id }
                 scrapers.forEach { scraper ->
                     val collection = collections[scraper.repositoryId]?.name?.takeIf(String::isNotBlank)
-                    add(SourceEntry(collection ?: scraper.name, if (collection == null) R.string.source_kind_plugin else R.string.source_kind_plugins))
+                    add(SourceEntry(collection ?: scraper.name, if (collection == null) R.string.source_kind_plugin else R.string.source_kind_plugins, sourceOrigin(collections[scraper.repositoryId]?.url.orEmpty())))
                 }
             } else {
-                scrapers.forEach { add(SourceEntry(it.name, R.string.source_kind_plugin)) }
+                scrapers.forEach { add(SourceEntry(it.name, R.string.source_kind_plugin, collections[it.repositoryId]?.name.orEmpty())) }
             }
         }
     }.distinctBy { it.name }
@@ -134,7 +142,9 @@ internal fun SourceOrderDialog(onDismiss: () -> Unit, viewModel: SourceOrderView
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = stringResource(source.kind),
+                            text = listOf(stringResource(source.kind), if (choice.nameOf(source.name) != source.name) source.name else "", source.origin).filter(String::isNotBlank).joinToString(" · "),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,
                             color = NuvioTheme.colors.TextSecondary
                         )
