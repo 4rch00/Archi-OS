@@ -3,6 +3,55 @@
 What came with every version. Click a version to unfold it.
 
 <details open>
+<summary><b>0.6.11 Beta (4R0S06.11)</b></summary>
+
+**Start page**
+- Choose a streaming service and sort it: trending, new or most popular, films and series each on their own. For every service
+- The service and the rating stand under the poster instead of on it
+- The bar with the services takes the whole width
+- The big picture at the top is sharp: the large version instead of the small one catalogs often name, and the proper wide picture instead of a blown-up poster
+
+**Statistics**
+- New on Windows: how long, how many films, episodes and series, what most of all and which genres. Settings > Statistics
+- TV and phone already had them, now they are easier to find in the settings, under the profile
+
+**Games**
+- 840 new quiz questions (German): myths, art, video games, music, films, geography, holidays and general knowledge, each with something worth knowing about the answer
+- A leaderboard for every game: on its page and at the end, the same on all your devices
+- The song round gives you ten seconds instead of three, and every song question enough time. Songs can also come from your own Navidrome, and on Windows from your own MP3 folders
+- The hosts speak more calmly, with pauses, and not every sentence at the same pace
+
+**Radio**
+- Stations from all over the world by country, kind and name. What you mark is on every device of your account
+- The station that is on shows the song it is playing
+
+**Live TV**
+- A search stays in the open list or group, one tap searches all channels
+- TV: when the hardware video decoder stops, it is started again instead of switching to the slow one
+- Windows: after the internet was gone, the channel is back as soon as it returns
+- Phone: very large programme guides hardly need memory any more and no longer close the app
+
+**Sign-ins**
+- Signing in to Jellyfin or Emby once is enough: every profile and device of the account takes it over, and a refused sign-in never comes back. On TV there is "From my account" and "Show password"
+
+**Keyboard on TV**
+- Smaller and tidier, so more of the results stay visible
+- Arrows through the text: press up until the line with your text is marked, then left and right go letter by letter and you only correct the wrong one. There are two arrow keys as well, also in the music search
+
+**Steadier and safer**
+- Windows: a new video engine (mpv 0.42 with current FFmpeg) that closes several security holes. Every new version is tested with sample videos before a release
+- Windows: when the controls over the video crash, they come back by themselves and the film keeps playing
+- Windows and phone: when a source only sends a short error clip instead of the film, the next one is used
+- TV: when a film stands still although enough is loaded, playback starts again at the same place
+- TV and phone: a slow clean-up step of Android no longer closes the app
+- TV: catalogs no longer ask for a failed page again and again. OneTube plays the original sound instead of an AI dub
+- Logos and icons are sharp at any size
+- Windows: a provider that lists a channel or a show twice no longer ends Live TV or the calendar
+- TV and phone: a programme with a wrong end time no longer ends the player
+
+</details>
+
+<details>
 <summary><b>0.6.10 Beta (4R0S06.10)</b></summary>
 
 **One look**
@@ -243,7 +292,7 @@ What came with every version. Click a version to unfold it.
 <details>
 <summary><b>0.6.2 Beta (4R0S06.2)</b></summary>
 
-Archi OS is a beta again: the first stable version will be 4R0S 1.0.0.
+4R0S is a beta again: the first stable version will be 4R0S 1.0.0.
 
 **Every poster finds every source**
 - Each title now has a pass of its own: all its numbers and its names in German, English and the original. Whatever catalogue or language a poster comes from, add-ons and servers are asked with what they understand

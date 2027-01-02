@@ -388,14 +388,14 @@ internal object QuizSongs {
         fun others(all: List<String>, right: String) = all.filter { !it.equals(right, true) }.shuffled(random).distinctBy(String::lowercase).take(3)
         return songs.shuffled(random).map { song ->
             // Not the beginning: that is often quiet. Somewhere in the first half there is singing.
-            fun clip(seconds: Int, speed: Float = 1f) = SongClip(song.source, song.id, if (song.seconds < 60) 0 else (song.seconds * (0.22 + random.nextDouble() * 0.23)).toInt(), seconds, speed)
+            fun clip(seconds: Int, speed: Float = 1f) = SongClip(song.source, song.id, if (song.seconds < 60) 0 else (song.seconds * (0.24 + random.nextDouble() * 0.16)).toInt(), seconds, speed)
             val near = songs.filter { it.artist.equals(song.artist, true) }.map { it.title }
             val titles = (others(near, song.title).take(1) + others(songs.map { it.title }, song.title)).distinctBy(String::lowercase).filter { !it.equals(song.title, true) }.take(3)
             fun title(text: String, level: Int, seconds: Int, speed: Float = 1f) = QuizQuestion(TITLE, text, song.title, titles, level, "song$seconds$speed", clip(seconds, speed))
             val kinds = buildList {
                 repeat(4) { add { title("Welcher Song ist das?", 1, LONG) } }
                 repeat(3) { add { QuizQuestion(TITLE, "Von wem ist dieser Song?", song.artist, others(artists, song.artist), 1, "artist", clip(LONG)) } }
-                repeat(2) { add { title("Nur drei Sekunden! Welcher Song ist das?", 2, 3) } }
+                repeat(2) { add { title("Nur zehn Sekunden! Welcher Song ist das?", 2, SHORT) } }
                 val more = near.distinctBy(String::lowercase).filter { !it.equals(song.title, true) }
                 val stranger = songs.filter { s -> !s.artist.equals(song.artist, true) && near.none { it.equals(s.title, true) } }.randomOrNull(random)
                 if (more.size >= 3 && stranger != null) add {
@@ -415,4 +415,6 @@ internal object QuizSongs {
         .trim()
 
     private const val LONG = 30
+    /** Three were over before anybody had heard what it is. */
+    private const val SHORT = 10
 }

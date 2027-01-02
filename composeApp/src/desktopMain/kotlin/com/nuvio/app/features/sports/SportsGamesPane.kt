@@ -62,7 +62,7 @@ import com.nuvio.app.SafeEffect as LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
-import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import java.time.Instant

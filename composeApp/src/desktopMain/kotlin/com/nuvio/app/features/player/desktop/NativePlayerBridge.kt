@@ -20,6 +20,7 @@ internal object NativePlayerBridge {
         "msvcp140_codecvt_ids.dll",
         "concrt140.dll",
         "WebView2Loader.dll",
+        "vulkan-1.dll",
     )
     private val preloadStarted = AtomicBoolean(false)
 

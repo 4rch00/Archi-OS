@@ -96,7 +96,7 @@ internal object IptvXtreamVod {
                 plot = row.str("plot")?.trim()?.ifBlank { null },
             )
         }
-        return items
+        return items.distinctBy { it.key }
     }
 
     /**

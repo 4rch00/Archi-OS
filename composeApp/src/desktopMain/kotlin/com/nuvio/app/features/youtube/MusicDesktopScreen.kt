@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
@@ -121,7 +122,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
-import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.liskovsoft.mediaserviceinterfaces.data.SearchOptions
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -143,6 +144,7 @@ private enum class MusicTab(val label: String) {
     DISCOVER(tr("Discover")),
     LIBRARY(tr("Library")),
     LOCAL(tr("Local")),
+    RADIO("Radio"),
     DOWNLOADS("Downloads"),
     SEARCH(tr("Search")),
     PARTY("Party"),
@@ -1063,6 +1065,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                                         },
                                     )
                                     MusicTab.LOCAL -> MusicLocalPane()
+                                    MusicTab.RADIO -> RadioScreen(28.dp, 120.dp, playing = MusicPlaybackQueue.current?.videoId?.removePrefix("radio:"), onPlay = ::playRadio)
                                     MusicTab.DOWNLOADS -> MusicDownloadsPane()
                                     MusicTab.SEARCH -> MusicSearchPane(onOpen = ::openItem)
                                     MusicTab.PARTY -> MusicPartyPane()
@@ -1180,7 +1183,7 @@ private fun MusicSidebar(
                 )
             }
             androidx.compose.foundation.Image(
-                painter = org.jetbrains.compose.resources.painterResource(Res.drawable.nuvio_one_logo),
+                painter = com.nuvio.app.core.ui.sharpPainter(Res.drawable.nuvio_one_logo),
                 contentDescription = "4R0S",
                 modifier = Modifier.size(34.dp),
             )
@@ -1195,6 +1198,7 @@ private fun MusicSidebar(
         MusicSidebarItem(tr("Discover"), Icons.Filled.AutoAwesome, tab == MusicTab.DISCOVER) { onTab(MusicTab.DISCOVER) }
         MusicSidebarItem(tr("Library"), Icons.Filled.LibraryMusic, tab == MusicTab.LIBRARY) { onTab(MusicTab.LIBRARY) }
         MusicSidebarItem(tr("Local"), Icons.Filled.Folder, tab == MusicTab.LOCAL) { onTab(MusicTab.LOCAL) }
+        MusicSidebarItem("Radio", Icons.Filled.Radio, tab == MusicTab.RADIO) { onTab(MusicTab.RADIO) }
         MusicSidebarItem("Downloads", Icons.Filled.LibraryMusic, tab == MusicTab.DOWNLOADS, tag = MusicDownloads.entries.size.toString().takeIf { MusicDownloads.entries.isNotEmpty() }) { onTab(MusicTab.DOWNLOADS) }
         MusicSidebarItem(tr("Search"), Icons.Filled.Search, tab == MusicTab.SEARCH) { onTab(MusicTab.SEARCH) }
         MusicSidebarItem("Party", Icons.Filled.Groups, tab == MusicTab.PARTY) { onTab(MusicTab.PARTY) }

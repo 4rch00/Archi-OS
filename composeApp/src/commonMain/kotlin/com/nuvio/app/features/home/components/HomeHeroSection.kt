@@ -74,7 +74,7 @@ import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import com.nuvio.app.core.ui.withVerticalBar
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
-import com.nuvio.app.features.tmdb.originalTmdbImageUrl
+import com.nuvio.app.features.home.sharpArt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -281,7 +281,7 @@ private fun HeroBackgroundLayers(
                 .heroStretchZoom(stretchPx)
         }
         AsyncImage(
-            model = if (desktopFrame) originalTmdbImageUrl(imageUrl) else imageUrl,
+            model = sharpArt(imageUrl, if (desktopFrame) "original" else "w1280"),
             contentDescription = item.name,
             desktopAnimation = NuvioDesktopAnimation.Always,
             modifier = backgroundModifier

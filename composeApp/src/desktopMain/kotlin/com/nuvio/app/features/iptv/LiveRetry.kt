@@ -57,4 +57,14 @@ internal object LiveRetry {
         val base = if (attempt > QUICK_TRIES) SLOW_MS else minOf(15_000L, 1_000L shl (attempt - 1).coerceIn(0, 4))
         return (base * (0.8 + 0.4 * spread.coerceIn(0.0, 1.0))).toLong()
     }
+
+    /** Waits that long, or until the network is back if it was gone: then the channel is back at once, too. */
+    suspend fun pause(attempt: Int) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val until = System.currentTimeMillis() + delayMs(attempt)
+        var gone = false
+        while (System.currentTimeMillis() < until) {
+            kotlinx.coroutines.delay(1_000)
+            if (!hasNetwork()) gone = true else if (gone) break
+        }
+    }
 }

@@ -119,7 +119,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.features.iptv.MultiviewTile
 import com.nuvio.app.features.iptv.PlaybackTarget
 import androidx.compose.material.icons.filled.GridView
@@ -894,7 +894,7 @@ private fun YouTubeApp(
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
                             androidx.compose.foundation.Image(
-                                painter = org.jetbrains.compose.resources.painterResource(Res.drawable.nuvio_one_logo_red),
+                                painter = com.nuvio.app.core.ui.sharpPainter(Res.drawable.nuvio_one_logo_red),
                                 contentDescription = null,
                                 modifier = Modifier.size(32.dp),
                             )

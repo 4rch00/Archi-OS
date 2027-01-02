@@ -1,3 +1,49 @@
+## 0.6.11
+
+**Startseite**
+- Streaming-Dienst antippen und sortieren: angesagt, neu oder am beliebtesten, Filme und Serien getrennt. Bei allen Diensten
+- Dienst und Bewertung stehen jetzt unter dem Poster statt darauf
+- Die Leiste mit den Diensten geht über die ganze Breite
+- Das große Bild oben ist scharf: Statt der kleinen Fassung, die ein Katalog oft nennt, kommt die große, und statt eines aufgeblasenen Posters das richtige Breitbild
+
+**Statistik**
+- Am PC neu: wie lange, wie viele Filme, Folgen und Serien, was am meisten und welche Genres. Einstellungen > Statistik
+- Am Fernseher und Handy gab es sie schon, jetzt findest du sie auch: Einstellungen > Profil und Statistik
+
+**Spiele**
+- 840 neue Quizfragen: Sagen, Kunst, Videospiele, Musik, Filme, Geografie, Feste und Allgemeines, jede mit etwas Wissenswertem zur Antwort
+- Eine Bestenliste für jedes Spiel: auf seiner Seite und am Ende, auf allen deinen Geräten gleich
+- Musikquiz: zehn Sekunden statt drei, und für jede Songfrage genug Zeit. Songs kommen auch aus deinem eigenen Navidrome und am PC aus deinen MP3-Ordnern
+- Die Showmaster sprechen ruhiger, mit Pausen, und nicht jeden Satz gleich schnell
+
+**Radio**
+- Unter Musik: Sender aus aller Welt nach Land, Richtung und Name. Was du dir merkst, ist auf jedem Gerät deines Kontos da
+- Der Sender, der läuft, zeigt das Lied, das gerade gespielt wird
+
+**Live TV**
+- Die Suche bleibt in der offenen Liste oder Gruppe, ein Tipp sucht in allen Sendern
+- Fernseher: Bleibt die Bildwiedergabe des Geräts hängen, startet sie neu, statt auf die langsame Notlösung zu wechseln
+- PC: War das Internet weg, ist der Sender sofort wieder da, sobald es zurück ist
+- Handy: Sehr große Programmzeitschriften brauchen kaum noch Speicher und schließen die App nicht mehr
+
+**Anmeldungen**
+- Bei Jellyfin oder Emby reicht einmal anmelden: Alle Profile und Geräte des Kontos übernehmen es, und eine abgelehnte Anmeldung kommt nie zurück. Am Fernseher gibt es „Vom Konto holen“ und „Passwort zeigen“
+
+**Tastatur am Fernseher**
+- Kleiner und aufgeräumter, damit mehr von den Ergebnissen zu sehen ist
+- Mit Pfeilen durch den Text: Drück nach oben, bis die Zeile mit deinem Text markiert ist, dann gehst du mit links und rechts Buchstabe für Buchstabe und besserst nur den falschen aus. Zusätzlich gibt es zwei Pfeiltasten, auch in der Musiksuche
+
+**Stabiler und sicherer**
+- PC: neue Videowiedergabe (mpv 0.42 mit aktuellem FFmpeg), die mehrere Sicherheitslücken schließt. Jede neue Fassung wird vor der Veröffentlichung mit Testvideos geprüft
+- PC: Stürzt die Bedienung über dem Video ab, kommt sie von selbst zurück, und der Film läuft weiter
+- PC und Handy: Liefert eine Quelle nur einen kurzen Fehlerclip statt des Films, kommt die nächste dran
+- Fernseher: Bleibt ein Film trotz vollem Puffer stehen, startet die Wiedergabe an derselben Stelle neu
+- Fernseher und Handy: Eine langsame Aufräumarbeit von Android beendet die App nicht mehr
+- Fernseher: Kataloge fragen nach einer fehlgeschlagenen Seite nicht mehr endlos weiter. OneTube spielt den Originalton statt einer KI-Übersetzung
+- Logos und Symbole sind in jeder Größe scharf
+- PC: Listet ein Anbieter einen Sender oder eine Sendung doppelt, beendet das Live TV und Kalender nicht mehr
+- Fernseher und Handy: Eine Sendung mit falscher Endzeit beendet den Player nicht mehr
+
 ## 0.6.10
 
 **Ein Aussehen**

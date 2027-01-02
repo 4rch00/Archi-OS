@@ -326,7 +326,7 @@ internal fun ShowdownStage(view: QuizView, show: Showdown, said: String?, self: 
                     show.cup?.let { CupTree(view, it, Modifier.fillMaxWidth()) }
                     if (show.kind == FinaleKind.MAP) {
                         MapBoard(view, show, if (tall) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth(), null)
-                        show.spot?.let { spot -> QuizInfo.of(show.question, spot.name) }?.let { GoodToKnow(it, Modifier.widthIn(max = 1_000.dp)) }
+                        show.spot?.let { spot -> QuizInfo.of(show.question, spot.name) }?.let { GoodToKnow(it, QuizInfo.source(show.question), Modifier.widthIn(max = 1_000.dp)) }
                     }
                     if (show.kind == FinaleKind.BOXES && show.inside.isNotEmpty()) Boxes(view, show)
                     if (show.kind == FinaleKind.BET || show.kind == FinaleKind.CROWN || show.kind in FinaleKind.races) ShowText(show.question, if (tall) 24 else 34, color = Soft, weight = FontWeight.Bold, align = TextAlign.Center)

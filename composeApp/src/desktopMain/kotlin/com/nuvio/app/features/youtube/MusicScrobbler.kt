@@ -120,7 +120,8 @@ internal object MusicScrobbler {
         ensureLoaded()
         val active = config
         if (!active.enabled || !active.configured) return
-        if (item == null || item.author.isNullOrBlank()) return
+        // A radio station is not a song.
+        if (item == null || item.author.isNullOrBlank() || item.videoId.startsWith("radio:")) return
         if (item.videoId != lastSongId) {
             lastSongId = item.videoId
             lastPositionMs = 0L

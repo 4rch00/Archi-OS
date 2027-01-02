@@ -55,7 +55,7 @@ internal enum class GameLogo(val file: String, val title: String) {
 @Composable
 internal fun World(logo: GameLogo, modifier: Modifier = Modifier) {
     val picture by androidx.compose.runtime.produceState<ImageBitmap?>(null, logo) { value = withContext(Dispatchers.IO) { logo.world() } }
-    picture?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+    picture?.let { Image(it, contentDescription = null, modifier = modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) }
         ?: androidx.compose.foundation.layout.Spacer(modifier)
 }
 
@@ -71,7 +71,7 @@ internal fun Logo(logo: GameLogo, width: Int, modifier: Modifier = Modifier) {
     val shape = modifier.width(width.dp).aspectRatio(960f / 560f)
     val shown = picture
     when {
-        shown != null -> Image(shown, contentDescription = logo.title, modifier = shape)
+        shown != null -> Image(shown, contentDescription = logo.title, modifier = shape, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
         missing -> ShowText(logo.title, width / 10, color = Gold, weight = androidx.compose.ui.text.font.FontWeight.Black)
         else -> androidx.compose.foundation.layout.Spacer(shape)
     }
@@ -82,7 +82,7 @@ internal fun Logo(logo: GameLogo, width: Int, modifier: Modifier = Modifier) {
 internal fun FacePicture(face: String, size: Int, modifier: Modifier = Modifier) {
     val picture by androidx.compose.runtime.produceState(QuizFaces.ready(face), face) { value = QuizFaces.ready(face) ?: withContext(Dispatchers.IO) { QuizFaces.picture(face) } }
     androidx.compose.foundation.layout.Box(modifier.width(size.dp).aspectRatio(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        picture?.let { Image(it, contentDescription = QuizFaces.title(face), modifier = Modifier.width(size.dp).aspectRatio(1f)) } ?: ShowText(face, (size * 0.6f).toInt())
+        picture?.let { Image(it, contentDescription = QuizFaces.title(face), modifier = Modifier.width(size.dp).aspectRatio(1f), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) } ?: ShowText(face, (size * 0.6f).toInt())
     }
 }
 

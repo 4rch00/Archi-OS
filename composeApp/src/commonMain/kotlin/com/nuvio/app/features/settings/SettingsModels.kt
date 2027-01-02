@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Dashboard
@@ -96,6 +97,11 @@ internal enum class SettingsPage(
     ),
     BestSettings(
         titleRes = Res.string.best_settings_title,
+        category = SettingsCategory.You,
+        parentPage = Root,
+    ),
+    Statistics(
+        titleRes = Res.string.stats_title,
         category = SettingsCategory.You,
         parentPage = Root,
     ),
@@ -303,6 +309,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.About -> Icons.Default.Info
         SettingsPage.Streams -> Icons.AutoMirrored.Filled.ViewList
         SettingsPage.BestSettings -> Icons.Rounded.AutoAwesome
+        SettingsPage.Statistics -> Icons.Default.BarChart
         SettingsPage.Advanced -> Icons.Default.Build
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.ContinueWatching -> Icons.Default.History

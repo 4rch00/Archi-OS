@@ -23,7 +23,7 @@ internal object QuizQuestions {
         @Synchronized get() {
             val online = QuizOnline.tables
             known?.let { (from, questions) -> if (from === online) return questions }
-            return (written + QuizFacts.questions(QuizFacts.tables)).distinctBy { it.text }.also { known = online to it }
+            return (written + QuizPack.questions + QuizFacts.questions(QuizFacts.tables)).distinctBy { it.text }.also { known = online to it }
         }
 
     private val written: List<QuizQuestion> by lazy {

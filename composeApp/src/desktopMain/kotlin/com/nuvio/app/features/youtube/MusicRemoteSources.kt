@@ -285,6 +285,21 @@ internal object MusicNavidromeClient {
             }
         }
 
+    /** Some songs of the collection, whichever come; for the quiz. */
+    suspend fun randomSongs(config: NavidromeConfig): Result<List<RemoteTrack>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val songs = request(config, "getRandomSongs", mapOf("size" to "500"))["subsonic-response"]?.jsonObject?.get("randomSongs")?.jsonObject?.get("song") as? JsonArray
+            songs.orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { item ->
+                val id = item.string("id") ?: return@mapNotNull null
+                RemoteTrack("navidrome:$id", item.string("title").orEmpty(), item.string("artist").orEmpty(), item.string("album").orEmpty(), (item.int("duration") ?: 0) * 1000L, null, "")
+            }
+        }
+    }
+
+    /** A piece of a song from second [from] on, as an MP3. */
+    fun pieceUrl(config: NavidromeConfig, trackId: String, from: Int): String =
+        apiUrl(config, "stream", mapOf("id" to trackId, "format" to "mp3", "maxBitRate" to "128", "timeOffset" to "$from"))
+
     fun streamUrl(config: NavidromeConfig, trackId: String): String =
         apiUrl(config, "stream", mapOf("id" to trackId, "format" to "raw"))
 

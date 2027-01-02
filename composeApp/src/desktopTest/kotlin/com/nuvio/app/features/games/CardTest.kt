@@ -308,4 +308,26 @@ class PagesTest {
             kotlin.test.assertEquals(emptySet<String>(), twice)
         }
     }
+
+    @Test
+    fun theBestResultOfEveryGameIsKeptAndStandsOnItsList() {
+        val tv = PlayerBook(device = "tv")
+        val lea = tv.enter(mapOf("key" to "phonelea", "name" to "Lea")) { _, key, _ -> key }!!
+        val ben = tv.enter(mapOf("key" to "phoneben", "name" to "Ben")) { _, key, _ -> key }!!
+        tv.played(lea, "stack", won = false, points = 300)
+        tv.played(ben, "stack", won = true, points = 500)
+        tv.played(lea, "stack", won = true, points = 900)
+        tv.played(lea, "stack", won = false, points = 100)
+        assertEquals(listOf("Lea" to 900L, "Ben" to 500L), tv.top("stack", 5).map { it.first.name to it.second.best })
+        assertTrue(tv.top("dice", 5).isEmpty())
+        // Another device of the account knows the same, and nothing counts twice.
+        val pc = PlayerBook(device = "pc")
+        assertTrue(pc.learn(tv.text()))
+        pc.learn(tv.text())
+        assertEquals(3, pc.top("stack", 1).single().second.games)
+        assertEquals(900L, pc.top("stack", 1).single().second.best)
+        // A book from before single results were kept.
+        val old = PlayerBook(tv.text().lines().joinToString("\n") { if (it.startsWith("S\t")) it.substringBeforeLast('\t') else it })
+        assertEquals(500L, old.top("stack", 1).single().second.best)
+    }
 }

@@ -661,7 +661,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 onSnapshot = { snapshot ->
                     if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
-                    if (!snapshot.isLoading) initialLoadCompleted = true
+                    if (!snapshot.isLoading) {
+                        if (sourceFallbackJob?.isActive == true || isErrorClip(snapshot.durationMs) && tryFallbackToNextSourceAfterError(null)) return@PlatformPlayerSurface
+                        initialLoadCompleted = true
+                    }
                     if (snapshot.isEnded) {
                         shouldPlay = false
                         controlsVisible = !playerControlsLocked

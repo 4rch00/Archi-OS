@@ -84,7 +84,7 @@ internal object IptvStalker {
                 drm = null,
                 stalkerCommand = command,
             )
-        }
+        }.distinctBy { it.key }
 
     private fun logo(portal: String, value: String): String? = when {
         value.isBlank() -> null

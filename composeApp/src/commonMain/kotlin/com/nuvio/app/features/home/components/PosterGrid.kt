@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
@@ -177,9 +177,9 @@ private fun PosterGridTile(
                         )
                     }
                 }
-                PosterSigns(item, isWatched)
             NuvioPosterWatchedOverlay(isWatched = isWatched)
             }
+            PosterSigns(item)
             if (!hideLabels) {
                 Text(
                     text = item.name,

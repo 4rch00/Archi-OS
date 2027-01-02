@@ -1,0 +1,45 @@
+name: Check the video engine
+
+# Plays test clips with libmpv-2.dll on Windows. Only needed after that file was changed.
+on:
+  push:
+    branches: [pc-next]
+    paths: ['scripts/engine/**', '.github/workflows/engine-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Make the clips
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          mkdir clips && cd clips
+          in="-f lavfi -i testsrc2=size=640x360:rate=25:duration=30 -f lavfi -i sine=440:duration=30"
+          ffmpeg -v error $in -c:v libx264 -g 50 -pix_fmt yuv420p -c:a aac h264.mp4
+          ffmpeg -v error $in -c:v libx265 -x265-params log-level=error:keyint=50 -pix_fmt yuv420p10le -c:a ac3 hevc.mkv
+          ffmpeg -v error $in -c:v libx264 -g 50 -pix_fmt yuv420p -c:a mp2 live.ts
+          ffmpeg -v error -i h264.mp4 -c copy -hls_time 4 -hls_list_size 0 list.m3u8
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: clips
+          path: clips
+          retention-days: 1
+  engine:
+    needs: clips
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: clips
+          path: clips
+      - shell: bash
+        run: |
+          bash scripts/engine/fetch.sh
+          python scripts/engine/check.py composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll clips

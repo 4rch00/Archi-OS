@@ -630,7 +630,7 @@ internal object IptvLoader {
             val id = s.str("stream_id") ?: return@mapIndexedNotNull null
             val url = "$base/live/${encoded(source.username)}/${encoded(source.password)}/$id.ts"
             LiveChannel(
-                key = source.id + ":preview:" + stableId(url),
+                key = source.id + ":preview:" + stableId("$url|$index"),
                 sourceId = source.id,
                 sourceName = source.name,
                 name = s.str("name") ?: "Channel $id",
@@ -690,8 +690,11 @@ internal object IptvLoader {
             .mapNotNull { c -> c.str("category_id")?.let { id -> id to (c.str("category_name") ?: "Other") } }
             .toMap()
         val streams = fetchArray("get_live_streams") ?: error("The Xtream API returned no live streams")
+        // Some servers list a channel once for every group it is in; two rows of one name would end the app.
+        val times = HashMap<String, Int>()
         return streams.mapIndexedNotNull { index, s ->
             val id = s.str("stream_id") ?: return@mapIndexedNotNull null
+            val time = times.merge(id, 1, Int::plus)!!
             val archiveDays = s.str("tv_archive_duration")?.toIntOrNull()?.takeIf { it > 0 }
             val catchup = if (s.str("tv_archive") == "1" && archiveDays != null) {
                 CatchupInfo(type = "xtream", source = null, days = archiveDays)
@@ -699,7 +702,7 @@ internal object IptvLoader {
                 null
             }
             LiveChannel(
-                key = source.id + ":xtream:" + stableId("xtream|$id"),
+                key = source.id + ":xtream:" + stableId(if (time == 1) "xtream|$id" else "xtream|$id|$time"),
                 sourceId = source.id,
                 sourceName = source.name,
                 name = s.str("name") ?: "Channel $id",

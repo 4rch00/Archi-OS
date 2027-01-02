@@ -74,6 +74,8 @@ internal object MusicListeningStore {
 
     /** Records one real listen of [item]. Safe to call from the player's main thread. */
     fun record(item: YouTubeVideoItem) {
+        // The radio keeps its own list; a station says nothing about songs somebody likes.
+        if (item.videoId.startsWith("radio:")) return
         ensureLoaded()
         val now = System.currentTimeMillis()
         val title = item.title.trim().ifBlank { return }

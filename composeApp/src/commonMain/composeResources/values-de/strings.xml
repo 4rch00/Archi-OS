@@ -2926,4 +2926,6 @@
     <string name="live_trouble_no_stream">%1$s: Für diesen Sender gibt es gerade keinen Stream.</string>
     <string name="live_trouble_again">Neuer Versuch …</string>
     <string name="servers_failure_busy">Gerade schauen schon alle Plätze auf diesem Server. Versuch es noch einmal, wenn jemand fertig ist.</string>
+    <string name="stats_title">Statistik</string>
+    <string name="stats_text">Wie viel und wie lange du geschaut hast, und was am meisten.</string>
 </resources>

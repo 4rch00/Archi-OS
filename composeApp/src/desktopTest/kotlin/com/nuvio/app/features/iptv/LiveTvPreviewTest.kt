@@ -1,8 +1,13 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.features.settings.StatsTitle
+import com.nuvio.app.features.settings.StatsView
+import com.nuvio.app.features.settings.WatchStats
+import com.nuvio.app.features.settings.minutesOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -14,6 +19,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.graphiteBackdrop
 import com.nuvio.app.features.playlists.playlistsContent
 import com.nuvio.app.features.sports.EventPageData
@@ -99,7 +105,8 @@ class LiveTvPreviewTest {
             file.writeBytes(picture)
             assertTrue(picture.size > 5_000)
         } finally {
-            scene.close()
+            // Compose sometimes stumbles over itself while it clears a scene; the picture is long done by then.
+            runCatching { scene.close() }
             coroutineContext.cancelChildren()
         }
     }
@@ -165,7 +172,57 @@ class LiveTvPreviewTest {
     @Test fun clocks() = draw("clocks", 820, 360) { com.nuvio.app.core.ui.ClockOverview() }
 
     @Test
-    fun gamesHome() = com.nuvio.app.features.games.GameLogo.entries.forEach { it.load() }.let { draw("games-home") { com.nuvio.app.features.games.GamesHome({}, {}, {}) } }
+    fun gamesHome() = com.nuvio.app.features.games.GameLogo.entries.forEach { it.load() }.let { draw("games-home") { com.nuvio.app.features.games.GamesHome(SomePlayers, {}, {}, {}) } }
+
+    @Test
+    fun postersWithServiceAndRating() {
+        com.nuvio.app.features.home.PosterServices.start("AT", "on\nAT\nmovie:1|/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg|10", 10) {}
+        draw("posters", height = 500) {
+            androidx.compose.foundation.layout.Row(Modifier.padding(30.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                listOf("1" to "7.8", "2" to "8.4", "3" to null).forEach { (id, rating) ->
+                    com.nuvio.app.features.home.components.HomePosterCard(com.nuvio.app.features.home.MetaPreview(id = id, type = "movie", name = "Ein Film $id", imdbRating = rating, releaseInfo = "2026"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun radio() {
+        com.nuvio.app.features.youtube.Radio.stations(
+            """[{"stationuuid":"1","name":"Radio Eins","url_resolved":"http://a.example/1","tags":"pop,charts","bitrate":128,"countrycode":"AT"},
+               {"stationuuid":"2","name":"Klassik am Abend mit einem sehr langen Namen","url_resolved":"http://a.example/2","tags":"classical","bitrate":192,"countrycode":"AT"},
+               {"stationuuid":"3","name":"In Stücken","url_resolved":"http://a.example/3.m3u8","hls":1},
+               {"stationuuid":"4","name":"radio eins","url_resolved":"http://a.example/4"}]"""
+        )!!.also { kotlin.test.assertEquals(listOf("1", "2"), it.map { s -> s.id }) }.forEach { s -> if (com.nuvio.app.features.youtube.Radio.stars.none { it.id == s.id }) com.nuvio.app.features.youtube.Radio.star(s) }
+        kotlin.test.assertEquals("Falco - Rock Me Amadeus", com.nuvio.app.features.youtube.Radio.title("StreamTitle='Falco - Rock Me Amadeus';StreamUrl='';\u0000\u0000".toByteArray()))
+        kotlin.test.assertNull(com.nuvio.app.features.youtube.Radio.title("StreamTitle=' - ';".toByteArray()))
+        draw("radio") { com.nuvio.app.features.youtube.RadioScreen(28.dp, 40.dp, playing = "1") {} }
+    }
+
+    @Test
+    fun statistics() {
+        val day = 86_400_000L
+        fun episode(show: String, name: String, n: Int) = com.nuvio.app.features.watched.WatchedItem(id = show, type = "series", name = name, season = 1, episode = n, markedAtEpochMs = 100 * day - n * 4 * day)
+        val watched = (1..20).map { episode("tt1", "Dark", it) } + (1..6).map { episode("tt2", "Eine Serie mit einem ziemlich langen Namen", it) } + episode("tt1", "Dark", 1) +
+            com.nuvio.app.features.watched.WatchedItem(id = "tt3", type = "movie", name = "Dune", markedAtEpochMs = 99 * day)
+        val titles = mapOf("tt1" to StatsTitle(minutesOf("53 min"), listOf("Drama", "Mystery")), "tt2" to StatsTitle(null, listOf("Komödie")), "tt3" to StatsTitle(minutesOf("2h 35m"), listOf("Science-Fiction")))
+        val stats = WatchStats.of(watched, emptyList(), titles, 100 * day)
+        kotlin.test.assertEquals(listOf(1L, 26L, 2L), listOf(stats.movies.toLong(), stats.episodes.toLong(), stats.series.toLong()))
+        kotlin.test.assertEquals(20 * 53L + 6 * 42 + 155, stats.minutes)
+        kotlin.test.assertEquals("tt1", stats.top.first().id)
+        kotlin.test.assertEquals(1f, stats.genres.sumOf { it.second.toDouble() }.toFloat(), 0.01f)
+        kotlin.test.assertEquals(listOf(112, 112, 42, null), listOf("1 h 52 min", "112 min", "42m", "N/A").map(::minutesOf))
+        draw("statistics") { androidx.compose.foundation.layout.Column(Modifier.padding(40.dp)) { StatsView(stats, isTablet = true) } }
+        draw("statistics-narrow", 620, 1300) { androidx.compose.foundation.layout.Column(Modifier.padding(20.dp)) { StatsView(stats, isTablet = false) } }
+    }
+
+    /** A few who have played before, for the lists. */
+    private val SomePlayers = com.nuvio.app.features.games.PlayerBook().apply {
+        listOf("Lea" to 14_250L, "Ben" to 11_900L, "Mia" to 8_400L).forEach { (name, points) ->
+            val id = enter(mapOf("key" to "phone-$name", "name" to name)) { _, key, _ -> key }!!
+            played(id, "quiz", won = name == "Lea", points = points)
+        }
+    }
 
     private fun quiz(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name) {
         com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, {}, said = "Ben, die Frage war leicht. Du offenbar auch.")
@@ -256,7 +313,7 @@ class LiveTvPreviewTest {
         val views = com.nuvio.app.features.games.PartyDemo.views(kind)
         views.forEachIndexed { i, view ->
             draw("party-${kind.key}-${i + 1}") {
-                if (view.phase == com.nuvio.app.features.games.PartyPhase.END) com.nuvio.app.features.games.PartyResult(view, {}, {}, {}) else com.nuvio.app.features.games.PartyStage(view, {}, {})
+                if (view.phase == com.nuvio.app.features.games.PartyPhase.END) com.nuvio.app.features.games.PartyResult(view, onAgain = {}, onLobby = {}, onClose = {}) else com.nuvio.app.features.games.PartyStage(view, {}, {})
             }
         }
         draw("phone-party-${kind.key}", 640, 1380) {

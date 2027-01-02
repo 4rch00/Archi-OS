@@ -120,7 +120,7 @@ private fun ServerConnection.statusText(failure: ServerFailure?): String =
 
 @Composable
 private fun ServerProvider.logo(): Painter? = when (id) {
-    "jellyfin" -> painterResource(Res.drawable.jellyfin_logo)
+    "jellyfin" -> com.nuvio.app.core.ui.sharpPainter(Res.drawable.jellyfin_logo)
     "emby" -> painterResource(Res.drawable.emby_logo)
     else -> null
 }

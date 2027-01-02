@@ -22,7 +22,7 @@ internal fun AppBrandWordmark(
         AppIconRepository.state
     }.collectAsStateWithLifecycle()
     Image(
-        painter = painterResource(
+        painter = com.nuvio.app.core.ui.sharpPainter(
             icon?.wordmarkResource ?: MaterialTheme.appTheme.wordmarkResource(state.selected),
         ),
         contentDescription = contentDescription,

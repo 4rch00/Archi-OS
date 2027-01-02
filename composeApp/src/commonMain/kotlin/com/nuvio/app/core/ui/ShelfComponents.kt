@@ -11,7 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -250,7 +249,7 @@ fun NuvioPosterCard(
     isWatched: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    signs: @Composable BoxScope.() -> Unit = {},
+    signs: @Composable () -> Unit = {},
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
@@ -367,9 +366,9 @@ fun NuvioPosterCard(
                 }
             }
 
-            signs()
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
+        signs()
         if (shouldShowTitleBelow) {
             Text(
                 text = title,

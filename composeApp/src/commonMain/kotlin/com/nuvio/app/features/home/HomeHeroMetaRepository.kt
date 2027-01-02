@@ -115,6 +115,8 @@ internal object HomeHeroMetaRepository {
 internal fun MetaPreview.withHeroMeta(meta: HomeHeroMeta): MetaPreview {
     val details = meta.details
     return copy(
+        // Some catalogs have no wide picture, or name the poster twice: blown up, that is a blur.
+        banner = banner?.takeIf { it.isNotBlank() && it != poster } ?: details?.background?.takeIf { it.isNotBlank() } ?: banner,
         genres = details?.genres?.takeIf { it.isNotEmpty() } ?: genres,
         imdbRating = details?.imdbRating?.takeIf { it.isNotBlank() } ?: imdbRating,
         runtime = details?.runtime?.takeIf { it.isNotBlank() } ?: runtime,

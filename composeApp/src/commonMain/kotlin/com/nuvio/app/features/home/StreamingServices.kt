@@ -124,8 +124,8 @@ internal object StreamingServices {
 
     private fun wordOf(text: String): String? = runCatching { json.parseToJsonElement(text).jsonObject["logo_path"]?.jsonPrimitive?.contentOrNull }.getOrNull()
 
-    fun iconOf(service: StreamingService) = "https://image.tmdb.org/t/p/w92${service.icon}"
-    fun wordOf(service: StreamingService) = service.word?.let { "https://image.tmdb.org/t/p/h100_filter(duotone,ffffff,e0e0e0)${it.replace(".svg", ".png")}" }
+    fun iconOf(service: StreamingService) = "https://image.tmdb.org/t/p/w154${service.icon}"
+    fun wordOf(service: StreamingService) = service.word?.let { "https://image.tmdb.org/t/p/w500_filter(duotone,ffffff,e0e0e0)${it.replace(".svg", ".png")}" }
 
     /** How large a name is written that has no lettering: short ones as large as the others' letters. */
     fun letters(name: String): Int = when { name.length <= 4 -> 26; name.length <= 8 -> 20; name.length <= 13 -> 16; else -> 13 }

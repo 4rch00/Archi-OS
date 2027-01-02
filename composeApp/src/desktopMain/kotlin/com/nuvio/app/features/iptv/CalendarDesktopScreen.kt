@@ -762,7 +762,8 @@ private fun OnTvRows(
                         ),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(day.entries, key = { "${it.channelKey}|${it.startMs}" }) { entry ->
+                        // A guide can list the same show twice.
+                        items(day.entries.distinctBy { it.channelKey to it.startMs }, key = { "${it.channelKey}|${it.startMs}" }) { entry ->
                             AiringCard(
                                 entry = entry,
                                 hasReminder = entry.id in reminderIds,

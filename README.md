@@ -12,7 +12,7 @@
 
 ### Movies, series, Live TV, sports and game night. One app on every screen.
 
-**4R0S** (short for "Archi OS") runs on Windows, Android TV, Fire TV and Android phones.<br>
+**4R0S** runs on Windows, Android TV, Fire TV and Android phones.<br>
 Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../issues).
 
 <br>
@@ -33,9 +33,9 @@ Free, without ads, and built as a hobby. [Ideas and problems are welcome](../../
 
 ## Download
 
-<a href="../../releases/download/0.6.10/Archi-OS-Windows-4R0S06.10-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
-<a href="../../releases/download/0.6.10/Archi-OS-TV-4R0S06.10-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
-<a href="../../releases/download/0.6.10/Archi-OS-Mobile-4R0S06.10-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
+<a href="../../releases/download/0.6.11/Archi-OS-Windows-4R0S06.11-x64.msi"><img src="docs/brand/get-windows.svg" width="262" alt="Download for Windows 10 and 11 (.msi)"></a>
+<a href="../../releases/download/0.6.11/Archi-OS-TV-4R0S06.11-universal.apk"><img src="docs/brand/get-tv.svg" width="262" alt="Download for Android TV, Google TV and Fire TV (.apk)"></a>
+<a href="../../releases/download/0.6.11/Archi-OS-Mobile-4R0S06.11-arm64-v8a.apk"><img src="docs/brand/get-phone.svg" width="262" alt="Download for Android phones and tablets (.apk)"></a>
 
 All three apps find new versions themselves.<br>
 4R0S installs next to Nuvio One, so you can keep both.
@@ -187,13 +187,15 @@ The apps have separate code bases, so each has its own branch.<br>
 [Supertonic 3](https://github.com/supertone-inc/supertonic) by Supertone, the voices of the quiz hosts (OpenRAIL-M), spoken by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0)<br>
 [game-icons.net](https://game-icons.net), the emblems of the franchises by Lorc and Delapouite (CC BY 3.0)<br>
 [TMDB](https://www.themoviedb.org) and [JustWatch](https://www.justwatch.com), who knows what runs where; this product uses the TMDB API but is not endorsed or certified by TMDB<br>
+[Quizify](https://github.com/mholzi/quizify) by Markus Holzhäuser, 840 of the quiz questions (MIT License)<br>
+[mpv](https://mpv.io) and [FFmpeg](https://ffmpeg.org), the video engine, built for Windows by [zhongfly](https://github.com/zhongfly/mpv-winbuild)<br>
 [Seerr](https://github.com/seerr-team/seerr), whose logo marks the requests (MIT License)<br>
 [Michroma](https://github.com/googlefonts/Michroma-font), the letters of the logo (SIL Open Font License)
 
 <br>
 
 <sub>[GNU General Public License v3.0](./LICENSE), like the original projects. Modified since December 2026; the commit history lists every change.<br>
-The names 4R0S and Archi OS, the logo and the characters are not covered by it: see [Names, logo and characters](./NOTICE.md).<br>
+The name 4R0S, the logo and the characters are not covered by it: see [Names, logo and characters](./NOTICE.md).<br>
 Built with a little help from Claude.</sub>
 
 </div>

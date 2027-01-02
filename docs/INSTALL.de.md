@@ -1,4 +1,4 @@
-# 4RCHI0S auf dem Fernseher installieren
+# 4R0S auf dem Fernseher installieren
 
 Dauert etwa 5 Minuten. Du brauchst nur deinen Fernseher und dein Handy.
 
@@ -27,7 +27,7 @@ Einstellungen → Mein Fire TV → Entwickleroptionen → **Unbekannte Apps inst
 **4. Das Handy als Tastatur nehmen**
 Die App **Amazon Fire TV** aufs Handy laden und mit dem Stick verbinden. Dann kannst du die Adresse am Handy einfügen, statt sie mit der Fernbedienung zu tippen.
 
-**5. 4RCHI0S laden**
+**5. 4R0S laden**
 Downloader öffnen und diese Adresse einfügen:
 
 ```
@@ -51,8 +51,8 @@ Findest du die Einstellung nicht: Einstellungen → Apps → Sicherheit und Eins
 
 ## Danach
 
-- **Einrichten geht am Handy:** In 4RCHI0S die Einstellungen öffnen und den Code scannen.
-- **Updates** kommen in der App selbst. Fire TV fragt beim ersten Mal, ob 4RCHI0S Apps installieren darf. Das einmal erlauben.
+- **Einrichten geht am Handy:** In 4R0S die Einstellungen öffnen und den Code scannen.
+- **Updates** kommen in der App selbst. Fire TV fragt beim ersten Mal, ob 4R0S Apps installieren darf. Das einmal erlauben.
 - **Schalte den Downloader wieder aus**, wenn du fertig bist (gleiche Stelle wie Schritt 3). Das ist sicherer.
 
 ## Wenn es nicht klappt
@@ -66,8 +66,8 @@ Findest du die Einstellung nicht: Einstellungen → Apps → Sicherheit und Eins
 
 ## So bleiben deine Zugänge sicher
 
-- Lade 4RCHI0S **nur von dieser Seite**. Eine fremde Kopie könnte verändert sein.
+- Lade 4R0S **nur von dieser Seite**. Eine fremde Kopie könnte verändert sein.
 - Gib den Code am Fernseher nur Leuten, denen du vertraust. Er gilt nur in deinem WLAN.
 - Schick deine Zugangsdaten nie in Gruppen, auch nicht auf einem Bildschirmfoto.
 
-*4RCHI0S by Archi*
+*4R0S by Archi*

@@ -26,13 +26,7 @@ jobs:
 
       - name: Fetch Windows video player library
         shell: bash
-        run: |
-          git lfs pull --include="composeApp/src/desktopMain/native/windows/runtime/**" --exclude=""
-          size="$(wc -c < composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll)"
-          if (( size < 1000000 )); then
-            echo "libmpv-2.dll was not downloaded from Git LFS." >&2
-            exit 1
-          fi
+        run: bash scripts/engine/fetch.sh
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:

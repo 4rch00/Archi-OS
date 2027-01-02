@@ -735,6 +735,7 @@ private fun MobileSettingsScreen(
                     showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                 )
                 SettingsPage.BestSettings -> bestSettingsContent(isTablet = false)
+                SettingsPage.Statistics -> statsContent(isTablet = false)
                 SettingsPage.Advanced -> advancedSettingsContent(
                     isTablet = false,
                     rememberLastProfileEnabled = rememberLastProfileEnabled,
@@ -1188,6 +1189,7 @@ private fun TabletSettingsScreen(
                             showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                         )
                         SettingsPage.BestSettings -> bestSettingsContent(isTablet = true)
+                        SettingsPage.Statistics -> statsContent(isTablet = true)
                         SettingsPage.Advanced -> advancedSettingsContent(
                             isTablet = true,
                             rememberLastProfileEnabled = rememberLastProfileEnabled,

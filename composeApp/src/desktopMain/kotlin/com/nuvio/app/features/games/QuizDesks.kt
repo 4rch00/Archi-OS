@@ -115,12 +115,12 @@ internal fun deskOf(view: QuizView, p: QuizPlayer): DeskLight {
 
 /** Something worth knowing about the answer. */
 @Composable
-internal fun GoodToKnow(text: String, modifier: Modifier) {
+internal fun GoodToKnow(text: String, source: String, modifier: Modifier) {
     val tall = LocalTallStage.current
     Column(modifier.popIn(text, 6).background(Color(0xE61A2733), RoundedCornerShape(26.dp)).border(2.dp, Color(0xFF5AC8FA).copy(alpha = 0.55f), RoundedCornerShape(26.dp)).padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ShowText("💡 Gut zu wissen", if (tall) 19 else 22, color = Color(0xFF8FDBFF), weight = FontWeight.Bold)
         ShowText(text, if (tall) 20 else if (text.length > 170) 23 else 27, lines = 7)
-        ShowText("Quelle: ${QuizInfo.SOURCE}", 14, color = Soft)
+        ShowText("Quelle: $source", 14, color = Soft)
     }
 }
 

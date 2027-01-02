@@ -294,3 +294,24 @@ Dazu 10:05: Musikspiel: auf Wunsch spielt jedes Handy die Musik mit (ohne Titel 
 - [x] Schrift gemischt: Überschriften, Menü, Knöpfe und Quiz-Titel in der Logo-Schrift, Texte in der normalen
 - [x] Filmreihen sortieren, auf allen Geräten gleich
 - [ ] Seerr, Geräteliste und Gerätenamen: prüfen, wo noch der alte Name steht
+
+## Nach 0.6.10
+- [x] Suche bleibt in der offenen Senderliste, „Alle Sender“ daneben (PC, Fernseher, Handy), in Prüfung
+- [x] Alle Bilder scharf beim Verkleinern (PC: NuvioAsyncImage und sharpPainter überall), Streaming-Logos in w500
+- [x] Jellyfin/Emby: abgelehnte Anmeldungen kommen nicht mehr aus dem Konto zurück, funktionierende ersetzen sie dort; am Fernseher „Vom Konto holen“ und „Passwort zeigen“
+- [x] Neue Server-Anmeldung geht an alle Profile des Kontos; mit „Nur dieses Gerät bestimmt“ verteilt dieses Gerät seine gültigen Anmeldungen
+
+## Stand 2. Jänner 2027 (0.6.11)
+- Der Name ist überall nur noch 4R0S. „Archi OS“ bleibt intern: Name des Projekts, der Dateien (die Updater suchen danach), Datenordner und die Programmdatei am PC. Die Kurzbeschreibung des Projekts auf GitHub muss der Nutzer selbst ändern.
+- Spielerpass wieder entfernt (Wunsch). Der Code liegt in der Geschichte des Zweigs pc-next nicht mehr; Idee: kleine Seite, die den Pass im Handy behält.
+- Videowiedergabe am PC: liegt als Datei auf dem Zweig `engine`, geholt von `scripts/engine/fetch.sh`, geprüft von „Check the video engine“. Neue Fassungen brauchen `vulkan-1.dll` daneben.
+- Radio später: Sender in Stücken (HLS), das Lied auch im kleinen Player.
+- Nur am Gerät zu prüfen: Stimmen, Radio, Dienste am Fire TV, Anmeldung auf allen Profilen, Schärfe des großen Bilds.
+
+### Zurückgestellt am 2. Jänner (bewusst nicht in 0.6.11)
+- Doppelte Sender zusammenfassen und bei Störung selbst wechseln (Idee Stream-Mapparr). Spiel „Bluff“ (Idee Matah). Ruckler suchen (Dejavu, Rebound). Werbung leiser (AdHush).
+- Kinderprofil mit PIN und Zeitlimit. Handy als Fernbedienung und „Am TV abspielen“ (Nuvio One 9.2 / 12.2). Zurück zur vorigen Version, wenn die App nicht startet. „Zu live“.
+- Aus Nuvio KE (GPL-3.0, sehr gründlich gebaut): Warnung, wenn die Datei viel länger oder kürzer ist als der Titel; Gründe für Fehler im Klartext (Webseite statt Video, Anmeldeseite, zu langsam); ein paar Sekunden zurück nach längerer Pause; Netzwerk-Einstellung je Film nach gemessener Geschwindigkeit; Diagnose „warum wurde die App beendet“; Sicherung mit PIN; Profil-PIN als Tastenfolge; Altersgrenze je Profil.
+- Aus dem ysosrs-Fork (GPL-3.0): kleinerer Puffer beim Start, wenn das Gerät zuletzt an Speichermangel gestorben ist; Pause bleibt Pause, wenn HDMI kurz weg ist.
+- SkipDB: offene Zeiten für Intro, Rückblick und Abspann, als weitere Quelle prüfen.
+- Im Wochencheck dazu: Nuvio-KE, NuvioTV-Fork (ysosrs), velvet, Lumora, notflix, nuviofy, StreamVault-IPTV, tortuga, OpalPlayer.

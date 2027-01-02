@@ -68,7 +68,7 @@ internal fun IptvSeriesEpisodesPane(
     onPlayEpisode: (VodEpisode) -> Unit,
 ) {
     val seasons = remember(series.key, series.episodes) {
-        series.episodes.groupBy { it.season }.toSortedMap()
+        series.episodes.distinctBy { Triple(it.season, it.number, it.url) }.groupBy { it.season }.toSortedMap()
     }
     var meta by remember(series.key) { mutableStateOf<VodMeta?>(null) }
     LaunchedEffect(series.key) { meta = IptvVodMetadata.metaFor(series) }

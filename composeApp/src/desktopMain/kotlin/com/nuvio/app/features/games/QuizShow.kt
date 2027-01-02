@@ -185,6 +185,7 @@ internal fun GamesStage(topPadding: Dp? = null) {
                 else -> {
                     var handheld by remember { mutableStateOf(CanGoHandheld && memory.get("handheld") != "off") }
                     GamesHome(
+                        book = book,
                         onQuiz = { QuizRoom.open = QuizRoom(memory, book, handheld) }, onCards = { CardRoom.open = CardRoom(memory, book, handheld) },
                         onParty = { PartyRoom.open = PartyRoom(it, memory, book, handheld) },
                         handheld = handheld,
@@ -244,7 +245,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
                 fresh = board.add(it)
-                if (it.complete) it.ranking.forEachIndexed { place, p -> if (!p.bot) players.played(p.id, PlayerBook.QUIZ, won = place == 0 && it.players.size > 1, points = p.score.toLong()) }
+                if (it.complete) it.ranking.forEachIndexed { place, p -> if (!p.bot) players.played(p.id, PlayerBook.quiz(it.settings.categories), won = place == 0 && it.players.size > 1, points = p.score.toLong()) }
             }
             view = it
         },
@@ -293,7 +294,7 @@ private fun glowOf(logo: GameLogo) = Color(
 )
 
 @Composable
-internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
+internal fun GamesHome(book: PlayerBook? = null, onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyKind) -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
     // Their places are always there: playable, being read, or with the reason why not.
     val memory = rememberQuizMemory()
     LaunchedEffect(Unit) { QuizSongs.load(memory) }
@@ -305,12 +306,12 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyK
     val choices = remember(onQuiz, onCards, onParty, modes, missing, missingFilms, songsAt, filmsAt) {
         listOfNotNull(
             GameChoice(GameLogo.QUIZ, "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.QUIZ)) { QuizSongs.wanted = null; onQuiz() },
-            if (QuizSongs.TITLE !in modes) notYet(GameLogo.MUSIC, missing, songsAt, memory) else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur drei Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
+            if (QuizSongs.TITLE !in modes) notYet(GameLogo.MUSIC, missing, songsAt, memory) else GameChoice(GameLogo.MUSIC, "Songs aus eurer eigenen Sammlung: erkennen, wer singt, nur zehn Sekunden, zu schnell oder in Zeitlupe. Am Buzzer läuft die Musik, bis jemand drückt.", glowOf(GameLogo.MUSIC)) { QuizSongs.wanted = QuizSongs.TITLE; onQuiz() },
             if (QuizSongs.FILMS !in modes) notYet(GameLogo.MOVIES, missingFilms, filmsAt, memory) else GameChoice(GameLogo.MOVIES, "Filme und Serien aus eurer eigenen Sammlung: Bilder, die sich langsam aufdecken, Schauspieler, Rollen und Jahre.", glowOf(GameLogo.MOVIES)) { QuizSongs.wanted = QuizSongs.FILMS; onQuiz() },
             GameChoice(GameLogo.CARDS, "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.", glowOf(GameLogo.CARDS), onCards),
         ) + PartyKinds.all.map { kind -> GameChoice(kind.logo, kind.text, glowOf(kind.logo)) { onParty(kind) } }
     }
-    if (LocalTallStage.current) TallHome(choices, handheld, onHandheld) else WideHome(choices, handheld, onHandheld)
+    if (LocalTallStage.current) TallHome(choices, book, handheld, onHandheld) else WideHome(choices, book, handheld, onHandheld)
 }
 
 private fun notYet(logo: GameLogo, why: String?, percent: Int?, memory: QuizMemory) = GameChoice(
@@ -328,7 +329,7 @@ private val HomePlace = mutableIntStateOf(0)
 
 /** The games turn like a wheel on the left, the chosen one is the largest; what it is about stands on the right. */
 @Composable
-private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
+private fun WideHome(choices: List<GameChoice>, book: PlayerBook?, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
     var at by HomePlace
     val first = remember { at }
     val chosen = choices[at.coerceIn(choices.indices)]
@@ -374,6 +375,7 @@ private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: (
                     Logo(game.logo, 640)
                     ShowText(game.text, 29, Modifier.width(820.dp))
                     if (PicksByClick) Pill("Spielen", strong = true, large = true, onClick = game.open)
+                    if (book != null) Standings(book, PlayerBook.keyOf(game.logo), 3, 20, Modifier.width(640.dp))
                 }
             }
             if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
@@ -384,7 +386,7 @@ private fun WideHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: (
 
 /** Upright, every game is a card with its own world. */
 @Composable
-private fun TallHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
+private fun TallHome(choices: List<GameChoice>, book: PlayerBook?, handheld: Boolean, onHandheld: ((Boolean) -> Unit)?) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(28.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -405,6 +407,7 @@ private fun TallHome(choices: List<GameChoice>, handheld: Boolean, onHandheld: (
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Logo(game.logo, 400)
                     ShowText(game.text, 20, align = TextAlign.Center)
+                    if (book != null) Standings(book, PlayerBook.keyOf(game.logo), 3, 17, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -541,7 +544,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     // The piece of a song: from the moment the question stands there until the next one.
     val clip = when {
         view.paused -> null
-        // A song starts together with the clock, so nobody misses the three seconds there may be of it.
+        // A song starts together with the clock, so nobody misses the few seconds there may be of it.
         view.phase == QuizPhase.READY -> view.clip?.takeIf { it.picture }
         view.phase == QuizPhase.QUESTION || view.phase == QuizPhase.REVEAL -> view.clip
         // At the buzzer it stops as soon as somebody presses, and goes on when the answer is out.
@@ -614,7 +617,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         onSteal = { victim -> room.self?.let { game.steal(it, view.round, victim) } },
         onShow = { step, value -> room.self?.let { game.show(it, step, value) } },
         castleRules = game.castleRules,
-        board = room.board::top, fresh = room.fresh,
+        board = room.board::top, book = room.players, fresh = room.fresh,
     ) }
 }
 
@@ -655,6 +658,7 @@ internal fun QuizStage(
     onShow: (Int, Int) -> Unit = { _, _ -> },
     castleRules: List<String> = emptyList(),
     board: (Int) -> List<QuizBest> = { emptyList() },
+    book: PlayerBook? = null,
     fresh: List<QuizBest> = emptyList(),
 ) {
     val tall = LocalTallStage.current
@@ -675,7 +679,7 @@ internal fun QuizStage(
                 view.castle?.let { CastleWalk(view, it, castleRules, said, self, onCastle, onNext) }
                 view.showdown?.let { ShowdownStage(view, it, said, self, onShow, onNext) }
             }
-            QuizPhase.END -> Podium(view, said, if (QuizBoard.counts(view.settings) && view.complete) board(view.settings.minutes) else emptyList(), fresh, onStart, onLobby, onClose)
+            QuizPhase.END -> Podium(view, book, said, if (QuizBoard.counts(view.settings) && view.complete) board(view.settings.minutes) else emptyList(), fresh, onStart, onLobby, onClose)
         } }
         if (said != null && !view.paused && (view.phase == QuizPhase.EXPLAIN || view.phase == QuizPhase.BUZZ || view.phase == QuizPhase.QUESTION && view.relaxed)) {
             Bubble("🧛 $said", if (tall) 19 else 24, Modifier.align(if (tall) Alignment.TopCenter else Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, top = 16.dp, bottom = 36.dp).fillMaxWidth(if (tall) 1f else 0.42f))
@@ -1545,7 +1549,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                 Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally)) {
                     if (host != null) Bubble(host, if (host.length < 70) 36 else 29, Modifier.weight(1f, fill = false))
                     if (view.clip?.picture == true) Still(view, revealed, Modifier.fillMaxHeight())
-                    if (info != null) GoodToKnow(info, Modifier.weight(1f, fill = false).widthIn(max = 720.dp))
+                    if (info != null) GoodToKnow(info, QuizInfo.source(view.question), Modifier.weight(1f, fill = false).widthIn(max = 720.dp))
                 }
             }
             if (tall) Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
@@ -1565,7 +1569,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
             }
             val perRow = if (tall) 1 else 2
             if (revealed && tall) NextIn(view, rounds, Modifier.fillMaxWidth())
-            if (info != null && tall) GoodToKnow(info, Modifier.fillMaxWidth())
+            if (info != null && tall) GoodToKnow(info, QuizInfo.source(view.question), Modifier.fillMaxWidth())
             view.task?.let { TaskBoard(view, it, revealed, self, onSolve) }
             view.estimate?.let { Guesses(view, it, revealed, self, onGuess) }
             view.choices.chunked(perRow).forEachIndexed { row, part ->
@@ -1939,10 +1943,12 @@ private fun Step(place: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: List<QuizBest>, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
+private fun Podium(view: QuizView, book: PlayerBook?, said: String?, best: List<QuizBest>, fresh: List<QuizBest>, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
     val ranking = view.ranking
     val tall = LocalTallStage.current
     var numbers by remember { mutableStateOf(false) }
+    var fame by remember { mutableStateOf(false) }
+    val key = PlayerBook.quiz(view.settings.categories)
     Column(Modifier.fillMaxSize().padding(horizontal = if (tall) 28.dp else 56.dp, vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         val title = if (view.settings.teams) {
             val best = view.teamRanking
@@ -1994,9 +2000,10 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
             }
         }
         // Behind the numbers nothing can be chosen.
-        if (!numbers) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!numbers && !fame) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Noch eine Runde", strong = true, large = true, start = true, onClick = onAgain)
             if (view.stats.values.any { it.asked > 0 }) Pill("Statistik", large = true) { numbers = true }
+            if (book != null && remember(book.changes) { book.top(key, 1) }.isNotEmpty()) Pill("Bestenliste", large = true) { fame = true }
             Pill("Einstellungen", large = true, onClick = onLobby)
             Pill("Schließen", large = true, onClick = onClose)
         }
@@ -2013,6 +2020,7 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
     }
     WinnerMoment(view)
     if (numbers) Numbers(view) { numbers = false }
+    if (fame && book != null) HallOfFame(book, key, when (key) { "music" -> GameLogo.MUSIC; "movies" -> GameLogo.MOVIES; else -> GameLogo.QUIZ }) { fame = false }
 }
 
 /** The whole evening in numbers, for everybody who wants to know exactly. */

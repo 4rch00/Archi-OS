@@ -14,9 +14,9 @@ import org.jetbrains.compose.resources.painterResource
 @Composable
 internal actual fun integrationLogoPainter(logo: IntegrationLogo): Painter =
     when (logo) {
-        IntegrationLogo.Tmdb -> painterResource(Res.drawable.rating_tmdb)
+        IntegrationLogo.Tmdb -> com.nuvio.app.core.ui.sharpPainter(Res.drawable.rating_tmdb)
         IntegrationLogo.Trakt -> painterResource(Res.drawable.trakt_tv_favicon)
         IntegrationLogo.Simkl -> simklBrandPainter(SimklBrandAsset.Glyph)
         IntegrationLogo.MdbList -> painterResource(Res.drawable.mdblist_logo)
-        IntegrationLogo.IntroDb -> painterResource(Res.drawable.introdb_favicon)
+        IntegrationLogo.IntroDb -> com.nuvio.app.core.ui.sharpPainter(Res.drawable.introdb_favicon)
     }

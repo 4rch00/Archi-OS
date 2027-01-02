@@ -172,9 +172,26 @@ internal fun IptvChannelBrowser(
         when {
             // A search shows its hits here whatever was open; leaving it goes back there.
             searching || place is BrowserPlace.Channels -> {
-                val sourceId = (place as? BrowserPlace.Channels)?.sourceId?.takeIf { !searching }
-                val shown = remember(channels, sourceId) {
-                    if (sourceId == null) channels else channels.filter { it.sourceId == sourceId }
+                // In an open list or group the search stays there, unless all channels are asked for.
+                val openSource = (place as? BrowserPlace.Channels)?.sourceId ?: (place as? BrowserPlace.Groups)?.sourceId
+                val openGroup = selectedGroup.takeIf { place is BrowserPlace.Channels && it != "All" }
+                val oneList = openSource != null || openGroup != null
+                var everywhere by remember(place, selectedGroup) { mutableStateOf(openSource == null && (openGroup == null || openGroup == "Recent" || openGroup == "Favorites")) }
+                val sourceId = openSource.takeIf { place is BrowserPlace.Channels && !searching }
+                val shown = remember(channels, sourceId, searching, everywhere, openSource, openGroup, favorites) {
+                    when {
+                        searching && (everywhere || !oneList) -> channels
+                        searching -> channels.filter { c ->
+                            (openSource == null || c.sourceId == openSource) && when (openGroup) {
+                                null -> true
+                                "Favorites" -> c.key in favorites
+                                "Recent" -> c.key in settings.recentChannelKeys
+                                else -> c.group == openGroup
+                            }
+                        }
+                        sourceId == null -> channels
+                        else -> channels.filter { it.sourceId == sourceId }
+                    }
                 }
                 val source = items.firstOrNull { it is PlaylistRailItem.Playlist && it.sourceId == sourceId } as? PlaylistRailItem.Playlist
                 val favoritesShown = !searching && selectedGroup == "Favorites"
@@ -208,8 +225,16 @@ internal fun IptvChannelBrowser(
                         SmallIcon(Icons.Filled.Edit, stringResource(Res.string.browser_edit_favorites), onEditFavorites)
                     }
                 }
+                if (searching && oneList) {
+                    val here = openGroup?.let { if (it == "Recent" || it == "Favorites") groupLabel(it) else settings.groupNames[it] ?: it }
+                        ?: (items.firstOrNull { it is PlaylistRailItem.Playlist && it.sourceId == openSource } as? PlaylistRailItem.Playlist)?.name.orEmpty()
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) { IptvChip(tr("Only in {0}", if (here.length > 24) here.take(23).trim() + "…" else here), !everywhere) { everywhere = false } }
+                        IptvChip(tr("All channels"), everywhere) { everywhere = true }
+                    }
+                }
                 ChannelList(
-                    listKey = if (searching) "search" else "${sourceId.orEmpty()}/$selectedGroup",
+                    listKey = if (searching) "search/$everywhere" else "${sourceId.orEmpty()}/$selectedGroup",
                     channels = shown,
                     programs = programs,
                     selectedChannel = selectedChannel,

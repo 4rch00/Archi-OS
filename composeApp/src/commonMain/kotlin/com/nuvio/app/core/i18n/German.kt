@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2512).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2570).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -30,6 +30,7 @@ private fun german1() = mapOf(
         "Layout" to "Aufteilung",
         "Full screen" to "Vollbild",
         "Series" to "Serie",
+        "{0} h {1} min" to "{0} Std {1} Min",
         "Repeat" to "Wiederholen",
         "Length" to "Dauer",
         "Cancel" to "Abbrechen",
@@ -102,7 +103,6 @@ private fun german1() = mapOf(
         "Needs your own TMDB key: Settings, Services, TMDB." to "Braucht deinen TMDB-Schlüssel: Einstellungen → Dienste → TMDB.",
         "Choose the services" to "Dienste auswählen",
         "Up to {0}. The arrows change the order." to "Bis zu {0}. Die Pfeile ändern die Reihenfolge.",
-        "TV series" to "Serien",
         "{0} episodes left" to "noch {0} Folgen",
         "Last episode" to "letzte Folge",
         "The page is called {0}." to "Die Seite heißt {0}.",
@@ -112,6 +112,37 @@ private fun german1() = mapOf(
         "To the front" to "Ganz nach vorne",
         "Sort on its own" to "Automatisch sortieren",
         "Which franchises are shown, and where they stand." to "Welche Filmreihen zu sehen sind und wo sie stehen.",
+        "Only in {0}" to "Nur in {0}",
+        "All channels" to "Alle Sender",
+        "Trending movies" to "Angesagte Filme",
+        "Trending series" to "Angesagte Serien",
+        "New movies" to "Neue Filme",
+        "New series" to "Neue Serien",
+        "Most popular movies" to "Beliebteste Filme",
+        "Most popular series" to "Beliebteste Serien",
+        "The streaming service and the rating under each poster. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Streaming-Dienst und Bewertung unter jedem Poster. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "80s" to "80er",
+        "90s" to "90er",
+        "Classical" to "Klassik",
+        "Loading …" to "Wird geladen …",
+        "Search for a station" to "Sender suchen",
+        "My stations" to "Meine Sender",
+        "Worldwide" to "Weltweit",
+        "The list of stations could not be reached." to "Die Senderliste ist gerade nicht erreichbar.",
+        "Nothing here yet. Mark a station with the star and it stays here, on every device of your account." to "Noch nichts hier. Merk dir einen Sender mit dem Stern, dann bleibt er hier, auf jedem Gerät deines Kontos.",
+        "No station found." to "Kein Sender gefunden.",
+        "News" to "Nachrichten",
+        "Try again" to "Noch einmal",
+        "{0} days {1} h" to "{0} Tage {1} Std",
+        "{0} min" to "{0} Min",
+        "Nothing here yet. As soon as you have watched something, the numbers appear." to "Noch nichts da. Sobald du etwas geschaut hast, stehen hier die Zahlen.",
+        "watched in all" to "insgesamt geschaut",
+        "Episodes" to "Folgen",
+        "The last 30 days: {0}" to "Die letzten 30 Tage: {0}",
+        "Where the length of a title is not known, it is estimated." to "Ist die Länge eines Titels nicht bekannt, wird sie geschätzt.",
+        "Most watched" to "Am meisten geschaut",
+        "{0} episodes" to "{0} Folgen",
+        "Genres" to "Genres",
         "Channel number" to "Sendernummer",
         "Stop recording" to "Aufnahme beenden",
         "Cancel recording" to "Aufnahme abbrechen",
@@ -232,6 +263,9 @@ private fun german1() = mapOf(
         "Every showing of this program" to "Jede Ausstrahlung dieser Sendung",
         "Favorite" to "Favorit",
         "This showing only" to "Nur diese Ausstrahlung",
+)
+
+private fun german2() = mapOf(
         "Every showing of this program on this channel" to "Jede Ausstrahlung auf diesem Sender",
         "No guide data for these channels" to "Kein Guide für diese Sender",
         "  ·  Your provider publishes no schedule here" to "  ·  Dein Anbieter liefert hier kein Programm",
@@ -263,9 +297,6 @@ private fun german1() = mapOf(
         "Search recordings and schedule" to "Aufnahmen und Planung durchsuchen",
         "Use Record while watching a channel, schedule one from the Calendar, or connect the TV's SMB share in Share & export." to "Drück beim Zuschauen auf „Aufnehmen“, plane eine Aufnahme im Kalender oder verbinde den Netzwerkordner des Fernsehers.",
         "No scheduled recordings match your search." to "Keine geplante Aufnahme passt zur Suche.",
-)
-
-private fun german2() = mapOf(
         "Nothing is scheduled. Use Record once or Record series in the Live TV guide." to "Nichts geplant. Im Guide kannst du eine Sendung oder eine ganze Serie aufnehmen.",
         "Scheduled recordings only start while 4R0S is open." to "Geplante Aufnahmen starten nur, solange 4R0S offen ist.",
         "{0} airings · {1} · next {2}" to "{0} Ausstrahlungen · {1} · nächste {2}",
@@ -485,6 +516,9 @@ private fun german2() = mapOf(
         "■  Stop" to "■  Stoppen",
         "Stop" to "Beenden",
         "Updates" to "Aktualisierung",
+)
+
+private fun german3() = mapOf(
         "Stop casting" to "Übertragung beenden",
         "Casting to {0}" to "Läuft auf {0}",
         "Captions" to "Untertitel",
@@ -516,10 +550,6 @@ private fun german2() = mapOf(
         "Focus" to "Konzentration",
         "Workout" to "Training",
         "Sleep" to "Einschlafen",
-)
-
-private fun german3() = mapOf(
-        "Classical" to "Klassik",
         "Electronic" to "Elektronisch",
         "Could not load YouTube Music." to "YouTube Music lässt sich nicht laden.",
         "Could not load {0}." to "{0} lässt sich nicht laden.",
@@ -739,6 +769,9 @@ private fun german3() = mapOf(
         "Likes made in Music are written to this profile's YouTube liked videos." to "Was dir in Musik gefällt, landet in den „Mag ich“-Videos dieses YouTube-Profils.",
         "Last.fm scrobbling" to "Gehörtes an Last.fm melden",
         "This build has no Last.fm credentials." to "In dieser Version ist Last.fm nicht eingerichtet.",
+)
+
+private fun german4() = mapOf(
         "Signed in as {0}" to "Angemeldet als {0}",
         "Last.fm username" to "Nutzername bei Last.fm",
         "Signing in…" to "Anmeldung läuft …",
@@ -769,9 +802,6 @@ private fun german3() = mapOf(
         "Paste the sp_dc value from open.spotify.com" to "Wert von sp_dc aus open.spotify.com einfügen",
         "Save Spotify session" to "Anmeldung speichern",
         "In a browser signed in to Spotify, open developer tools → Application → Cookies → open.spotify.com and copy sp_dc." to "Im Browser bei Spotify anmelden, Entwicklertools → Application → Cookies → open.spotify.com öffnen und sp_dc kopieren.",
-)
-
-private fun german4() = mapOf(
         "Spotify connected" to "Spotify verbunden",
         "Liked Songs and private playlists are available." to "Lieblingssongs und private Playlists sind da.",
         "Load library" to "Bibliothek laden",
@@ -796,7 +826,6 @@ private fun german4() = mapOf(
         "Skip" to "Überspringen",
         "Previous" to "Zurück",
         "Next" to "Weiter",
-        "News" to "Nachrichten",
         "Subscriptions" to "Abos",
         "History" to "Verlauf",
         "Notifications" to "Benachrichtigungen",
@@ -993,6 +1022,9 @@ private fun german4() = mapOf(
         "Streaming quality, speed and queue behaviour" to "Tonqualität, Geschwindigkeit und Warteschlange",
         "Build Made for you from what you actually listen to" to "„Für dich gemacht“ aus dem zusammenstellen, was du wirklich hörst",
         "Uses local play counts, likes and recent listens." to "Nutzt, was du auf diesem Gerät gehört und markiert hast.",
+)
+
+private fun german5() = mapOf(
         "Using YouTube Music's editorial feed instead." to "Zeigt stattdessen die Auswahl von YouTube Music.",
         "Audio processing and stream preference" to "Klang und bevorzugte Quelle",
         "Quality used for new offline downloads" to "Qualität für neue Downloads",
@@ -1022,9 +1054,6 @@ private fun german4() = mapOf(
         "Last viewed" to "Zuletzt gesehen",
         "Picture in picture" to "Bild im Bild",
         "Playing in picture in picture" to "Läuft als Bild im Bild",
-)
-
-private fun german5() = mapOf(
         "Back to the player" to "Zurück zum Player",
         "Skipped {0}" to "Übersprungen: {0}",
         "YouTube channel" to "YouTube-Kanal",
@@ -1246,6 +1275,9 @@ private fun german5() = mapOf(
         "Unmark" to "Markierung aufheben",
         "Sort by name" to "Nach Name sortieren",
         "Installing…" to "Wird installiert …",
+)
+
+private fun german6() = mapOf(
         "{0} of {1}" to "{0} von {1}",
         "Hand Dolby and DTS on unchanged" to "Dolby und DTS unverändert weitergeben",
         "Only for an amplifier or soundbar that can play Atmos or DTS. If a film has no sound, switch this off." to "Nur für Verstärker oder Soundbars, die Atmos oder DTS abspielen können. Hat ein Film keinen Ton, ausschalten.",
@@ -1275,9 +1307,6 @@ private fun german5() = mapOf(
         "This server does not allow signing in with a code. Whoever runs it can switch on Quick Connect." to "Dieser Server erlaubt keine Anmeldung mit Code. Der Betreiber kann dafür „Quick Connect“ einschalten.",
         "With a code" to "Mit Code",
         "Sign in another device" to "Anderes Gerät anmelden",
-)
-
-private fun german6() = mapOf(
         "Choose \"With a code\" on the TV and type the code it shows. No password needed." to "Wähle am Fernseher „Mit Code“ und gib den angezeigten Code hier ein. Ein Passwort brauchst du nicht.",
         "Done. The other device signs in now." to "Erledigt. Das andere Gerät meldet sich jetzt an.",
         "That code was not accepted." to "Dieser Code wurde nicht angenommen.",

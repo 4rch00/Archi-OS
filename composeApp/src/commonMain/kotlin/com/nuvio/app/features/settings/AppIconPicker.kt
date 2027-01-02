@@ -316,7 +316,7 @@ internal fun AppIconThumbnail(
 ) {
     val tokens = MaterialTheme.nuvio
     Image(
-        painter = painterResource(icon.transparentPreviewResource),
+        painter = com.nuvio.app.core.ui.sharpPainter(icon.transparentPreviewResource),
         contentDescription = contentDescription,
         modifier = modifier
             .aspectRatio(1f)

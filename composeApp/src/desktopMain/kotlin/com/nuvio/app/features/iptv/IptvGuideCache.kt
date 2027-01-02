@@ -60,7 +60,8 @@ internal object IptvGuideCache {
                 else -> now.filter { (id, mark) -> cached.from[id] == mark }.keys
             }
             if (valid.isEmpty()) return@runCatching null
-            CachedIptvGuide(cached.guide, cached.savedAtMs, cached.complete, valid)
+            // Kept before every channel had a name of its own.
+            CachedIptvGuide(cached.guide.copy(channels = cached.guide.channels.distinctBy { it.key }), cached.savedAtMs, cached.complete, valid)
         }.getOrNull()
     }
 

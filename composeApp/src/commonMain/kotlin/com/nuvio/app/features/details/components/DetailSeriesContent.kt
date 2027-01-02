@@ -1152,7 +1152,7 @@ private fun ImdbEpisodeRatingBadge(
     ) {
         if (AppFeaturePolicy.imdbRatingLogoEnabled) {
             Image(
-                painter = painterResource(Res.drawable.rating_imdb),
+                painter = com.nuvio.app.core.ui.sharpPainter(Res.drawable.rating_imdb),
                 contentDescription = stringResource(Res.string.source_imdb),
                 modifier = Modifier
                     .width(logoWidth)

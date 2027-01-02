@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.home.StreamingService
 import com.nuvio.app.features.home.StreamingServices
@@ -50,6 +50,7 @@ import com.nuvio.app.features.collection.CollectionFolder
 import com.nuvio.app.features.collection.CollectionSource
 import com.nuvio.app.features.collection.TmdbCollectionFilters
 import com.nuvio.app.core.i18n.tr
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.seerr.SeerrStorage
 import kotlin.time.Clock
 import kotlinx.coroutines.launch
@@ -76,7 +77,7 @@ internal fun StreamingBar(padding: Dp, onOpen: (Int) -> Unit, modifier: Modifier
         if (maxWidth < 760.dp) LazyRow(contentPadding = PaddingValues(horizontal = padding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(services, key = { it.id }) { Tile(it, Modifier.width(118.dp).height(56.dp)) { onOpen(it.id) } }
         } else Row(
-            Modifier.padding(horizontal = padding).fillMaxWidth().height(86.dp).clip(tray).background(Color.White.copy(alpha = .05f)).border(1.dp, Color.White.copy(alpha = .1f), tray).padding(7.dp),
+            Modifier.padding(start = padding, end = 16.dp).fillMaxWidth().height(86.dp).clip(tray).background(Color.White.copy(alpha = .05f)).border(1.dp, Color.White.copy(alpha = .1f), tray).padding(7.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) { services.forEach { Tile(it, Modifier.weight(1f).fillMaxHeight()) { onOpen(it.id) } } }
     }
@@ -102,17 +103,28 @@ private fun Tile(service: StreamingService, modifier: Modifier, onClick: () -> U
     }
 }
 
-/** The films and series of one service as a folder, so they open like any other collection. */
-internal fun streamingCollection(): Collection = Collection(
-    id = StreamingServices.COLLECTION, title = tr("Streaming services"),
-    folders = StreamingServices.all.map { s ->
-        fun source(kind: String, title: String) = CollectionSource(
-            provider = "tmdb", tmdbSourceType = "DISCOVER", title = title, mediaType = kind, sortBy = "popularity.desc",
-            filters = TmdbCollectionFilters(watchRegion = StreamingServices.region, withWatchProviders = "${s.id}")
-        )
-        CollectionFolder(id = "${s.id}", title = s.name, sources = listOf(source("MOVIE", tr("Movies")), source("TV", tr("TV series"))))
-    }
-)
+/** The films and series of one service as a folder, so they open like any other collection; a tab for every way to sort them. */
+internal fun streamingCollection(): Collection {
+    val today = CurrentDateProvider.todayIsoDate()
+    return Collection(
+        id = StreamingServices.COLLECTION, title = tr("Streaming services"), showAllTab = false,
+        folders = StreamingServices.all.map { s ->
+            fun source(kind: String, title: String, sort: String, votes: Int? = null) = CollectionSource(
+                provider = "tmdb", tmdbSourceType = "DISCOVER", title = title, mediaType = kind, sortBy = sort,
+                // Without a single vote it is mostly an empty entry, not something new to see.
+                filters = TmdbCollectionFilters(watchRegion = StreamingServices.region, withWatchProviders = "${s.id}", releaseDateLte = today, voteCountGte = votes)
+            )
+            CollectionFolder(
+                id = "${s.id}", title = s.name,
+                sources = listOf(
+                    source("MOVIE", tr("Trending movies"), "popularity.desc"), source("TV", tr("Trending series"), "popularity.desc"),
+                    source("MOVIE", tr("New movies"), "primary_release_date.desc", 3), source("TV", tr("New series"), "first_air_date.desc", 3),
+                    source("MOVIE", tr("Most popular movies"), "vote_count.desc"), source("TV", tr("Most popular series"), "vote_count.desc")
+                )
+            )
+        }
+    )
+}
 
 /** Which services somebody chose, kept for the whole account beside the start page. */
 internal object HomeStreamingChoice {

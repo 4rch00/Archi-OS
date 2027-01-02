@@ -1544,7 +1544,7 @@ else -> {
                                 LiveRetry.Trouble.BROKEN -> getString(Res.string.live_trouble_broken)
                             }
                         }
-                        delay(LiveRetry.delayMs(drops[0]))
+                        LiveRetry.pause(drops[0])
                         droppedAt[0] = System.currentTimeMillis()
                         if (target != null && playing == target) {
                             // Links of add-ons and portals run out: ask for a fresh one instead of knocking with the old.
@@ -1940,7 +1940,7 @@ private fun LiveTvBrand(modifier: Modifier = Modifier) {
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         androidx.compose.foundation.Image(
-        painter = org.jetbrains.compose.resources.painterResource(
+        painter = com.nuvio.app.core.ui.sharpPainter(
         nuvio.composeapp.generated.resources.Res.drawable.nuvio_one_logo,
         ),
         contentDescription = "4R0S",

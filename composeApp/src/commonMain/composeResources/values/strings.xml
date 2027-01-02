@@ -2819,4 +2819,6 @@
     <string name="live_trouble_no_stream">%1$s: there is no stream for this channel right now.</string>
     <string name="live_trouble_again">Trying again…</string>
     <string name="servers_failure_busy">All places on this server are taken right now. Try again when somebody has finished watching.</string>
+    <string name="stats_title">Statistics</string>
+    <string name="stats_text">How much you have watched, how long, and what most of all.</string>
 </resources>

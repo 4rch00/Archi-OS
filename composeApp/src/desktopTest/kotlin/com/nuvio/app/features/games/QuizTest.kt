@@ -25,12 +25,15 @@ class QuizTest {
     private fun QuizGame.rightNow() = view.choices.indexOf("ja").takeIf { it >= 0 } ?: view.choices.indexOfFirst { c -> view.choices.count { it == c } == 1 }
 
     @Test
-    fun everyQuestionHasFourDifferentAnswers() {
-        assertTrue(QuizQuestions.all.size > 100)
+    fun everyQuestionHasDifferentAnswersToChooseFrom() {
+        assertTrue(QuizPack.questions.size > 800)
+        val few = QuizPack.questions.map { it.text }.toSet()
         QuizQuestions.all.forEach { q ->
-            assertEquals(3, q.wrong.size, q.text)
-            assertEquals(4, (q.wrong + q.right).toSet().size, q.text)
+            assertEquals(if (q.text in few) 2 else 3, q.wrong.size, q.text)
+            assertEquals(q.wrong.size + 1, (q.wrong + q.right).toSet().size, q.text)
         }
+        assertTrue(QuizPack.questions.all { it.category in (QuizFacts.tables.map { t -> t.category } + "Allgemein") && it.level in 1..3 })
+        assertEquals("Quizify", QuizInfo.source(QuizPack.questions.first { QuizPack.about(it.text) != null }.text))
         assertEquals(QuizQuestions.all.size, QuizQuestions.all.map { it.text }.toSet().size)
     }
 
@@ -959,7 +962,7 @@ class QuizTest {
                     assertEquals(null, rules.pick(view, cup.finalists[0], show.step, 0, time), "nobody bets on a final of their own")
                 }
                 if (show.stage == ShowStage.BET || show.stage == ShowStage.PLAY) {
-                    ids.forEach { id -> time += 50; rules.pick(view, id, show.step, if (show.stage == ShowStage.BET) 0 else if (random.nextBoolean()) show.right else (show.right + 1) % 4, time)?.let { view = it } }
+                    ids.forEach { id -> time += 50; rules.pick(view, id, show.step, if (show.stage == ShowStage.BET) 0 else if (random.nextBoolean()) show.right else (show.right + 1) % show.answers.size.coerceAtLeast(1), time)?.let { view = it } }
                     assertTrue(rules.complete(view), "everybody has tapped")
                 }
                 if (show.stage == ShowStage.SHOW && cup.winner != null) {

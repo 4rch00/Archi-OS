@@ -711,7 +711,7 @@ internal fun AppLoadingContent(
             }.collectAsStateWithLifecycle()
             if (iconState.selected == com.nuvio.app.features.settings.AppIconOption.ORIGINAL) {
                 androidx.compose.foundation.Image(
-                    painter = painterResource(Res.drawable.nuvio_one_wordmark),
+                    painter = com.nuvio.app.core.ui.sharpPainter(Res.drawable.nuvio_one_wordmark),
                     contentDescription = stringResource(Res.string.app_brand_name),
                     modifier = Modifier.height(88.dp),
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
