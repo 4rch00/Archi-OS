@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,8 @@ internal data class SourceChoice(
     val names: Map<String, String> = emptyMap(),
     /** These are asked and shown every time, however far down they stand. */
     val always: Set<String> = emptySet(),
+    /** Collections of plugins by the name they are shared under, each with the sign of its address. */
+    val addresses: Map<String, String> = emptyMap(),
 ) {
     fun nameOf(id: String, own: String): String = names[id]?.takeIf(String::isNotBlank) ?: own
 
@@ -55,11 +58,15 @@ internal object SourceOrder {
         at = now
         known = raw
         val wanted = read(raw)
-        val ids = if (wanted == SourceChoice()) emptyMap() else sources().associate { plain(it.own) to it.id }
-        fun id(name: String) = ids[plain(name)] ?: name
-        state.value = SourceChoice(wanted.order.map(::id), wanted.names.mapKeys { id(it.key) }, wanted.always.map(::id).toSet())
+        val all = if (wanted == SourceChoice()) emptyList() else sources()
+        val ids = all.associate { plain(it.own) to it.id }
+        state.value = wanted.onThisDevice(all.mapNotNull { source -> signOf(source.id)?.let { it to source.id } }.toMap()) { ids[plain(it)] ?: it }
+        // The PC reads the collections first hand: it adds the addresses to a choice that was made without them.
+        if (isDesktop && all.any { source -> signOf(source.id)?.let { it !in wanted.addresses.values } == true && source.id in state.value.order + state.value.names.keys + state.value.always }) save(state.value)
         return state.value
     }
+
+    private fun signOf(id: String): String? = if (id.startsWith("plugin-repo:")) addressSign(id.removePrefix("plugin-repo:")) else null
 
     private fun sources(): List<OrderedSource> = runCatching { allSources() }.getOrDefault(emptyList()).also { all -> if (all.any { seen[it.id] != it.own }) seen = seen + all.associate { it.id to it.own } }
 
@@ -77,8 +84,8 @@ internal object SourceOrder {
     }
 
     private fun write(choice: SourceChoice, own: Map<String, String>): String {
-        fun name(id: String) = own[id] ?: seen[id] ?: id
-        val raw = json.encodeToString(SourceChoice.serializer(), SourceChoice(choice.order.map(::name).distinct(), choice.names.mapKeys { name(it.key) }, choice.always.map(::name).toSet()))
+        val before = read(com.nuvio.app.features.seerr.SeerrStorage.loadShared(KEY))
+        val raw = json.encodeToString(SourceChoice.serializer(), choice.forAllDevices(before, ::signOf) { own[it] ?: seen[it] ?: it })
         com.nuvio.app.features.seerr.SeerrStorage.saveShared(KEY, raw)
         return raw
     }
@@ -100,6 +107,40 @@ internal object SourceOrder {
         com.nuvio.app.core.sync.SharedAccounts.changes.value++
     }
 }
+
+/** A short sign for an address, the same on every device; the address itself is not passed on. */
+internal fun addressSign(address: String): String {
+    var hash = -3750763034362895579L
+    address.trim().lowercase().removeSuffix("/manifest.json").trimEnd('/').forEach { hash = (hash xor it.code.toLong()) * 1099511628211L }
+    return hash.toULong().toString(16)
+}
+
+/**
+ * The choice as it is shared, with the names replaced by what the sources are called on this device. A collection is
+ * found by its address ([signs]: sign to what it is called here) and only then by its name: a collection that renamed
+ * itself is known by the old name on a device that read it earlier.
+ */
+internal fun SourceChoice.onThisDevice(signs: Map<String, String>, byName: (String) -> String): SourceChoice {
+    val taken = addresses.values.mapNotNullTo(HashSet()) { signs[it] }
+    fun here(name: String): String = addresses[name]?.let(signs::get) ?: byName(name).let { if (it in taken) "$ELSEWHERE$name" else it }
+    return SourceChoice(order.map(::here).distinct(), names.mapKeys { here(it.key) }, always.mapTo(LinkedHashSet(), ::here))
+}
+
+/** The way back: every source under the name it is shared by. [signOf] and [nameOf] take what it is called here. */
+internal fun SourceChoice.forAllDevices(before: SourceChoice, signOf: (String) -> String?, nameOf: (String) -> String): SourceChoice {
+    val shared = before.addresses.entries.associate { it.value to it.key }
+    val signs = LinkedHashMap(before.addresses)
+    fun out(own: String): String {
+        if (own.startsWith(ELSEWHERE)) return own.removePrefix(ELSEWHERE)
+        val sign = signOf(own) ?: return nameOf(own)
+        val name = shared[sign] ?: nameOf(own).let { if (signs[it] == null || signs[it] == sign) it else "$it ${sign.take(4)}" }
+        signs[name] = sign
+        return name
+    }
+    return SourceChoice(order.map(::out).distinct(), names.mapKeys { out(it.key) }, always.mapTo(LinkedHashSet(), ::out), signs)
+}
+
+private const val ELSEWHERE = "\u0000"
 
 /**
  * Two plugins can call themselves the same. The second one then gets a number, counted by their addresses, so that
