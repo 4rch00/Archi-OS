@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import kotlinx.coroutines.delay
+import com.nuvio.app.core.i18n.tr
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -87,13 +90,16 @@ internal fun ServerSignInSheet(
     var error by remember { mutableStateOf<ServerFailure?>(null) }
     val canConnect = !connecting && address.isNotBlank() && username.isNotBlank()
 
-    fun connect() {
-        if (!canConnect) return
+    var code by remember { mutableStateOf<String?>(null) }
+    var noCode by remember { mutableStateOf(false) }
+
+    fun connect(signIn: suspend () -> ServerConnection?) {
         connecting = true
         error = null
+        noCode = false
         scope.launch {
             try {
-                val connection = ServerRepository.connect(request.provider, address, username.trim(), password)
+                val connection = signIn() ?: return@launch
                 password = ""
                 dismissNuvioBottomSheet(sheetState) { onConnected(connection) }
             } catch (cancelled: CancellationException) {
@@ -104,12 +110,34 @@ internal fun ServerSignInSheet(
                 error = ServerFailure.FAILED
             } finally {
                 connecting = false
+                code = null
+            }
+        }
+    }
+
+    fun withPassword() {
+        if (canConnect) connect { ServerRepository.connect(request.provider, address, username.trim(), password) }
+    }
+
+    /** A device that is signed in lets this one in: no password here. */
+    fun withCode() = connect {
+        val ticket = request.provider.signInCode(address)
+        noCode = ticket == null
+        ticket?.let {
+            code = it.code
+            ServerRepository.connect(request.provider) {
+                var signedIn = request.provider.signInWithCode(it)
+                while (signedIn == null) {
+                    delay(3_000)
+                    signedIn = request.provider.signInWithCode(it)
+                }
+                signedIn
             }
         }
     }
 
     NuvioModalBottomSheet(
-        onDismissRequest = { if (!connecting) onDismiss() },
+        onDismissRequest = { if (!connecting || code != null) onDismiss() },
         sheetState = sheetState,
     ) {
         Column(
@@ -178,7 +206,24 @@ internal fun ServerSignInSheet(
                     shape = tokens.shapes.button,
                     colors = sheetFieldColors(),
                     imeAction = ImeAction.Done,
-                    keyboardActions = KeyboardActions(onDone = { connect() }),
+                    keyboardActions = KeyboardActions(onDone = { withPassword() }),
+                )
+            }
+            code?.let { shown ->
+                Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
+                Text(text = shown, style = MaterialTheme.typography.displaySmall, color = tokens.colors.textPrimary)
+                Text(
+                    text = tr("Type this code on a device that is signed in to this server: Settings, the server, “Sign in another device”."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted,
+                )
+            }
+            if (noCode) {
+                Spacer(modifier = Modifier.height(NuvioTokens.Space.s10))
+                Text(
+                    text = tr("This server does not allow signing in with a code. Use the password once."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.danger,
                 )
             }
             error?.let { failure ->
@@ -191,7 +236,7 @@ internal fun ServerSignInSheet(
             }
             Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
             Button(
-                onClick = ::connect,
+                onClick = ::withPassword,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(NuvioTokens.Space.s56),
@@ -217,6 +262,11 @@ internal fun ServerSignInSheet(
                     Text(stringResource(Res.string.servers_connect))
                 }
             }
+            if (request.provider.signsInByCode) TextButton(
+                onClick = ::withCode,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !connecting && address.isNotBlank(),
+            ) { Text(tr("With a code")) }
         }
     }
 }

@@ -1,5 +1,10 @@
 ## 0.6.13
 
+**Jellyfin und Emby**
+- Behoben: Wer „Alle Geräte anmelden“ gedrückt hat, konnte danach überall abgemeldet sein. Der Knopf ist deshalb weg
+- Jedes Gerät hat jetzt seine eigene Anmeldung. Sie bleibt auf dem Gerät und gilt dort für alle Profile. Im Konto steht nur noch, welche Server es gibt
+- Geräte, die ihre Anmeldung von einem anderen bekommen haben, fragen einmal danach. Erlaubt der Server Quick Connect, geht das ohne Passwort: am neuen Gerät „Mit Code“ wählen und den Code an einem angemeldeten eingeben
+
 **Quellen-Seite, auf allen Geräten**
 - PC und Fernseher neu aufgebaut: der Titel oben, die Quellen darunter über die ganze Breite und zu zweit nebeneinander. Die Bildqualität steht vorne
 - Oben steht, was läuft: Logo, Folge, Bewertung, Jahr, Laufzeit, Altersfreigabe, Genres und worum es geht

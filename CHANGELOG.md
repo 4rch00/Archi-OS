@@ -5,6 +5,11 @@ What came with every version. Click a version to unfold it.
 <details open>
 <summary><b>0.6.13 Beta (4R0S06.13)</b></summary>
 
+**Jellyfin and Emby**
+- Fixed: after pressing "Sign in all devices" you could end up signed out everywhere. That button is gone
+- Every device now has its own sign-in. It stays on the device and counts for all its profiles. The account only knows which servers there are
+- Devices that got their sign-in from another one ask for it once. If the server allows Quick Connect, no password is needed: choose "With a code" on the new device and type the code on one that is signed in
+
 **The page with the sources, on all devices**
 - Rebuilt on Windows and TV: the title on top, the sources below over the whole width, two beside each other. The picture quality stands in front
 - The top tells what it is: logo, episode, rating, year, length, age, genres and what it is about

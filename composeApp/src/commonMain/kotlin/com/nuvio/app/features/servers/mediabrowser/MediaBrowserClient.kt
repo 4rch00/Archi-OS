@@ -43,13 +43,15 @@ internal class MediaBrowserClient(
      * ends all earlier sign-ins of a device that signs in, and it notes a shared one under whoever used it last: so a
      * new sign-in gets a new name, and the others stay signed in.
      */
-    fun deviceId(baseUrl: String): String = SignInNames.of(hostOf(baseUrl))?.let { "$installation-$it" } ?: installation
+    fun deviceId(baseUrl: String, token: String? = null): String =
+        token?.let(SignInNames::ofToken) ?: SignInNames.of(SignInNames.hostOf(baseUrl))?.let { "$installation-$it" } ?: installation
 
-    fun keepName(baseUrl: String, device: String) = SignInNames.keep(hostOf(baseUrl), device.removePrefix("$installation-"))
+    fun keepName(baseUrl: String, device: String, token: String) {
+        SignInNames.keep(SignInNames.hostOf(baseUrl), device.removePrefix("$installation-"))
+        SignInNames.keepForToken(token, device)
+    }
 
     fun newName(): String = "$installation-" + kotlin.random.Random.nextInt(1, Int.MAX_VALUE).toString(36)
-
-    private fun hostOf(baseUrl: String) = baseUrl.substringAfter("://").substringBefore('/').lowercase()
 
     suspend fun <T> get(
         baseUrl: String,
@@ -74,7 +76,7 @@ internal class MediaBrowserClient(
             http.prepareRequest(buildUrl(baseUrl, path, query)) {
                 this.method = method
                 header("Accept", "application/json")
-                header(authorizationHeader, authorizationValue(token, device ?: deviceId(baseUrl)))
+                header(authorizationHeader, authorizationValue(token, device ?: deviceId(baseUrl, token)))
                 if (body != null) {
                     header("Content-Type", "application/json")
                     setBody(body)
@@ -95,6 +97,8 @@ internal class MediaBrowserClient(
         }
         if (allowRedirect && response.status in 300..399) return response
         throwForStatus(response.status)
+        // A sign-in from before 0.6.13 works under this name: the other profiles use it under the same one.
+        if (token != null && device == null && SignInNames.ofToken(token) == null) SignInNames.keepForToken(token, deviceId(baseUrl))
         return response
     }
 
@@ -171,6 +175,13 @@ private fun String.headerValue(): String = filter { it != '"' && it != '\r' && i
 
 /** The names this device got when it signed in, one for each server. */
 internal object SignInNames {
+    fun hostOf(baseUrl: String) = baseUrl.substringAfter("://").substringBefore('/').lowercase()
+
+    /** The whole name a sign-in was made under: every profile of the device has to use the same one with it. */
+    fun ofToken(token: String): String? = of(tokenKey(token))
+    fun keepForToken(token: String, device: String) = keep(tokenKey(token), device)
+    private fun tokenKey(token: String) = "token_" + token.hashCode().toUInt().toString(36)
+
     private val known = MutableStateFlow<Map<String, String>>(emptyMap())
 
     fun of(host: String): String? = (known.value[host] ?: read(host).orEmpty().also { name -> known.update { it + (host to name) } }).ifEmpty { null }
