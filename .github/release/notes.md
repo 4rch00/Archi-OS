@@ -1,7 +1,7 @@
 ## 0.6.13 Beta (4R0S06.13)
 
 **The page with the sources, on all devices**
-- Rebuilt on Windows and TV: the title on top, the sources below over the whole width, two beside each other. The picture quality stands on the left, the size on the right
+- Rebuilt on Windows and TV: the title on top, the sources below over the whole width, two beside each other. The picture quality stands in front
 - One line with all sources, centred. On Windows and the phone a small circle shows which are still looking
 - "More sources" folds away again with one press
 - Notes without a video come last
