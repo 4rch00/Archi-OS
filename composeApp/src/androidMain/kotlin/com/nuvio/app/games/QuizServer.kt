@@ -13,7 +13,7 @@ internal class QuizServer(
     override val page: String get() = QuizPage.html
     override fun leads(id: String) = game.view.leader == id
     override val logo get() = GameLogo.QUIZ
-    override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}.${QuizSongs.onAir?.no ?: 0}" }
+    override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}.${QuizSongs.onAir?.no ?: 0}.${voicePerson()}.${voiceStyle()}.${VoiceStyles.size}" }
 
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
@@ -76,6 +76,8 @@ internal class QuizServer(
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
             "tone" -> value.toIntOrNull()?.takeIf { it in 0..QuizTone.entries.size }?.let { game.change(s.copy(tone = QuizTone.entries.getOrNull(it))) }
+            "host" -> value.toIntOrNull()?.takeIf { it in VoicePeople.indices }?.let(::chooseVoicePerson)
+            "voice" -> value.toIntOrNull()?.takeIf { it in VoiceStyles.indices }?.let(::chooseVoiceStyle)
             "teams" -> value.toIntOrNull()?.takeIf { it in 0..4 }?.let { game.change(s.copy(teams = it > 0, teamCount = it.coerceAtLeast(2))) }
             "mix" -> game.mixTeams()
             "only" -> if (value in QuizSongs.modes) game.change(s.copy(categories = setOf(value)))
@@ -315,6 +317,10 @@ internal class QuizServer(
                     put("bot", v.players.any { it.bot })
                     put("level", v.settings.level)
                     put("tone", v.settings.tone?.ordinal ?: QuizTone.entries.size)
+                    put("host", voicePerson())
+                    put("hosts", JSONArray(VoicePeople))
+                    put("voice", voiceStyle())
+                    put("voices", JSONArray(VoiceStyles))
                     put("categories", JSONArray(QuizSongs.categories))
                     put("chosen", JSONArray(v.settings.categories))
                 }
