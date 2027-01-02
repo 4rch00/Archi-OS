@@ -412,7 +412,7 @@ private fun german2() = mapOf(
         "This server does not allow signing in with a code. Whoever runs it can switch on Quick Connect." to "Dieser Server erlaubt keine Anmeldung mit Code. Der Betreiber kann dafür „Quick Connect“ einschalten.",
         "With a code" to "Mit Code",
         "Sign in all devices" to "Alle Geräte anmelden",
-        "One press: every device of your account uses this sign-in, without a password." to "Ein Druck: Jedes Gerät deines Kontos nutzt diese Anmeldung, ohne Passwort.",
+        "Only for this server. Devices that are not signed in get this sign-in, without a password. The others keep theirs." to "Nur für diesen Server. Geräte, die nicht angemeldet sind, bekommen diese Anmeldung, ohne Passwort. Die anderen behalten ihre.",
         "Done. Your other devices are signed in within a few seconds, or as soon as they are opened." to "Fertig. Deine anderen Geräte sind in ein paar Sekunden angemeldet oder sobald du sie öffnest.",
         "That did not work. Are you signed in to your account?" to "Das hat nicht geklappt. Bist du in deinem Konto angemeldet?",
         "Sign in another device" to "Anderes Gerät anmelden",

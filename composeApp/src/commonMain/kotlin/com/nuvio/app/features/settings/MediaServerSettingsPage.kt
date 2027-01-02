@@ -310,7 +310,7 @@ private fun SignInEverywhere(connection: ServerConnection, isTablet: Boolean) {
                 },
             ) { Text(com.nuvio.app.core.i18n.tr("Sign in all devices")) }
             Text(
-                text = com.nuvio.app.core.i18n.tr("One press: every device of your account uses this sign-in, without a password."),
+                text = com.nuvio.app.core.i18n.tr("Only for this server. Devices that are not signed in get this sign-in, without a password. The others keep theirs."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.nuvio.colors.textMuted,
             )

@@ -403,7 +403,7 @@ object ServerRepository {
             val key = serverKey(c.providerId, c.remoteServerId, c.remoteUserId)
             val token = theirs[key]?.token ?: return@filter false
             val mine = token(c.credentialRef)
-            if (token == mine || synchronized(lock) { token in refused } || (!alsoOwn && key in syncState.signedInHere)) return@filter false
+            if (token == mine || synchronized(lock) { token in refused } || (!alsoOwn && (key in syncState.signedInHere || synchronized(lock) { mine != null && mine in accepted }))) return@filter false
             if (mine != null) keepEarlier(c.credentialRef, mine)
             writeCredential(c.credentialRef, token)
             true
@@ -492,7 +492,11 @@ object ServerRepository {
             val localToken = local?.let { token(credentialRef) }
             val old = localToken != null && localToken != server.token && synchronized(lock) { server.token in refused && localToken !in refused }
             if (old) better = true
-            val chosen = localToken?.takeIf { old || provider(local)?.keepsLocalToken(it, server.token) == true } ?: server.token
+            // Signed in here already: that one stays. The account's is the next to be tried, should the server refuse it one day.
+            val stays = localToken != null && localToken != server.token && sharesSignIn(server.providerId) && _uiState.value.failures[id] != ServerFailure.AUTH_REQUIRED &&
+                synchronized(lock) { localToken !in refused }
+            if (stays && server.token.isNotBlank()) keepEarlier(credentialRef, server.token)
+            val chosen = localToken?.takeIf { old || stays || provider(local)?.keepsLocalToken(it, server.token) == true } ?: server.token
             if (token(credentialRef) != chosen) {
                 if (localToken != null) keepEarlier(credentialRef, localToken)
                 writeCredential(credentialRef, chosen)
