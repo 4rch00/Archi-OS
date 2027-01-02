@@ -137,19 +137,22 @@ private fun PosterGridTile(
                     zoomCornerRadius = cornerRadiusDp.dp,
                 ),
         ) {
-            if (item.poster != null) {
+            val spare = sparePoster(item)
+            val poster = item.poster?.ifBlank { null } ?: spare
+            val second = item.rawPosterUrl?.takeIf { it != poster } ?: spare
+            if (poster != null) {
                 val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
+                val hasFallback = !second.isNullOrBlank() && second != poster
+                val imageModel = remember(poster, second, platformContext) {
                     if (hasFallback) {
                         coil3.request.ImageRequest.Builder(platformContext)
-                            .data(item.poster)
+                            .data(poster)
                             .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
+                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to second!!)
                             )
                             .build()
                     } else {
-                        item.poster
+                        poster
                     }
                 }
                 AsyncImage(

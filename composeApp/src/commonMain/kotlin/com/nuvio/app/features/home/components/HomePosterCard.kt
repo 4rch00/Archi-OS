@@ -22,9 +22,10 @@ fun HomePosterCard(
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = useLandscapeBackdropMode || posterCardStyle.catalogLandscapeModeEnabled
     val effectiveLandscapePoster = if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
-    val imageUrl = if (isLandscapeMode) {
+    val spare = sparePoster(item)
+    val imageUrl = (if (isLandscapeMode) {
         effectiveLandscapePoster ?: item.banner ?: item.poster
-    } else item.poster
+    } else item.poster)?.ifBlank { null } ?: spare
     val fallbackImageUrl = if (isLandscapeMode && !effectiveLandscapePoster.isNullOrBlank()) {
         // Landscape custom poster -> fall back to original backdrop, then portrait
         item.banner ?: item.rawPosterUrl
@@ -36,7 +37,7 @@ fun HomePosterCard(
         title = item.name,
         imageUrl = imageUrl,
         modifier = modifier,
-        fallbackImageUrl = fallbackImageUrl,
+        fallbackImageUrl = fallbackImageUrl?.takeIf { it != imageUrl } ?: spare.takeIf { !isLandscapeMode },
         shape = if (isLandscapeMode) NuvioPosterShape.Landscape else item.posterShape.toNuvioPosterShape(),
         detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
         showTitleBelow = !posterCardStyle.hideLabelsEnabled,
