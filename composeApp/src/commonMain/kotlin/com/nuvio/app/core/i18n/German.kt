@@ -1145,6 +1145,8 @@ private fun german5() = mapOf(
         "One moment…" to "Einen Moment…",
         "All" to "Alle",
         "Small window" to "Kleines Fenster",
+        "− Fewer sources" to "− Weniger Quellen",
+        "− Pinned only" to "− Nur angepinnte",
         "+ {0} more sources" to "+ {0} weitere Quellen",
         "1 Season" to "1 Staffel",
         "{0} Seasons" to "{0} Staffeln",

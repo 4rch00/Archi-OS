@@ -104,7 +104,6 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
-import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -151,7 +150,9 @@ fun StreamsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+    val allSourcesState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+    val folded by StreamsRepository.folded.collectAsStateWithLifecycle()
+    val uiState = remember(allSourcesState, folded) { StreamsRepository.shown(allSourcesState, folded) }
     val streamDisplaySettings by remember {
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
@@ -176,8 +177,6 @@ fun StreamsScreen(
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
-    val dominantColorEnabled = isDesktop &&
-        metaScreenSettings.backgroundMode == MetaScreenBackgroundMode.DominantColor
     remember {
         if (AppFeaturePolicy.downloadsEnabled) {
             DownloadsRepository.ensureLoaded()
@@ -279,7 +278,6 @@ fun StreamsScreen(
                 appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
                 resumePositionMs = effectiveResumePositionMs,
                 resumeProgressFraction = effectiveResumeProgressFraction,
-                dominantColorEnabled = dominantColorEnabled,
                 onStreamSelected = { stream, positionMs, progressFraction ->
                     onStreamSelected(stream, positionMs, progressFraction)
                 },
@@ -775,6 +773,8 @@ internal fun StreamList(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
     modifier: Modifier = Modifier,
+    /** Two beside each other on a wide screen: all sources in one list, each card says where it is from. */
+    columns: Int = 1,
 ) {
     var poorShown by remember { mutableStateOf(false) }
     val allGroups = uiState.filteredGroups
@@ -784,7 +784,8 @@ internal fun StreamList(
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
     val streamSections = remember(filteredGroups) {
-        buildStreamSectionRenderModels(filteredGroups)
+        // What is nothing to watch comes last.
+        buildStreamSectionRenderModels(filteredGroups.map { group -> group.copy(streams = group.streams.sortedBy { it.isNotice }) })
     }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
     val listState = rememberLazyListState()
@@ -865,7 +866,22 @@ internal fun StreamList(
                 }
 
                 else -> {
-                    streamSections.forEach { section ->
+                    if (columns > 1) {
+                        val cards = streamSections.flatMap { section -> section.sources.flatMap { it.streams } }.sortedBy { it.stream.isNotice }.chunked(columns)
+                        items(items = cards, key = { it.first().lazyKey }, contentType = { STREAM_CONTENT_TYPE_STREAM }) { row ->
+                            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { card ->
+                                    SelectableStreamCard(
+                                        card.stream, debridEnabled, appendInstantServiceToDefaultName, streamBadgeSettings.showFileSizeBadges,
+                                        streamBadgeSettings.showAddonLogo, streamBadgeSettings.badgePlacement, torrentNotSupportedText,
+                                        onStreamSelected, onStreamLongPress, onStreamSecondaryClick, resumePositionMs, resumeProgressFraction,
+                                        modifier = Modifier.weight(1f), wide = true,
+                                    )
+                                }
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    } else streamSections.forEach { section ->
                         streamSection(
                             section = section,
                             showHeader = uiState.selectedFilter == null,
@@ -883,7 +899,7 @@ internal fun StreamList(
                             resumeProgressFraction = resumeProgressFraction,
                         )
                     }
-                    if (anyLoading) {
+                    if (anyLoading && columns == 1) {
                         item(
                             key = "streams_footer_loading",
                             contentType = STREAM_CONTENT_TYPE_FOOTER_LOADING,
@@ -999,40 +1015,64 @@ private fun LazyListScope.streamSection(
             key = { renderItem -> renderItem.lazyKey },
             contentType = { STREAM_CONTENT_TYPE_STREAM },
         ) { renderItem ->
-            val stream = renderItem.stream
-            val isSelectable = stream.isSelectableForPlayback(debridEnabled)
-            val isUnsupportedTorrentStream =
-                stream.needsLocalDebridResolve &&
-                    !AppFeaturePolicy.p2pEnabled &&
-                    !(debridEnabled && stream.isAddonDebridCandidate)
-            StreamCard(
-                stream = stream,
-                enabled = isSelectable || isUnsupportedTorrentStream,
-                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
-                showFileSizeBadges = showFileSizeBadges,
-                showAddonLogo = showAddonLogo,
-                badgePlacement = badgePlacement,
-                onClick = {
-                    if (isSelectable) {
-                        onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-                    } else if (isUnsupportedTorrentStream) {
-                        NuvioToastController.show(torrentNotSupportedText)
-                    }
-                },
-                onLongClick = {
-                    if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-                        onStreamLongPress(stream)
-                    }
-                },
-                onSecondaryClick = { position ->
-                    if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-                        onStreamSecondaryClick(stream, position)
-                    }
-                },
+            SelectableStreamCard(
+                renderItem.stream, debridEnabled, appendInstantServiceToDefaultName, showFileSizeBadges, showAddonLogo, badgePlacement,
+                torrentNotSupportedText, onStreamSelected, onStreamLongPress, onStreamSecondaryClick, resumePositionMs, resumeProgressFraction,
             )
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
+}
+
+@Composable
+private fun SelectableStreamCard(
+    stream: StreamItem,
+    debridEnabled: Boolean,
+    appendInstantServiceToDefaultName: Boolean,
+    showFileSizeBadges: Boolean,
+    showAddonLogo: Boolean,
+    badgePlacement: StreamBadgePlacement,
+    torrentNotSupportedText: String,
+    onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
+    onStreamLongPress: (StreamItem) -> Unit,
+    onStreamSecondaryClick: (StreamItem, Offset) -> Unit,
+    resumePositionMs: Long?,
+    resumeProgressFraction: Float?,
+    modifier: Modifier = Modifier,
+    wide: Boolean = false,
+) {
+    val isSelectable = stream.isSelectableForPlayback(debridEnabled)
+    val isUnsupportedTorrentStream =
+        stream.needsLocalDebridResolve &&
+            !AppFeaturePolicy.p2pEnabled &&
+            !(debridEnabled && stream.isAddonDebridCandidate)
+    StreamCard(
+        stream = stream,
+        enabled = isSelectable || isUnsupportedTorrentStream,
+        appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
+        showFileSizeBadges = showFileSizeBadges,
+        showAddonLogo = showAddonLogo,
+        badgePlacement = badgePlacement,
+        modifier = modifier,
+        wide = wide,
+        onClick = {
+            if (isSelectable) {
+                onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
+            } else if (isUnsupportedTorrentStream) {
+                NuvioToastController.show(torrentNotSupportedText)
+            }
+        },
+        onLongClick = {
+            if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
+                onStreamLongPress(stream)
+            }
+        },
+        onSecondaryClick = { position ->
+            if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
+                onStreamSecondaryClick(stream, position)
+            }
+        },
+    )
 }
 
 internal fun streamSectionRenderKey(group: AddonStreamGroup): String = buildString {
