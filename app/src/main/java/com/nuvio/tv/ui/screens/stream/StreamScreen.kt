@@ -564,8 +564,9 @@ fun StreamScreen(
                             season = uiState.season,
                             episode = uiState.episode,
                             episodeName = uiState.episodeName,
-                            genres = uiState.genres,
-                            year = uiState.year,
+                            facts = listOfNotNull(uiState.rating, uiState.year, uiState.runtime?.let { "$it min" }, uiState.ageRating, uiState.genres)
+                                .filter { it.isNotBlank() }.joinToString("  ·  "),
+                            about = uiState.about,
                             modifier = Modifier.weight(1f)
                         )
                     },
@@ -813,8 +814,8 @@ private fun StreamHeader(
     season: Int?,
     episode: Int?,
     episodeName: String?,
-    genres: String?,
-    year: String?,
+    facts: String,
+    about: String?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -860,12 +861,22 @@ private fun StreamHeader(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-            } else {
+            }
+            if (facts.isNotEmpty()) {
                 Text(
-                    text = listOfNotNull(genres, year).joinToString(" • "),
+                    text = facts,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = NuvioTheme.extendedColors.textSecondary,
+                    color = NuvioTheme.colors.TextPrimary,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            about?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = it.contentTextDirection()),
+                    color = NuvioTheme.extendedColors.textSecondary,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
