@@ -131,7 +131,9 @@ fun StreamsScreen(
     modifier: Modifier = Modifier,
 ) {
     val useNativeNavigation = LocalUseNativeNavigation.current
-    val uiState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+    val allSourcesState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+    val folded by StreamsRepository.folded.collectAsStateWithLifecycle()
+    val uiState = remember(allSourcesState, folded) { StreamsRepository.shown(allSourcesState, folded) }
     val streamDisplaySettings by remember {
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
@@ -857,7 +859,8 @@ private fun LazyListScope.streamSection(
         }
 
         itemsIndexed(
-            items = sourceStreams,
+            // What is nothing to watch comes last.
+            items = sourceStreams.sortedBy { it.isNotice },
             key = { index, stream ->
                 streamCardRenderKey(
                     sectionKey = sectionKey,
@@ -879,6 +882,7 @@ private fun LazyListScope.streamSection(
                 showFileSizeBadges = showFileSizeBadges,
                 showAddonLogo = showAddonLogo,
                 badgePlacement = badgePlacement,
+                showPicture = true,
                 onClick = {
                     if (isSelectable) {
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)

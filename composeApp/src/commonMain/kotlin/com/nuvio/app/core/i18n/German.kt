@@ -308,6 +308,8 @@ private fun german2() = mapOf(
         "Favorites" to "Favoriten",
         "All" to "Alle",
         "Search for a group" to "Gruppe suchen",
+        "− Fewer sources" to "− Weniger Quellen",
+        "− Pinned only" to "− Nur angepinnte",
         "+ {0} more sources" to "+ {0} weitere Quellen",
         "Trailers" to "Trailer",
         "More predictable whites and blacks on SDR-style output." to "Gleichmäßiges Weiß und Schwarz auf normalen Bildschirmen.",
