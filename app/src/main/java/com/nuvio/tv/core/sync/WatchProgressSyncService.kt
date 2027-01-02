@@ -7,7 +7,6 @@ import com.nuvio.tv.core.tracking.TrackingProgressProviderRegistry
 import com.nuvio.tv.core.tracking.providerId
 import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.WatchProgressPreferences
-import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.remote.supabase.SupabaseWatchProgress
 import com.nuvio.tv.data.remote.supabase.SupabaseWatchProgressEvent
 import com.nuvio.tv.domain.model.WatchProgress
@@ -122,7 +121,7 @@ class WatchProgressSyncService @Inject constructor(
         return try {
             val distinctKeys = keys
                 .map { it.trim() }
-                .filter { it.isNotEmpty() && !ServerItemRef.isServerId(it) }
+                .filter { it.isNotEmpty() }
                 .distinct()
             if (distinctKeys.isEmpty()) {
                 return Result.success(Unit)
@@ -163,8 +162,7 @@ class WatchProgressSyncService @Inject constructor(
             }
             val rawEntries = mutationStore.pendingProgressUpserts(profileId)
             val entries = canonicalizeForRemote(rawEntries).filterValues { progress ->
-                !(progress.position <= 1L && progress.duration <= 1L && progress.duration > 0L) &&
-                    !ServerItemRef.isServerId(progress.contentId)
+                !(progress.position <= 1L && progress.duration <= 1L && progress.duration > 0L)
             }
             Log.d(TAG, "pushToRemote: ${rawEntries.size} pending entries, ${entries.size} canonical entries to push for profile $profileId")
             entries.forEach { (key, progress) ->
@@ -215,6 +213,11 @@ class WatchProgressSyncService @Inject constructor(
      * @param profileId The profile to push data for. Captured at call-site to
      *   prevent race conditions when the active profile changes mid-operation.
      */
+    /** What did not reach the account, because the network or the app was gone, goes out now. */
+    suspend fun pushWaiting(profileId: Int) {
+        if (mutationStore.pendingProgressUpserts(profileId).isNotEmpty() || mutationStore.pendingProgressDeletes(profileId).isNotEmpty()) pushToRemote(profileId)
+    }
+
     suspend fun pushSingleToRemote(
         key: String,
         progress: WatchProgress,
@@ -230,7 +233,6 @@ class WatchProgressSyncService @Inject constructor(
         progress: WatchProgress,
         profileId: Int
     ): Result<Unit> {
-        if (ServerItemRef.isServerId(progress.contentId)) return Result.success(Unit)
         return try {
             val params = buildJsonObject {
                 put("p_entries", buildJsonArray {

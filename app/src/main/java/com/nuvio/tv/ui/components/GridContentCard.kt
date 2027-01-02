@@ -201,13 +201,14 @@ fun GridContentCard(
                 val bgPainter = remember(bgCardColor) { androidx.compose.ui.graphics.painter.ColorPainter(bgCardColor) }
                 val alwaysBackdropWithLogo = LocalAlwaysBackdropWithLogo.current
                 val effectiveLandscapePoster = if (globalLandscape && alwaysBackdropWithLogo) null else item.landscapePoster
-                val effectiveImageUrl = if (globalLandscape) {
+                val spare = sparePoster(item)
+                val effectiveImageUrl = (if (globalLandscape) {
                     effectiveLandscapePoster ?: item.background ?: item.poster
                 } else {
                     item.poster
-                }
+                })?.ifBlank { null } ?: spare
                 val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(effectiveImageUrl)
-                val imageModel = remember(effectiveImageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
+                val imageModel = remember(effectiveImageUrl, spare, requestWidthPx, requestHeightPx, revalidationKey) {
                     val builder = ImageRequest.Builder(context)
                         .data(effectiveImageUrl)
                         .crossfade(imageCrossfade)
@@ -216,7 +217,7 @@ fun GridContentCard(
                     if (revalidationKey > 0) {
                         builder.placeholderMemoryCacheKey("${effectiveImageUrl}_${requestWidthPx}x${requestHeightPx}_v${revalidationKey - 1}")
                     }
-                    val fallbackUrl = item.rawPosterUrl
+                    val fallbackUrl = item.rawPosterUrl?.takeIf { it != effectiveImageUrl } ?: spare.takeIf { effectiveImageUrl == item.poster }
                     if (!fallbackUrl.isNullOrBlank() && fallbackUrl != effectiveImageUrl) {
                         builder.memoryCacheKeyExtras(
                             mapOf(com.nuvio.tv.core.image.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl)
@@ -358,6 +359,7 @@ fun GridContentCard(
                 focused = isFocused,
                 style = MaterialTheme.typography.titleMedium,
                 color = NuvioTheme.colors.TextPrimary,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .then(if (globalLandscape) Modifier.fillMaxWidth() else Modifier.width(posterCardStyle.width))
                     .padding(top = NuvioTheme.spacing.sm, start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs)
@@ -368,6 +370,7 @@ fun GridContentCard(
                     focused = isFocused,
                     style = MaterialTheme.typography.labelMedium,
                     color = NuvioTheme.extendedColors.textSecondary,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .then(if (globalLandscape) Modifier.fillMaxWidth() else Modifier.width(posterCardStyle.width))
                         .padding(top = 2.dp, start = NuvioTheme.spacing.xxs, end = NuvioTheme.spacing.xxs)

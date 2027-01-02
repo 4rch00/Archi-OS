@@ -7,7 +7,7 @@
     <string name="settings_area_discover">Entdecken</string>
     <string name="settings_area_services">Dienste</string>
     <string name="settings_area_system">System</string>
-    <string name="settings_search_title">Einstellungen durchsuchen …</string>
+    <string name="settings_search_title">Einstellung suchen</string>
     <string name="best_settings_title">Beste Einstellungen</string>
     <string name="best_settings_text">Ein Klick stellt alles passend ein. Addons, Quellen, Bibliothek und Merkliste bleiben unberührt.</string>
     <string name="best_settings_active">An</string>

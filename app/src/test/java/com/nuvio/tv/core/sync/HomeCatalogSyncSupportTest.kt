@@ -211,4 +211,10 @@ class HomeCatalogSyncSupportTest {
             resources = listOf(AddonResource(name = "catalog", types = emptyList(), idPrefixes = null))
         )
     }
+
+    @Test
+    fun `a hidden row of an own server is not an old key`() {
+        org.junit.Assert.assertFalse(hasLegacyHomeCatalogDisabledKeyFormat("nuvio-server://c1_movie_10_Movies"))
+        org.junit.Assert.assertTrue(hasLegacyHomeCatalogDisabledKeyFormat("https://addon.example_movie_top_Top"))
+    }
 }

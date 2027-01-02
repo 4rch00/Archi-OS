@@ -94,7 +94,7 @@ import com.nuvio.tv.ui.util.rememberRawSvgPainter
 internal val SettingsContainerRadius = NuvioComponents.tokens.settings.containerRadius
 internal val SettingsPillRadius = NuvioRadii.tokens.full
 internal val SettingsSecondaryCardRadius = NuvioComponents.tokens.settings.secondaryCardRadius
-private val SettingsRailRowHeight = 38.dp
+private val SettingsRailRowHeight = 34.dp
 
 internal val SettingsRowShape = RoundedCornerShape(14.dp)
 internal val SettingsGroupShape = RoundedCornerShape(18.dp)

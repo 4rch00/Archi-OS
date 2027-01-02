@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.keyboard.KeyboardDialog as Dialog
+import com.nuvio.tv.keyboard.WindowScale
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -59,10 +60,12 @@ fun NuvioDialog(
     contentSpacing: Dp = NuvioTheme.spacing.lg,
     scrollContent: Boolean = false,
     backgroundContent: @Composable BoxScope.() -> Unit = {},
+    /** The buttons, always in full view: when the rest is too tall for the screen, it scrolls above them. */
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     var isReady by remember { mutableStateOf(!suppressFirstKeyUp) }
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp.dp - NuvioTheme.spacing.xxxl).coerceAtLeast(320.dp)
+    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp.dp - NuvioTheme.spacing.xxxl).coerceAtLeast(320.dp) / DIALOG_SCALE
     val containerShape = RoundedCornerShape(containerCornerRadius)
     val backgroundModifier = if (containerBrush == null) {
         Modifier.background(NuvioTheme.colors.BackgroundElevated, containerShape)
@@ -75,69 +78,80 @@ fun NuvioDialog(
         properties = DialogProperties(usePlatformDefaultWidth = usePlatformDefaultWidth)
     ) {
         AmbientDialogEffect(onDismiss)
-        Box(
-            modifier = Modifier
-                .width(width)
-                .heightIn(max = maxDialogHeight)
-                .clip(containerShape)
-                .then(backgroundModifier)
-                .border(
-                    containerBorderWidth,
-                    containerBorderColor ?: NuvioTheme.colors.Border,
-                    containerShape
-                )
-                .onPreviewKeyEvent { event ->
-                    val native = event.nativeKeyEvent
-                    if (isSelectKey(native.keyCode) || native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
-                        if (native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount == 0) {
-                            isReady = true
+        WindowScale(DIALOG_SCALE) {
+            Box(
+                modifier = Modifier
+                    .width(width)
+                    .heightIn(max = maxDialogHeight)
+                    .clip(containerShape)
+                    .then(backgroundModifier)
+                    .border(
+                        containerBorderWidth,
+                        containerBorderColor ?: NuvioTheme.colors.Border,
+                        containerShape
+                    )
+                    .onPreviewKeyEvent { event ->
+                        val native = event.nativeKeyEvent
+                        if (isSelectKey(native.keyCode) || native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
+                            if (native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                                isReady = true
+                            }
+                            if (!isReady) {
+                                return@onPreviewKeyEvent true
+                            }
                         }
-                        if (!isReady) {
-                            return@onPreviewKeyEvent true
-                        }
+                        false
                     }
-                    false
-                }
-        ) {
-            backgroundContent()
-            val contentModifier = Modifier
-                .fillMaxWidth()
-                .padding(contentPadding)
-            Column(
-                modifier = if (scrollContent) {
-                    contentModifier.verticalScroll(rememberScrollState())
-                } else {
-                    contentModifier
-                },
-                verticalArrangement = Arrangement.spacedBy(contentSpacing)
             ) {
-                if (title.isNotBlank()) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            textDirection = title.contentTextDirection()
-                        ),
-                        color = NuvioTheme.colors.TextPrimary,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = titleTextAlign,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                backgroundContent()
+                val contentModifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding)
+                Column(
+                    modifier = if (scrollContent && actions == null) {
+                        contentModifier.verticalScroll(rememberScrollState())
+                    } else {
+                        contentModifier
+                    },
+                    verticalArrangement = Arrangement.spacedBy(contentSpacing)
+                ) {
+                    if (title.isNotBlank()) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                textDirection = title.contentTextDirection()
+                            ),
+                            color = NuvioTheme.colors.TextPrimary,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = titleTextAlign,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NuvioTheme.colors.TextSecondary
-                    )
-                }
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = NuvioTheme.colors.TextSecondary
+                        )
+                    }
 
-                content()
+                    if (actions == null) content() else {
+                        Column(
+                            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(contentSpacing),
+                            content = content
+                        )
+                        actions()
+                    }
+                }
             }
         }
     }
 }
+
+private const val DIALOG_SCALE = 0.88f
 
 private fun isSelectKey(keyCode: Int): Boolean {
     return keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||

@@ -177,6 +177,7 @@ private fun sectionKeyForRoute(route: String): String? = when (route) {
     Screen.YouTube.route -> SectionScales.YOUTUBE
     Screen.Music.route -> SectionScales.MUSIC
     Screen.Curio.route -> SectionScales.HOME
+    Screen.Settings.route -> SectionScales.SETTINGS
     else -> null
 }
 
@@ -2653,7 +2654,7 @@ private fun PlaybackNavHost(
             }
         }
 
-        composable(Screen.LiveTvSettings.route) {
+        scaledComposable(Screen.LiveTvSettings.route, SectionScales.SETTINGS) {
             com.nuvio.tv.ui.screens.settings.LiveTvSettingsScreen(
                 onBack = { navController.popBackStack() }
             )
@@ -2703,7 +2704,7 @@ private fun PlaybackNavHost(
             )
         }
 
-        composable(Screen.ManageProfiles.route) {
+        scaledComposable(Screen.ManageProfiles.route, SectionScales.SETTINGS) {
             ProfileSelectionScreen(
                 onProfileSelected = {},
                 screenMode = ProfileSelectionMode.Management,
@@ -2711,31 +2712,31 @@ private fun PlaybackNavHost(
             )
         }
 
-        composable(Screen.Tracking.route) {
+        scaledComposable(Screen.Tracking.route, SectionScales.SETTINGS) {
             TrackingSettingsScreen(
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.TmdbSettings.route) {
+        scaledComposable(Screen.TmdbSettings.route, SectionScales.SETTINGS) {
             TmdbSettingsScreen(
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.ThemeSettings.route) {
+        scaledComposable(Screen.ThemeSettings.route, SectionScales.SETTINGS) {
             ThemeSettingsScreen(
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.PlaybackSettings.route) {
+        scaledComposable(Screen.PlaybackSettings.route, SectionScales.SETTINGS) {
             PlaybackSettingsScreen(
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.About.route) {
+        scaledComposable(Screen.About.route, SectionScales.SETTINGS) {
             AboutScreen(
                 onBackPress = { navController.popBackStack() },
                 onNavigateToSupportersContributors = {
@@ -2748,33 +2749,33 @@ private fun PlaybackNavHost(
         }
 
         if (AppFeaturePolicy.supportNuvioEnabled) {
-            composable(Screen.SupportersContributors.route) {
+            scaledComposable(Screen.SupportersContributors.route, SectionScales.SETTINGS) {
                 SupportersContributorsScreen(
                     onBackPress = { navController.popBackStack() }
                 )
             }
         }
 
-        composable(Screen.LicensesAttributions.route) {
+        scaledComposable(Screen.LicensesAttributions.route, SectionScales.SETTINGS) {
             LicensesAttributionsScreen(
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.AddonManager.route) {
+        scaledComposable(Screen.AddonManager.route, SectionScales.SETTINGS) {
             AddonManagerScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.CatalogOrder.route) {
+        scaledComposable(Screen.CatalogOrder.route, SectionScales.SETTINGS) {
             CatalogOrderScreen(
                 onBackPress = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.Collections.route) {
+        scaledComposable(Screen.Collections.route, SectionScales.SETTINGS) {
             com.nuvio.tv.ui.screens.collection.CollectionManagementScreen(
                 onNavigateToEditor = { collectionId ->
                     navController.navigate(Screen.CollectionEditor.createRoute(collectionId))
@@ -2863,14 +2864,14 @@ private fun PlaybackNavHost(
         }
 
         if (AppFeaturePolicy.pluginsEnabled) {
-            composable(Screen.Plugins.route) {
+            scaledComposable(Screen.Plugins.route, SectionScales.SETTINGS) {
                 PluginScreen(
                     onBackPress = { navController.popBackStack() }
                 )
             }
         }
 
-        composable(Screen.Account.route) {
+        scaledComposable(Screen.Account.route, SectionScales.SETTINGS) {
             AuthQrSignInScreen(
                 onBackPress = { navController.popBackStack() }
             )
@@ -2888,7 +2889,7 @@ private fun PlaybackNavHost(
             )
         }
 
-        composable(Screen.LayoutSettings.route) {
+        scaledComposable(Screen.LayoutSettings.route, SectionScales.SETTINGS) {
             LayoutSettingsScreen(
                 onBackPress = { navController.popBackStack() }
             )

@@ -44,7 +44,8 @@ internal const val AUDIO_DELAY_HOLD_FAST_STEP_MS = 100
 internal const val AUDIO_DELAY_HOLD_THRESHOLD_MS = 1000L
 internal const val AUDIO_DELAY_HOLD_FAST_THRESHOLD_MS = 2000L
 internal const val AUDIO_DELAY_HOLD_REPEAT_INTERVAL_MS = 100L
-internal const val WATCH_PROGRESS_SAVE_INTERVAL_MS = 90_000L
+/** So often the place goes into the account while something plays: pulling the plug costs no more than this. */
+internal const val WATCH_PROGRESS_SAVE_INTERVAL_MS = 30_000L
 
 /**
  * Audio delay split into its sources, so the stream hint and the user's tweak on that stream
@@ -1020,7 +1021,7 @@ internal fun PlayerRuntimeController.saveWatchProgressIfNeeded() {
 
     if (kotlin.math.abs(currentPosition - lastSavedPosition) >= saveThresholdMs) {
         lastSavedPosition = currentPosition
-        saveWatchProgressInternal(currentPosition, duration, syncRemote = false)
+        saveWatchProgressInternal(currentPosition, duration)
     }
 }
 

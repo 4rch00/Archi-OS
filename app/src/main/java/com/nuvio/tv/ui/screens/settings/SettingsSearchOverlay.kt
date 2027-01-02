@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.keyboard.KeyboardDialog as Dialog
+import com.nuvio.tv.keyboard.WindowScale
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -67,65 +68,67 @@ internal fun SettingsSearchOverlay(
             decorFitsSystemWindows = false
         )
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.88f))
-                .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
+        WindowScale(com.nuvio.tv.domain.model.SectionScales.SETTINGS_SCALE.uiFactor) {
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 820.dp)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.88f))
+                    .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.xl),
+                contentAlignment = Alignment.Center
             ) {
-                SettingsDetailHeader(
-                    title = tr("Search settings"),
-                    subtitle = tr("Find a setting by name — subtitles, HDR, buffer, CloudStream…")
-                )
-
-                NuvioTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = tr("Type to search settings…"),
-                    focusRequester = fieldFocus,
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
-                )
-
-                when {
-                    query.isBlank() -> SettingsNote(
-                        text = tr("Try “subtitles”, “audio”, “HDR”, “buffer”, “plugins” or “CloudStream”.")
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 820.dp)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
+                ) {
+                    SettingsDetailHeader(
+                        title = tr("Search settings"),
+                        subtitle = ""
                     )
-                    results.isEmpty() -> SettingsNote(
-                        text = tr("No settings match “{0}”.", query)
+
+                    NuvioTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = tr("Type to search settings…"),
+                        focusRequester = fieldFocus,
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Search
                     )
-                    else -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
-                    ) {
-                        itemsIndexed(
-                            items = results,
-                            key = { _, result -> result.id }
-                        ) { _, result ->
-                            SettingsActionRow(
-                                title = result.title,
-                                subtitle = result.subtitle,
-                                leadingIcon = result.icon,
-                                onClick = { onOpen(result) }
-                            )
+
+                    when {
+                        query.isBlank() -> SettingsNote(
+                            text = tr("Try “subtitles”, “audio”, “HDR”, “buffer”, “plugins” or “CloudStream”.")
+                        )
+                        results.isEmpty() -> SettingsNote(
+                            text = tr("No settings match “{0}”.", query)
+                        )
+                        else -> LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
+                        ) {
+                            itemsIndexed(
+                                items = results,
+                                key = { _, result -> result.id }
+                            ) { _, result ->
+                                SettingsActionRow(
+                                    title = result.title,
+                                    subtitle = result.subtitle,
+                                    leadingIcon = result.icon,
+                                    onClick = { onOpen(result) }
+                                )
+                            }
                         }
                     }
-                }
 
-                Text(
-                    text = tr("Press Back to close search."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NuvioTheme.colors.TextTertiary
-                )
+                    Text(
+                        text = tr("Press Back to close search."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NuvioTheme.colors.TextTertiary
+                    )
+                }
             }
         }
     }

@@ -38,6 +38,8 @@ private const val FULL_STARTUP_PULL_TTL_MS = 6 * 60 * 60 * 1000L
 private const val FOREGROUND_ACTIVITY_PULL_DELAY_MS = 2_500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
 private const val PERIODIC_SURFACE_PULL_INTERVAL_MS = 10 * 60_000L
+private const val WATCH_STATE_INTERVAL_MS = 20_000L
+private const val WATCH_STATE_GAP_MS = 3_000L
 
 internal data class SurfacePullFreshness(
     val key: String? = null,
@@ -141,7 +143,38 @@ class StartupSyncService @Inject constructor(
         }
     }
 
+    private val watchStateLook = kotlinx.coroutines.sync.Mutex()
+    private var lastWatchStateLookMs = -WATCH_STATE_GAP_MS
+    private var watchStateJob: Job? = null
+
+    /** Only what changed in where everybody is: one small question, so it can be asked often. */
+    fun lookForWatchState() {
+        scope.launch {
+            if (startupPullJob?.isActive == true || activityPullJob?.isActive == true || !watchStateLook.tryLock()) return@launch
+            try {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastWatchStateLookMs < WATCH_STATE_GAP_MS || !watchProgressRepository.hasCompletedInitialPull) return@launch
+                lastWatchStateLookMs = now
+                val profileId = profileManager.activeProfileId.value
+                if (watchProgressSyncService.shouldUseSupabaseWatchProgressSync(profileId)) watchProgressSyncService.pushWaiting(profileId)
+                pullPeriodicWatchState()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Watch state look failed: ${sanitizeSyncError(error)}")
+            } finally {
+                watchStateLook.unlock()
+            }
+        }
+    }
+
     fun startPeriodicSurfacePulls() {
+        if (watchStateJob?.isActive != true) watchStateJob = scope.launch {
+            while (true) {
+                lookForWatchState()
+                delay(WATCH_STATE_INTERVAL_MS)
+            }
+        }
         if (periodicSurfacePullJob?.isActive == true) return
         periodicSurfacePullJob = scope.launch {
             while (true) {
@@ -153,6 +186,8 @@ class StartupSyncService @Inject constructor(
     }
 
     fun stopPeriodicSurfacePulls() {
+        watchStateJob?.cancel()
+        watchStateJob = null
         periodicSurfacePullJob?.cancel()
         periodicSurfacePullJob = null
     }

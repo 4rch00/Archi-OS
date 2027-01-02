@@ -27,6 +27,10 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
+import com.nuvio.tv.data.mediaserver.sharesSignIn
+import com.nuvio.tv.data.mediaserver.ServerFailure
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -54,8 +58,30 @@ class MediaServerSyncService @Inject constructor(
                 if (!own && profileId != 1) pull(1)?.let { repository.adoptSignIns(profileId, it, alsoOwn = true, fromMain = true) }
             }
         }
+        repository.giveToAccount = { profileId ->
+            syncMutex.withLock {
+                spread.clear()
+                runSync(profileId, pushOnly = true).isSuccess && canSync(profileId).also { if (it) spread(profileId) }
+            }
+        }
         observeLocalChanges()
         observeAccountAndProfile()
+        waitForSignIn()
+    }
+
+    /** A server refuses this device: as soon as another one signs in and hands it on, this one is in again, without anybody doing anything here. */
+    private fun waitForSignIn() {
+        scope.launch {
+            repository.uiState.map { state -> state.connections.any { sharesSignIn(it.providerId) && it.enabled && state.failures[it.id] == ServerFailure.AUTH_REQUIRED } }
+                .distinctUntilChanged()
+                .collectLatest { waiting ->
+                    var round = 0
+                    while (waiting) {
+                        delay(if (round++ < 30) 15_000L else 300_000L)
+                        try { repository.askAccount(profileManager.activeProfileId.value) } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+                    }
+                }
+        }
     }
 
     suspend fun syncFromRemote(

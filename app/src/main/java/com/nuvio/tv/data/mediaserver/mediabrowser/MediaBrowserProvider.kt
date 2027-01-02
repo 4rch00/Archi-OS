@@ -145,6 +145,14 @@ internal abstract class MediaBrowserProvider(
         return baseUrl to client.json.decodeFromString(PublicInfo.serializer(), response.body)
     }
 
+    override suspend fun knows(session: ServerSession): Boolean = try {
+        client.execute("GET", session.apiRoot, "/Users/${pathSegment(session.userId)}", session.token)
+        true
+    } catch (error: ServerException) {
+        if (error.failure != ServerFailure.AUTH_REQUIRED) throw error
+        false
+    }
+
     override suspend fun signOut(session: ServerSession) {
         client.execute("POST", session.apiRoot, "/Sessions/Logout", session.token)
     }

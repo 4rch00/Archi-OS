@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.data.mediaserver.ServerFailure
+import com.nuvio.tv.core.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,6 +90,27 @@ internal fun MediaServerSettingsContent(
                             onToggle = { viewModel.setEnabled(connection.id, !connection.enabled) },
                             modifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier
                         )
+                    }
+                    if (com.nuvio.tv.data.mediaserver.sharesSignIn(connection.providerId)) {
+                        item(key = "server_everywhere") {
+                            SettingsActionRow(
+                                title = tr("Sign in all devices"),
+                                subtitle = tr("Only for this server. Devices that are not signed in get this sign-in, without a password. The others keep theirs."),
+                                value = if (refreshing == connection.id) "…" else null,
+                                enabled = connection.enabled && refreshing == null,
+                                leadingIcon = Icons.Default.Sync,
+                                onClick = {
+                                    viewModel.signInEverywhere(connection.id) { failure ->
+                                        val text = when (failure) {
+                                            null -> tr("Done. Your other devices are signed in within a few seconds, or as soon as they are opened.")
+                                            ServerFailure.FAILED -> tr("That did not work. Are you signed in to your account?")
+                                            else -> context.getString(failure.messageRes())
+                                        }
+                                        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            )
+                        }
                     }
                     if (provider?.supports(ServerCapability.EXTERNAL_ID_LOOKUP) == true) {
                         item(key = "server_catalog_metadata") {

@@ -773,7 +773,7 @@ class PlayerRuntimeController(
     internal var vlcAudioTrackCount: Int = 0
     internal var vlcSubtitleTrackCount: Int = 0
     internal var pauseOverlayJob: Job? = null
-    internal val pauseOverlayDelayMs = 5000L
+    internal val pauseOverlayDelayMs = 2500L
     internal val seekProgressSyncDebounceMs = 700L
     internal val audioDelayUs = AtomicLong(0L)
     internal val subtitleDelayUs = AtomicLong(0L)

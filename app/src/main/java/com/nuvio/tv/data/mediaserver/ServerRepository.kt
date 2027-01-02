@@ -75,8 +75,13 @@ class ServerRepository(
         return synchronized(lock) { used + fresh.filterValues { it !in refused } }
     }
 
-    /** The sign-in the account's one took the place of, should the account's turn out to be the old one. */
-    private val before = mutableMapOf<String, String>()
+    /** Sign-ins the account's took the place of, kept over a restart: the account's may turn out to be the dead one. */
+    private val earlier = mutableMapOf<String, List<String>>()
+
+    private fun keepEarlier(credentialRef: String, token: String, last: Boolean = false) = synchronized(lock) {
+        val known = earlier[credentialRef].orEmpty() - token
+        earlier[credentialRef] = if (last) known.take(EARLIER_SIGN_INS - 1) + token else (listOf(token) + known).take(EARLIER_SIGN_INS)
+    }
 
     private var localVersion = 0L
     private val mutableLocalChanges = MutableSharedFlow<Int>(extraBufferCapacity = 8)
@@ -142,13 +147,13 @@ class ServerRepository(
     private fun stillThere(asked: ServerConnection, profile: Int?): Boolean = loadedProfileId == profile &&
         connection(asked.id)?.let { it.enabled && it.address == asked.address && it.remoteUserId == asked.remoteUserId } == true
 
-    /** Up to three other sign-ins are tried where the server refuses one. */
+    /** Some other sign-ins are tried where the server refuses one. */
     private suspend fun <T> askUntilAccepted(
         provider: ServerProvider, first: ServerSession, block: suspend (ServerProvider, ServerSession) -> T,
         other: suspend (ServerSession, ServerException) -> ServerSession?
     ): T {
         var session = first
-        repeat(3) {
+        repeat(EARLIER_SIGN_INS + 1) {
             try {
                 return block(provider, session)
             } catch (error: ServerException) {
@@ -171,7 +176,11 @@ class ServerRepository(
         val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
         return try {
             val current = if (provider.renewalDue(session)) renewedAhead(provider, session) else session
-            askUntilAccepted(provider, current, block) { refusedNow, error -> renewed(provider, refusedNow, error) }.also {
+            askUntilAccepted(provider, current, block) { now, error ->
+                // A server also answers like this for a library that is not open to this user: the sign-in itself is fine.
+                if (provider.knows(now)) throw ServerException(ServerFailure.FORBIDDEN)
+                renewed(provider, now, error)
+            }.also {
                 // The answer still counts when the list was only read again meanwhile; before, the source vanished without a word.
                 if (startedGeneration != generation && loadedProfileId != startedProfile && !stillThere(connection, startedProfile)) throw CancellationException("Server scope changed")
                 setFailure(connectionId, null)
@@ -228,11 +237,10 @@ class ServerRepository(
                 if (failure == null || !sharesSignIn(latest.connection.providerId)) return@withLock null
                 synchronized(lock) { refused += latest.token }
                 val asked = connectionId + "|" + latest.token.hashCode()
-                if (askedAt[asked]?.let { now - it < 60 } == true) return@withLock null
-                askedAt[asked] = now
-                try { askAccount(profileId) } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+                if (askedAt.put(asked, now)?.let { now - it < 60 } != true) try { askAccount(profileId) } catch (error: CancellationException) { throw error } catch (_: Exception) { }
                 session(connectionId)?.takeIf { it.token != latest.token }?.let { return@withLock it }
-                synchronized(lock) { before[latest.connection.credentialRef]?.takeIf { it !in refused } } ?: return@withLock null
+                synchronized(lock) { earlier[latest.connection.credentialRef]?.firstOrNull { it !in refused } }?.also { keepEarlier(latest.connection.credentialRef, latest.token, last = true) }
+                    ?: return@withLock null
             }
             if (!replaceToken(profileId, latest.connection, latest.token, token)) return@withLock null
             ServerSession(latest.connection, token)
@@ -253,6 +261,24 @@ class ServerRepository(
         persist(mutableState.value.connections, updated)
         if (changesAccount) mutableLocalChanges.tryEmit(profileId)
         return true
+    }
+
+    /** Set by the sync: writes this device's sign-ins into every profile of the account. */
+    @Volatile
+    var giveToAccount: suspend (profileId: Int) -> Boolean = { false }
+
+    /** One press and every device of the account uses this sign-in. First the server is asked whether it still is a good one. */
+    suspend fun shareSignIn(connectionId: String): Boolean {
+        call(connectionId) { provider, session -> provider.libraries(session) }
+        val session = session(connectionId) ?: return false
+        val profileId = loadedProfileId ?: return false
+        val key = session.connection.let { serverKey(it.providerId, it.remoteServerId, it.remoteUserId) }
+        synchronized(lock) { fresh[key] = session.token }
+        signedInHere = signedInHere + key
+        pendingPush = true
+        persist(mutableState.value.connections, synchronized(lock) { tokens })
+        localVersion++
+        return giveToAccount(profileId)
     }
 
     /** Looks for a sign-in in the account that the server accepts. */
@@ -401,8 +427,8 @@ class ServerRepository(
             mutableState.value.connections.forEach { c ->
                 val key = serverKey(c.providerId, c.remoteServerId, c.remoteUserId)
                 val token = theirs[key]?.token ?: return@forEach
-                if (token == next[c.credentialRef] || token in refused || (!alsoOwn && key in signedInHere)) return@forEach
-                next[c.credentialRef]?.let { before[c.credentialRef] = it }
+                if (token == next[c.credentialRef] || token in refused || (!alsoOwn && (key in signedInHere || next[c.credentialRef] in accepted))) return@forEach
+                next[c.credentialRef]?.let { keepEarlier(c.credentialRef, it) }
                 next = next + (c.credentialRef to token)
                 renewed += c.id
             }
@@ -413,6 +439,7 @@ class ServerRepository(
         if (fromMain) { pendingPush = true; localVersion++ }
         persist(mutableState.value.connections, updated)
         renewed.forEach { setFailure(it, null) }
+        if (alsoOwn) mutableState.update { it.copy(revision = it.revision + 1) }
         if (fromMain) mutableLocalChanges.tryEmit(profileId)
         return true
     }
@@ -451,8 +478,12 @@ class ServerRepository(
             val localToken = local?.let { currentTokens[credentialRef] }
             val old = synchronized(lock) { localToken != null && localToken != server.token && server.token in refused && localToken !in refused }
             if (old) better = true
-            val token = localToken?.takeIf { old || provider(local)?.keepsLocalToken(it, server.token) == true } ?: server.token
-            if (localToken != null && localToken != token) synchronized(lock) { before[credentialRef] = localToken }
+            // Signed in here already: that one stays. The account's is the next to be tried, should the server refuse it one day.
+            val stays = localToken != null && localToken != server.token && sharesSignIn(server.providerId) && mutableState.value.failures[id] != ServerFailure.AUTH_REQUIRED &&
+                synchronized(lock) { localToken !in refused }
+            if (stays && server.token.isNotBlank()) keepEarlier(credentialRef, server.token)
+            val token = localToken?.takeIf { old || stays || provider(local)?.keepsLocalToken(it, server.token) == true } ?: server.token
+            if (localToken != null && localToken != token) keepEarlier(credentialRef, localToken)
             updatedTokens[credentialRef] = token
             if (local != null && currentTokens[credentialRef] != token) setFailure(local.id, null)
             server.toConnection(id, credentialRef)
@@ -500,7 +531,7 @@ class ServerRepository(
     override fun clearAllProfiles() {
         generation++
         // Nothing of one account ever reaches the next.
-        synchronized(lock) { fresh.clear(); accepted.clear(); refused.clear(); before.clear() }
+        synchronized(lock) { fresh.clear(); accepted.clear(); refused.clear(); earlier.clear() }
         synchronized(lock) { tokens = emptyMap() }
         loadedProfileId = null
         pendingPush = false
@@ -514,7 +545,7 @@ class ServerRepository(
     private fun load(profileId: Int) {
         generation++
         val stored = readStored(profileId)
-        synchronized(lock) { tokens = stored.tokens }
+        synchronized(lock) { tokens = stored.tokens; earlier.clear(); earlier += stored.earlier }
         pendingPush = stored.pendingPush
         syncedKeys = stored.syncedKeys?.toSet()
         taken = stored.taken.toSet()
@@ -548,7 +579,8 @@ class ServerRepository(
 
     private fun persist(connections: List<ServerConnection>, currentTokens: Map<String, String>) {
         val profileId = loadedProfileId ?: return
-        val stored = StoredServers(connections, currentTokens, pendingPush, syncedKeys?.toList(), taken.toList(), signedInHere.toList())
+        val stored = StoredServers(connections, currentTokens, pendingPush, syncedKeys?.toList(), taken.toList(), signedInHere.toList(),
+            synchronized(lock) { earlier.filterKeys { it in currentTokens } })
         runCatching {
             persistence.write(profileId, json.encodeToString(StoredServers.serializer(), stored))
         }.onFailure { Log.w(TAG, "Unable to save server connections", it) }
@@ -578,5 +610,6 @@ class ServerRepository(
     private companion object {
         const val TAG = "ServerRepository"
         const val MAX_ACCOUNT_TOKEN_LENGTH = 1024
+        const val EARLIER_SIGN_INS = 4
     }
 }

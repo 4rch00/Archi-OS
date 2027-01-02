@@ -22,7 +22,9 @@ data class StoredServers(
     /** Servers of the main profile this one already got; one that was removed here does not come back. */
     val taken: List<String> = emptyList(),
     /** Signed in on this device and not yet with the account: only these may replace what the account has. */
-    val signedInHere: List<String> = emptyList()
+    val signedInHere: List<String> = emptyList(),
+    /** For each credential the sign-ins it had before, newest first. */
+    val earlier: Map<String, List<String>> = emptyMap()
 ) {
     override fun toString(): String = "StoredServers(connections=${connections.size})"
 }

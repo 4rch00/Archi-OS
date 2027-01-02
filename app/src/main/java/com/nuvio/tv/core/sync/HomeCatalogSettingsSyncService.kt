@@ -173,8 +173,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
                     } finally {
                         isSyncingFromRemote = false
                     }
-                    Log.i(TAG, "Migrated legacy local keys profile=$profileId ${localPayload.summary()} (no startup push)")
-                    return@withContext Result.success(true)
+                    Log.i(TAG, "Migrated legacy local keys profile=$profileId ${localPayload.summary()}")
                 }
             }
 

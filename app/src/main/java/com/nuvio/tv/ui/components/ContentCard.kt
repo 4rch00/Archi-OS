@@ -263,7 +263,8 @@ fun ContentCard(
             !alwaysBackdropWithLogo &&
             !item.landscapePoster.isNullOrBlank()
 
-        val imageUrl = if (globalLandscape) {
+        val spare = sparePoster(item)
+        val imageUrl = (if (globalLandscape) {
             effectiveLandscapePoster ?: item.background ?: item.poster
         } else if (useLandscapeAsExpanded) {
             item.landscapePoster
@@ -271,9 +272,9 @@ fun ContentCard(
             item.backdropUrl ?: item.poster
         } else {
             item.poster
-        }
+        })?.ifBlank { null } ?: spare
         val revalidationKey = com.nuvio.tv.core.image.rememberImageRevalidationKey(imageUrl)
-        val imageModel = remember(imageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
+        val imageModel = remember(imageUrl, spare, requestWidthPx, requestHeightPx, revalidationKey) {
             val builder = ImageRequest.Builder(context)
                 .data(imageUrl)
                 .crossfade(true)
@@ -282,7 +283,7 @@ fun ContentCard(
             if (revalidationKey > 0) {
                 builder.placeholderMemoryCacheKey("${imageUrl}_${requestWidthPx}x${requestHeightPx}_v${revalidationKey - 1}")
             }
-            val fallbackUrl = item.rawPosterUrl
+            val fallbackUrl = item.rawPosterUrl?.takeIf { it != imageUrl } ?: spare.takeIf { imageUrl == item.poster }
             if (!fallbackUrl.isNullOrBlank() && fallbackUrl != imageUrl) {
                 builder.memoryCacheKeyExtras(
                     mapOf(com.nuvio.tv.core.image.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl)
@@ -719,6 +720,8 @@ fun ContentCard(
                         focused = isFocused,
                         style = MaterialTheme.typography.titleMedium,
                         color = NuvioTheme.colors.TextPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     item.releaseInfo?.let { info ->
                         Spacer(modifier = Modifier.height(2.dp))
@@ -727,6 +730,8 @@ fun ContentCard(
                             focused = isFocused,
                             style = MaterialTheme.typography.labelMedium,
                             color = NuvioTheme.extendedColors.textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     if (effectiveExpandEnabled) {

@@ -51,7 +51,8 @@ internal fun homeLegacyDisabledCatalogKey(
 }
 
 internal fun hasLegacyHomeCatalogDisabledKeyFormat(key: String): Boolean {
-    return key.contains("://")
+    // A hidden row of an own server has such a key for good: it is no reason to leave the account's order out.
+    return key.contains("://") && !ServerCatalog.isServerKey(key)
 }
 
 internal fun isHomeCatalogDisabled(

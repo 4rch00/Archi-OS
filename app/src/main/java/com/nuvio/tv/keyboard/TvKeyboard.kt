@@ -150,3 +150,11 @@ fun KeyboardDialog(onDismissRequest: () -> Unit, properties: DialogProperties = 
         if (own) CompositionLocalProvider(LocalSoftwareKeyboardController provides TvKeyboard.controller, content = content) else content()
     }
 }
+
+/** A window of its own starts at full size and with the TV's own text size: this draws what is in it [scale] times as large. */
+@Composable
+fun WindowScale(scale: Float, content: @Composable () -> Unit) {
+    val full = androidx.compose.ui.platform.LocalDensity.current
+    val scaled = androidx.compose.runtime.remember(full, scale) { androidx.compose.ui.unit.Density(full.density * scale, full.fontScale.coerceAtMost(1.15f)) }
+    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled, content = content)
+}

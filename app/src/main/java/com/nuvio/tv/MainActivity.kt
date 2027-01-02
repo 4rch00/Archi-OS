@@ -1193,6 +1193,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             if (route == previousRoute) return@collect
                             val leftPlayer = previousRoute == Screen.Player.route
                             val returnedHome = previousRoute != null && route == Screen.Home.route
+                            if (route == Screen.Detail.route || route == Screen.Stream.route || returnedHome) startupSyncService.lookForWatchState()
                             if (leftPlayer || returnedHome) {
                                 startupSyncService.requestNavigationSync()
                             }

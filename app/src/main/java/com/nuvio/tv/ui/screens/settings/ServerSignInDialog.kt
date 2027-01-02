@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +71,41 @@ internal fun ServerSignInDialog(
         onDismiss = { if (!state.connecting) onDismiss() },
         title = stringResource(R.string.servers_sign_in_title, provider.displayName),
         subtitle = stringResource(R.string.servers_sign_in_subtitle, provider.displayName),
-        width = 760.dp
+        width = 760.dp,
+        actions = {
+            SettingsDialogActionRow {
+                SettingsDialogActionButton(
+                    text = com.nuvio.tv.core.i18n.tr(if (readable) tr("Hide password") else tr("Show password")),
+                    onClick = { readable = !readable },
+                    enabled = !state.connecting
+                )
+                request.connection?.let { known ->
+                    SettingsDialogActionButton(
+                        text = com.nuvio.tv.core.i18n.tr("From my account"),
+                        onClick = { viewModel.signInFromAccount(known, onConnected) },
+                        enabled = !state.connecting
+                    )
+                }
+                if (provider.signsInByCode) SettingsDialogActionButton(
+                    text = com.nuvio.tv.core.i18n.tr("With a code"),
+                    onClick = { viewModel.connectByCode(provider, address, onConnected) },
+                    enabled = !state.connecting && address.isNotBlank()
+                )
+            }
+            SettingsDialogActionRow {
+                SettingsDialogActionButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismiss,
+                    enabled = !state.connecting
+                )
+                SettingsDialogActionButton(
+                    text = stringResource(if (state.connecting) R.string.servers_connecting else R.string.servers_connect),
+                    onClick = connect,
+                    primary = true,
+                    enabled = canConnect
+                )
+            }
+        }
     ) {
         SignInField(label = stringResource(R.string.servers_address)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -84,26 +119,28 @@ internal fun ServerSignInDialog(
                 )
             }
         }
-        SignInField(label = stringResource(R.string.servers_username)) {
-            InputField(
-                value = username,
-                onValueChange = { username = it },
-                placeholder = stringResource(R.string.servers_username),
-                imeAction = ImeAction.Next,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        SignInField(label = stringResource(R.string.servers_password)) {
-            InputField(
-                value = password,
-                onValueChange = { password = it },
-                placeholder = stringResource(R.string.servers_password),
-                keyboardType = KeyboardType.Password,
-                isPassword = !readable,
-                imeAction = ImeAction.Done,
-                onImeAction = connect,
-                modifier = Modifier.fillMaxWidth()
-            )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
+            SignInField(label = stringResource(R.string.servers_username), modifier = Modifier.weight(1f)) {
+                InputField(
+                    value = username,
+                    onValueChange = { username = it },
+                    placeholder = stringResource(R.string.servers_username),
+                    imeAction = ImeAction.Next,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            SignInField(label = stringResource(R.string.servers_password), modifier = Modifier.weight(1f)) {
+                InputField(
+                    value = password,
+                    onValueChange = { password = it },
+                    placeholder = stringResource(R.string.servers_password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = !readable,
+                    imeAction = ImeAction.Done,
+                    onImeAction = connect,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         if (password != password.trim()) Text(
             text = com.nuvio.tv.core.i18n.tr("There is a space before or after the password."),
@@ -135,45 +172,13 @@ internal fun ServerSignInDialog(
                 color = NuvioTheme.colors.Error
             )
         }
-        SettingsDialogActionRow {
-            SettingsDialogActionButton(
-                text = com.nuvio.tv.core.i18n.tr(if (readable) tr("Hide password") else tr("Show password")),
-                onClick = { readable = !readable },
-                enabled = !state.connecting
-            )
-            request.connection?.let { known ->
-                SettingsDialogActionButton(
-                    text = com.nuvio.tv.core.i18n.tr("From my account"),
-                    onClick = { viewModel.signInFromAccount(known, onConnected) },
-                    enabled = !state.connecting
-                )
-            }
-            if (provider.signsInByCode) SettingsDialogActionButton(
-                text = com.nuvio.tv.core.i18n.tr("With a code"),
-                onClick = { viewModel.connectByCode(provider, address, onConnected) },
-                enabled = !state.connecting && address.isNotBlank()
-            )
-        }
-        SettingsDialogActionRow {
-            SettingsDialogActionButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
-                enabled = !state.connecting
-            )
-            SettingsDialogActionButton(
-                text = stringResource(if (state.connecting) R.string.servers_connecting else R.string.servers_connect),
-                onClick = connect,
-                primary = true,
-                enabled = canConnect
-            )
-        }
     }
 }
 
 @Composable
-private fun SignInField(label: String, field: @Composable () -> Unit) {
+private fun SignInField(label: String, modifier: Modifier = Modifier.fillMaxWidth(), field: @Composable () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
     ) {
         Text(

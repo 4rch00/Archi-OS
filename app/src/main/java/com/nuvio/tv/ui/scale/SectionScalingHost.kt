@@ -7,6 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.nuvio.tv.domain.model.SectionScale
+import com.nuvio.tv.domain.model.SectionScales
 
 /**
  * Live TV fork: the active profile's section sizes, provided above the navigation host.
@@ -34,7 +35,7 @@ fun SectionScaleHost(
     sectionKey: String?,
     content: @Composable () -> Unit
 ) {
-    val scale = sectionKey?.let { LocalSectionScales.current[it] }
+    val scale = if (sectionKey == SectionScales.SETTINGS) SectionScales.SETTINGS_SCALE else sectionKey?.let { LocalSectionScales.current[it] }
     if (scale == null || (scale.textPercent == 100 && scale.uiPercent == 100)) {
         content()
         return

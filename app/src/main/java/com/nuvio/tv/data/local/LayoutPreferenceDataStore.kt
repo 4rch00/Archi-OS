@@ -1092,6 +1092,8 @@ class LayoutPreferenceDataStore @Inject constructor(
             val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(ServerCatalog::isServerKey)
             val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
+            // Somebody sorted the rows by hand on another device: that counts here too.
+            if (prefs[followAddonsOrderKey] == true && remoteOrderKeys != local.orderKeys.filterNot(ServerCatalog::isServerKey)) prefs[followAddonsOrderKey] = false
             prefs.keep(homeCatalogOrderKeysKey, gson.toJson(orderKeys).takeIf { orderKeys.isNotEmpty() })
             prefs.keep(disabledHomeCatalogKeysKey, gson.toJson(disabledKeys).takeIf { disabledKeys.isNotEmpty() })
             prefs.keep(customCatalogTitlesKey, gson.toJson(titles).takeIf { titles.isNotEmpty() })

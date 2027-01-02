@@ -106,6 +106,23 @@ class MediaServersViewModel @Inject constructor(
         }
     }
 
+    /** Every device of the account gets the sign-in of this one. [onDone]: null when it worked. */
+    fun signInEverywhere(connectionId: String, onDone: (ServerFailure?) -> Unit) {
+        if (mutableRefreshing.value != null) return
+        mutableRefreshing.value = connectionId
+        viewModelScope.launch {
+            try {
+                onDone(if (repository.shareSignIn(connectionId)) null else ServerFailure.FAILED)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                onDone(error.serverFailure())
+            } finally {
+                mutableRefreshing.value = null
+            }
+        }
+    }
+
     fun resetSignIn() {
         byCode?.cancel()
         mutableSignIn.value = ServerSignInState()

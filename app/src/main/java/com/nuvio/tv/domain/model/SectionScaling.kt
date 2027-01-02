@@ -5,7 +5,7 @@ package com.nuvio.tv.domain.model
  *
  * [textPercent] changes text only (it is applied on top of the system font scale).
  * [uiPercent] scales the whole page — spacing, cards and text together.
- * 100 means the app's normal size; Settings is never scaled so it always stays usable.
+ * 100 means the app's normal size. The settings have one fixed size, so they always stay usable.
  *
  * Stored per profile with the other layout settings.
  */
@@ -30,6 +30,10 @@ object SectionScales {
     const val RECORDINGS = "recordings"
     const val YOUTUBE = "youtube"
     const val MUSIC = "music"
+
+    /** Not a choice: lists of short lines, small enough that many of them fit on any TV. */
+    const val SETTINGS = "settings"
+    val SETTINGS_SCALE = SectionScale(uiPercent = 84)
 
     val ALL = listOf(
         HOME, DISCOVER, SEARCH, LIBRARY, CALENDAR, LIVE_TV,
