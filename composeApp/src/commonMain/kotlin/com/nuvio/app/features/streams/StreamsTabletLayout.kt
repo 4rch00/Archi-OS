@@ -61,7 +61,7 @@ internal fun TabletStreamsLayout(
     val page = MaterialTheme.colorScheme.background
     BoxWithConstraints(modifier.fillMaxSize().background(page)) {
         val side = desktopPageHorizontalPaddingForWidth(maxWidth.value)
-        val header = (maxHeight * 0.27f).coerceIn(170.dp, 280.dp)
+        val header = (maxHeight * 0.32f).coerceIn(200.dp, 330.dp)
         (background ?: poster ?: episodeThumbnail)?.let { picture ->
             Box(Modifier.fillMaxWidth().height(header + 60.dp)) {
                 AsyncImage(
@@ -95,6 +95,7 @@ internal fun TabletStreamsLayout(
                             )
                         }
                     }
+                    TitleFactsBlock(Modifier.padding(top = 6.dp).widthIn(max = 820.dp))
                 }
                 ResumeBanner(positionMs = resumePositionMs, progressFraction = resumeProgressFraction)
             }

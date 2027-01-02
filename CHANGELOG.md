@@ -7,6 +7,7 @@ What came with every version. Click a version to unfold it.
 
 **The page with the sources, on all devices**
 - Rebuilt on Windows and TV: the title on top, the sources below over the whole width, two beside each other. The picture quality stands in front
+- The top tells what it is: logo, episode, rating, year, length, age, genres and what it is about
 - One line with all sources, centred. On Windows and the phone a small circle shows which are still looking
 - "More sources" folds away again with one press
 - Notes without a video come last

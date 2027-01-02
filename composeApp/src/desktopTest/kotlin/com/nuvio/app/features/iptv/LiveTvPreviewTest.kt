@@ -188,13 +188,17 @@ class LiveTvPreviewTest {
             )
         }
         draw("sources-page", height = 900) {
-            com.nuvio.app.features.streams.TabletStreamsLayout(
+            CompositionLocalProvider(
+                com.nuvio.app.features.streams.LocalTitleFacts provides com.nuvio.app.features.streams.TitleFacts(
+                    "★ 7.8  ·  2025  ·  48 min  ·  16  ·  Drama, Crime", "A bookseller looks into the affairs of a family everybody in town would rather not talk about, and soon finds out why.",
+                ),
+            ) { com.nuvio.app.features.streams.TabletStreamsLayout(
                 isEpisode = true, title = "An example series", logo = null, poster = null, background = null, episodeThumbnail = null,
                 seasonNumber = 1, episodeNumber = 1, episodeTitle = "Pilot",
                 uiState = com.nuvio.app.features.streams.StreamsUiState(groups = listOf(group("My server", 3, false), group("Source A", 6, false), group("Source B", 2, true)), moreSources = 11),
                 debridEnabled = false, appendInstantServiceToDefaultName = false, resumePositionMs = 600_000L, resumeProgressFraction = null,
                 onStreamSelected = { _, _, _ -> }, onStreamLongPress = {}, onStreamSecondaryClick = { _, _ -> }, onRefresh = {},
-            )
+            ) }
         }
     }
 

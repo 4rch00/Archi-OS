@@ -2,6 +2,7 @@
 
 **Quellen-Seite, auf allen Geräten**
 - PC und Fernseher neu aufgebaut: der Titel oben, die Quellen darunter über die ganze Breite und zu zweit nebeneinander. Die Bildqualität steht vorne
+- Oben steht, was läuft: Logo, Folge, Bewertung, Jahr, Laufzeit, Altersfreigabe, Genres und worum es geht
 - Eine Zeile mit allen Quellen, in der Mitte. Ein kleiner Kreis zeigt am PC und Handy, wer noch sucht
 - „Weitere Quellen“ lässt sich mit einem Druck wieder einklappen
 - Hinweise ohne Video stehen am Ende
