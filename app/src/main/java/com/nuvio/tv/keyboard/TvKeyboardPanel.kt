@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardCapslock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.core.i18n.tr
@@ -66,8 +72,8 @@ internal object Keys {
             letters("789") + Key("▶", 1.4f, Does.RIGHT), listOf(Key("."), Key("0"), Key(":"), end.copy(width = 1.4f))
         )
         val last = listOf(
-            Key("⇧", 1.5f, Does.SHIFT), Key(if (signs) "abc" else "#+=", 1.5f, Does.SIGNS), Key(if (address) "/" else ","), Key(" ", 3.5f), Key("."),
-            Key("◀", 1f, Does.LEFT), Key("▶", 1f, Does.RIGHT), end
+            Key("⇧", 1.5f, Does.SHIFT), Key(if (signs) "abc" else "#+=", 1.5f, Does.SIGNS), Key(if (address) "/" else ","), Key(" ", 2.9f), Key("."),
+            Key("◀", 1.3f, Does.LEFT), Key("▶", 1.3f, Does.RIGHT), end
         )
         if (signs) return listOf(letters("1234567890") + Key("⌫", 1.5f, Does.DELETE), letters("!\"§$%&/()=") + Key(tr("Clear"), 1.5f, Does.CLEAR), letters("?*+-_#'~^|\\"), letters("@€<>[]{}:;°"), last)
         val (a, b, c) = if (german) Triple("qwertzuiopü", "asdfghjklöä", "yxcvbnmß") else Triple("qwertyuiop", "asdfghjkl", "zxcvbnm")
@@ -115,6 +121,7 @@ internal fun TvKeyboardPanel() {
 private fun Panel(field: TvKeyboard.Field) {
     var shift by remember(field) { mutableStateOf(false) }
     var signs by remember(field) { mutableStateOf(false) }
+    // -1: the text itself, where left and right go through the letters.
     var row by remember(field) { mutableIntStateOf(1) }
     var at by remember(field) { mutableIntStateOf(0) }
     val german = remember { java.util.Locale.getDefault().language == "de" || tr("Clear") != "Clear" }
@@ -145,15 +152,21 @@ private fun Panel(field: TvKeyboard.Field) {
             return true
         }
         if (event.action != KeyEvent.ACTION_DOWN) return true
+        if (row == TEXT) when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> { field.move(-1); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { field.move(1); return true }
+            KeyEvent.KEYCODE_DPAD_UP -> { row = rows.lastIndex; return true }
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A -> { row = 0; return true }
+        }
         val line = rows[row.coerceIn(rows.indices)]
         val here = at.coerceIn(line.indices)
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> at = if (here == 0) line.lastIndex else here - 1
             KeyEvent.KEYCODE_DPAD_RIGHT -> at = if (here == line.lastIndex) 0 else here + 1
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                val to = (row + if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1).mod(rows.size)
-                at = Keys.below(line, here, rows[to])
-                row = to
+                val to = row + if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                if (to in rows.indices) at = Keys.below(line, here, rows[to])
+                row = if (to in rows.indices) to else TEXT
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A -> if (event.repeatCount == 0 || line[here].does in HELD) press(line[here])
             KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_BUTTON_X -> field.delete()
@@ -178,18 +191,25 @@ private fun Panel(field: TvKeyboard.Field) {
     ) {
         Column(
             Modifier.clip(SHAPE).background(PANEL).border(1.dp, LINE, SHAPE).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            val width = if (field.number) 250.dp else 560.dp
+            val width = if (field.number) 240.dp else 500.dp
             val accent = NuvioTheme.colors.Secondary
             val (front, behind) = text
             fun shown(s: String) = if (field.secret) "•".repeat(s.length) else s.replace('\n', ' ')
-            Text(
-                // The end of a long text is what you are writing.
-                buildAnnotatedString { append(shown(front).takeLast(if (field.number) 20 else 48)); withStyle(SpanStyle(color = accent)) { append("|") }; append(shown(behind).take(12)) },
-                style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Clip,
-                modifier = Modifier.width(width).padding(start = 6.dp, bottom = 4.dp)
-            )
+            val inText = row == TEXT
+            Row(
+                Modifier.width(width).height(36.dp).clip(KEY).background(if (inText) PLAIN else SPECIAL).border(1.5.dp, if (inText) Color.White else Color.Transparent, KEY).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null, Modifier.size(20.dp), tint = if (inText && front.isNotEmpty()) Color.White else SOFT.copy(alpha = 0.35f))
+                Text(
+                    // The end of a long text is what you are writing.
+                    buildAnnotatedString { append(shown(front).takeLast(if (field.number) 14 else 36)); withStyle(SpanStyle(color = accent)) { append("|") }; append(shown(behind).take(if (field.number) 6 else 14)) },
+                    style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tint = if (inText && behind.isNotEmpty()) Color.White else SOFT.copy(alpha = 0.35f))
+            }
             rows.forEachIndexed { y, line ->
                 val total = line.sumOf { it.width.toDouble() }.toFloat()
                 Row(Modifier.width(width), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -197,11 +217,13 @@ private fun Panel(field: TvKeyboard.Field) {
                         val on = y == row && x == at.coerceIn(line.indices)
                         val lit = key.does == Does.SHIFT && shift
                         Box(
-                            Modifier.weight(key.width / total).height(34.dp).clip(KEY)
+                            Modifier.weight(key.width / total).height(31.dp).clip(KEY)
                                 .background(when { on -> Color.White; lit -> accent.copy(alpha = 0.45f); key.does == Does.TYPE -> PLAIN; else -> SPECIAL }),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            val sign = SIGNS[key.does]
+                            if (sign != null) Icon(sign, null, Modifier.size(19.dp), tint = if (on) Color.Black else Color.White)
+                            else Text(
                                 when { key.face == " " -> tr("Space"); key.does == Does.TYPE && shift -> key.face.uppercase(); else -> key.face },
                                 fontSize = if (key.face.length == 1) 16.sp else 13.sp, color = if (on) Color.Black else Color.White, maxLines = 1, textAlign = TextAlign.Center
                             )
@@ -235,6 +257,13 @@ private fun PhoneBeside() {
     }
 }
 
+private const val TEXT = -1
+
+/** Drawn, not written: some devices show these signs as coloured emojis. */
+private val SIGNS = mapOf(
+    Does.LEFT to Icons.AutoMirrored.Rounded.KeyboardArrowLeft, Does.RIGHT to Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+    Does.DELETE to Icons.AutoMirrored.Rounded.Backspace, Does.SHIFT to Icons.Rounded.KeyboardCapslock,
+)
 private val HELD = setOf(Does.DELETE, Does.LEFT, Does.RIGHT)
 private val SHAPE = RoundedCornerShape(18.dp)
 private val KEY = RoundedCornerShape(9.dp)

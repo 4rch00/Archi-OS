@@ -26,7 +26,9 @@ data class ServerSignInState(
     /** To be typed on a device that is signed in. */
     val code: String? = null,
     /** This server does not let anybody in with a code. */
-    val noCode: Boolean = false
+    val noCode: Boolean = false,
+    /** The account has no sign-in for it that still works. */
+    val notInAccount: Boolean = false
 )
 
 @HiltViewModel
@@ -79,6 +81,23 @@ class MediaServersViewModel @Inject constructor(
                 }
                 mutableSignIn.value = ServerSignInState()
                 onConnected(connection)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                mutableSignIn.value = ServerSignInState(error = (error as? ServerException)?.failure ?: ServerFailure.FAILED)
+            }
+        }
+    }
+
+    /** Without a password: another device of this account is signed in. */
+    fun signInFromAccount(connection: ServerConnection, onConnected: (ServerConnection) -> Unit) {
+        if (mutableSignIn.value.connecting) return
+        mutableSignIn.value = ServerSignInState(connecting = true)
+        viewModelScope.launch {
+            try {
+                val found = repository.signInFromAccount(connection.id)
+                mutableSignIn.value = ServerSignInState(notInAccount = !found)
+                if (found) onConnected(connection)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

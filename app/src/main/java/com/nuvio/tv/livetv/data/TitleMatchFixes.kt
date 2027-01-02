@@ -171,7 +171,7 @@ class TitleMatchFixes @Inject constructor(
             series = series,
             name = name,
             year = date.take(4).toIntOrNull(),
-            poster = o.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" },
+            poster = o.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" },
             backdrop = o.optString("backdrop_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w780$it" },
             overview = o.optString("overview").takeIf { it.isNotBlank() },
             countries = countries,

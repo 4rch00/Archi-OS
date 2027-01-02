@@ -69,6 +69,29 @@ class LiveTvDecoderFallbackTest {
         assertFalse(policy.retryAfterBackgroundStop("c", "video/hevc"))
     }
 
+    @Test fun `hardware that played well is started again rather than replaced`() {
+        val policy = LiveTvDecoderFallback()
+        repeat(20) { assertTrue(policy.restartHardware("c", "video/avc", 50_000, it * 60_000L)) }
+        assertFalse(policy.usesSoftware("c", "video/avc"))
+    }
+
+    @Test fun `hardware that fails right away three times goes to software`() {
+        val policy = LiveTvDecoderFallback()
+        assertTrue(policy.restartHardware("c", "video/avc", 0, 0))
+        assertTrue(policy.restartHardware("c", "video/avc", 500, 1_000))
+        assertFalse(policy.restartHardware("c", "video/avc", 500, 2_000))
+        assertTrue(policy.fallBack("c", "video/avc", false))
+        // Already on software: nothing left to restart. Another channel starts fresh.
+        assertFalse(policy.restartHardware("c", "video/avc", 60_000, 90_000))
+        assertTrue(policy.restartHardware("d", "video/avc", 0, 90_000))
+    }
+
+    @Test fun `hardware that keeps stopping every few seconds goes to software`() {
+        val policy = LiveTvDecoderFallback()
+        repeat(5) { assertTrue(policy.restartHardware("c", "video/avc", 12_000, it * 15_000L)) }
+        assertFalse(policy.restartHardware("c", "video/avc", 12_000, 75_000))
+    }
+
     @Test fun `unknown failure following a known format gets one conservative software attempt`() {
         val policy = LiveTvDecoderFallback()
         assertTrue(policy.fallBack("c", "video/hevc", false))

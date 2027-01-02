@@ -154,7 +154,7 @@ internal fun MediaServerSettingsContent(
                                 subtitle = null,
                                 leadingIcon = Icons.Default.Lock,
                                 onClick = {
-                                    signIn = ServerSignInRequest(provider, address = connection.address, username = connection.userName)
+                                    signIn = ServerSignInRequest(provider, address = connection.address, username = connection.userName, connection = connection)
                                 }
                             )
                         }

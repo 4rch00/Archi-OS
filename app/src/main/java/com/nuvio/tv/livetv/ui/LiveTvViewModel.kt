@@ -218,6 +218,8 @@ class LiveTvViewModel @Inject constructor(
     val now: StateFlow<Long> = _now
 
     private val searchQuery = MutableStateFlow("")
+    /** The channels a search stays in: those of the group it was started from. Null: all of them. */
+    private val searchWithin = MutableStateFlow<Set<String>?>(null)
     /** What was asked for last; the list follows a moment later. */
     val askedSearch: StateFlow<String> get() = searchQuery
 
@@ -399,13 +401,13 @@ class LiveTvViewModel @Inject constructor(
             Triple(a, if (held != null) b.copy(recent = held) else b, c)
         },
         session.currentGroupId,
-        searchQuery,
+        combine(searchQuery, searchWithin) { q, within -> q to within },
         combine(hasSources, com.nuvio.tv.livetv.parental.ParentalControls.unlocked) { h, _ -> h },
         combine(stationIndex, addonSearchChannels) { stations, addonFound -> stations to addonFound }
-    ) { (channels, user, s), groupIdRaw, query, hasSrc, (stations, addonFound) ->
+    ) { (channels, user, s), groupIdRaw, (query, within), hasSrc, (stations, addonFound) ->
         // Search is wide: every imported playlist's channels (add-on lists included), whatever
         // the guide's language/listings filters currently hide from the guide itself.
-        val lineup = if (query.isBlank()) channels else displayChannels.value
+        val lineup = if (query.isBlank()) channels else if (within == null) displayChannels.value else displayChannels.value.filter { it.key in within }
         val built = buildUi(
             lineup, user, s, groupIdRaw, query, hasSrc,
             rowVisibility = visibilityForGuide(lineup, user, s),
@@ -582,12 +584,24 @@ class LiveTvViewModel @Inject constructor(
     /** The group the guide was showing before a search, for Back from the results. */
     private var searchReturnGroup: String? = null
 
-    fun setSearchQuery(q: String) {
+    /** The channels of the group a search was started from, kept so a second search can stay there too. */
+    private var searchGroupChannels: Set<String>? = null
+
+    /** The group on screen, or the one a search was started from; null when that is not one group of a list. */
+    fun groupToSearch(): ChannelGroup? = uiState.value.let { ui ->
+        val id = ui.selectedGroupId.takeIf { it != ChannelGroup.SEARCH } ?: searchReturnGroup
+        ui.groups.firstOrNull { it.id == id && !it.special && !it.locked }
+    }
+
+    /** [here]: only in the group that is open. */
+    fun setSearchQuery(q: String, here: Boolean = false) {
         val previous = session.currentGroupId.value
         if (previous != null && previous != ChannelGroup.SEARCH) searchReturnGroup = previous
+        if (uiState.value.selectedGroupId != ChannelGroup.SEARCH) searchGroupChannels = uiState.value.ungroupedChannels.mapTo(HashSet()) { it.key }
+        searchWithin.value = searchGroupChannels.takeIf { here }
         searchQuery.value = q
         session.currentGroupId.value = ChannelGroup.SEARCH
-        startAddonSearch(q)
+        startAddonSearch(if (here) "" else q)
     }
 
     /** Back from search results: the group you were in before searching (or the first group). */
@@ -596,6 +610,8 @@ class LiveTvViewModel @Inject constructor(
         addonSearchJob = null
         addonSearchChannels.value = emptyList()
         searchQuery.value = ""
+        searchWithin.value = null
+        searchGroupChannels = null
         val back = searchReturnGroup?.takeIf { id -> uiState.value.groups.any { it.id == id } }
         session.currentGroupId.value = back ?: uiState.value.defaultGroupId
         searchReturnGroup = null

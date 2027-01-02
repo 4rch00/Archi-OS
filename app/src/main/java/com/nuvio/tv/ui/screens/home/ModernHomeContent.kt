@@ -784,7 +784,7 @@ fun ModernHomeContent(
                             languageText = enrichedItem.language?.uppercase(),
                             genres = enrichedItem.genres.take(3).asStable(),
                             poster = enrichedItem.poster,
-                            backdrop = enrichedItem.backdropUrl,
+                            backdrop = enrichedItem.backdropUrl ?: activeCarouselItem?.heroPreview?.backdrop,
                             imageUrl = activeCarouselItem?.heroPreview?.imageUrl,
                             mdbListRatings = enrichedItem.mdbListRatings,
                             mdbListRatingOrder = enrichedItem.mdbListRatingOrder,
@@ -821,7 +821,7 @@ fun ModernHomeContent(
                         resolvedHero?.imageUrl,
                         resolvedHero?.poster,
                         activeRowFallbackBackdrop
-                    )
+                    ).let { com.nuvio.tv.ui.util.sharpArt(it, "w1280") }
                     
                     Triple(heroBackdrop, resolvedHero, effectiveEnrichmentActive)
                 }

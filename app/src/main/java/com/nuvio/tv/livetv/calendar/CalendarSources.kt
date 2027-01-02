@@ -497,7 +497,7 @@ internal class CalendarSources(context: Context) {
                     val y = r.optString(dateKey).take(4).toIntOrNull()
                     if (y != null && kotlin.math.abs(y - year) > 1) continue
                 }
-                found += Found(kind, r.optInt("id"), name, r.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" },
+                found += Found(kind, r.optInt("id"), name, r.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" },
                     r.optInt("vote_count", 0))
             }
         }
@@ -562,7 +562,7 @@ internal class CalendarSources(context: Context) {
             MovieDates(
                 theater, digital, disc,
                 detail?.optString("title")?.ifBlank { null },
-                detail?.optString("poster_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" },
+                detail?.optString("poster_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" },
                 detail?.optString("backdrop_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w1280$it" },
                 detail?.optString("overview")?.ifBlank { null }
             )

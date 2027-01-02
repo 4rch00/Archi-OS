@@ -246,7 +246,7 @@ internal class QuizServer(
                         put("pin", show.picks[id] ?: -1)
                         put("spotName", show.spot?.name.orEmpty())
                         put("info", show.spot?.let { QuizInfo.of(show.question, it.name) }.orEmpty())
-                        put("source", QuizInfo.SOURCE)
+                        put("source", QuizInfo.source(show.question))
                     }
                 }
                 put("mark", show.marks[id] ?: 0)
@@ -292,7 +292,7 @@ internal class QuizServer(
                 put("next", game.upNext)
                 v.estimate?.let { put("solution", it.written(it.number)) }
                 v.rightChoice?.let { v.choices.getOrNull(it) }?.let { right -> put("info", QuizInfo.of(v.question, right).orEmpty()) }
-                put("source", QuizInfo.SOURCE)
+                put("source", QuizInfo.source(v.question))
                 v.players.filter { !it.out && it.choice == v.rightChoice && it.took > 0 }.minByOrNull { it.took }?.let { put("fastest", if (it.id == id) "du!" else it.name + " " + QuizRecord.seconds(it.took)) }
                 put("stats", QuizRecord.line(v, id))
                 // With a big screen he says it there, in front of everybody.
@@ -320,7 +320,7 @@ internal class QuizServer(
                 }
             }
             if (me != null) {
-                put("record", book.record(id, PlayerBook.QUIZ))
+                put("record", book.record(id, PlayerBook.quiz(v.settings.categories)))
                 put("name", me.name)
                 put("avatar", me.avatar)
                 put("streak", if (v.phase == QuizPhase.QUESTION) 0 else me.streak)

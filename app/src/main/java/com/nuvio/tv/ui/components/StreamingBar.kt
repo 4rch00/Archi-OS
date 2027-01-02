@@ -43,6 +43,7 @@ import com.nuvio.tv.domain.model.CollectionFolder
 import com.nuvio.tv.domain.model.TmdbCollectionFilters
 import com.nuvio.tv.domain.model.TmdbCollectionMediaType
 import com.nuvio.tv.domain.model.TmdbCollectionSource
+import com.nuvio.tv.domain.model.TmdbCollectionSort
 import com.nuvio.tv.domain.model.TmdbCollectionSourceType
 import com.nuvio.tv.franchise.FranchiseHero
 import com.nuvio.tv.franchise.FranchiseHomeFocus
@@ -116,7 +117,7 @@ internal fun StreamingBar(start: Dp, onFocused: () -> Unit, onOpen: (Int) -> Uni
     if (services.isEmpty()) return
     val tray = RoundedCornerShape(14.dp)
     Row(
-        Modifier.padding(start = start, end = start, bottom = 18.dp).fillMaxWidth().height(64.dp).clip(tray).background(Color.White.copy(alpha = .05f))
+        Modifier.padding(start = start, end = 16.dp, bottom = 18.dp).fillMaxWidth().height(64.dp).clip(tray).background(Color.White.copy(alpha = .05f))
             .border(1.dp, Color.White.copy(alpha = .1f), tray).padding(5.dp).focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -149,16 +150,28 @@ internal fun StreamingBar(start: Dp, onFocused: () -> Unit, onOpen: (Int) -> Uni
     }
 }
 
-/** The films and series of one service as a folder, so they open like any other collection. */
-internal fun streamingCollection(): Collection = Collection(
-    id = StreamingServices.COLLECTION, title = tr("Streaming services"),
-    folders = StreamingServices.all.map { s ->
-        fun source(kind: TmdbCollectionMediaType, title: String) = TmdbCollectionSource(
-            TmdbCollectionSourceType.DISCOVER, title, mediaType = kind, filters = TmdbCollectionFilters(watchRegion = StreamingServices.region, withWatchProviders = "${s.id}")
-        )
-        CollectionFolder(id = "${s.id}", title = s.name, sources = listOf(source(TmdbCollectionMediaType.MOVIE, tr("Movies")), source(TmdbCollectionMediaType.TV, tr("TV series"))))
-    }
-)
+/** The films and series of one service as a folder, so they open like any other collection; a tab for every way to sort them. */
+internal fun streamingCollection(): Collection {
+    val today = java.time.LocalDate.now().toString()
+    return Collection(
+        id = StreamingServices.COLLECTION, title = tr("Streaming services"), showAllTab = false,
+        folders = StreamingServices.all.map { s ->
+            fun source(kind: TmdbCollectionMediaType, title: String, sort: TmdbCollectionSort, votes: Int? = null) = TmdbCollectionSource(
+                TmdbCollectionSourceType.DISCOVER, title, mediaType = kind, sortBy = sort.value,
+                // Without a single vote it is mostly an empty entry, not something new to see.
+                filters = TmdbCollectionFilters(watchRegion = StreamingServices.region, withWatchProviders = "${s.id}", releaseDateLte = today, voteCountGte = votes)
+            )
+            CollectionFolder(
+                id = "${s.id}", title = s.name,
+                sources = listOf(
+                    source(TmdbCollectionMediaType.MOVIE, tr("Trending movies"), TmdbCollectionSort.POPULAR_DESC), source(TmdbCollectionMediaType.TV, tr("Trending series"), TmdbCollectionSort.POPULAR_DESC),
+                    source(TmdbCollectionMediaType.MOVIE, tr("New movies"), TmdbCollectionSort.RELEASE_DATE_DESC, 3), source(TmdbCollectionMediaType.TV, tr("New series"), TmdbCollectionSort.FIRST_AIR_DATE_DESC, 3),
+                    source(TmdbCollectionMediaType.MOVIE, tr("Most popular movies"), TmdbCollectionSort.VOTE_COUNT_DESC), source(TmdbCollectionMediaType.TV, tr("Most popular series"), TmdbCollectionSort.VOTE_COUNT_DESC)
+                )
+            )
+        }
+    )
+}
 
 /** Whether the bar is there, and who stands in it. */
 @Composable

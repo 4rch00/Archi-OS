@@ -249,15 +249,16 @@ internal object ShowVoice {
         for (sentence in sentences(text)) {
             if (turn.get() != mine) break
             val from = System.nanoTime()
-            val made = tts.generate(sentence, GenerationConfig(speed = 1.16f, sid = sid, numSteps = home.steps, extra = mapOf("lang" to "de"))) ?: break
+            val made = tts.generate(sentence, GenerationConfig(speed = tempo(sentence), sid = sid, numSteps = if (pace < 0.35f) home.steps + 4 else home.steps, extra = mapOf("lang" to "de"))) ?: break
             worked += (System.nanoTime() - from) / 1e9f
             heard += made.samples.size / made.sampleRate.toFloat()
             rate = made.sampleRate
-            ready += loud(made.samples)
+            ready += breath(loud(made.samples), made.sampleRate, sentence)
         }
         ready += FloatArray(0)
         player.join()
         // Who needs longer to make it than to say it leaves gaps; three lines like that, and it is given up.
+        if (heard > 1f) pace = worked / heard
         if (heard > 1f) slow = if (worked > heard * 0.95f) slow + 1 else 0
         if (slow >= 3) {
             home.memory.put("masterSlow", "1")
@@ -266,6 +267,32 @@ internal object ShowVoice {
         }
     }
     private var slow = 0
+    /** How long it takes to make one second of speech. Where that is next to nothing, it is spoken more carefully. */
+    private var pace = 1f
+
+    /** Nobody says everything equally fast: a shout is quicker, a question and a long thought take their time. */
+    internal fun tempo(sentence: String, dice: Random = Random.Default): Float {
+        val base = when {
+            sentence.endsWith("!") && sentence.length < 60 -> 1.07f
+            sentence.endsWith("?") -> 0.99f
+            sentence.endsWith("…") || sentence.endsWith("...") -> 0.95f
+            sentence.length > 110 -> 1.05f
+            else -> 1.02f
+        }
+        return base + (dice.nextFloat() - 0.5f) * 0.05f
+    }
+
+    /** Somebody who speaks breathes in between; and a soft end, so nothing clicks. */
+    private fun breath(samples: FloatArray, rate: Int, sentence: String): FloatArray {
+        val pause = when (sentence.lastOrNull()) { '…' -> 430; '?' -> 340; '!' -> 210; else -> 270 } * rate / 1_000
+        val out = samples.copyOf(samples.size + pause)
+        val soft = minOf(rate / 125, samples.size / 2)
+        for (i in 0 until soft) {
+            out[i] *= i / soft.toFloat()
+            out[samples.size - 1 - i] *= i / soft.toFloat()
+        }
+        return out
+    }
 
     private fun opened(home: VoiceHome): OfflineTts? = model ?: run {
         val at = home.folder

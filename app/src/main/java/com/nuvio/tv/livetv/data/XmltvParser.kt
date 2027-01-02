@@ -198,7 +198,8 @@ object XmltvParser {
         val providerSourceIdentity = providerIdentities.share(parser.getAttributeValue(null, "stalker-source"))
         val start = parseTime(parser.getAttributeValue(null, "start"))
         val stop = parseTime(parser.getAttributeValue(null, "stop"))
-        if (start == null || stop == null || stop <= windowStart || start >= windowEnd) {
+        // One that ends before it begins is a mistake in the guide, and no time line can show it.
+        if (start == null || stop == null || stop <= start || stop <= windowStart || start >= windowEnd) {
             skipProgramme(parser)
             return null
         }

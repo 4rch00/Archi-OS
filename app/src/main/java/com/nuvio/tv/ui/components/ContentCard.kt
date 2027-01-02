@@ -616,7 +616,6 @@ fun ContentCard(
                     )
                 }
 
-                PosterSigns(item, isWatched)
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier
@@ -628,6 +627,7 @@ fun ContentCard(
             }
         }
 
+        PosterSigns(item, Modifier.padding(top = 6.dp))
         // When backdrop expand is enabled, both the labels state and the
         // expanded state share a single Column with a fixed minimum height
         // so the row never shifts vertically during the expand transition.

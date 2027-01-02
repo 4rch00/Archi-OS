@@ -679,7 +679,7 @@ class LiveTvPosterResolver @Inject constructor(
                         year = r.optString(dateKey).take(4).toIntOrNull(),
                         votes = r.optInt("vote_count", 0),
                         overview = r.optString("overview").takeIf { it.isNotBlank() },
-                        poster = r.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w342$it" }
+                        poster = r.optString("poster_path").takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" }
                     )
                 }
             }

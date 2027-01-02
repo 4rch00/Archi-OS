@@ -1,10 +1,13 @@
 package com.nuvio.tv.games
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import java.security.MessageDigest
 
-/** Games played, won, and points made with one game on one device. */
-internal data class PlayerScore(val games: Int = 0, val wins: Int = 0, val points: Long = 0) {
-    operator fun plus(other: PlayerScore) = PlayerScore(games + other.games, wins + other.wins, points + other.points)
+/** Games played, won, and points made with one game on one device; [best]: the most points in a single one. */
+internal data class PlayerScore(val games: Int = 0, val wins: Int = 0, val points: Long = 0, val best: Long = 0) {
+    operator fun plus(other: PlayerScore) = PlayerScore(games + other.games, wins + other.wins, points + other.points, maxOf(best, other.best))
 }
 
 internal data class PlayerProfile(
@@ -89,6 +92,19 @@ internal class PlayerBook(
         return people.values.filter { it.id !in taken }.sortedByDescending { it.changed }.distinctBy { it.name.lowercase() }.take(SHOWN)
     }
 
+    /** Goes up with every change, so what shows the book is drawn again. */
+    var changes by mutableIntStateOf(0)
+        private set
+
+    /**
+     * The best of one game: by their best result, where there are points, otherwise by how often they won.
+     * Results from before single ones were kept count as what they made on average.
+     */
+    @Synchronized
+    fun top(game: String, count: Int): List<Pair<PlayerProfile, PlayerScore>> = people.values.map { it to it.score(game) }.filter { it.second.games > 0 }
+        .map { (who, s) -> who to if (s.best > 0) s else s.copy(best = s.points / s.games) }
+        .sortedWith(compareByDescending<Pair<PlayerProfile, PlayerScore>> { it.second.best }.thenByDescending { it.second.wins }.thenBy { it.second.games }).take(count)
+
     /** "3 Siege in 7 Spielen", or nothing for someone new. */
     @Synchronized
     fun record(key: String, game: String): String {
@@ -135,7 +151,7 @@ internal class PlayerBook(
     fun played(key: String, game: String, won: Boolean, points: Long = 0) {
         val who = of(key) ?: return
         val at = device to game
-        val score = (who.scores[at] ?: PlayerScore()) + PlayerScore(1, if (won) 1 else 0, points.coerceAtLeast(0))
+        val score = (who.scores[at] ?: PlayerScore()) + PlayerScore(1, if (won) 1 else 0, points.coerceAtLeast(0), points.coerceAtLeast(0))
         people[who.id] = who.copy(scores = who.scores + (at to score))
         save()
     }
@@ -157,7 +173,7 @@ internal class PlayerBook(
             val scores = (own.scores.keys + other.scores.keys).associateWith { at ->
                 val a = own.scores[at] ?: PlayerScore()
                 val b = other.scores[at] ?: PlayerScore()
-                PlayerScore(maxOf(a.games, b.games), maxOf(a.wins, b.wins), maxOf(a.points, b.points))
+                PlayerScore(maxOf(a.games, b.games), maxOf(a.wins, b.wins), maxOf(a.points, b.points), maxOf(a.best, b.best))
             }
             people[own.id] = newest.copy(pin = newest.pin.ifEmpty { own.pin.ifEmpty { other.pin } }, phones = (own.phones + other.phones).toList().takeLast(12).toSet(), scores = scores)
         }
@@ -167,11 +183,14 @@ internal class PlayerBook(
     @Synchronized
     fun text(): String = people.values.sortedByDescending { it.changed }.take(KEPT).sortedBy { it.id }.joinToString("\n", transform = ::write)
 
-    private fun save() = onSave(text())
+    private fun save() {
+        changes++
+        onSave(text())
+    }
 
     private fun write(p: PlayerProfile): String =
         (listOf("P\t${p.id}\t${p.name}\t${p.avatar}\t${p.changed}\t${p.phones.sorted().joinToString(",")}\t${p.pin}") +
-            p.scores.entries.sortedBy { it.key.first + it.key.second }.map { (at, s) -> "S\t${at.first}\t${at.second}\t${s.games}\t${s.wins}\t${s.points}" }).joinToString("\n")
+            p.scores.entries.sortedBy { it.key.first + it.key.second }.map { (at, s) -> "S\t${at.first}\t${at.second}\t${s.games}\t${s.wins}\t${s.points}\t${s.best}" }).joinToString("\n")
 
     private fun read(text: String): List<PlayerProfile> {
         val all = ArrayList<PlayerProfile>()
@@ -185,7 +204,7 @@ internal class PlayerBook(
                     (part[4].toLongOrNull() ?: 0L).coerceIn(0L, now()), part[5].split(',').filter(Id::matches).toSet(), pin = part.getOrNull(6)?.takeIf(Id::matches).orEmpty(),
                 )
             } else if (part[0] == "S" && all.isNotEmpty() && Word.matches(part[1]) && Word.matches(part[2])) {
-                val score = PlayerScore(part[3].toIntOrNull()?.coerceAtLeast(0) ?: 0, part[4].toIntOrNull()?.coerceAtLeast(0) ?: 0, part[5].toLongOrNull()?.coerceAtLeast(0) ?: 0)
+                val score = PlayerScore(part[3].toIntOrNull()?.coerceAtLeast(0) ?: 0, part[4].toIntOrNull()?.coerceAtLeast(0) ?: 0, part[5].toLongOrNull()?.coerceAtLeast(0) ?: 0, part.getOrNull(6)?.toLongOrNull()?.coerceAtLeast(0) ?: 0)
                 val last = all.last()
                 all[all.lastIndex] = last.copy(scores = last.scores + ((part[1] to part[2]) to score))
             }
@@ -210,6 +229,17 @@ internal class PlayerBook(
     companion object {
         const val QUIZ = "quiz"
         const val CARDS = "cards"
+
+        /** A round with nothing but songs, or nothing but films, is a game of its own. */
+        fun quiz(categories: Set<String>): String = when (categories) { setOf(QuizSongs.TITLE) -> "music"; setOf(QuizSongs.FILMS) -> "movies"; else -> QUIZ }
+
+        fun keyOf(logo: GameLogo): String = when (logo) {
+            GameLogo.QUIZ -> QUIZ
+            GameLogo.MUSIC -> "music"
+            GameLogo.MOVIES -> "movies"
+            GameLogo.CARDS -> CARDS
+            else -> PartyKinds.all.first { it.logo == logo }.key
+        }
         private const val PASS = "ARCHI-"
         private const val SHOWN = 24
         private const val KEPT = 80

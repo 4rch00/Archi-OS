@@ -12,7 +12,6 @@ import java.util.concurrent.Executors
  * not clearly belong to the question is left away: no info is better than a wrong one.
  */
 internal object QuizInfo {
-    const val SOURCE = "Wikipedia"
     private const val MOST = 260
     private const val LEAST = 50
     private val found = ConcurrentHashMap<String, String>()
@@ -23,11 +22,13 @@ internal object QuizInfo {
 
     private fun key(question: String, answer: String) = "$answer\n$question"
 
-    fun of(question: String, answer: String): String? = found[key(question, answer)]?.takeIf { it.isNotEmpty() }
+    fun source(question: String) = if (QuizPack.about(question) != null) QuizPack.SOURCE else "Wikipedia"
+
+    fun of(question: String, answer: String): String? = QuizPack.about(question) ?: found[key(question, answer)]?.takeIf { it.isNotEmpty() }
 
     /** Asked for once per question; without internet nothing happens at all. */
     fun prepare(question: String, answer: String) {
-        if (!worth(answer) || found.putIfAbsent(key(question, answer), "") != null) return
+        if (QuizPack.about(question) != null || !worth(answer) || found.putIfAbsent(key(question, answer), "") != null) return
         if (found.size > 600) found.clear()
         worker.execute { runCatching { fetch(question, answer) }.getOrNull()?.let { found[key(question, answer)] = it } }
     }

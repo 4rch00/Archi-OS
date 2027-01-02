@@ -45,6 +45,7 @@ enum class MusicTab(val title: String, @StringRes val titleRes: Int) {
     /** Shown only while a server (Navidrome, Emby or Jellyfin, WebDAV) is connected. */
     SERVERS("Servers", R.string.music_tab_servers),
     LOCAL("Local", R.string.music_tab_local),
+    RADIO("Radio", R.string.music_tab_radio),
     SEARCH("Search", R.string.music_tab_search)
 }
 
@@ -338,7 +339,7 @@ class MusicViewModel @Inject constructor(
             }
             MusicTab.SEARCH -> Unit
             MusicTab.LIBRARY -> loadAccountLibrary()
-            MusicTab.LOCAL -> Unit
+            MusicTab.LOCAL, MusicTab.RADIO -> Unit
             MusicTab.SERVERS -> Unit
         }
     }

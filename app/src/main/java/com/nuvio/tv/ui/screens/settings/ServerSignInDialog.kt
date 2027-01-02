@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -34,7 +35,9 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 internal data class ServerSignInRequest(
     val provider: ServerProvider,
     val address: String = "",
-    val username: String = ""
+    val username: String = "",
+    /** The server that is there already and only needs signing in again. */
+    val connection: ServerConnection? = null
 )
 
 @Composable
@@ -48,6 +51,7 @@ internal fun ServerSignInDialog(
     var address by remember { mutableStateOf(request.address) }
     var username by remember { mutableStateOf(request.username) }
     var password by remember { mutableStateOf("") }
+    var readable by remember { mutableStateOf(false) }
     val provider = request.provider
     val canConnect = !state.connecting && address.isNotBlank() && username.isNotBlank()
     val connect = {
@@ -66,7 +70,7 @@ internal fun ServerSignInDialog(
         onDismiss = { if (!state.connecting) onDismiss() },
         title = stringResource(R.string.servers_sign_in_title, provider.displayName),
         subtitle = stringResource(R.string.servers_sign_in_subtitle, provider.displayName),
-        width = 640.dp
+        width = 760.dp
     ) {
         SignInField(label = stringResource(R.string.servers_address)) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -95,7 +99,7 @@ internal fun ServerSignInDialog(
                 onValueChange = { password = it },
                 placeholder = stringResource(R.string.servers_password),
                 keyboardType = KeyboardType.Password,
-                isPassword = true,
+                isPassword = !readable,
                 imeAction = ImeAction.Done,
                 onImeAction = connect,
                 modifier = Modifier.fillMaxWidth()
@@ -105,6 +109,11 @@ internal fun ServerSignInDialog(
             text = com.nuvio.tv.core.i18n.tr("There is a space before or after the password."),
             style = MaterialTheme.typography.bodySmall,
             color = NuvioTheme.colors.TextSecondary
+        )
+        if (state.notInAccount) Text(
+            text = com.nuvio.tv.core.i18n.tr("No sign-in in your account works for this server any more. Sign in to it once on the phone or PC, then press this again."),
+            style = MaterialTheme.typography.bodySmall,
+            color = NuvioTheme.colors.Error
         )
         state.code?.let { code ->
             Text(text = code, style = MaterialTheme.typography.displaySmall, color = NuvioTheme.colors.TextPrimary)
@@ -128,14 +137,28 @@ internal fun ServerSignInDialog(
         }
         SettingsDialogActionRow {
             SettingsDialogActionButton(
-                text = stringResource(R.string.action_cancel),
-                onClick = onDismiss,
+                text = com.nuvio.tv.core.i18n.tr(if (readable) tr("Hide password") else tr("Show password")),
+                onClick = { readable = !readable },
                 enabled = !state.connecting
             )
+            request.connection?.let { known ->
+                SettingsDialogActionButton(
+                    text = com.nuvio.tv.core.i18n.tr("From my account"),
+                    onClick = { viewModel.signInFromAccount(known, onConnected) },
+                    enabled = !state.connecting
+                )
+            }
             if (provider.signsInByCode) SettingsDialogActionButton(
                 text = com.nuvio.tv.core.i18n.tr("With a code"),
                 onClick = { viewModel.connectByCode(provider, address, onConnected) },
                 enabled = !state.connecting && address.isNotBlank()
+            )
+        }
+        SettingsDialogActionRow {
+            SettingsDialogActionButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                enabled = !state.connecting
             )
             SettingsDialogActionButton(
                 text = stringResource(if (state.connecting) R.string.servers_connecting else R.string.servers_connect),

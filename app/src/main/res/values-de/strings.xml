@@ -1014,7 +1014,7 @@
     <string name="debug_generating_library">Generiert\u2026</string>
 
     <!-- ProfileSettingsContent -->
-    <string name="profile_title">Profile</string>
+    <string name="profile_title">Profil und Statistik</string>
     <string name="profile_subtitle">Benutzerprofile für dieses Konto verwalten</string>
     <string name="profile_manage_button">Profile verwalten</string>
     <string name="profile_manage_title">Profile verwalten</string>

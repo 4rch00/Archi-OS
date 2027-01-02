@@ -793,7 +793,7 @@ class TidyViewSource @Inject constructor(
     private companion object {
         val KEY: String get() = com.nuvio.tv.core.tmdb.TmdbKey.value
         const val BACKDROP = "https://image.tmdb.org/t/p/w780"
-        const val PHOTO = "https://image.tmdb.org/t/p/w342"
+        const val PHOTO = "https://image.tmdb.org/t/p/w500"
         /** 25 pages of 20: TMDB's top 500 this week, so ~200 of them are likely in a big catalog. */
         const val TRENDING_PAGES = 25
         const val TRENDING_MS = 6 * 60 * 60 * 1000L

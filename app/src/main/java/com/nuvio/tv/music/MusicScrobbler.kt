@@ -194,6 +194,7 @@ object MusicScrobbler {
                     scrobbledId = null
                 }
                 lastPositionMs = state.positionMs
+                if (song.videoId.startsWith("radio:")) return@collect
                 if (state.isPlaying && announcedId != song.videoId) {
                     announcedId = song.videoId
                     scrobbledId = null

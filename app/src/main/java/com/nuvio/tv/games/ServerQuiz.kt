@@ -7,6 +7,7 @@ import com.nuvio.tv.data.mediaserver.ServerRepository
 import com.nuvio.tv.data.mediaserver.ServerSession
 import com.nuvio.tv.data.mediaserver.mediabrowser.MediaBrowserProvider
 import com.nuvio.tv.data.mediaserver.mediabrowser.QuizItem
+import com.nuvio.tv.music.MusicNavidrome
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -62,14 +63,16 @@ internal class ServerQuiz(private val context: Context, private val repository: 
      */
     override suspend fun songs(known: Set<String>, progress: (Int) -> Unit, some: suspend (List<QuizSong>) -> Unit) {
         noSongs = null
+        val more = withContext(Dispatchers.IO) { runCatching { otherSongs() }.getOrDefault(emptyList()) }
+        if (more.isNotEmpty()) some(more)
         val all = servers().map { it.second.connection }
         if (all.isEmpty()) {
-            noSongs = "Es ist noch kein Jellyfin oder Emby verbunden."
+            if (more.isEmpty()) noSongs = "Es ist noch kein Jellyfin, Emby oder Navidrome verbunden."
             return
         }
         val musical = all.filter { c -> withTimeoutOrNull(20_000) { ask(c) { provider, now -> provider.hasMusic(now) } } == true }
         if (musical.isEmpty()) {
-            noSongs = all.firstNotNullOfOrNull { trouble[it.id] } ?: "Auf deinem Server liegt keine Musik, oder dein Zugang darf sie nicht sehen."
+            if (more.isEmpty()) noSongs = all.firstNotNullOfOrNull { trouble[it.id] } ?: "Auf deinem Server liegt keine Musik, oder dein Zugang darf sie nicht sehen."
             return
         }
         progress(5)
@@ -88,7 +91,7 @@ internal class ServerQuiz(private val context: Context, private val repository: 
         musical.forEach { c ->
             withTimeoutOrNull(30_000) { ask(c) { provider, now -> provider.quizItems(now, query("Audio", 800, null)) } }?.let { list -> there += list.size; if (list.isNotEmpty()) some(list.map { song(c, it) }) }
         }
-        if (there == 0) noSongs = musical.firstNotNullOfOrNull { trouble[it.id] } ?: "Dein Server hat Musik, liefert sie aber zu langsam."
+        if (there == 0 && more.isEmpty()) noSongs = musical.firstNotNullOfOrNull { trouble[it.id] } ?: "Dein Server hat Musik, liefert sie aber zu langsam."
     }
 
     private suspend fun songsOf(server: ServerConnection, artist: String): List<QuizSong> = withTimeoutOrNull(20_000) {
@@ -122,6 +125,7 @@ internal class ServerQuiz(private val context: Context, private val repository: 
     }
 
     override suspend fun fetch(clip: SongClip): ByteArray? = withContext(Dispatchers.IO) {
+        if (clip.source == NAVIDROME) return@withContext navidromeClip(clip)
         val (provider, session) = servers().firstOrNull { it.second.connection.id == clip.source } ?: return@withContext null
         val tries = if (clip.picture) {
             // A film has a wide still, a person only a portrait.
@@ -145,6 +149,14 @@ internal class ServerQuiz(private val context: Context, private val repository: 
             read(address, signIn, clip, whole = !clip.picture && "static" in query && query["static"] == "true")
         }
     }
+
+    /** The own Navidrome is as good as a Jellyfin for this. */
+    private fun otherSongs(): List<QuizSong> = (1..3).flatMap { MusicNavidrome.randomSongs(context) }.distinctBy { it.id }.map { it.copy(source = NAVIDROME) }
+
+    private fun navidromeClip(clip: SongClip): ByteArray? =
+        MusicNavidrome.pieceUrl(context, clip.id, clip.from)?.let { read(it, "Accept" to "*/*", clip, whole = false) }
+
+    private companion object { const val NAVIDROME = "navidrome" }
 
     private fun read(address: String, signIn: Pair<String, String>, clip: SongClip, whole: Boolean): ByteArray? = runCatching {
         val http = URL(address).openConnection() as HttpURLConnection
@@ -200,7 +212,7 @@ internal class ServerQuiz(private val context: Context, private val repository: 
             if (clip.speed != 1f) runCatching { now.playbackParams = now.playbackParams.setSpeed(clip.speed).setPitch(clip.speed) }
             now.start()
             // A short taste ends, everything else goes round until the next question.
-            if (clip.seconds < 10) hand.postDelayed(::stop, clip.seconds * 1_000L) else now.isLooping = true
+            if (clip.seconds <= 10) hand.postDelayed(::stop, clip.seconds * 1_000L) else now.isLooping = true
         }.onFailure { stop() }
     }
 

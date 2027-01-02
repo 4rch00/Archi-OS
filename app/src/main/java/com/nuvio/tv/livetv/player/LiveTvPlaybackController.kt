@@ -3186,6 +3186,8 @@ class LiveTvPlaybackController @Inject constructor(
     )
 
     private val decoderFallback = LiveTvDecoderFallback()
+    /** When the decoder now in use showed its first picture (0: not yet). */
+    @Volatile private var videoShownSince = 0L
 
     /** The sink and load control are fixed when ExoPlayer is created. Give each pane
      * its own buffer state so it can regain the full TV policy without a second tune. */
@@ -3327,6 +3329,14 @@ class LiveTvPlaybackController @Inject constructor(
         addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             private var droppedTotal = 0L
             private var lastReportAt = 0L
+            override fun onVideoDecoderInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                videoShownSince = 0L
+            }
             private fun eventId(event: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime): String? {
                 if (tuneMediaId == null || event.windowIndex !in 0 until event.timeline.windowCount) return null
                 return event.timeline.getWindow(event.windowIndex, androidx.media3.common.Timeline.Window()).mediaItem.mediaId
@@ -3335,6 +3345,7 @@ class LiveTvPlaybackController @Inject constructor(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
                 output: Any, renderTimeMs: Long,
             ) {
+                if (videoShownSince == 0L) videoShownSince = android.os.SystemClock.elapsedRealtime()
                 tuneReport.firstFrame(eventId(eventTime))
             }
             override fun onPlaybackStateChanged(
@@ -3404,6 +3415,28 @@ class LiveTvPlaybackController @Inject constructor(
             Log.w(TAG, "No picture after moving the video; restarting the stream")
             restartOnNewScreen(p)
         }
+    }
+
+    /** What the start-up report says about a failed video decoder: why, on what, and how full memory was. */
+    private fun decoderFailureLine(error: PlaybackException, playing: androidx.media3.common.Format?, playedMs: Long): String {
+        val format = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormat ?: playing
+        val causes = generateSequence(error.cause) { it.cause }.take(8).toList()
+        val codec = causes.firstNotNullOfOrNull { it as? android.media.MediaCodec.CodecException }
+        val decoder = causes.firstNotNullOfOrNull { (it as? androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException)?.codecInfo?.name }
+        // The type only, never the message: that can hold an address.
+        val why = codec?.let { "error ${it.errorCode}, ${it.diagnosticInfo}, transient ${it.isTransient}, recoverable ${it.isRecoverable}" }
+            ?: causes.lastOrNull()?.javaClass?.simpleName ?: "no cause given"
+        val rt = Runtime.getRuntime()
+        val mb = 1024 * 1024
+        val device = runCatching {
+            android.app.ActivityManager.MemoryInfo().also {
+                (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it)
+            }
+        }.getOrNull()
+        return "Video decoder stopped after ${playedMs / 1000}s: ${error.errorCodeName}, ${decoder ?: "decoder unknown"}, " +
+            "${format?.sampleMimeType} ${format?.codecs.orEmpty()} ${format?.width}x${format?.height} ${format?.frameRate} fps; $why; " +
+            "app memory ${(rt.totalMemory() - rt.freeMemory()) / mb} of ${rt.maxMemory() / mb} MB" +
+            (device?.let { ", device ${it.availMem / mb} MB free${if (it.lowMemory) " (low)" else ""}" } ?: "")
     }
 
     /** Starts the stream again on the screen it's now on (what channel up/down did by hand). */
@@ -3806,15 +3839,32 @@ class LiveTvPlaybackController @Inject constructor(
                 p.playWhenReady = true
                 return
             }
-            // The TV's hardware video decoder failed on this channel: play it once more on
-            // Android's software decoder before showing an error (a decoder taken away for a
-            // moment just reconnects as usual).
+            // The TV's hardware video decoder failed on this channel: start it again, and when it
+            // keeps failing play the channel on Android's software decoder before showing an error
+            // (a decoder taken away for a moment just reconnects as usual).
             val failedMime = (error as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormat?.sampleMimeType
                 ?: p?.videoFormat?.sampleMimeType
             val transientDecoderFailure = error.errorCode in TRANSIENT_VIDEO_DECODER_ERRORS &&
                 generateSequence(error.cause) { it.cause }.take(8).any {
                     it is android.media.MediaCodec.CodecException && (it.isTransient || it.isRecoverable)
                 }
+            val videoFailed = error.errorCode in VIDEO_DECODER_ERRORS && MimeTypes.isVideo(failedMime)
+            if (ch != null && videoFailed) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val playedMs = videoShownSince.takeIf { it > 0L }?.let { now - it } ?: 0L
+                videoShownSince = 0L
+                com.nuvio.tv.livetv.model.LiveTvLoadReport.add(decoderFailureLine(error, p?.videoFormat, playedMs))
+                if (p != null && error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED &&
+                    decoderFallback.restartHardware(ch.key, failedMime, playedMs, now)
+                ) {
+                    com.nuvio.tv.livetv.model.LiveTvLoadReport.add("Channel ${ch.name}: starting the hardware decoder again")
+                    // A replay keeps its place; a live channel opens again at live.
+                    if (_state.value.catchupTitle == null) p.setMediaSource(buildMediaSource(currentUrl ?: ch.url, ch.headers, isLive = true))
+                    p.prepare()
+                    p.playWhenReady = true
+                    return
+                }
+            }
             if (ch != null && p != null && error.errorCode in VIDEO_DECODER_ERRORS &&
                 decoderFallback.fallBack(ch.key, failedMime, transientDecoderFailure)
             ) {

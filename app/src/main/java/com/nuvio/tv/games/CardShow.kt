@@ -118,7 +118,7 @@ internal fun CardHost(room: CardRoom, memory: QuizMemory, onClose: () -> Unit) {
                 },
             )
             view.phase == CardPhase.PLAY -> CardTable(view, game, self)
-            else -> CardResult(view, onNext = game::next, onAgain = game::start, onLobby = game::lobby, onClose = onClose)
+            else -> CardResult(view, room.players, onNext = game::next, onAgain = game::start, onLobby = game::lobby, onClose = onClose)
         }
     }
 }
@@ -366,11 +366,12 @@ private fun OwnHand(view: CardView, game: CardGame, id: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardResult(view: CardView, onNext: () -> Unit, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
+private fun CardResult(view: CardView, book: PlayerBook, onNext: () -> Unit, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
     val end = view.phase == CardPhase.END
     val tall = LocalTallStage.current
     val winner = view.seats.firstOrNull { it.id == view.winner }
     val loser = view.seats.firstOrNull { it.id == view.loser }
+    var fame by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (tall) 28.dp else 56.dp, vertical = 44.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
@@ -394,9 +395,11 @@ private fun CardResult(view: CardView, onNext: () -> Unit, onAgain: () -> Unit, 
                 FaceText(seat.avatar, "${seat.name}  $wins ${if (wins == 1) "Sieg" else "Siege"}", 22, Modifier.background(Raised, CircleShape).padding(start = 8.dp, end = 20.dp, top = 6.dp, bottom = 6.dp))
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Behind the list nothing can be chosen.
+        if (!fame) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (end) {
                 Pill("Noch ein Spiel", strong = true, large = true, start = true, onClick = onAgain)
+                if (remember(book.changes) { book.top(PlayerBook.CARDS, 1) }.isNotEmpty()) Pill("Bestenliste", large = true) { fame = true }
                 Pill("Einstellungen", large = true, onClick = onLobby)
                 Pill("Schließen", large = true, onClick = onClose)
             } else {
@@ -406,6 +409,7 @@ private fun CardResult(view: CardView, onNext: () -> Unit, onAgain: () -> Unit, 
         }
     }
     if (winner != null) Confetti("c${view.round}$end")
+    if (fame) HallOfFame(book, PlayerBook.CARDS, GameLogo.CARDS) { fame = false }
 }
 
 @Composable

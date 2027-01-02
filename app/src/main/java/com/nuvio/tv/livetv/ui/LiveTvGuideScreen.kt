@@ -3011,17 +3011,21 @@ private fun LiveTvGuideScreenBody(
             )
         }
         if (searchOpen) {
+            fun find(q: String, here: Boolean) {
+                searchOpen = false
+                viewModel.setSearchQuery(q, here)
+                row = 0
+                resetToNow()
+                scope.launch { delay(80); runCatching { gridFocus.requestFocus() } }
+            }
+            val openGroup = remember { viewModel.groupToSearch() }
             SearchDialog(
                 initial = ui.searchQuery,
+                group = openGroup?.title?.take(40),
+                onSearchHere = { q -> find(q, here = true) },
                 onShows = { q -> searchOpen = false; showsQuery = q },
                 onDismiss = { searchOpen = false },
-                onSearch = { q ->
-                    searchOpen = false
-                    viewModel.setSearchQuery(q)
-                    row = 0
-                    resetToNow()
-                    scope.launch { delay(80); runCatching { gridFocus.requestFocus() } }
-                }
+                onSearch = { q -> find(q, here = false) }
             )
         }
 
@@ -5185,7 +5189,11 @@ private fun ProgramInfoDialog(
 }
 
 @Composable
-internal fun SearchDialog(initial: String, onDismiss: () -> Unit, onSearch: (String) -> Unit, onShows: ((String) -> Unit)? = null) {
+internal fun SearchDialog(
+    initial: String, onDismiss: () -> Unit, onSearch: (String) -> Unit, onShows: ((String) -> Unit)? = null,
+    /** The open group: then the search stays in it, unless all channels are asked for. */
+    group: String? = null, onSearchHere: (String) -> Unit = onSearch
+) {
     if (onShows == null) {
         TextInputDialog(
             title = tr("Search channels"),
@@ -5202,10 +5210,14 @@ internal fun SearchDialog(initial: String, onDismiss: () -> Unit, onSearch: (Str
     LiveDialog(onDismiss = onDismiss) {
         LiveText(tr("Search"), size = 20.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
-        LiveTextField(value = text, onValueChange = { text = it }, hint = tr("Channel, number or show"), focusRequester = fieldFocus, onDone = { onSearch(text) })
+        LiveTextField(value = text, onValueChange = { text = it }, hint = tr("Channel, number or show"), focusRequester = fieldFocus, onDone = { if (group != null) onSearchHere(text) else onSearch(text) })
         Spacer(Modifier.height(16.dp))
+        if (group != null) {
+            LiveFocusRow(onClick = { onSearchHere(text) }) { f -> LiveText(tr("Only in {0}", group), color = focusedTextColor(f), maxLines = 1) }
+            Spacer(Modifier.height(10.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LiveFocusRow(onClick = { onSearch(text) }) { f -> LiveText(tr("Channels"), color = focusedTextColor(f)) }
+            LiveFocusRow(onClick = { onSearch(text) }) { f -> LiveText(if (group != null) tr("All channels") else tr("Channels"), color = focusedTextColor(f)) }
             LiveFocusRow(onClick = { if (text.trim().length >= 2) onShows(text.trim()) }) { f -> LiveText(tr("Shows in the guide"), color = focusedTextColor(f)) }
             LiveFocusRow(onClick = onDismiss) { f -> LiveText(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.action_cancel), color = focusedTextColor(f)) }
         }

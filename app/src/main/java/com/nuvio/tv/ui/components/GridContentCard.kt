@@ -340,7 +340,6 @@ fun GridContentCard(
                     )
                 }
 
-                PosterSigns(item, isWatched)
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier
@@ -352,6 +351,7 @@ fun GridContentCard(
             }
         }
 
+        PosterSigns(item, Modifier.padding(top = 6.dp))
         if (showLabel && (!showLogo || item.logo.isNullOrBlank())) {
             FocusMarqueeText(
                 text = item.name,

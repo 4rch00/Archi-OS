@@ -482,7 +482,7 @@ internal fun HeroCarouselBackdrop(
         val height = if (fullPage) configuration.screenHeightDp.dp else 400.dp
         with(density) { height.roundToPx() }.coerceAtLeast(1)
     }
-    val backdropUrl = item.backdropUrl
+    val backdropUrl = com.nuvio.tv.ui.util.sharpArt(item.backdropUrl, "w1280")
     val backgroundModel = remember(context, backdropUrl, requestWidthPx, requestHeightPx, fullPage) {
         ImageRequest.Builder(context)
             .data(backdropUrl)

@@ -72,6 +72,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Keyboard
@@ -272,8 +274,18 @@ internal fun MusicSearchScreen(
     ) {
         // ---- left: what is typed, the phone and voice buttons, the on-screen keyboard ----
         Column(Modifier.width(900.mpx)) {
+            // Where the next letter goes. What comes from elsewhere (the phone, the voice) puts it at the end.
+            var cursor by remember { androidx.compose.runtime.mutableIntStateOf(state.query.length) }
+            var written by remember { mutableStateOf(state.query) }
+            LaunchedEffect(state.query) { if (written != state.query) { written = state.query; cursor = state.query.length } }
+            fun write(front: String, behind: String) {
+                written = front + behind
+                cursor = front.length
+                onQueryChange(written)
+            }
             SearchQueryBox(
                 query = state.query,
+                cursor = cursor.coerceIn(0, state.query.length),
                 listening = listening,
                 dictating = dictating,
                 onQueryChange = onQueryChange,
@@ -315,9 +327,10 @@ internal fun MusicSearchScreen(
                 SearchKeyboard(
                     numbers = numbers,
                     firstFocus = firstKeyFocus,
-                    onKey = { ch -> onQueryChange(state.query + ch) },
-                    onBackspace = { onQueryChange(state.query.dropLast(1)) },
-                    onClear = { onQueryChange("") },
+                    onKey = { ch -> write(state.query.take(cursor) + ch, state.query.drop(cursor)) },
+                    onBackspace = { write(state.query.take(cursor).dropLast(1), state.query.drop(cursor)) },
+                    onMove = { by -> cursor = (cursor + by).coerceIn(0, state.query.length) },
+                    onClear = { write("", "") },
                     onToggleNumbers = { numbers = !numbers }
                 )
             }
@@ -414,6 +427,7 @@ internal fun MusicSearchScreen(
 @Composable
 private fun SearchQueryBox(
     query: String,
+    cursor: Int,
     listening: Boolean,
     dictating: Boolean,
     onQueryChange: (String) -> Unit,
@@ -484,21 +498,16 @@ private fun SearchQueryBox(
                 overflow = TextOverflow.Ellipsis
             )
         } else {
-            Text(
-                text = query,
-                color = StageInk,
-                fontSize = 40.msp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(44.mpx)
-                    .background(MusicPalette.accent.copy(alpha = alpha))
-            )
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(query.take(cursor).takeLast(30), color = StageInk, fontSize = 40.msp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .height(44.mpx)
+                        .background(MusicPalette.accent.copy(alpha = alpha))
+                )
+                Text(query.drop(cursor), color = StageInk, fontSize = 40.msp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Clip)
+            }
         }
     }
 }
@@ -513,6 +522,7 @@ private fun SearchKeyboard(
     firstFocus: FocusRequester,
     onKey: (String) -> Unit,
     onBackspace: () -> Unit,
+    onMove: (Int) -> Unit,
     onClear: () -> Unit,
     onToggleNumbers: () -> Unit
 ) {
@@ -531,9 +541,11 @@ private fun SearchKeyboard(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.mpx)) {
-            SearchKey(label = if (numbers) "abc" else "123", weight = 2.1f, onClick = onToggleNumbers)
-            SearchKey(label = stringResource(R.string.music_search_space), weight = 4.3f, onClick = { onKey(" ") })
-            SearchKey(label = null, icon = Icons.AutoMirrored.Filled.Backspace, weight = 2.1f, onClick = onBackspace)
+            SearchKey(label = if (numbers) "abc" else "123", weight = 1.7f, onClick = onToggleNumbers)
+            SearchKey(label = stringResource(R.string.music_search_space), weight = 2.9f, onClick = { onKey(" ") })
+            SearchKey(label = null, icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft, weight = 1.1f, onClick = { onMove(-1) })
+            SearchKey(label = null, icon = Icons.AutoMirrored.Filled.KeyboardArrowRight, weight = 1.1f, onClick = { onMove(1) })
+            SearchKey(label = null, icon = Icons.AutoMirrored.Filled.Backspace, weight = 1.7f, onClick = onBackspace)
             SearchKey(label = stringResource(R.string.music_search_clear), weight = 2.1f, onClick = onClear)
         }
     }

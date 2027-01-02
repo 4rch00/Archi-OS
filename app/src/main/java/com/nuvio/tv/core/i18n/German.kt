@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(2876).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(2920).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()); putAll(german5()); putAll(german6()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -144,7 +144,7 @@ private fun german1() = mapOf(
         "Series" to "Serie",
         "Added to Downloads" to "Zu den Downloads hinzugefügt",
         "Pick days" to "Tage wählen",
-        "{0} h {1} min" to "{0} Std. {1} Min.",
+        "{0} h {1} min" to "{0} Std {1} Min",
         "Schedule a Recording" to "Aufnahme planen",
         "◀ ▶ change the highlighted setting" to "◀ ▶ ändert die markierte Einstellung",
         "Channel" to "Sender",
@@ -453,7 +453,6 @@ private fun german2() = mapOf(
         "Streaming services" to "Streaming-Dienste",
         "Needs your own TMDB key: Settings, Services, TMDB." to "Braucht deinen TMDB-Schlüssel: Einstellungen → Dienste → TMDB.",
         "Choose the services" to "Dienste auswählen",
-        "TV series" to "Serien",
         "Films and series of {0}" to "Filme und Serien von {0}",
         "Up to {0}. They stand in the order you choose them in." to "Bis zu {0}. Sie stehen in der Reihenfolge, in der du sie auswählst.",
         "A bar on the start page. Choose a service to see its films and series. Who has what comes from JustWatch by way of TMDB." to "Eine Leiste auf der Startseite. Wähl einen Dienst und du siehst seine Filme und Serien. Wer was hat, kommt von JustWatch über TMDB.",
@@ -462,6 +461,31 @@ private fun german2() = mapOf(
         "OK takes one in hand, then up and down move it." to "Mit OK nimmst du eine Reihe, mit hoch und runter verschiebst du sie.",
         "Up and down move it, left puts it first. OK puts it down." to "Hoch und runter verschiebt sie, links setzt sie ganz nach vorne. Mit OK legst du sie ab.",
         "That is only the server. Its username and password are still missing. Put them into the two fields." to "Das ist nur der Server. Benutzername und Passwort fehlen noch. Trag sie in die beiden Felder ein.",
+        "Only in {0}" to "Nur in {0}",
+        "All channels" to "Alle Sender",
+        "From my account" to "Vom Konto holen",
+        "Show password" to "Passwort zeigen",
+        "Hide password" to "Passwort verbergen",
+        "No sign-in in your account works for this server any more. Sign in to it once on the phone or PC, then press this again." to "In deinem Konto ist keine Anmeldung mehr, die dieser Server annimmt. Melde dich am Handy oder PC einmal bei ihm an und drück dann noch einmal hier.",
+        "Trending movies" to "Angesagte Filme",
+        "Trending series" to "Angesagte Serien",
+        "New movies" to "Neue Filme",
+        "New series" to "Neue Serien",
+        "Most popular movies" to "Beliebteste Filme",
+        "Most popular series" to "Beliebteste Serien",
+        "The streaming service and the rating under each poster. The services come from JustWatch by way of TMDB and need your TMDB key. Weak devices leave them out." to "Streaming-Dienst und Bewertung unter jedem Poster. Die Dienste kommen von JustWatch über TMDB und brauchen deinen TMDB-Schlüssel. Schwache Geräte lassen sie weg.",
+        "80s" to "80er",
+        "90s" to "90er",
+        "Classical" to "Klassik",
+        "Loading …" to "Wird geladen …",
+        "Search for a station" to "Sender suchen",
+        "My stations" to "Meine Sender",
+        "Worldwide" to "Weltweit",
+        "The list of stations could not be reached." to "Die Senderliste ist gerade nicht erreichbar.",
+        "Nothing here yet. Mark a station with the star and it stays here, on every device of your account." to "Noch nichts hier. Merk dir einen Sender mit dem Stern, dann bleibt er hier, auf jedem Gerät deines Kontos.",
+        "No station found." to "Kein Sender gefunden.",
+        "News" to "Nachrichten",
+        "Try again" to "Noch einmal",
         "Rename channel" to "Sender umbenennen",
         "Leave empty to use the playlist name" to "Leer lassen für den Namen aus der Senderliste",
         "Channel number" to "Sendernummer",
@@ -492,6 +516,9 @@ private fun german2() = mapOf(
         "Episodes play in the order shown, starting from centre now." to "Die Folgen laufen in der gezeigten Reihenfolge, ab der mittleren.",
         "Channel name" to "Name des Senders",
         "Add · {0} items · {1}" to "Hinzufügen · {0} Titel · {1}",
+)
+
+private fun german3() = mapOf(
         "Add a title" to "Titel hinzufügen",
         "Search titles" to "Titel suchen",
         "{0} · {1} items — Remove" to "{0} · {1} Titel · Entfernen",
@@ -516,9 +543,6 @@ private fun german2() = mapOf(
         "Stream info" to "Infos zum Stream",
         "Stops playback after" to "Stoppt die Wiedergabe nach",
         "Applies to this channel" to "Gilt für diesen Sender",
-)
-
-private fun german3() = mapOf(
         "Hold Record to skip this" to "Aufnahme-Taste halten, um das zu überspringen",
         "◀ ▶ change the time" to "◀ ▶ Zeit ändern",
         "No tracks available" to "Keine Spuren vorhanden",
@@ -570,7 +594,6 @@ private fun german3() = mapOf(
         "Live TV full screen" to "Live TV im Vollbild",
         "Live TV guide" to "Live-TV-Guide",
         "Save to Recordings" to "Bei den Aufnahmen speichern",
-        "All channels" to "Alle Sender",
         "Unassigned channels" to "Sender ohne Guide",
         "Added {0} to Favorites" to "{0} zu den Favoriten hinzugefügt",
         "Removed {0} from Favorites" to "{0} aus den Favoriten entfernt",
@@ -746,6 +769,9 @@ private fun german3() = mapOf(
         "Pages" to "Seiten",
         "OK turns a page on or off. The arrows move it up or down the menu. Settings always stays at the bottom." to "OK schaltet eine Seite ein oder aus. Die Pfeile verschieben sie. Die Einstellungen bleiben immer unten.",
         "How the Menu Looks" to "Aussehen des Menüs",
+)
+
+private fun german4() = mapOf(
         "Line Above Live TV" to "Linie über Live TV",
         "The thin line between Nuvio's pages and the Live TV pages. Off: the pages sit a little closer together." to "Die dünne Linie zwischen den Filmseiten und Live TV. Aus: Die Seiten rücken etwas zusammen.",
         "Shrink the Menu to Fit" to "Menü verkleinern, damit alles passt",
@@ -769,9 +795,6 @@ private fun german3() = mapOf(
         "Saved Channels" to "Gemerkte Sender",
         "Channels you told the Calendar to use, for a network or for one show: change or forget them" to "Sender, die du dem Kalender für einen Kanal oder eine Serie genannt hast: ändern oder vergessen",
         "Open" to "Öffnen",
-)
-
-private fun german4() = mapOf(
         "Your Country" to "Dein Land",
         "For Airing Today and movie release dates" to "Für „Heute im TV“ und Filmstarts",
         "Airing Today: Leave Out News and Talk Shows" to "Heute im TV: ohne Nachrichten und Talkshows",
@@ -869,7 +892,6 @@ private fun german4() = mapOf(
         "Not connected" to "Nicht verbunden",
         "Connect" to "Verbinden",
         "Reading this folder…" to "Ordner wird gelesen …",
-        "Try again" to "Noch einmal",
         "No folders shared with this user." to "Für diesen Nutzer ist kein Ordner freigegeben.",
         "This folder is empty." to "Dieser Ordner ist leer.",
         "Couldn't connect." to "Verbindung nicht möglich.",
@@ -1000,6 +1022,9 @@ private fun german4() = mapOf(
         "If it has gone stale, after an hour." to "Wenn er älter als eine Stunde ist.",
         "Moving the remote onto a tab selects it without pressing OK." to "Draufgehen genügt, ohne OK zu drücken.",
         "Removes the tab, the Home row and Shorts in channels." to "Nimmt den Reiter, die Reihe auf der Startseite und Shorts in Kanälen weg.",
+)
+
+private fun german5() = mapOf(
         "Anything you have seen most of." to "Alles, was du schon fast ganz gesehen hast.",
         "Premieres and streams that have not started yet." to "Premieren und Streams, die noch nicht begonnen haben.",
         "Replaces clickbait titles with plain descriptions." to "Ersetzt reißerische Titel durch schlichte.",
@@ -1022,9 +1047,6 @@ private fun german4() = mapOf(
         "A card shows when a marked part starts; OK skips it." to "An markierten Stellen erscheint eine Karte, OK überspringt.",
         "A short message such as Skipped: Sponsor." to "Eine kurze Meldung, zum Beispiel „Werbung übersprungen“.",
         "Skip automatically" to "Von selbst überspringen",
-)
-
-private fun german5() = mapOf(
         "Name colour" to "Farbe der Namen",
         "Switch or add an account, or sign out." to "Konto wechseln, hinzufügen oder abmelden.",
         "Type hidden words, change the tab order, pick any region." to "Wörter ausblenden, Reiter ordnen, Region wählen.",
@@ -1253,6 +1275,9 @@ private fun german5() = mapOf(
         "OneTube player buttons" to "Tasten im OneTube-Player",
         "Show this button on the OneTube player's control bar" to "Diese Taste in der Leiste des OneTube-Players zeigen",
         "Home preview at the top" to "Vorschau oben",
+)
+
+private fun german6() = mapOf(
         "Keep the focused video's details and preview pinned above the rows on Home. Off gives plain rows." to "Zeigt das gewählte Video groß über den Reihen. Aus zeigt nur die Reihen.",
         "Thumbnail previews with sound" to "Vorschau mit Ton",
         "Play a preview when you pause on a OneTube video" to "Spielt eine Vorschau, wenn du auf einem Video stehen bleibst",
@@ -1275,9 +1300,6 @@ private fun german5() = mapOf(
         "Thumbnails picked from the video itself" to "Bilder direkt aus dem Video",
         "Short vertical videos" to "Kurze Videos im Hochformat",
         "Videos you've mostly watched, on this device or on your account" to "Videos, die du hier oder mit deinem Konto fast ganz gesehen hast",
-)
-
-private fun german6() = mapOf(
         "Premieres and streams that haven't started, which can't be played yet" to "Premieren und Streams, die noch nicht begonnen haben",
         "Hidden words and channels" to "Ausgeblendete Wörter und Kanäle",
         "Videos with these words in the title or channel name, and these channels, stay off the OneTube page" to "Videos mit diesen Wörtern und diese Kanäle erscheinen nicht in OneTube",

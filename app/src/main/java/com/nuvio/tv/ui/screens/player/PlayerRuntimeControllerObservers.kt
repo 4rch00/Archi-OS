@@ -480,7 +480,7 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
                 mpvView?.applyAnimeShaders(mpvAnimeUpscalerEnabledSetting, mpvAnimeLineSharpenEnabledSetting)
             }
 
-            val resolvedAudioLanguages = resolvePreferredAudioLanguages(
+            val resolvedAudioLanguages = if (playsOriginalYouTubeAudio()) emptyList() else resolvePreferredAudioLanguages(
                 preferredAudioLanguage = settings.preferredAudioLanguage,
                 secondaryPreferredAudioLanguage = settings.secondaryPreferredAudioLanguage,
                 deviceLanguages = resolveDeviceAudioLanguages(),
@@ -948,6 +948,8 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
                         playheadMs = livePlayer.currentPosition,
                         durationMs = livePlayer.duration,
                         stalledForMs = stalledForMs,
+                        isLoading = livePlayer.isLoading,
+                        lastRebuildPositionMs = stallRebuildPositionMs.takeIf { stallRebuildStreamUrl == currentStreamUrl },
                     )
                 )
             ) {
@@ -989,6 +991,14 @@ internal fun PlayerRuntimeController.maybeScheduleStallWatchdog() {
                     livePlayer.seekTo(decision.targetMs)
                     return@launch
                 }
+                is PlayerStallWatchdogPolicy.Decision.RebuildPlayer -> {
+                    Log.w(PlayerRuntimeController.TAG, "STALL_WATCHDOG: buffer full at $bufferedNow but no picture after ${stalledForMs}ms; rebuilding the player")
+                    stallRebuildStreamUrl = currentStreamUrl
+                    stallRebuildPositionMs = decision.positionMs
+                    scheduleDeferredPlayerReinitialize(fromPositionMs = decision.positionMs, startPaused = userPausedManually)
+                    return@launch
+                }
+                PlayerStallWatchdogPolicy.Decision.SkipAlreadyRebuilt -> return@launch
             }
         }
     }
@@ -1079,7 +1089,8 @@ internal fun PlayerRuntimeController.handleVc1PlaybackFailure(errorMessage: Stri
 
 internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
     fromPositionMs: Long,
-    clearResumeProgress: Boolean = false
+    clearResumeProgress: Boolean = false,
+    startPaused: Boolean = false
 ) {
     cancelFirstFrameWatchdog()
     cancelStallWatchdog()
@@ -1097,7 +1108,7 @@ internal fun PlayerRuntimeController.scheduleDeferredPlayerReinitialize(
         yield()
         runCatching {
             releasePlayer(flushPlaybackState = true, keepTorrentStream = true)
-            reinitializeCurrentStream()
+            reinitializeCurrentStream(startPaused = startPaused)
         }.onFailure { e ->
             _uiState.update {
                 it.copy(

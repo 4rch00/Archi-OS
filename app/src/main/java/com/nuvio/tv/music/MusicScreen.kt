@@ -884,6 +884,10 @@ fun MusicScreen(
                     state.tab == MusicTab.LOCAL -> MusicLocalScreen(
                         onPlay = { songs, index -> play(songs, index) }
                     )
+                    state.tab == MusicTab.RADIO -> {
+                        remember { RadioPlatform.start(context) }
+                        RadioScreen(StageFrameX, 80.mpx, playing = playback.song?.videoId?.removePrefix("radio:")) { play(listOf(it.asSong()), 0) }
+                    }
                     else -> MusicSearchScreen(
                         state = state.search,
                         onQueryChange = viewModel::onSearchQueryChanged,

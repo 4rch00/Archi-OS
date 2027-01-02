@@ -108,7 +108,7 @@ let ear=load('ear')==='1',tune=null,heard=0,hush=0;
 const voice=()=>{if(!tune){tune=new Audio();tune.loop=true;tune.play().catch(()=>{})}};
 const hear=s=>{const b=document.getElementById('ear');b.hidden=s.air===undefined||!s.air&&!ear;b.textContent=ear?'🔊':'🔈';
  if(!ear||!s.air){clearTimeout(hush);if(tune)tune.pause();heard=0;return}if(s.air===heard)return;heard=s.air;
- fetch(base+'/song/'+s.air).then(r=>r.ok?r.blob():null).then(x=>{if(!x||!cur||cur.air!==s.air||!ear)return;voice();if(tune.src)URL.revokeObjectURL(tune.src);tune.src=URL.createObjectURL(x);tune.preservesPitch=false;tune.playbackRate=s.airSpeed||1;tune.play().catch(()=>{});clearTimeout(hush);if(s.airSeconds<10)hush=setTimeout(()=>tune.pause(),s.airSeconds*1000)}).catch(()=>{heard=0})};
+ fetch(base+'/song/'+s.air).then(r=>r.ok?r.blob():null).then(x=>{if(!x||!cur||cur.air!==s.air||!ear)return;voice();if(tune.src)URL.revokeObjectURL(tune.src);tune.src=URL.createObjectURL(x);tune.preservesPitch=false;tune.playbackRate=s.airSpeed||1;tune.play().catch(()=>{});clearTimeout(hush);if(s.airSeconds<=10)hush=setTimeout(()=>tune.pause(),s.airSeconds*1000)}).catch(()=>{heard=0})};
 const listen=()=>{ear=!ear;save('ear',ear?'1':'0');if(ear)voice();heard=0;if(cur)hear(cur)};
 if(ear)addEventListener('pointerdown',voice,{once:true});
 // Phones that fall asleep would stop the game for everyone: a silent clip keeps the screen on from the first tap.
