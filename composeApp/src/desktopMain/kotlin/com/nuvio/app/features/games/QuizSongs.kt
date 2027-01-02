@@ -40,11 +40,11 @@ internal interface QuizSongSource {
 }
 
 /**
- * Music and film rounds: questions about songs and films of the household's own Jellyfin or Emby. The app
+ * Music and film rounds: questions about the big hits, and about the films of the household's own Jellyfin or Emby. The app
  * brings none itself; without enough of them, or with a server that does not deliver, nothing of this can be seen.
  */
 internal object QuizSongs {
-    const val TITLE = "🎵 Eure Musik"
+    const val TITLE = "🎵 Hits"
     private const val ENOUGH = 20
 
     const val FILMS = "🎬 Eure Filme"
@@ -53,8 +53,8 @@ internal object QuizSongs {
     private const val ENOUGH_SONGS = 15
     /** From here on it can be played, the rest comes in meanwhile. */
     private const val START = 30
-    /** So many are remembered; then the collection is exchanged bit by bit. */
-    private const val FULL = 600
+    /** With a quarter of it there is enough for many evenings. */
+    private const val FULL = 1_600
 
     @Volatile var source: QuizSongSource? = null
     private var songs by mutableStateOf<List<QuizQuestion>>(emptyList())
@@ -179,47 +179,38 @@ internal object QuizSongs {
         if (songs.isNotEmpty()) return
         songsAt = 0
         val random = kotlin.random.Random.Default
-        val before = memory?.get("hits").orEmpty().lines().mapNotNull(::unpack)
-        if (before.size >= ENOUGH_SONGS) songs = ask(before, random).delivered { songsAt = it }
+        val before = memory?.get("charts").orEmpty().lines().mapNotNull(::unpack)
+        if (before.size >= START) songs = ask(before, random).delivered { songsAt = it }
         if (songs.isNotEmpty()) { songsAt = null; missing = null }
-        if (songs.isNotEmpty() && fresh(memory, "hitsAt")) return
-        val all = ArrayList<QuizSong>()
-        // Every time a few other artists: the collection of the quiz grows, and the server never has much to do.
-        val artists = if (before.size >= FULL) emptySet() else before.map { it.artist }.toSet()
-        runCatching {
-            from.songs(artists, { if (songs.isEmpty()) songsAt = it * 80 / 100 }) { some ->
-                all += some
-                val found = QuizHits.known(all)
-                // Kept as it comes in: whoever leaves early has less to wait for the next time.
-                if (memory != null && found.isNotEmpty()) memory.put("hits", (found + before).distinctBy { it.source + it.id }.take(FULL).joinToString("\n", transform = ::pack))
-                // Nothing is exchanged while it may already be played.
-                if (songs.isEmpty() && (found + before).size >= START && found.size / 15 > tried) {
-                    tried = found.size / 15
-                    songs = ask((found + before).distinctBy { it.source + it.id }, random).delivered { }
-                    if (songs.isNotEmpty()) { songsAt = null; missing = null }
-                }
+        if (songs.isNotEmpty() && fresh(memory, "chartsAt")) return
+        // Every time other singers, until all of them are there.
+        val there = before.map { it.artist }.toSet()
+        val names = QuizCharts.artists.filter { it !in there }.shuffled(random).take(if (before.size < FULL / 4) 40 else 20)
+        val all = ArrayList(before)
+        var tried = 0
+        QuizCharts.songs(names, { if (songs.isEmpty()) songsAt = it * 80 / 100 }) { some ->
+            all += some
+            // Kept as it comes in: whoever leaves early has less to wait for the next time.
+            memory?.put("charts", all.joinToString("\n", transform = ::pack))
+            // Nothing is exchanged while it may already be played.
+            if (songs.isEmpty() && all.size >= START && all.size / 30 > tried) {
+                tried = all.size / 30
+                songs = ask(all, random).delivered { }
+                if (songs.isNotEmpty()) { songsAt = null; missing = null }
             }
-        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-        val known = QuizHits.known(all)
-        val found = ((if (known.size >= ENOUGH_SONGS) known else known + favourites(all)) + before).distinctBy { it.source + it.id }
-        if (found.size >= ENOUGH_SONGS && memory != null) {
-            memory.put("hits", found.take(FULL).joinToString("\n", transform = ::pack))
-            memory.put("hitsAt", "${System.currentTimeMillis()}")
         }
-        tried = 0
-        if (songs.isEmpty()) songs = ask(found, random).delivered { songsAt = 80 + it / 5 }
-        missing = when {
-            songs.isNotEmpty() -> null
-            from.noSongs != null -> from.noSongs
-            found.size < ENOUGH_SONGS -> "Auf deinem Server sind zu wenige Songs mit ordentlichem Namen und Interpreten."
-            else -> "Dein Server liefert die Songs gerade zu langsam. Die App versucht es weiter."
-        }
+        if (all.size > before.size || names.isEmpty()) memory?.put("chartsAt", "${System.currentTimeMillis()}")
+        if (songs.isEmpty()) songs = ask(all, random).delivered { songsAt = 80 + it / 5 }
+        if (songs.isEmpty()) songs = ownHits(from, random)
+        missing = if (songs.isNotEmpty()) null else "Die Hits kommen gerade nicht an. Prüfe die Internetverbindung, die App versucht es weiter."
     }
-    private var tried = 0
 
-    /** A collection without the big hits: whoever is in it with several songs is known in this household. */
-    internal fun favourites(all: List<QuizSong>): List<QuizSong> = all.filter { it.artist.isNotBlank() && it.title.length in 2..60 && readable(it.title) && readable(it.artist) }
-        .groupBy { it.artist.lowercase() }.values.filter { it.size >= 3 }.flatten()
+    /** Without the charts: what the household has itself, but only songs from the list of the big hits, never a file by chance. */
+    private suspend fun ownHits(from: QuizSongSource, random: kotlin.random.Random): List<QuizQuestion> {
+        val all = ArrayList<QuizSong>()
+        runCatching { from.songs(emptySet(), { songsAt = it * 80 / 100 }) { all += it } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        return ask(QuizHits.known(all).distinctBy { it.source + it.id }, random).delivered { songsAt = 80 + it / 5 }
+    }
 
     private fun pack(song: QuizSong): String = listOf(song.source, song.id, song.title, song.artist, song.album, "${song.year ?: ""}", "${song.seconds}").joinToString("\t") { it.replace(Regex("[\\t\\r\\n]"), " ") }
 
@@ -242,7 +233,7 @@ internal object QuizSongs {
     /** From the memory, or fetched now; null: it does not come. */
     suspend fun bytes(clip: SongClip): ByteArray? {
         synchronized(kept) { kept[clip] }?.let { return it }
-        val found = runCatching { source?.fetch(clip) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return null
+        val found = runCatching { if (clip.source == QuizCharts.DEEZER) QuizCharts.fetch(clip.id) else source?.fetch(clip) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull() ?: return null
         synchronized(kept) {
             kept[clip] = found
             while (kept.size > KEPT) kept.remove(kept.keys.first())
@@ -388,7 +379,7 @@ internal object QuizSongs {
         fun others(all: List<String>, right: String) = all.filter { !it.equals(right, true) }.shuffled(random).distinctBy(String::lowercase).take(3)
         return songs.shuffled(random).map { song ->
             // Not the beginning: that is often quiet. Somewhere in the first half there is singing.
-            fun clip(seconds: Int, speed: Float = 1f) = SongClip(song.source, song.id, if (song.seconds < 60) 0 else (song.seconds * (0.24 + random.nextDouble() * 0.16)).toInt(), seconds, speed)
+            fun clip(seconds: Int, speed: Float = 1f) = SongClip(song.source, song.id, if (song.seconds < 60) 0 else (song.seconds * (0.24 + random.nextDouble() * 0.16)).toInt(), if (song.source == QuizCharts.DEEZER) minOf(seconds, (QuizCharts.SECONDS / speed).toInt()) else seconds, speed)
             val near = songs.filter { it.artist.equals(song.artist, true) }.map { it.title }
             val titles = (others(near, song.title).take(1) + others(songs.map { it.title }, song.title)).distinctBy(String::lowercase).filter { !it.equals(song.title, true) }.take(3)
             fun title(text: String, level: Int, seconds: Int, speed: Float = 1f) = QuizQuestion(TITLE, text, song.title, titles, level, "song$seconds$speed", clip(seconds, speed))

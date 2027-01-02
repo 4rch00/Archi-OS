@@ -544,7 +544,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         if (!playerSettingsUiState.pauseOverlayEnabled || playbackSnapshot.isPlaying || playbackSnapshot.isLoading || playbackSnapshot.durationMs <= 0L || errorMessage != null) {
             return@LaunchedEffect
         }
-        delay(5000)
+        delay(400)
         pausedOverlayVisible = true
     }
 

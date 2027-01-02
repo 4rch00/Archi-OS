@@ -35,6 +35,8 @@ private const val FOREGROUND_PULL_DELAY_MS = 2500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
 private const val FULL_PULL_MIN_INTERVAL_MS = 10_000L
 private const val PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS = 10 * 60_000L
+private const val WATCH_STATE_INTERVAL_MS = 20_000L
+private const val WATCH_STATE_GAP_MS = 3_000L
 
 internal enum class ProfileSyncStep {
     Addons,
@@ -525,6 +527,38 @@ object SyncManager {
         }
     }
 
+    private val watchStateLook = kotlinx.coroutines.sync.Mutex()
+    private var watchStateJob: Job? = null
+    private var lastWatchStateLook = 0L
+
+    /** Only what changed in where everybody is: one small question, so it can be asked often. */
+    suspend fun lookForWatchState(profileId: Int = ProfileRepository.activeProfileId) {
+        val authState = AuthRepository.state.value
+        if (authState !is AuthState.Authenticated || authState.isAnonymous || ProfileRepository.activeProfileId != profileId) return
+        if (!watchStateLook.tryLock()) return
+        try {
+            val now = EpisodeReleaseDatePlatform.nowEpochMs()
+            if (now - lastWatchStateLook in 0 until WATCH_STATE_GAP_MS) return
+            lastWatchStateLook = now
+            TrackingProviderRegistry.ensureLoaded()
+            TrackingSettingsRepository.ensureLoaded()
+            val source = effectiveWatchProgressSource(
+                requestedSource = TrackingSettingsRepository.uiState.value.watchProgressSource,
+                isProviderAuthenticated = TrackingProviderRegistry::isAuthenticated,
+            )
+            if (source != WatchProgressSource.NUVIO_SYNC) return
+            com.nuvio.app.features.watchprogress.WatchProgressRepository.resendUnsaved(profileId)
+            com.nuvio.app.features.watchprogress.WatchProgressRepository.pullFromServer(profileId)
+            com.nuvio.app.features.watched.WatchedRepository.pullFromServer(profileId)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.w { "Watch state look failed: ${error.message}" }
+        } finally {
+            watchStateLook.unlock()
+        }
+    }
+
     fun startPeriodicNuvioSyncPull(profileId: Int) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) {
@@ -535,6 +569,14 @@ object SyncManager {
 
         stopPeriodicNuvioSyncPull()
         periodicNuvioSyncProfileId = profileId
+        watchStateJob = accountScopeSnapshot().launch {
+            // The first big look at the start comes before.
+            delay(WATCH_STATE_GAP_MS)
+            while (isActive) {
+                lookForWatchState(profileId)
+                delay(WATCH_STATE_INTERVAL_MS)
+            }
+        }
         periodicNuvioSyncPullJob = accountScopeSnapshot().launch {
             while (isActive) {
                 delay(PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS)
@@ -572,6 +614,8 @@ object SyncManager {
     }
 
     fun stopPeriodicNuvioSyncPull() {
+        watchStateJob?.cancel()
+        watchStateJob = null
         periodicNuvioSyncPullJob?.cancel()
         periodicNuvioSyncPullJob = null
         periodicNuvioSyncProfileId = null

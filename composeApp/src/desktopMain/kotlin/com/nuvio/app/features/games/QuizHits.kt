@@ -158,8 +158,11 @@ internal object QuizHits {
     private val titles: Map<String, List<Pair<String, String>>> by lazy { table.flatMap { (artist, songs) -> songs.map { short(it) to (artist to it) } }.groupBy({ it.first }, { it.second }) }
 
     /** Only what is heard of a name: "Sweet Child O’ Mine" and "sweet child o mine" are the same. */
-    private fun short(text: String): String =
+    internal fun short(text: String): String =
         java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD).filter(Char::isLetterOrDigit).removePrefix("the").ifEmpty { text.lowercase() }
+
+    /** Whether [title] stands in the list, whatever a count says. */
+    fun has(artist: String, title: String): Boolean = titles[short(title)].orEmpty().any { short(it.first) == short(artist) }
 
     private val Number = Regex("^(?:\\d{1,3}\\s*[._)\\-]+\\s*|0\\d\\s+)(?=\\S)")
     private val Ending = Regex("\\.(mp3|flac|m4a|wav|ogg|wma|aac|opus)$", RegexOption.IGNORE_CASE)

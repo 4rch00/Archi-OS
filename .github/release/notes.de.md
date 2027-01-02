@@ -1,3 +1,38 @@
+## 0.6.12
+
+**Jellyfin und Emby**
+- Neu: „Alle Geräte anmelden“. Ein Druck beim Server, und jedes Gerät deines Kontos ist ohne Passwort angemeldet. Wer schon angemeldet ist, behält seine Anmeldung
+- Eine Anmeldung, die noch funktioniert, geht nicht mehr verloren, wenn im Konto eine alte liegt: Jedes Gerät merkt sich seine früheren Anmeldungen auch über Neustart und Update und findet von selbst zur richtigen zurück
+- Eine gesperrte Mediathek zählt nicht mehr als abgelaufene Anmeldung
+
+**Weiterschauen auf jedem Gerät**
+- Wo du bei einem Film oder einer Serie bist, kommt in Sekunden statt Minuten auf deinen anderen Geräten an: gespeichert wird alle 30 Sekunden schon während des Schauens, nachgesehen alle 20 Sekunden und sofort, wenn du einen Titel öffnest
+- Gilt jetzt auch für Titel, die du direkt aus Jellyfin oder Emby öffnest
+- Fehlt gerade das Internet, wird der Stand später nachgereicht
+
+**Fernseher**
+- Einstellungen kleiner und kompakter: mehr Zeilen auf einmal, auch auf kleinen Bildschirmen
+- Alle Fenster etwas kleiner. Beim Anmelden an einem Server sind die Knöpfe immer ganz zu sehen
+- Die Reihenfolge der Kataloge vom PC kommt jetzt auch an, wenn am Fernseher eine Reihe deines Servers ausgeblendet ist oder er die Reihenfolge der Add-ons genommen hat
+
+**Player**
+- PC behoben: Quellen, Folgen und Stream-Info fehlten in der Leiste oder taten nichts
+- PC neu: Folgen öffnen sich als schmale Reihe über den Knöpfen, wie Ton und Untertitel. Bei Filmen stehen dort die anderen Teile und ähnliche Filme
+- Bei Pause erscheinen Logo, Titel und Folge klein links oben, das Bild bleibt frei. Am PC mit einem Knopf ein- und auszuschalten
+- Die Folgenliste ist bei jeder Serie da, auch aus dem Weiterschauen
+
+**Quellen**
+- Jede Sammlung wird für sich gefragt: Eine große nimmt der nächsten keinen Platz mehr weg, und angepinnte werden immer ganz gefragt
+
+**Spiele**
+- Bekanntere Fragen in den Hörrunden, und nie mehr Dateinamen als Antwort
+- Wer leitet, wählt Showmaster und Stimme jetzt auch am Handy
+
+**Poster**
+- Titel, Jahr, Dienst und Bewertung stehen mittig unter dem Bild
+- Titel ohne Bild bekommen jetzt das normale Poster, auch wenn ein Poster-Dienst ausfällt
+- PC: keine Anführungszeichen mehr um „Gespeichert“ und andere Knöpfe, „Serien“ statt „Series“
+
 ## 0.6.11
 
 **Startseite**

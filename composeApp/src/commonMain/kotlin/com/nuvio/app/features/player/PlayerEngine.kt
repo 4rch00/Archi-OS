@@ -153,6 +153,8 @@ data class PlayerControlsState(
     val streamTitle: String = "",
     val providerName: String = "",
     val pauseOverlayEnabled: Boolean = true,
+    /** Name of the button that switches the title on pause on and off; empty hides it. */
+    val pauseInfoLabel: String = "",
     val pauseOverlayWatchingLabel: String = "You're watching",
     val pauseOverlayLogo: String? = null,
     val pauseOverlayEpisodeInfo: String = "",

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -145,19 +146,22 @@ private fun PosterGridTile(
                         hoverScaleEnabled = false,
                     ),
             ) {
-                if (item.poster != null) {
+                val spare = sparePoster(item)
+                val poster = item.poster?.ifBlank { null } ?: spare
+                val second = item.rawPosterUrl?.takeIf { it != poster } ?: spare
+                if (poster != null) {
                     val platformContext = coil3.compose.LocalPlatformContext.current
-                    val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                    val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
+                    val hasFallback = !second.isNullOrBlank() && second != poster
+                    val imageModel = remember(poster, second, platformContext) {
                         if (hasFallback) {
                             coil3.request.ImageRequest.Builder(platformContext)
-                                .data(item.poster)
+                                .data(poster)
                                 .memoryCacheKeyExtras(
-                                    mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
+                                    mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to second!!)
                                 )
                                 .build()
                         } else {
-                            item.poster
+                            poster
                         }
                     }
                     if (isDesktop) {
@@ -187,6 +191,8 @@ private fun PosterGridTile(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
                 if (detail != null) {
@@ -196,6 +202,8 @@ private fun PosterGridTile(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     Spacer(modifier = Modifier.height(8.dp))

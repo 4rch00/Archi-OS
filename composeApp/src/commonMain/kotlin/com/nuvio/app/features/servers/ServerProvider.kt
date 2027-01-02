@@ -58,6 +58,9 @@ interface ServerProvider {
      */
     suspend fun keepOpen(session: ServerSession, playback: ServerPlaybackSession, event: ServerPlaybackEvent) = report(session, playback, event)
 
+    /** Whether the server still knows this sign-in, asked after it refused something. */
+    suspend fun knows(session: ServerSession): Boolean = false
+
     suspend fun signOut(session: ServerSession) = Unit
 
     suspend fun collectionPage(

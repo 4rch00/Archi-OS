@@ -1,3 +1,38 @@
+## 0.6.12 Beta (4R0S06.12)
+
+**Jellyfin and Emby**
+- New: "Sign in all devices". One press at the server, and every device of your account is signed in without a password. Those already signed in keep theirs
+- A sign-in that still works is no longer lost when the account holds an old one: every device remembers its earlier sign-ins, over restarts and updates too, and finds its way back to the right one by itself
+- A library that is closed to you no longer counts as a sign-in that ran out
+
+**Carry on watching on any device**
+- Where you are in a film or series reaches your other devices in seconds instead of minutes: saved every 30 seconds while you watch, looked up every 20 seconds and at once when you open a title
+- Now also for titles opened straight from Jellyfin or Emby
+- Without a connection the place is sent later
+
+**TV**
+- Smaller, more compact settings: more lines at once, on small screens too
+- All windows a little smaller. The buttons are always in full view when signing in to a server
+- The order of the catalogs set on the PC now also arrives when a row of your own server is hidden on the TV, or the TV followed the order of the add-ons
+
+**Player**
+- Fixed on Windows: sources, episodes and stream info were missing from the bar or did nothing
+- New on Windows: the episodes open as a slim row above the buttons, like sound and subtitles. For films it holds the other parts and similar films
+- On pause the logo, title and episode show small at the top left and the picture stays free. One button on Windows switches it on and off
+- The list of episodes is there for every series, also when you carry on watching
+
+**Sources**
+- Every collection is asked on its own: a large one no longer takes the room of the next, and pinned ones are always asked as a whole
+
+**Games**
+- Better known questions in the rounds to listen to, and no more file names as answers
+- Whoever leads the game now picks the host and the voice on the phone too
+
+**Posters**
+- Title, year, service and rating stand centred under the picture
+- Titles without a picture now get the ordinary poster, also when a poster service fails
+- PC: no more quotation marks around some buttons in German
+
 ## 0.6.11 Beta (4R0S06.11)
 
 **Start page**

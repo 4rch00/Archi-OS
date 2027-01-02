@@ -48,7 +48,7 @@ internal fun PosterSigns(item: MetaPreview, modifier: Modifier = Modifier) {
     // A poster from the user's own poster service already carries its ratings.
     val rating = item.imdbRating?.toDoubleOrNull()?.takeIf { it > 0 && (item.rawPosterUrl == null || item.rawPosterUrl == item.poster) }
     val service = PosterServices.sign(key)?.ifEmpty { null }
-    Row(modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         if (service != null) AsyncImage("https://image.tmdb.org/t/p/w154$service", contentDescription = null, modifier = Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
         if (rating != null) {
             Icon(Icons.Rounded.Star, null, tint = Gold, modifier = Modifier.size(15.dp))

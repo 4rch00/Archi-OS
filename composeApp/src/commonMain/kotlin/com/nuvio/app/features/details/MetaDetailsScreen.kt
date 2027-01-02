@@ -228,6 +228,7 @@ fun MetaDetailsScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
 ) {
+    androidx.compose.runtime.LaunchedEffect(type, id) { com.nuvio.app.core.sync.SyncManager.lookForWatchState() }
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
         EpisodeShuffleRepository.ensureLoaded()

@@ -20,6 +20,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.nuvio.app.features.servers.sharesSignIn
+import com.nuvio.app.features.servers.ServerFailure
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -39,6 +45,7 @@ object MediaServerSync {
     private val log = Logger.withTag("MediaServerSync")
     private val syncMutex = Mutex()
     private var observeJob: Job? = null
+    private var waitJob: Job? = null
 
     @OptIn(FlowPreview::class)
     fun startObserving() {
@@ -49,6 +56,13 @@ object MediaServerSync {
                 if (!own && profileId != 1) pull(1)?.let { ServerRepository.adoptSignIns(profileId, it, alsoOwn = true, fromMain = true) }
             }
         }
+        ServerRepository.giveToAccount = { profileId ->
+            syncMutex.withLock {
+                spread.clear()
+                canSync(profileId).also { if (it) { sync(profileId, pushOnly = true); spread(profileId) } }
+            }
+        }
+        waitForSignIn()
         observeJob = scope.launch {
             ServerRepository.localChanges
                 .debounce(MEDIA_SERVER_PUSH_DEBOUNCE_MS)
@@ -65,9 +79,25 @@ object MediaServerSync {
         }
     }
 
+    /** A server refuses this device: as soon as another one signs in and hands it on, this one is in again, without anybody doing anything here. */
+    private fun waitForSignIn() {
+        waitJob = scope.launch {
+            ServerRepository.uiState.map { state -> state.connections.any { sharesSignIn(it.providerId) && it.enabled && state.failures[it.id] == ServerFailure.AUTH_REQUIRED } }
+                .distinctUntilChanged()
+                .collectLatest { waiting ->
+                    var round = 0
+                    while (waiting) {
+                        delay(if (round++ < 30) 15_000L else 300_000L)
+                        try { ServerRepository.askAccount(ProfileRepository.activeProfileId) } catch (error: CancellationException) { throw error } catch (_: Throwable) { }
+                    }
+                }
+        }
+    }
+
     fun clearAccountState() {
         observeJob?.cancel()
         observeJob = null
+        waitJob?.cancel()
     }
 
     suspend fun syncFromRemote(profileId: Int): Boolean = syncMutex.withLock {

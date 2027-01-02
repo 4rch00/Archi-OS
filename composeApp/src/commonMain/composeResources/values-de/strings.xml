@@ -8,7 +8,7 @@
     <string name="action_edit">Bearbeiten</string>
     <string name="action_import">Importieren</string>
     <string name="action_next">Weiter</string>
-    <string name="action_ok">"OK"</string>
+    <string name="action_ok">OK</string>
     <string name="action_play">Abspielen</string>
     <string name="action_previous">Zurück</string>
     <string name="action_remove">Entfernen</string>
@@ -1351,7 +1351,7 @@
     <string name="compose_auth_link_open">Öffne nuvio.tv/link</string>
     <string name="compose_auth_link_open_failed">Der Link konnte nicht geöffnet werden.</string>
     <string name="compose_auth_link_sign_in">Mit Link anmelden</string>
-    <string name="compose_auth_link_signing_in">"Anmeldung…"</string>
+    <string name="compose_auth_link_signing_in">Anmeldung…</string>
     <string name="compose_auth_link_try_again">Noch einmal versuchen</string>
     <string name="compose_auth_link_waiting">Warten auf Genehmigung…</string>
     <string name="compose_auth_terms_prefix">Mit der Anmeldung erkläre ich mich damit einverstanden</string>
@@ -1441,7 +1441,7 @@
     <string name="debug_report_dialog_title">Fehlerbericht senden</string>
     <string name="debug_report_dialog_body">Der Bericht enthält App- und Windows-Version, Gerätedaten, deinen Support-Code, den Stand von Live TV und das letzte OneTube-Protokoll. Zugangsschlüssel, Passwörter, E-Mail- und IP-Adressen werden vorher auf diesem Computer entfernt.</string>
     <string name="debug_report_send">Schicken</string>
-    <string name="debug_report_sending">"Bericht wird gesendet..."</string>
+    <string name="debug_report_sending">Bericht wird gesendet...</string>
     <string name="debug_report_sent">Bericht gesendet. Nummer: %1$s</string>
     <string name="debug_report_saved">Bericht auf diesem Computer gespeichert. Nummer: %1$s</string>
     <string name="debug_report_failed">Der Bericht konnte nicht gesendet werden. Versuche es später noch einmal.</string>
@@ -1811,7 +1811,7 @@
     <string name="settings_playback_libmpv_yuv420p">Falsche Farben beheben (MPV)</string>
     <string name="settings_playback_libmpv_yuv420p_description">Nur einschalten, wenn das Bild grün, rosa oder gestört ist (YUV420P)</string>
     <string name="settings_playback_pause_overlay">Infos bei Pause</string>
-    <string name="settings_playback_pause_overlay_description">Erscheinen nach fünf Sekunden</string>
+    <string name="settings_playback_pause_overlay_description">Logo, Titel und Folge links oben</string>
     <string name="settings_playback_parental_guide">Warnhinweise</string>
     <string name="settings_playback_parental_guide_description">Zeigt am Anfang, ob es zum Beispiel Gewalt gibt</string>
     <string name="settings_playback_subtitle_background_color">Hintergrund</string>
@@ -2118,7 +2118,7 @@
     <string name="library_layout_show_horizontal">Horizontale Regale anzeigen</string>
     <string name="library_layout_show_vertical">Vertikales Raster anzeigen</string>
     <string name="library_sort_added_asc">Älteste hinzugefügt</string>
-    <string name="library_sort_added_desc">"Kürzlich hinzugefügt"</string>
+    <string name="library_sort_added_desc">Kürzlich hinzugefügt</string>
     <string name="library_sort_released_asc">Älteste veröffentlicht</string>
     <string name="library_sort_released_desc">Kürzlich veröffentlicht</string>
     <string name="library_sort_title_asc">Titel A–Z</string>
@@ -2131,7 +2131,7 @@
     <string name="library_sort_title_desc">Titel Z–A</string>
     <string name="library_sort_provider_order">Tracker-Reihenfolge</string>
     <string name="library_source_cloud">Wolke</string>
-    <string name="library_source_saved">"Gespeichert"</string>
+    <string name="library_source_saved">Gespeichert</string>
     <string name="library_simkl_empty_message">Setze Titel bei Simkl auf die Merkliste, dann erscheinen sie hier.</string>
     <string name="library_simkl_empty_title">Deine Simkl-Merkliste ist leer</string>
     <string name="library_simkl_load_failed">Konnte Simkl Beobachtungsliste nicht laden</string>
@@ -2529,7 +2529,7 @@
     <string name="player_engine_switching_automatic_message">Die Wiedergabe ist fehlgeschlagen. – wechselt zu %1$s...</string>
     <string name="player_engine_switch_title">Zu %1$s wechseln?</string>
     <string name="player_engine_switch_message">Das Video wird an der aktuellen Position neu geladen.</string>
-    <string name="stream_info_server">"Server"</string>
+    <string name="stream_info_server">Server</string>
     <string name="settings_group_you">Du</string>
     <string name="settings_group_look">Aussehen</string>
     <string name="settings_group_watch">Quellen &amp; Wiedergabe</string>
@@ -2740,7 +2740,7 @@
     <string name="settings_tracking_ratings_simkl_description">Bewerte Filme und Serien. Titel, die noch nicht in deinen Simkl-Listen sind, kommen dadurch dazu.</string>
     <string name="settings_tracking_ratings_mdblist_description">Bewerte Filme, Serien und Episoden.</string>
     <string name="compose_settings_page_media_servers">Medienserver</string>
-    <string name="compose_settings_page_media_server">"Server"</string>
+    <string name="compose_settings_page_media_server">Server</string>
     <string name="settings_content_discovery_media_servers_description">Verbinde Jellyfin oder Emby und schau deine eigene Sammlung.</string>
     <string name="servers_section_connected">Server</string>
     <string name="servers_section_add">SERVER HINZUFÜGEN</string>
@@ -2749,7 +2749,7 @@
     <string name="servers_sign_in_title">Bei %1$s anmelden</string>
     <string name="servers_sign_in_subtitle">Gib deine Serveradresse und den %1$s-Benutzer ein, mit dem du dich anmeldest. Dein Passwort wird nur für die Anmeldung verwendet.</string>
     <string name="servers_address">Serveradresse</string>
-    <string name="servers_username">"Benutzername"</string>
+    <string name="servers_username">Benutzername</string>
     <string name="servers_password">Passwort</string>
     <string name="servers_connect">Verbinden</string>
     <string name="servers_connecting">Wird verbunden…</string>

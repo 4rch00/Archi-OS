@@ -376,6 +376,8 @@ fun NuvioPosterCard(
                 color = tokens.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
             if (!detailLine.isNullOrBlank()) {
                 Text(
@@ -384,6 +386,8 @@ fun NuvioPosterCard(
                     color = tokens.colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 Box(modifier = Modifier.height(NuvioTokens.Space.none))

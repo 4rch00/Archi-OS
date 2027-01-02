@@ -1300,6 +1300,20 @@ class QuizTest {
     }
 
     @Test
+    fun onlyTheBigHitsOfASingerAndOnlyTheOriginals() {
+        fun song(id: Int, title: String, rank: Int, full: String = title) = kotlinx.serialization.json.Json.parseToJsonElement("""{"id":$id,"title":"$full","title_short":"$title","rank":$rank,"preview":"https://x"}""") as kotlinx.serialization.json.JsonObject
+        val found = QuizCharts.pick("Falco", listOf(
+            song(1, "Rock Me Amadeus", 482_649), song(2, "Rock Me Amadeus", 523_291, "Rock Me Amadeus (Full Length Gold Mix)"), song(3, "Der Kommissar", 401_266), song(4, "Out Of The Dark", 300_476, "Out Of The Dark (DJ Olde Remix)"),
+            song(5, "Out Of The Dark", 563_126), song(6, "Kaum bekannt", 241_591), song(7, "Tricks (2022 Remaster)", 37_372),
+        ))
+        assertEquals(listOf("5", "1", "3"), found.map { it.id })
+        assertEquals("Falco", found.first().artist)
+        assertTrue(QuizCharts.artists.size > 300 && "Frank Sinatra" in QuizCharts.artists)
+        QuizSongs.ask((1..40).map { QuizSong(QuizCharts.DEEZER, "$it", "Lied $it", "Band ${it % 9}", "", null, 30) }, Random(1)).also { assertEquals(40, it.size) }
+            .forEach { q -> assertTrue(q.clip!!.from == 0 && q.clip!!.seconds * q.clip!!.speed <= 30f, q.toString()) }
+    }
+
+    @Test
     fun hePicksOnPeopleInFrontOfEverybody() {
         val view = QuizView(phase = QuizPhase.REVEAL, settings = QuizSettings(tone = QuizTone.SAVAGE), rightChoice = 0, choices = listOf("a", "b", "c", "d"), players = (1..7).map { QuizPlayer("p$it", "P$it", 0, choice = if (it == 1) 0 else 1) })
         val master = QuizMaster(Random(2))

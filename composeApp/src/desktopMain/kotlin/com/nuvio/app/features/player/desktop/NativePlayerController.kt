@@ -1662,7 +1662,7 @@ private data class NativeControlsStructureKey(
     val isInPip: Boolean,
 )
 
-private fun PlayerControlsState.toControlsJson(
+internal fun PlayerControlsState.toControlsJson(
     isFullscreen: Boolean,
     storyboardJson: String?,
     onImageReady: () -> Unit,
@@ -1678,6 +1678,8 @@ private fun PlayerControlsState.toControlsJson(
         appendJsonField("providerName", providerName)
         append(',')
         appendJsonField("pauseOverlayEnabled", pauseOverlayEnabled)
+        append(',')
+        appendJsonField("pauseInfoLabel", pauseInfoLabel)
         append(',')
         appendJsonField("pauseOverlayWatchingLabel", pauseOverlayWatchingLabel)
         append(',')
@@ -1704,6 +1706,7 @@ private fun PlayerControlsState.toControlsJson(
         appendJsonField("hideControls", hideControls)
         append(',')
         appendJsonField("hideBackButton", hideBackButton)
+        append(',')
         appendJsonField("scrollsPage", scrollsPage)
         append(',')
         appendJsonField("isLiveStream", isLiveStream)

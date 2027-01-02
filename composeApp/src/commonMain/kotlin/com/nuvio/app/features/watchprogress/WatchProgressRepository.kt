@@ -12,7 +12,6 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.tracking.TrackingProgressProvider
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -1462,7 +1461,6 @@ object WatchProgressRepository {
     }
 
     private fun pushScrobbleToServer(entry: WatchProgressEntry, profileId: Int) {
-        if (ServerItemRef.isServerId(entry.parentMetaId)) return
         val operationGeneration = profileGeneration.takeIf { profileId == currentProfileId }
         accountScopeSnapshot().launch {
             runCatching {
@@ -1478,9 +1476,22 @@ object WatchProgressRepository {
         }
     }
 
+    /** What did not reach the account, because the network or the app was gone, goes out now. */
+    internal suspend fun resendUnsaved(profileId: Int) {
+        if (activeSource.providerId != null || currentProfileId != profileId) return
+        val generation = profileGeneration
+        val keys = dirtyProgressKeysSnapshot()
+        if (keys.isEmpty()) return
+        val before = WatchProgressClock.nowEpochMs() - WATCH_PROGRESS_REMOTE_WRITE_DEDUP_WINDOW_MS
+        val open = localEntriesSnapshot().filter { it.resolvedProgressKey() in keys && it.lastUpdatedEpochMs < before }
+            .sortedByDescending { it.lastUpdatedEpochMs }.take(50)
+        if (open.isEmpty()) return
+        syncAdapter.push(profileId = profileId, entries = open)
+        recordSuccessfulPush(profileId = profileId, operationGeneration = generation, entries = open)
+    }
+
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {
         if (activeSource.providerId != null) return
-        val entries = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
         val profileId = currentProfileId
         accountScopeSnapshot().launch {
             runCatching {

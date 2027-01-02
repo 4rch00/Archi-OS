@@ -909,7 +909,7 @@ internal class QuizGame(
             q.category == QuizSongs.FILMS && task == null && number == null && poll == null && special == null ->
                 first("FILM", QuizSongs.FILMS, listOf("Filme und Serien aus eurer eigenen Sammlung: Wer erkennt sie?", "Mal ein Bild, mal eine Rolle, ein Ort, ein Jahr oder die Geschichte. Je früher du es weißt, desto mehr Punkte."), go = ::show)
             q.clip != null && task == null && number == null && poll == null && special == null ->
-                first("SONG", QuizSongs.TITLE, listOf("Hör gut hin: Es läuft ein Stück aus eurer eigenen Sammlung.", "Je schneller du es erkennst, desto mehr Punkte."), go = ::show)
+                first("SONG", QuizSongs.TITLE, listOf("Hör gut hin: Jetzt läuft ein großer Hit, von Sinatra bis heute.", "Je schneller du es erkennst, desto mehr Punkte."), go = ::show)
             riddle != null -> QuizRiddles.kinds[riddle].let { first("RIDDLE$riddle", it.title, listOf(it.how, "Hier hilft kein Wissen, nur Hirnschmalz. Wer schnell ist, bekommt mehr Punkte."), kind = "RIDDLE", go = ::show) }
             task != null -> first(task.form.name, "🧩 " + task.form.title, listOf(task.form.how, "Es läuft keine Uhr. Erst wenn der Erste fertig ist, haben die anderen noch ${LATE_MS / 1000} Sekunden.", "Auch halb richtig bringt Punkte."), go = ::show)
             number != null -> first("ESTIMATE", "🔢 $ESTIMATE_TITLE", listOf("Die Antwort ist eine Zahl. Tipp deine Schätzung ein.", "Du musst nicht genau treffen: Wer am nächsten dran ist, bekommt am meisten."), go = ::show)

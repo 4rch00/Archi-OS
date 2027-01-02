@@ -164,116 +164,60 @@ internal fun PauseMetadataOverlay(
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.85f),
-                        Color.Black.copy(alpha = 0.45f),
-                        Color.Transparent,
-                    ),
-                ),
-            ),
-    ) {
-        val compactHeight = maxHeight < 420.dp
-        val veryCompactHeight = maxHeight < 340.dp
-        val topPadding = if (compactHeight) 24.dp else 40.dp
-        val bottomPadding = when {
-            veryCompactHeight -> 24.dp
-            compactHeight -> 40.dp
-            else -> 120.dp
-        }
-        val logoHeight = when {
-            veryCompactHeight -> 48.dp
-            compactHeight -> 64.dp
-            else -> 96.dp
-        }
-        val titleFontScale = if (compactHeight) 1.35f else 1.8f
-        val descriptionStyle = if (compactHeight) {
-            MaterialTheme.nuvioTypeScale.bodyMd.copy(lineHeight = 20.sp)
-        } else {
-            MaterialTheme.nuvioTypeScale.bodyLg.copy(lineHeight = 24.sp)
-        }
-        val descriptionMaxLines = if (compactHeight) 2 else 3
-        val descriptionWidthFraction = if (compactHeight) 0.82f else 0.62f
-
+    // Small in the top left corner: the picture stays free.
+    Box(modifier) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = horizontalSafePadding + metrics.horizontalPadding,
-                    end = horizontalSafePadding + metrics.horizontalPadding,
-                    top = topPadding,
-                    bottom = bottomPadding,
-                ),
-            verticalArrangement = Arrangement.Bottom,
+                .align(Alignment.TopStart)
+                .fillMaxWidth(0.62f)
+                .background(Brush.radialGradient(0f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent, center = androidx.compose.ui.geometry.Offset.Zero))
+                .padding(start = horizontalSafePadding + metrics.horizontalPadding, end = 40.dp, top = 24.dp, bottom = 32.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.compose_player_youre_watching),
-                style = MaterialTheme.nuvioTypeScale.bodyLg,
-                color = Color(0xFFB8B8B8),
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 12.dp))
-
             if (logoUrl != null && !logoLoadError) {
                 AsyncImage(
                     model = logoUrl,
                     contentDescription = title,
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.BottomStart,
-                    modifier = Modifier.height(logoHeight),
+                    alignment = Alignment.TopStart,
+                    modifier = Modifier.height(52.dp),
                     onError = { logoLoadError = true },
                 )
             } else {
                 Text(
                     text = title,
-                    style = MaterialTheme.nuvioTypeScale.displayMd.copy(
-                        fontSize = max(metrics.titleSize.value * titleFontScale, 32f).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
+                    style = MaterialTheme.nuvioTypeScale.titleLg,
                     color = Color.White,
-                    maxLines = if (compactHeight) 1 else 2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-
-            val episodeInfo = if (isEpisode && seasonNumber != null && episodeNumber != null) {
-                stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber)
-            } else {
-                providerName
-            }
-
             Text(
-                text = episodeInfo,
-                style = MaterialTheme.nuvioTypeScale.bodyLg,
+                text = if (isEpisode && seasonNumber != null && episodeNumber != null) {
+                    stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber)
+                } else {
+                    providerName
+                },
+                style = MaterialTheme.nuvioTypeScale.bodyMd,
                 color = Color(0xFFCCCCCC),
-                modifier = Modifier.padding(top = if (compactHeight) 6.dp else 8.dp),
+                modifier = Modifier.padding(top = 6.dp),
             )
-
             if (!episodeTitle.isNullOrBlank()) {
                 Text(
                     text = localizedEpisodeTitle(episodeTitle, episodeNumber) ?: episodeTitle,
-                    style = MaterialTheme.nuvioTypeScale.titleLg,
+                    style = MaterialTheme.nuvioTypeScale.bodyLg,
                     color = Color.White,
-                    maxLines = if (compactHeight) 1 else 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = if (compactHeight) 8.dp else 12.dp),
                 )
             }
-
             if (!pauseDescription.isNullOrBlank()) {
                 Text(
                     text = pauseDescription,
-                    style = descriptionStyle,
+                    style = MaterialTheme.nuvioTypeScale.bodyMd,
                     color = Color(0xFFD6D6D6),
-                    softWrap = true,
-                    textAlign = TextAlign.Start,
-                    maxLines = descriptionMaxLines,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .padding(top = if (compactHeight) 10.dp else 16.dp)
-                        .fillMaxWidth(descriptionWidthFraction),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }

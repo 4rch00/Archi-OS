@@ -1207,53 +1207,47 @@ button:disabled {
   transform: scale(.96);
 }
 
+/* What is on, small in the top left corner: the picture stays free. */
 .pause-metadata-overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: 6;
-  display: block;
+  width: min(520px, 70vw);
   pointer-events: none;
   opacity: 0;
-  background:
-    linear-gradient(
-      90deg,
-      rgba(0, 0, 0, .85) 0%,
-      rgba(0, 0, 0, .45) 48%,
-      rgba(0, 0, 0, 0) 100%
-    );
+  background: radial-gradient(ellipse at top left, rgba(0, 0, 0, .7), rgba(0, 0, 0, 0) 70%);
   transition: opacity 180ms ease;
 }
 
 .pause-metadata-overlay.visible {
   opacity: 1;
-  transition-duration: 220ms;
+}
+
+.player.pause-info .metadata {
+  opacity: 0;
 }
 
 .pause-metadata-content {
-  height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   padding:
-    40px
-    calc(var(--hp) + env(safe-area-inset-right))
-    120px
+    calc(var(--slider-bottom) + env(safe-area-inset-top))
+    64px
+    56px
     calc(var(--hp) + env(safe-area-inset-left));
 }
 
 .pause-kicker {
-  color: #b8b8b8;
-  font-size: 18px;
-  line-height: 1.3;
-  font-weight: 500;
+  display: none;
 }
 
 .pause-logo {
-  width: min(360px, 62vw);
-  height: 96px;
-  margin-top: 12px;
+  max-width: min(260px, 46vw);
+  height: 72px;
+  align-self: flex-start;
   object-fit: contain;
-  object-position: left bottom;
+  object-position: left top;
 }
 
 .pause-logo[hidden],
@@ -1264,103 +1258,51 @@ button:disabled {
   display: none;
 }
 
-.pause-title {
-  max-width: 62%;
-  margin-top: 12px;
-  color: #fff;
-  font-size: max(calc(var(--title) * 1.8), 32px);
-  line-height: 1.08;
-  font-weight: 800;
+.pause-title,
+.pause-episode-title,
+.pause-description {
   overflow: hidden;
-  text-overflow: ellipsis;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+.pause-title {
+  color: #fff;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 700;
 }
 
 .pause-episode-info {
   margin-top: 8px;
   color: #ccc;
-  font-size: 18px;
+  font-size: 14px;
   line-height: 1.3;
 }
 
 .pause-episode-title {
-  max-width: 62%;
-  margin-top: 12px;
+  margin-top: 2px;
   color: #fff;
-  font-size: 22px;
-  line-height: 1.25;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
 }
 
 .pause-description {
-  width: 62%;
-  margin-top: 16px;
+  margin-top: 6px;
   color: #d6d6d6;
-  font-size: 18px;
-  line-height: 24px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 @media (max-height: 419px) {
-  .pause-metadata-content {
-    padding-top: 24px;
-    padding-bottom: 40px;
-  }
-
-  .pause-kicker,
-  .pause-episode-info {
-    font-size: 16px;
-  }
-
   .pause-logo {
-    height: 64px;
-    margin-top: 8px;
-  }
-
-  .pause-title {
-    max-width: 82%;
-    margin-top: 8px;
-    font-size: max(calc(var(--title) * 1.35), 32px);
-    -webkit-line-clamp: 1;
-  }
-
-  .pause-episode-info {
-    margin-top: 6px;
-  }
-
-  .pause-episode-title {
-    max-width: 82%;
-    margin-top: 8px;
-    -webkit-line-clamp: 1;
+    height: 48px;
   }
 
   .pause-description {
-    width: 82%;
-    margin-top: 10px;
-    font-size: 16px;
-    line-height: 20px;
-    -webkit-line-clamp: 2;
-  }
-}
-
-@media (max-height: 339px) {
-  .pause-metadata-content {
-    padding-bottom: 24px;
-  }
-
-  .pause-logo {
-    height: 48px;
+    display: none;
   }
 }
 
@@ -1902,11 +1844,11 @@ button:disabled {
 
 .volume-slider::-webkit-slider-thumb {
   appearance: none;
-  width: 22px;
+  width: 10px;
   height: 22px;
   margin-top: -8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 5px;
   background: #fff;
   box-shadow: none;
 }
@@ -3667,7 +3609,7 @@ button.action:focus-visible {
     right: var(--hp);
   }
 
-  .action.optional {
+  .action.optional:not(#episodesButton) {
     display: none;
   }
 
@@ -4014,4 +3956,104 @@ svg {
 
 .track-bar button:not(.track-bar-color) {
   border-radius: 10px;
+}
+
+/* The episodes, or for a film the other films: one row above the buttons, like sound and subtitles. */
+#pauseInfoButton[aria-pressed="false"] {
+  opacity: .5;
+}
+
+#episodesModal .episode-bar {
+  width: calc(100vw - 48px);
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px;
+}
+
+#episodesModal #episodeListView .track-header-row,
+#episodesModal #seasonFilterList:empty {
+  display: none;
+}
+
+#episodesModal .filter-row {
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+#episodesModal .track-bar button,
+#episodesModal .panel-button,
+#episodesModal .filter-chip {
+  height: 32px;
+  min-height: 32px;
+  font-size: 13px;
+}
+
+#episodesModal #episodeList {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  max-height: none;
+  padding: 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+#episodesModal #episodeList .episode-row {
+  width: 176px;
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  white-space: normal;
+}
+
+#episodesModal #episodeList .episode-row.selected {
+  border-color: rgba(255, 255, 255, .8);
+}
+
+#episodesModal #episodeList .episode-row:hover,
+#episodesModal #episodeList .episode-row:focus-visible {
+  background: rgba(255, 255, 255, .12);
+}
+
+#episodesModal #episodeList .episode-thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+#episodesModal #episodeList .episode-name {
+  font-size: 13px;
+  line-height: 17px;
+}
+
+#episodesModal #episodeList .episode-release {
+  font-size: 12px;
+  line-height: 15px;
+}
+
+#episodesModal #episodeList .episode-copy .episode-overview,
+#episodesModal #episodeStreamsView .track-header-row {
+  display: none !important;
+}
+
+#episodesModal #episodeStreamList {
+  max-height: min(44vh, 380px);
+  overflow: hidden auto;
+}
+
+#episodesModal #episodeStreamList .source-row {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  color: #fff;
+  text-align: left;
+  white-space: normal;
 }

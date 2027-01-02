@@ -115,7 +115,8 @@ internal class PlayerScreenRuntime(
     val initialPositionMs: Long get() = args.initialPositionMs
     val initialProgressFraction: Float? get() = args.initialProgressFraction
     var externalSubtitles by mutableStateOf(args.externalSubtitles)
-    val isSeries: Boolean get() = parentMetaType == "series"
+    /** A server or the watch history may name the type another way; an episode is one all the same. */
+    val isSeries: Boolean get() = parentMetaType.equals("series", ignoreCase = true) || (activeSeasonNumber != null && activeEpisodeNumber != null)
 
     lateinit var scope: CoroutineScope
     lateinit var hapticFeedback: HapticFeedback

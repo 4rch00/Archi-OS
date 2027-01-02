@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.party.PartyMedia
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -228,7 +231,18 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         selectedFilter = null,
     )
     val sourceItems = buildPlayerControlSourceItems()
-    val episodeItems = buildPlayerControlEpisodeItems()
+    val otherFilms = if (isSeries) emptyList() else otherFilms()
+    val episodeItems = if (isSeries) buildPlayerControlEpisodeItems() else otherFilms.mapIndexed { index, film ->
+        PlayerControlEpisodeItem(
+            index = index,
+            id = film.id,
+            title = film.name,
+            thumbnail = film.landscapePoster ?: film.banner ?: film.poster.orEmpty(),
+            released = film.releaseInfo.orEmpty(),
+            isCurrent = film.id == parentMetaId,
+            isWatched = WatchingState.isPosterWatched(watchedUiState.watchedKeys, film),
+        )
+    }
     val episodeSeasons = buildPlayerControlSeasonItems(episodeItems)
     val episodeStreamFilters = buildPlayerControlEpisodeStreamFilters(
         allLabel = allFilterLabel,
@@ -322,6 +336,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         streamTitle = activeStreamTitle,
         providerName = activeProviderName,
         pauseOverlayEnabled = playerSettingsUiState.pauseOverlayEnabled,
+        pauseInfoLabel = stringResource(Res.string.settings_playback_pause_overlay),
         pauseOverlayWatchingLabel = stringResource(Res.string.compose_player_youre_watching),
         pauseOverlayLogo = logo,
         pauseOverlayEpisodeInfo = if (seasonNumber != null && episodeNumber != null) {
@@ -339,7 +354,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         subtitlesLabel = stringResource(Res.string.compose_player_subs),
         audioLabel = stringResource(Res.string.compose_player_audio),
         sourcesLabel = stringResource(Res.string.compose_player_sources),
-        episodesLabel = stringResource(Res.string.compose_player_episodes),
+        episodesLabel = if (isSeries) stringResource(Res.string.compose_player_episodes) else tr("More films"),
         externalPlayerLabel = stringResource(Res.string.streams_open_external_player),
         playLabel = stringResource(Res.string.detail_btn_play),
         pauseLabel = stringResource(Res.string.compose_action_pause),
@@ -359,7 +374,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         playbackErrorMessage = errorMessage.orEmpty(),
         playbackErrorActionLabel = stringResource(Res.string.compose_player_go_back),
         sourcesPanelTitle = stringResource(Res.string.compose_player_panel_sources),
-        episodesPanelTitle = stringResource(Res.string.compose_player_panel_episodes),
+        episodesPanelTitle = if (isSeries) stringResource(Res.string.compose_player_panel_episodes) else tr("More films"),
         streamsPanelTitle = stringResource(Res.string.compose_player_panel_streams),
         allFilterLabel = allFilterLabel,
         reloadLabel = stringResource(Res.string.compose_action_reload),
@@ -461,7 +476,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             !activeSubmitIntroImdbId().isNullOrBlank(),
         showVideoSettings = isIos,
         showSources = activeVideoId != null,
-        showEpisodes = isSeries,
+        showEpisodes = isSeries || otherFilms.size > 1,
         showExternalPlayer = args.onOpenInExternalPlayer != null,
         durationMs = playbackSnapshot.durationMs,
         positionMs = displayedPositionMs,
@@ -1104,7 +1119,27 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             switchToSource(stream)
             playerControlsCloseModalsToken += 1
         }
+        "togglePauseInfo" -> PlayerSettingsRepository.setPauseOverlayEnabled(!playerSettingsUiState.pauseOverlayEnabled)
         "selectEpisode" -> {
+            if (!isSeries) {
+                val film = otherFilms().getOrNull(value.toInt()) ?: return true
+                playerControlsCloseModalsToken += 1
+                if (film.id != parentMetaId) {
+                    flushWatchProgress()
+                    args.onOpenPartyMedia(
+                        PartyMedia(
+                            type = film.type,
+                            metaId = film.id,
+                            metaType = film.type,
+                            title = film.name,
+                            poster = film.poster,
+                            background = film.banner,
+                            logo = film.logo,
+                        ),
+                    )
+                }
+                return true
+            }
             val episode = playerMetaVideos.getOrNull(value.toInt()) ?: return true
             if (selectDownloadedEpisodeForPlayback(
                     parentMetaId = parentMetaId,
@@ -1789,6 +1824,12 @@ private fun formatPlayerControlsCueTimestamp(timeMs: Long): String {
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return "${minutes}:${seconds.toString().padStart(2, '0')}"
+}
+
+/** For a film: the parts of its series in their order, then similar films. */
+private fun PlayerScreenRuntime.otherFilms(): List<MetaPreview> {
+    val meta = (metaUiState.meta?.takeIf { it.id == parentMetaId } ?: playerMeta)?.takeIf { it.type == "movie" } ?: return emptyList()
+    return (meta.collectionItems + meta.moreLikeThis).filter { it.type == "movie" }.distinctBy { it.id }.take(24)
 }
 
 @Composable

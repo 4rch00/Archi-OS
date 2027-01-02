@@ -1002,7 +1002,7 @@ const syncPauseMetadataTimer = showOpening => {
     pauseMetadataTimer = 0;
     pauseMetadataReady = true;
     renderChrome();
-  }, prefersReducedMotion ? 1 : 5000);
+  }, 400);
 };
 
 const renderPauseMetadataOverlay = showOpening => {
@@ -1014,8 +1014,8 @@ const renderPauseMetadataOverlay = showOpening => {
   const episodeTitleText = String(state.pauseOverlayEpisodeTitle || "").trim();
   const descriptionText = String(state.pauseOverlayDescription || "").trim();
   const showOverlay = Boolean(
+    state.pauseOverlayEnabled &&
     pauseMetadataReady &&
-    !state.controlsVisible &&
     !activeModal &&
     !showOpening,
   );
@@ -1030,6 +1030,7 @@ const renderPauseMetadataOverlay = showOpening => {
   pauseEpisodeTitle.hidden = !episodeTitleText;
   pauseDescription.textContent = descriptionText;
   pauseDescription.hidden = !descriptionText;
+  root.classList.toggle("pause-info", showOverlay);
   pauseMetadataOverlay.classList.toggle("visible", showOverlay);
   pauseMetadataOverlay.setAttribute("aria-hidden", showOverlay ? "false" : "true");
 };
@@ -1297,9 +1298,10 @@ const renderTrackBarRow = (row, title, items, openDetails) => {
   if (focused >= 0) row.querySelectorAll("button")[focused]?.focus();
 };
 
+const trackBarBottom = () => `${Math.max(16, window.innerHeight - seek.getBoundingClientRect().top + 14)}px`;
+
 const renderTrackBar = () => {
-  const progress = seek.getBoundingClientRect();
-  trackBarModal.style.setProperty("--track-bar-bottom", `${Math.max(16, window.innerHeight - progress.top + 14)}px`);
+  trackBarModal.style.setProperty("--track-bar-bottom", trackBarBottom());
   const tracks = normalizeTracks(state.audioTracks);
   const names = shortTrackNames(tracks);
   renderTrackBarRow(trackBarRows.audio, state.audioTracksPanelTitle || "Audio", tracks.map((track, index) => ({
@@ -2324,9 +2326,9 @@ const renderEpisodeList = (modalOpened = false) => {
     window.requestAnimationFrame(() => {
       const selectedEpisode = episodeList.querySelector(".track-row.episode-row.selected");
       if (selectedEpisode) {
-        selectedEpisode.scrollIntoView({ behavior: "instant", container: "nearest", block: "start" });
+        episodeList.scrollLeft = selectedEpisode.offsetLeft - (episodeList.clientWidth - selectedEpisode.offsetWidth) / 2;
       } else {
-        episodeList.scrollTop = 0;
+        episodeList.scrollLeft = 0;
       }
     });
   }
@@ -2382,7 +2384,15 @@ const renderEpisodeStreams = (modalOpened = false) => {
   };
 };
 
+// The mouse wheel moves the row of episodes sideways.
+episodeList.addEventListener("wheel", event => {
+  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  event.preventDefault();
+  episodeList.scrollLeft += event.deltaY;
+}, { passive: false });
+
 const renderEpisodesModal = (modalOpened = false) => {
+  episodesModal.style.setProperty("--track-bar-bottom", trackBarBottom());
   const showStreams = Boolean(state.episodeStreamsVisible);
   episodeListView.hidden = showStreams;
   episodeStreamsView.hidden = !showStreams;
@@ -2997,11 +3007,16 @@ const renderChrome = () => {
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
   root.classList.toggle("modal-open", Boolean(activeModal));
   root.classList.toggle("info-open", activeModal === "streamInfo");
-  root.classList.toggle("tracks-open", activeModal === "tracks");
+  root.classList.toggle("tracks-open", activeModal === "tracks" || activeModal === "episodes");
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
   syncHiddenCursor();
   const showOpening = renderOpeningOverlay(showError);
-  if (state.pauseOverlayEnabled || showError) renderPauseMetadataOverlay(showOpening || showError);
+  renderPauseMetadataOverlay(showOpening || showError);
+  const pauseInfoButton = document.getElementById("pauseInfoButton");
+  setVisible(pauseInfoButton, Boolean(state.pauseInfoLabel));
+  document.getElementById("pauseInfoLabel").textContent = state.pauseInfoLabel || "";
+  setActionButtonLabel("togglePauseInfo", state.pauseInfoLabel || "");
+  pauseInfoButton.setAttribute("aria-pressed", String(Boolean(state.pauseOverlayEnabled)));
   syncParentalGuide(showOpening || showError);
 
   title.textContent = state.title || "";
